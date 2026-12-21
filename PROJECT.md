@@ -6,8 +6,8 @@
 
 - Added Drizzle and node-postgres, a direct migration configuration, GET /ready and a PostgreSQL 17 CI job. The schema is empty. No migrations ran.
 - Windows verification passed npm ci, typecheck, 32/32 offline tests, production build and data audit (120 restaurants, 111 open, 3,000 dishes, 40 intents, 13 unique texts).
-- Neon production was linked and deploy confirmed the existing PostgreSQL-only policy. The direct host matched Neon branch metadata and the pooled URL targets the same database. Windows DNS failed for both endpoints. The compiled check returned /health 200 and /ready 503. Live SELECT 1 remains pending.
-- Next action — retry npm run check:neon with working DNS. Set only the pooled DATABASE_URL in Render, redeploy and check /health and /ready externally after idle. Expect 200 with status ok and ready respectively. Keep migration credentials local.
+- Live Neon production verified at `91ae6d8`. Deploy confirmed PostgreSQL only. With a temporary process-local DNS lookup the compiled app returned /health 200 and /ready 200 through the pool. Drizzle's direct configuration matched Neon metadata and passed SELECT 1. Standard Windows DNS still fails for both hosts, so plain npm run check:neon returned /ready 503 on retry.
+- Next action — set only the pooled DATABASE_URL in Render, redeploy and check /health and /ready externally after idle. Expect 200 with status ok and ready respectively. Keep migration credentials local. Restore local DNS resolution before relying on the standard Windows check.
 
 ## Start a session
 

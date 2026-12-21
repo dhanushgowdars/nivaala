@@ -18,3 +18,5 @@ Record the task and change, why the developer kept or rejected it, commands run,
 ### 22 December 2026 · P1b PostgreSQL integration
 
 Codex reviewed and applied the prepared patch on e00985a. Added pooled endpoint validation and redacted malformed migration URL errors. Strict application type checks remain enabled. TypeScript skips dependency declarations because Drizzle includes optional drivers. On Windows, npm ci, typecheck, 32 tests, build and data audit passed. Neon deploy confirmed PostgreSQL only. The direct endpoint matched Neon metadata, but Windows DNS refused resolution. The direct query failed before connection and the compiled check returned /health 200 and /ready 503. CI uses isolated PostgreSQL 17. Render verification remains pending.
+
+At `91ae6d8`, the developer authorized temporary Google DNS resolution of the two hostnames. In that process the compiled Neon check passed both endpoints with HTTP 200 and the direct migration connection passed SELECT 1. A subsequent standard Windows run still returned /ready 503. The temporary resolver was confined to the diagnostic process.

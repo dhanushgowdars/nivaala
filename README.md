@@ -122,4 +122,4 @@ Run npm run build and npm run check:neon. The latter starts the compiled app on 
 
 Use DIRECT_DATABASE_URL or DATABASE_URL_UNPOOLED for Drizzle migrations only. Generate and inspect SQL after adding schema definitions. No migration is needed for the initial readiness probe. Never run migrations on service startup.
 
-On 22 December 2026 the Windows build and 32 offline tests passed. Neon confirmed the PostgreSQL-only production configuration. Windows DNS failed to resolve both endpoints, so the compiled app returned HTTP 200 on /health and 503 on /ready. Verify live readiness again after DNS recovery and after configuring the pooled DATABASE_URL on Render.
+On 22 December 2026 the Windows build and 32 offline tests passed. With a temporary DNS lookup the compiled app returned HTTP 200 on /health and /ready against live Neon production. A direct SELECT 1 also passed. The standard Windows resolver still failed locally, producing /ready 503. Verify hosted readiness after configuring the pooled DATABASE_URL on Render.
