@@ -2,13 +2,13 @@
 
 ## Current checkpoint · 21 December 2026 IST
 
-**P0 in progress. Next task P0b** — preserve the working folder, verify the new files, establish the public repo and a reproducible baseline. Then build P1. Run the provider comparison separately while building commerce.
+**Next task · P1a** — start the Express and TypeScript server. Keep the tested ESM provider modules intact. Hosting feasibility carries forward from P0.
 
-- Verified by developer on Windows before this update — 18 offline tests, Cloudflare 4/6 raw and 6/6 normalized on six tool-selection probes. Gemini English succeeded three times. The same Hinglish prompt got two 503s and one client timeout. No valid Gemini Hinglish answer yet.
-- Verified in packaging workspace — 22 tests including four runner tests, official catalogue audit. Recheck locally. No keys or live traffic used in packaging.
-- Unknown locally — Git history, hosting, extracted data, new paired provider results. Nothing in this checkpoint establishes a working checkout. Commerce, MCP, UI, remote fallback and M6 still pending.
-- This update touches seven project documents, scripts/status.mjs, scripts/hinglish.mjs and tests/hinglish.test.mjs. Retain the existing normalized adapter and both earlier test files. Use Git for the actual branch and commit.
-- P0b exit — run node --test, node scripts/status.mjs, npm run audit:data after extraction, verify ignored files, review staged paths and commit meaningful work. Check public /health as soon as the server exists. No dependency on another model responding.
+- Baseline on main at a0624d0. The developer pushed to origin/main and GitHub Actions offline-tests #1 passed. Local Node 24.19.0 passed 22/22 tests. The developer verified .env was ignored and untracked.
+- Local dataset audit passed with 120 restaurants, 111 open, 3,000 dishes and 40 intents across 13 distinct texts. Seed and database integration are pending.
+- Paired live probes at this baseline — Cloudflare 7/12 raw, 12/12 normalized, zero service errors. Gemini returned two HTTP 503s and skipped ten. Use Cloudflare for development. Leave AI_FALLBACK empty until qualified. Local environment settings are private and must be verified locally.
+- Pending risks include hosted HTTPS and streaming support, database persistence, Gemini availability and live fallback. The probes exercised no MCP actions. Official M6 evaluations have not run.
+- P1a acceptance — validate PORT, start the server, return HTTP 200 with {"status":"ok"} from GET /health, prove it with an HTTP test, typecheck, build and retain the existing tests in CI. Report database readiness separately once connected. No model credentials should be required for health checks. Verify the hosted endpoint after choosing a host.
 
 ## Start a session
 

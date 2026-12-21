@@ -62,9 +62,22 @@ The official archive audit found 120 restaurants across six cities, 111 open, 3,
 |---|---|
 | Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
 | Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
-| Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Further live testing pending. |
+| Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Paired run below. |
 | M1–M5 and bonuses | Planned commerce, auth, remote MCP, conversational UI, policy, Hinglish and tracking |
 | M6 | Official evaluation has not run. Target all 40, minimum 25 end to end. |
+
+### Paired probe results · 21 December 2026
+
+Baseline `a0624d0` passed the offline-tests workflow. The developer also ran all 22 offline tests on Windows. The separate live probes below tested six English and six corresponding Hinglish requests per provider, with fallback disabled.
+
+| Provider | Attempted / planned | Raw passes | After conversion | Service errors | Skipped |
+|---|---:|---:|---:|---:|---:|
+| Cloudflare Llama 3.3 70B | 12/12 | 7 | 12 | 0 | 0 |
+| Gemini 3.1 Flash-Lite | 2/12 | 0 | 0 | 2 | 10 |
+
+Cloudflare averaged 2.13 seconds per request. Five responses needed field-specific scalar conversion. Both languages passed 6/6 after conversion. Gemini returned HTTP 503 on the first two requests, one per language, so the runner stopped. Its language accuracy remains unknown for this run. Use `AI_PROVIDER=cloudflare` for development and leave `AI_FALLBACK=` empty until a backup qualifies.
+
+These probes measure tool selection and arguments only. Live failover, checkout safety and official end-to-end evaluations remain pending.
 
 ## Additional provider comparison
 
@@ -86,4 +99,4 @@ Before release add live and MCP URLs, deployment and migration commands, isolate
 
 ## AI usage log
 
-On 21 December 2026 ChatGPT and Codex helped plan and implement the adapter, synthetic tests, typed conversions and documentation. Cloudflare and Gemini supplied runtime probe results. The developer reran the original 18 tests and a live Cloudflare suite. See the [detailed decisions and limits](docs/AI_USAGE.md).
+On 21 December 2026 ChatGPT and Codex helped plan and implement the adapter, synthetic tests, typed conversions and documentation. Cloudflare and Gemini supplied runtime probe results. The developer verified 22 offline tests and ran both providers independently. See the [detailed decisions and limits](docs/AI_USAGE.md).

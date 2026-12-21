@@ -7,7 +7,8 @@ Record meaningful contributions with an actual date, tool, accepted and rejected
 | 21 Dec 2026 | ChatGPT and Codex planning and starter | Adopted one shared provider boundary and repository handoff. Dropped separate assistant-specific files. Reviewed the challenge dataset and validated counts. |
 | 21 Dec 2026 | Gemini 3.1 Flash-Lite runtime probes | Developer logged three English successes. Two 503s and one local timeout on a repeated Hinglish request leave its quality unknown. No assumption about the cause. |
 | 21 Dec 2026 | Cloudflare Llama 3.3 70B runtime probes and AI-assisted diagnosis | The two search cases returned quoted booleans and integers. Retained strict scoring, added field-specific conversion, tested false and rejected invalid types. Developer observed 18 offline passes and 4/6 raw, 6/6 normalized on a live rerun. No live provider switch tested. |
-| 21 Dec 2026 | Codex documentation and comparison runner | Added paired single-turn prompts, independent provider selection, status command and four offline tests. 22 passed in the packaging workspace. Paired live results, developer review and full application verification pending. |
+| 21 Dec 2026 | Codex documentation and comparison runner | Added paired single-turn prompts, independent provider selection, status command and four offline tests. 22 passed in the packaging workspace. Developer subsequently verified 22/22 locally. Full application verification pending. |
+| 21 Dec 2026 | Cloudflare and Gemini paired checks with Codex-assisted reporting | Baseline a0624d0. Developer ran both providers independently. Cloudflare 7/12 raw and 12/12 normalized, mean 2.13 s. Gemini returned two 503s, ten skipped. Retained strict scoring and chose Cloudflare for development. Keep backup disabled until verified. |
 
 ## Repeatable entry
 
