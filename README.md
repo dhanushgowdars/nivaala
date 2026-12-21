@@ -1,0 +1,89 @@
+# Nivaala | Twiggy Genie
+
+A food-ordering assistant for India AI Open. This P0 starter implements a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. Commerce, MCP, chat, deployment and official evaluation are pending.
+
+## Quick start
+
+Use Node 24. Open Windows CMD in the folder containing package.json. No packages are needed for these checks.
+
+~~~cmd
+node --version
+node --test
+if not exist .env copy .env.example .env
+notepad .env
+~~~
+
+Use only unbilled projects. The script cannot check billing. Keep keys in the ignored .env file locally and host secrets on deployment. Never put them in a chat, screenshot, browser bundle or commit. Use synthetic inputs only.
+
+1. Get a key in [Google AI Studio](https://aistudio.google.com/apikey). Set GEMINI_API_KEY in .env. Check [project limits](https://aistudio.google.com/rate-limit). Review [free API terms](https://ai.google.dev/gemini-api/terms) before deployment. Do not submit personal or sensitive data.
+2. Save .env. Test one synthetic request, then six if the first passes.
+
+~~~cmd
+node --env-file=.env scripts/probe.mjs gemini --live
+node --env-file=.env scripts/probe.mjs gemini --live --full
+~~~
+
+3. Repeat with [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) on Workers Free. Configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN from the account's Workers AI token template.
+
+~~~cmd
+node --env-file=.env scripts/probe.mjs cloudflare --live
+node --env-file=.env scripts/probe.mjs cloudflare --live --full
+~~~
+
+Check pass count, latency and remaining quota. Provider names in these commands force independent tests. The first case repeats in the full suite. The six probes cover English, Hinglish, cart, menu, ambiguity and negation. They check the selection of a tool without executing it. They cannot establish end-to-end readiness.
+
+| Result | Next check |
+|---|---|
+| 401 / 403 | Local key, project access, token scope and account eligibility |
+| 400 / 404 | Model ID, endpoint and provider's tool schema compatibility |
+| 429 | Stop and inspect quota and retry-after. Test another configured provider separately. |
+| Timeout / 5xx | Check network and service status. Avoid retry loops. |
+| Missing calls / wrong arguments | Investigate schema and language quality. Never execute the invalid proposal. |
+
+## Switching providers
+
+AI_PROVIDER selects gemini, cloudflare, mistral or groq. The corresponding credentials and model names are in .env.example. To switch manually, change AI_PROVIDER and restart the process. Host environment changes may require a restart or redeployment. No application source edit is required for these routes.
+
+Leave AI_FALLBACK blank until both providers qualify and data handling is approved. To test the configured pair, set a different AI_FALLBACK and run the synthetic check without a provider name.
+
+~~~cmd
+node --env-file=.env scripts/probe.mjs --live
+~~~
+
+## Catalogue
+
+Extract the [challenge data](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) into data/twiggy_genie_v1. Run node scripts/audit-data.mjs. The archive and local data are excluded from Git.
+
+## Evidence and open work
+
+The official archive audit found 120 restaurants across six cities, 111 open, 3,000 dishes and 40 scenarios with 13 distinct request texts. The current synthetic tool suite has no order execution.
+
+| Capability | Evidence |
+|---|---|
+| Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
+| Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
+| Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Further live testing pending. |
+| M1–M5 and bonuses | Planned commerce, auth, remote MCP, conversational UI, policy, Hinglish and tracking |
+| M6 | Official evaluation has not run. Target all 40, minimum 25 end to end. |
+
+## Additional provider comparison
+
+Preview offline, then run one provider at a time. Use the same mode for comparisons. No fallback occurs in this script. Each paired command uses at most 12 synthetic requests. The shorter hi mode uses at most six. HTTP 4xx or two consecutive service failures stop a batch. Record skipped cases. A single successful request does not qualify a backup.
+
+~~~cmd
+node scripts/hinglish.mjs
+node --env-file=.env scripts/hinglish.mjs gemini --mode hi --live
+node --env-file=.env scripts/hinglish.mjs cloudflare --mode hi --live
+~~~
+
+Use --mode paired instead of --mode hi for matching English controls. To isolate an issue add --only allergy, eta, menu, cart, unclear or combined. Record rawPassed, passed, planned, attempted, skipped, serviceErrors and each duration. Recheck actual multi-turn edits, Jain and egg constraints, approval and refusal with the real controller later. A live outage is a separate observation from an incorrect action.
+
+## Project guide
+
+[Start here and hand off](PROJECT.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [AI usage](docs/AI_USAGE.md)
+
+Before release add live and MCP URLs, deployment and migration commands, isolated demo access, real external-client evidence, browser checks and measured eval results. No demo accounts or live endpoints are available in this starter.
+
+## AI usage log
+
+On 21 December 2026 ChatGPT and Codex helped plan and implement the adapter, synthetic tests, typed conversions and documentation. Cloudflare and Gemini supplied runtime probe results. The developer reran the original 18 tests and a live Cloudflare suite. See the [detailed decisions and limits](docs/AI_USAGE.md).

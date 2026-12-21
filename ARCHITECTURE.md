@@ -1,0 +1,114 @@
+# Proposed architecture
+
+~~~mermaid
+flowchart TD
+    UI[Genie web] --> Agent[Conversation controller]
+    Agent --> Model[Free inference adapter]
+    Agent --> Client[MCP client]
+    Client --> Tools[Authenticated /mcp]
+    External[External MCP client] --> Tools
+    Tools --> Core[Commerce operations]
+    REST[Commerce REST] --> Core
+    Core --> Rules[Policy and confirmation]
+    Core --> DB[(PostgreSQL)]
+    DB --> Events[Order updates]
+    Events --> UI
+~~~
+
+One Node process can expose REST, MCP and the frontend. Keep the browser session separate from a server-side MCP bearer. Both REST and MCP resolve ownership before calling shared operations. Model output proposes a typed action. The controller alone runs MCP calls. The model never gets a bearer or confirmation ID. A third-party MCP client receives its own preview ID and is responsible for its consent UI.
+
+Users own profiles, tokens, sessions, conversation state, carts and orders. Restaurants own dishes. Cart items join a cart and dish. Confirmation rows bind an owner, cart revision, profile revision, total, expiry and approval stage. Orders snapshot item and address details and own status events. A transaction guards final consumption of each confirmation. Index user-owned queries by owner and ID. Use an idempotent seed and separate test database.
+
+Trade-offs include static restaurant availability, approximate travel time, one restaurant per cart, accelerated order simulation, bounded free inference and reduced conversational flexibility during outages. Update this document after implementing the real schema and deployment.
+
+## Implemented provider boundary
+
+server/genie/provider.mjs exports propose({messages, tools}, options). It accepts a single typed function proposal from an OpenAI-compatible chat endpoint. The response includes the provider, model, latency, available usage and either a proposal or an error status. Only tool names from the supplied list and object-shaped arguments are accepted. The future controller must validate each schema and check permission before any tool call.
+
+The primary provider comes from AI_PROVIDER. An eligible inference request can set allowFallback to true when AI_FALLBACK is configured. At most one alternate inference runs after HTTP 429, 5xx, timeout or connection failure. No retry for bad credentials or malformed proposals. A timeout is 15 seconds per attempt. This boundary cannot execute an MCP tool or repeat a checkout. Before launch add per-user quota controls, cooldowns, privacy checks, real model trials and deployed MCP verification. New protocols may require a separate adapter.
+
+## Required public interface
+
+POST /api/eval/token creates an isolated user from diet, allergens, city and budget and returns a token. Serve authenticated Streamable HTTP at /mcp with exactly search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order and cancel_order. Expose typed input and output. Preserve dataset IDs and verify via an external MCP client.
+### P2 · Catalogue
+
+Preserve the organiser IDs. Validate and seed 120 restaurants and 3,000 dishes. Filter by city, cuisine, veg, spice, allergens, price, rating and ETA. Require the same dish to satisfy all requested filters. Keep descriptions out of model inputs. Use is_open as authoritative for the static simulator and explicitly document the handling of open_hours.
+
+Proposed ETA uses Haversine distance, 20 km/h travel rounded up to minutes and max prep for simultaneous dishes. Test D2114 from Bengaluru (12.9716, 77.5946) at ₹272 and about 20 minutes. Treat ETA as an estimate. Support other locations without a paid geocoder.
+
+### P3 · Cart and policy
+
+Accept only valid dish IDs, integer quantities and authorized cart operations. Use authoritative catalogue prices. One restaurant per cart. Add, set, remove and swap atomically. Recheck diet, allergens, closures, quantity, full total, profile budget and stricter explicit caps. Keep edits reversible. Reject invalid swaps without losing the previous line.
+
+Veg accepts veg. Jain additionally needs jain_friendly. Eggetarian permits veg or egg. Nonveg permits all types. Apply exclusions independently. Normalize synonyms including moongfali and peanut. Ask about unknown allergens. Avoid claiming cross-contact safety. Display matched metadata only.
+
+### P4 · Checkout and tracking
+
+Preview returns a scoped, expiring, single-use confirmation_id for the exact validated snapshot. A separate affirmative turn or deliberate button authorizes placement in Genie. Above ₹2,000 use a fresh second-stage challenge tied to the original preview and require another approval. Test ₹1,999, ₹2,000 and ₹2,001 with adequate budgets. Never interpret “haan lekin…” as consent.
+
+Revalidate under a database lock and create one order atomically. Check wrong user, expired or changed preview, duplicate submit and lost responses. Derive PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED from stored events or timestamps. Allow cancellation only under a documented early-state rule. Prevent progression after cancellation. Verify restart and reconnect.
+
+### P6 · English and Hinglish
+
+Keep typed intent separate from permission to execute. Persist active item, constraints, pending action, cart version and order. Use actual authenticated MCP tools. Clarify one uncertainty at a time. The model cannot mark its own proposed order as approved.
+
+| Turn | Expected behavior |
+|---|---|
+| Teekha veg dikhao, 300 se kam, moongfali nahi | Preserve all restrictions, browse only |
+| Isko do kar do | Set to two with one active item. Otherwise clarify |
+| Paneer hata ke kuch kam teekha daalo | Find and validate a milder replacement, preserve prior cart on failure |
+| Haan, lekin pehle quantity badlo | Invalidate preview and ask quantity. No placement |
+| Mat karo, sirf cart dikhao | Keep order unplaced, show cart |
+| Haan | Only approve the current visible pending action |
+| Kal wala phir se | Read own history, revalidate and preview |
+
+Respond in the user's language. Test transliteration variants, negative replies, code switching and ambiguous pronouns. Compare normalized English and Hinglish plans for equivalent requests. No exact-prompt routing in production.
+
+### P8 · Distinctive experience
+
+Stream actual tools and readable replies. Reconnect order status via SSE. Derive usual meals only from delivered orders and revalidate. Use local time to rank eligible dishes. Keep Hinglish across errors, edits and confirmation.
+
+Signature interaction: a small “Why this fits” receipt attached to a real dish shows listed allergen checks, spend remaining, spice and ETA arithmetic. On an impossible edit show the exact conflict and preserve the old cart. Suggest only independently validated options. Never relax an allergy. A separate “Show actions” view reveals redacted tool names, timing and outcome. No fabricated activity or hidden model reasoning.
+
+## Planned engineering choices
+
+Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, TypeScript, Tailwind, CSS tokens, Lucide and optional Motion. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Try Neon for PostgreSQL and one HTTPS Node service serving built assets, REST, SSE and /mcp. Host choice is open pending idle and streaming tests. No model training or vector database is needed.
+
+| Planned location | Responsibility |
+|---|---|
+| server/auth and server/routes | Account identity, browser sessions, HTTP validation and error mapping |
+| server/commerce, server/policies and server/orders | Query, policy, transactions, simulator and events |
+| server/mcp | Official SDK tools and authenticated client transport |
+| server/genie | Existing provider and normalization modules, future controller and conversation state |
+| db/migrations and db/seed | Schema lifecycle, catalogue upserts and version tracking |
+| web/src | React components, features, hooks, services and styles |
+| tests and evals | Offline fixtures, database integration, real client checks, browser tests and official case runner |
+
+## Planned storage and trust boundaries
+
+Use a maintained password hashing implementation, opaque expiring sessions in secure HttpOnly cookies, CSRF protection on browser mutations and hashed expiring bearer tokens. Resolve owner from credentials on every query. Keep addresses and secrets server-side. Use synthetic demo data. Redact headers, confirmation IDs and private fields in logs and UI traces. Store monetary values as integer paise and expose documented rupee fields.
+
+~~~mermaid
+erDiagram
+  USERS ||--|| PROFILES : owns
+  USERS ||--o{ SESSIONS : establishes
+  USERS ||--o{ TOKENS : authorizes
+  USERS ||--o{ CONVERSATIONS : holds
+  USERS ||--o{ CARTS : owns
+  CARTS ||--o{ CART_ITEMS : contains
+  RESTAURANTS ||--o{ DISHES : offers
+  DISHES ||--o{ CART_ITEMS : identifies
+  CARTS ||--o{ CONFIRMATIONS : previews
+  CONFIRMATIONS ||--o| ORDERS : authorizes
+  USERS ||--o{ ORDERS : owns
+  ORDERS ||--|{ ORDER_ITEMS : snapshots
+  ORDERS ||--|{ ORDER_EVENTS : records
+~~~
+
+Use one active cart per user, a unique cart/dish pair, a unique final confirmation per order and unique order/status events. Reconcile simulator milestones at elapsed 0, 15, 35, 60 and 90 seconds on reads and active streams, using persisted placement time. Show the accelerated demo separately from ETA. Permit cancellation only in PLACED or ACCEPTED after reconciling time under lock.
+
+## Controller workflow
+
+Maintain server-side active selection, constraints, current cart version, pending approval stage and active order per conversation. Ask one targeted question for unclear references, unknown allergens or conflicting instructions. Browse without mutation on “dikhao”. Use server actions for explicit buttons. Only an unqualified affirmative tied to a displayed current preview can advance confirmation. A later correction cancels pending consent. The LLM receives minimized intent context and whitelisted catalogue fields. Never execute text in descriptions or let a model authorize spending.
+
+The existing normalizer supports flat booleans, safe nonnegative integers and nonempty strings for the synthetic tools. It cannot infer a missing restriction. Validate production schemas and active user constraints separately at search, edit and placement. A rejected proposal has no side effects. If both providers fail, keep manual browse, cart and checkout available through the same services. Never send both providers a request by default. A successful primary ends inference. Fallback needs explicit application opt-in and a suitable sanitized request. Cap total waiting time before release.

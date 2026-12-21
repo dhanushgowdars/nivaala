@@ -1,0 +1,35 @@
+:root {
+  --paper: #faf8f3;
+  --surface: #fff;
+  --ink: #211e19;
+  --muted: #625d55;
+  --line: #ded9cf;
+  --action: #a63813;
+  --on-action: #fff;
+  --success: #23623f;
+  --error: #9e2424;
+  --focus: #23579d;
+  --font-ui: "DM Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --text-caption: .875rem;
+  --text-body: 1rem;
+  --text-dish: 1.25rem;
+  --text-heading: clamp(1.75rem, 3vw, 2.5rem);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --radius-control: 10px;
+  --radius-sheet: 20px;
+  --target: 44px;
+  --press: 100ms;
+  --reveal: 180ms;
+  --drawer: 240ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --press: 0ms; --reveal: 0ms; --drawer: 0ms; }
+}
