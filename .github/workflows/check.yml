@@ -11,4 +11,14 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
+      - run: npm run typecheck
       - run: npm test
+      - run: npm run build
+      - name: Check compiled health endpoint
+        shell: bash
+        run: |
+          PORT=3100 node dist/index.js &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          body=$(curl --fail --silent --show-error --retry 8 --retry-connrefused http://127.0.0.1:3100/health)
+          test "$body" = '{"status":"ok"}'

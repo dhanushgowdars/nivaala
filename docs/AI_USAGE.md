@@ -9,6 +9,7 @@ Record meaningful contributions with an actual date, tool, accepted and rejected
 | 21 Dec 2026 | Cloudflare Llama 3.3 70B runtime probes and AI-assisted diagnosis | The two search cases returned quoted booleans and integers. Retained strict scoring, added field-specific conversion, tested false and rejected invalid types. Developer observed 18 offline passes and 4/6 raw, 6/6 normalized on a live rerun. No live provider switch tested. |
 | 21 Dec 2026 | Codex documentation and comparison runner | Added paired single-turn prompts, independent provider selection, status command and four offline tests. 22 passed in the packaging workspace. Developer subsequently verified 22/22 locally. Full application verification pending. |
 | 21 Dec 2026 | Cloudflare and Gemini paired checks with Codex-assisted reporting | Baseline a0624d0. Developer ran both providers independently. Cloudflare 7/12 raw and 12/12 normalized, mean 2.13 s. Gemini returned two 503s, ten skipped. Retained strict scoring and chose Cloudflare for development. Keep backup disabled until verified. |
+| 21 Dec 2026 | Codex implemented P1a on base `61e5472` | Split Express composition from startup so real HTTP tests can use ephemeral ports. Kept provider ESM and environment files intact. Verified clean npm install, typecheck, build, 27/27 offline tests, dataset audit and both dev and production health checks on Windows. No live model calls. Hosted HTTPS and the expanded remote CI run remain pending. |
 
 ## Repeatable entry
 

@@ -1,14 +1,27 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. This P0 starter implements a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. Commerce, MCP, chat, deployment and official evaluation are pending.
+A food-ordering assistant for India AI Open. The backend serves a health endpoint and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. Commerce, MCP, chat, deployment and official evaluation are pending.
 
 ## Quick start
 
-Use Node 24. Open Windows CMD in the folder containing package.json. No packages are needed for these checks.
+Use Node 24. In VS Code, open a Command Prompt terminal in the folder containing package.json.
 
 ~~~cmd
 node --version
-node --test
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run dev
+~~~
+
+Open a second CMD terminal and run `curl.exe -i http://localhost:3000/health`. Expect HTTP 200 and `{"status":"ok"}`. If PORT is configured, use that port. The default is 3000 and the valid range is 1–65535. Press Ctrl+C in the server terminal to stop watch mode. Run `npm start` to serve the production build. If startup reports EADDRINUSE, stop the earlier server or use `set PORT=3001` in the server terminal and retry on that port.
+
+## Optional live provider checks
+
+The health endpoint and offline tests run without provider setup. For live synthetic probes, prepare the local environment file in CMD.
+
+~~~cmd
 if not exist .env copy .env.example .env
 notepad .env
 ~~~

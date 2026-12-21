@@ -1,6 +1,8 @@
 # Twiggy Genie API contract
 
-**Design only.** No server is included in this milestone. Freeze the required path, transport, names, profile and token shape. Other routes, tool arguments, errors and response fields below are proposed. Reconcile with organizer clarifications and actual SDK schemas before publishing client examples.
+**Implemented in P1a.** `GET /health` returns HTTP 200 and `{"status":"ok"}` with JSON content type. It checks HTTP liveness and requires no credentials. Unknown paths return HTTP 404 and `{"error":"Not found"}`. Unexpected handler failures before headers are sent return HTTP 500 and `{"error":"Internal server error"}`.
+
+The remaining contracts below describe the design. Freeze the required path, transport, names, profile and token shape. Reconcile proposed routes, tool arguments and response fields with organizer clarifications and actual SDK schemas before publishing client examples.
 
 ## Mandatory evaluation access
 
