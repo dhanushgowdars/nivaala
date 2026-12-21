@@ -2,6 +2,8 @@
 
 **Implemented in P1a.** `GET /health` returns HTTP 200 and `{"status":"ok"}` with JSON content type. It checks HTTP liveness and requires no credentials. Unknown paths return HTTP 404 and `{"error":"Not found"}`. Unexpected handler failures before headers are sent return HTTP 500 and `{"error":"Internal server error"}`.
 
+**P1b** GET /ready runs SELECT 1. It returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"unavailable"}` if unconfigured or unreachable.
+
 The remaining contracts below describe the design. Freeze the required path, transport, names, profile and token shape. Reconcile proposed routes, tool arguments and response fields with organizer clarifications and actual SDK schemas before publishing client examples.
 
 ## Mandatory evaluation access

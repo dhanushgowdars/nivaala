@@ -2,14 +2,12 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P1a · Backend foundation verified locally** on Windows 11 with Node 24.19.0. Branch `main`, previous verified base `61e5472`. The developer reported both Phase 0 GitHub Actions runs passed.
+**P1b · PostgreSQL readiness** · Base `e00985a` on main. P1a CI passed. Hosted readiness and idle latency remain unverified.
 
-- New TypeScript modules under `server/` handle startup, configuration, routing and errors. Package scripts, lockfile, tsconfig, HTTP tests, CI, README, API notes and AI log cover local use and verification. The health route requires no model credentials.
-- Verified a clean npm install, typecheck, production build and 27/27 offline tests (22 existing, three HTTP and two configuration tests). Both development and compiled startup returned HTTP 200 and exactly `{"status":"ok"}` from GET /health. The expanded Actions workflow awaits a remote run.
-- Local dataset audit passed with 120 restaurants, 111 open, 3,000 dishes and 40 intents across 13 distinct texts. Seed and database integration are pending.
-- Paired live probes at a0624d0 — Cloudflare 7/12 raw, 12/12 normalized, zero service errors. Gemini returned two HTTP 503s and skipped ten. Use Cloudflare for development. Leave AI_FALLBACK empty until qualified. These probes were not rerun for P1a.
-- Pending risks include hosted HTTPS and streaming support, database persistence, Gemini availability and live fallback. The probes exercised no MCP actions. Official M6 evaluations have not run.
-- Next P1 action — choose an HTTPS Node host, deploy the built service and verify GET /health externally after idle. Acceptance is HTTP 200 and the exact health JSON. Database readiness will get a separate check once connected.
+- Added Drizzle and node-postgres, a direct migration configuration, GET /ready and a PostgreSQL 17 CI job. The schema is empty. No migrations ran.
+- Windows verification passed npm ci, typecheck, 32/32 offline tests, production build and data audit (120 restaurants, 111 open, 3,000 dishes, 40 intents, 13 unique texts).
+- Neon production was linked and deploy confirmed the existing PostgreSQL-only policy. The direct host matched Neon branch metadata and the pooled URL targets the same database. Windows DNS failed for both endpoints. The compiled check returned /health 200 and /ready 503. Live SELECT 1 remains pending.
+- Next action — retry npm run check:neon with working DNS. Set only the pooled DATABASE_URL in Render, redeploy and check /health and /ready externally after idle. Expect 200 with status ok and ready respectively. Keep migration credentials local.
 
 ## Start a session
 

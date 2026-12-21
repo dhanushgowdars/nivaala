@@ -14,3 +14,7 @@ Record meaningful contributions with an actual date, tool, accepted and rejected
 ## Repeatable entry
 
 Record the task and change, why the developer kept or rejected it, commands run, observed evidence, remaining uncertainty and one design explanation. For provider comparisons record model ID, date, tested revision, raw and normalized scores, latency, errors and skips. Separate offline, live synthetic and official evaluation results. Do not substitute tool argument scores for completed orders.
+
+### 22 December 2026 · P1b PostgreSQL integration
+
+Codex reviewed and applied the prepared patch on e00985a. Added pooled endpoint validation and redacted malformed migration URL errors. Strict application type checks remain enabled. TypeScript skips dependency declarations because Drizzle includes optional drivers. On Windows, npm ci, typecheck, 32 tests, build and data audit passed. Neon deploy confirmed PostgreSQL only. The direct endpoint matched Neon metadata, but Windows DNS refused resolution. The direct query failed before connection and the compiled check returned /health 200 and /ready 503. CI uses isolated PostgreSQL 17. Render verification remains pending.

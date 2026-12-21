@@ -5,6 +5,7 @@
     "rootDir": "server",
     "outDir": "dist",
     "strict": true,
+    "skipLibCheck": true,
     "noEmitOnError": true,
     "forceConsistentCasingInFileNames": true
   },

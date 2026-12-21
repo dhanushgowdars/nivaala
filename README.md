@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend serves a health endpoint and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. Commerce, MCP, chat, deployment and official evaluation are pending.
+A food-ordering assistant for India AI Open. The backend serves a health endpoint and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Commerce, MCP, chat and official evaluation are pending.
 
 ## Quick start
 
@@ -113,3 +113,13 @@ Before release add live and MCP URLs, deployment and migration commands, isolate
 ## AI usage log
 
 On 21 December 2026 ChatGPT and Codex helped plan and implement the adapter, synthetic tests, typed conversions and documentation. Cloudflare and Gemini supplied runtime probe results. The developer verified 22 offline tests and ran both providers independently. See the [detailed decisions and limits](docs/AI_USAGE.md).
+
+## PostgreSQL readiness
+
+Use Node 24. After npm ci, authenticate the Neon CLI and link the existing project and branch. Review neon.ts and deploy the Postgres-only configuration. Keep .neon and the generated local environment files out of Git. Use the pooled DATABASE_URL at runtime, including in Render environment settings. A local CLI deploy does not set Render variables. The app reads .env followed by .env.local, with shell variables taking precedence.
+
+Run npm run build and npm run check:neon. The latter starts the compiled app on a temporary loopback port and verifies /health and /ready against a configured neon.tech URL with TLS. GET /ready uses a read-only SELECT 1 through Drizzle. Keep the Render health check at /health.
+
+Use DIRECT_DATABASE_URL or DATABASE_URL_UNPOOLED for Drizzle migrations only. Generate and inspect SQL after adding schema definitions. No migration is needed for the initial readiness probe. Never run migrations on service startup.
+
+On 22 December 2026 the Windows build and 32 offline tests passed. Neon confirmed the PostgreSQL-only production configuration. Windows DNS failed to resolve both endpoints, so the compiled app returned HTTP 200 on /health and 503 on /ready. Verify live readiness again after DNS recovery and after configuring the pooled DATABASE_URL on Render.
