@@ -78,7 +78,8 @@ test('unexpected failures are logged with a request ID and without their content
   const line = JSON.parse(lines[0]);
   assert.deepEqual([line.event, line.request_id, line.path, line.method], ['request_failed', given, '/api/orders/:id', 'GET']);
   assert.ok(line.ms >= 0);
-  assert.doesNotMatch(lines[0], /Hidden|abc/);
+  // Whole words, because a random ID can contain any short run of hex letters.
+  assert.doesNotMatch(lines[0], /Hidden|Bearer|token/);
   // Only a UUID is taken from a client, so nothing else can be written into the log.
   assert.match((await get('forged value')).headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
 });
