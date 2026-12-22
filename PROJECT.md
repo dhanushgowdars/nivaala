@@ -2,7 +2,7 @@
 
 ## Current checkpoint · 23 December 2026 IST
 
-**P6e backend readiness: TESTED**, from verified baseline `58f90ce`. An independent audit found 14 gaps (N1 to N14) that earlier tests missed. Release status is in the [CHANGELOG](docs/CHANGELOG.md).
+**P6e backend readiness: LIVE VERIFIED** on `5878c54`, from verified baseline `58f90ce`. An independent audit found 14 gaps (N1 to N14) that earlier tests missed. See [release evidence](docs/CHANGELOG.md).
 
 - [x] P6e.1 N1 to N5 and N7 to N14 fixed with tests. Every finding is listed in the [roadmap](docs/ROADMAP.md#backend-readiness-findings-p6e).
 - [x] P6e.2 143 passed, zero failures or skips on PostgreSQL 18 (124 before). Migration 0005 adds one column.
@@ -26,7 +26,7 @@
 - [x] P6d.5 123 passed, zero failures or skips on PostgreSQL 18. Both CI jobs passed.
 - [x] `AI_DAILY_CALLS=90` set on Render by the developer.
 - [ ] Pilot and all 40 intents on GPT-OSS 120B. Commands are in EVALUATION. About 50 calls.
-- [ ] "I want prawn curry" on Render with the production model.
+- [x] "I want prawn curry" on Render with the production model (P6e).
 - [x] Developer decided on 22 December: the profile budget stays a hard ceiling. Users may edit it in their profile. The AI never raises or bypasses it.
 - [x] P6d.6 Follow-up: Genie answered "up to ₹5000" to a user with a ₹500 profile. The ceiling still held, but the reply was false. It now says that only the user can change the budget. 124 passed, zero failures or skips.
 - [x] P6d.7 Every open check and P7 dependency is in one place in the roadmap.
@@ -46,7 +46,7 @@ Before P7 read [Phase 7 dependencies](docs/ROADMAP.md#phase-7-dependencies), [DE
 - [x] P6c.9 Streamed tool events and checked text. JSON is unchanged. Conversation list for P7.
 - [x] P6c.10 Hostile menu text, hostile messages, outages and the daily limit are tested.
 - [x] P6c.11 116 passed, zero failures or skips on PostgreSQL 18 after a clean install.
-- [ ] Confirm "I want prawn curry" with the real model on Render. Needs one or two Groq requests.
+- [x] Confirm "I want prawn curry" with the real model on Render (P6e).
 - [ ] Core scenarios on GPT-OSS 120B after P6c, about 15 calls.
 - [x] Developer set `AI_DAILY_CALLS=90` on Render.
 

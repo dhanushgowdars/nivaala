@@ -16,7 +16,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P6b | 22 evening | LIVE VERIFIED. Seven models compared on 17 scenarios, provider recommendation and overhead fix. See [BENCHMARK](BENCHMARK.md). |
 | P6c | 22 evening | Clarification, references, explained refusals, checked replies, tracking and cancelling in chat, streaming, quota protection. TESTED in conversation.test.mjs, understand.test.mjs and quota.test.mjs. LIVE VERIFIED in part. See CHANGELOG. |
 | P6d | 22 evening | Evaluation runner for all 40 intents, atomic limit changes and corrected grading. TESTED in evaluation.test.mjs. Real run on Gemini 3.5 Flash-Lite 38/40. Run on GPT-OSS 120B pending quota. The browser order moves to P7. See [EVALUATION](EVALUATION.md). |
-| P6e | 23 | Backend readiness after an independent audit: findings N1 to N14, see below. TESTED on PostgreSQL. No new user feature from P7 or P8. |
+| P6e | 23 | Backend readiness after an independent audit: findings N1 to N14, see below. LIVE VERIFIED on 5878c54. No new user feature from P7 or P8. |
 | P7 | 23–24 | React workspace, signup, preference edits, live cart, explicit preview, streaming, trace and responsive states. Verify English and Hinglish edits and refusals. |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
@@ -131,7 +131,6 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Check | Waiting for | Close by |
 |---|---|---|
 | Pilot, then all 40 intents and S1–S2 on GPT-OSS 120B | About 60 Groq requests beyond the 40 reserved | P9 |
-| "I want prawn curry" on Render with GPT-OSS 120B | One or two Groq requests | P9, sooner if quota allows |
 | Core benchmark scenarios on GPT-OSS 120B after P6c | About 15 Groq requests, on another day than the full run | P9 |
 | `@cf/openai/gpt-oss-120b` as fallback. Its data terms fit, its quality is unproven. Production fallback stays off until it passes and the developer approves | Cloudflare allowance, resets 05:30 IST | P9, optional |
 | All 40 intents again under the quantity rule | About 60 model calls | P9 |
@@ -141,7 +140,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Gemini list price from Google's own page | A manual check | P9 |
 | Always-on hosting or keep-alive. An idle instance answered 502 or took 20 to 30 s | Developer's decision, may cost money | P10 |
 | Independent review of source and authenticated behaviour since P3 | A second reviewer | P10 |
-| Three of 12 smoke runs on `b6c2e71` failed while connecting, at the token or MCP initialization step. The next 193 requests to those endpoints and six more smoke runs passed. Cause unknown, the script hid the error then and names it now | A repeat, or clean runs from another network | P10 |
+| Three of 12 smoke runs on `b6c2e71` failed while connecting, at the token or MCP initialization step. The next 193 requests to those endpoints and six more smoke runs passed. On 23 December 40 of 40 connections and two more smoke runs passed. Cause unknown, the script hid the error then and names it now | A repeat, or clean runs from another network | P10 |
 | Safe demo logins for judges | P7 signup screens | P10 |
 | Final deadline, 26 or 27 December | Submission portal | P11 |
 

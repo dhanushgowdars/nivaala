@@ -2,6 +2,9 @@
 
 ## 23 December 2026
 
+- P6e LIVE VERIFIED on `5878c54b4923c5da8d057fae87401c922a3476ab`. [Both Actions jobs passed](https://github.com/dhanushgowdars/nivaala/actions/runs/51146611890) and Render served it. The first push, `c0c077b`, failed CI and was never deployed: a new test looked for "abc" in a log line that contains a random ID. The log was right and the test was fixed.
+- P6e on Render, one synthetic Mumbai user. `Non-Veg` and `bombay` without a budget got a token with ₹500. `vegan` and `nuts` returned 400. The R001 menu was readable with `deliverable: false` and D0001 was refused as `wrong_city`. "spicy" returned dishes of spice 3 and above. GPT-OSS 120B refused "I want prawn curry" for shellfish in 2.5 s with one call and safe alternatives, which closes the open P6c check. "Looks good" kept the preview, "yes" placed one order, and it was cancelled.
+- P6e connectivity. Two smoke runs and about 20 more requests had no failure, after 40 of 40 MCP connections in the audit. The 3 of 12 failures seen on `b6c2e71` did not come back. Their cause is still unknown.
 - P6e TESTED from `58f90ce`. 143 passed with zero failures or skips on PostgreSQL 18 (124 before). New suite `fallback.test.mjs`. Findings N1 to N14 are listed in the [roadmap](ROADMAP.md#backend-readiness-findings-p6e).
 - P6e migration 0005 adds `turns.provider_calls`, a JSON count of model calls by provider. Calls recorded earlier count against every provider. Applied to the Neon production branch before the release. Before and after: 255 users, 51 orders, 40 turns, 120 restaurants, 3,000 dishes. No reseed.
 - P6e tests changed on purpose, following approved decisions: a menu in another city is readable instead of `not_found`, the cart schema lists `restaurant_id`, the "fallback stays disabled" check now covers a second key without `AI_FALLBACK`, and the marking examples for "for two" order two plates. Their other assertions are unchanged.
