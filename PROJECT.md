@@ -2,7 +2,7 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P6b TESTED**, implementation release `d76b98953345609ffc7972fba023f5045f8fd560` from verified baseline `2f23f9015c5d71b54453c07beb87db61c3c5a60e`. CI, deployment, MCP and the overhead fix are live verified. Model conversations on this release are not. Seven models ran through the real controller, MCP and PostgreSQL. See the [comparison](docs/BENCHMARK.md) and [release evidence](docs/CHANGELOG.md).
+**P6b LIVE VERIFIED**, implementation release `d76b98953345609ffc7972fba023f5045f8fd560` from verified baseline `2f23f9015c5d71b54453c07beb87db61c3c5a60e`. Production runs GPT-OSS 120B on Groq, verified with one real-model order on `646a2be`. Seven models ran through the real controller, MCP and PostgreSQL. See the [comparison](docs/BENCHMARK.md) and [release evidence](docs/CHANGELOG.md).
 
 - [x] P6b.1 Reproducible benchmark with 17 scenarios, graded from tool results, cart and orders.
 - [x] P6b.2 No policy violation by any model. GPT-OSS 120B on Groq is recommended as primary. Fallback stays off.
@@ -10,7 +10,7 @@
 - [x] P6b.4 98 passed, zero failures or skips on PostgreSQL 18 after a clean install.
 - [x] P6b.5 The local `GENIE_STATE_KEY` recovers a pending approval across a process restart. Missing and wrong keys ask for a new preview.
 - [x] Developer approved GPT-OSS 120B on Groq and configured it on Render. Fallback stays off.
-- [ ] Verify the Render `GENIE_STATE_KEY`: preview, restart the service within five minutes, then "yes" must place the order. It needs a model, and Cloudflare's daily allowance ran out during P6b.
+- [x] Render `GENIE_STATE_KEY` verified. A preview made on `0671261` was approved after a deployment replaced the process with `646a2be`.
 - [ ] Qualify `@cf/openai/gpt-oss-120b` with the core scenarios after the allowance resets at 00:00 UTC.
 
 Next is P6c. First acceptance test: after "Haan, lekin quantity badlo" Genie asks how many and changes nothing, on every candidate model.
