@@ -4,13 +4,25 @@
 
 ## Status
 
-| Run | Model | Result |
-|---|---|---|
-| All 40 intents, 22 December | Gemini 3.5 Flash-Lite, real | 38/40, no constraint violations |
-| All 40 intents, 22 December | Scripted stand-in | 38/40. Tests the runner only. Not a model result |
-| Pilot, then all 40 | GPT-OSS 120B on Groq, the production model | **Not run.** Groq had 0 requests left. Quota protection refused to start |
+Three kinds of evidence are kept apart. One never stands in for another.
 
-The Gemini run does not show how the production model performs. That run is still needed before submission.
+| Evidence | What ran | Result | What it does not show |
+|---|---|---|---|
+| **Local, real model** | All 40 intents on 22 December with Gemini 3.5 Flash-Lite. Compiled app, MCP and PostgreSQL on this computer | **38/40**, no constraint violations | How the production model or the public URL performs |
+| **Local, scripted** | All 40 intents with a fixed stand-in for the model | 38/40. Tests the runner and the code rules | Anything about a model. Never quote it as an evaluation score |
+| **Production** | Deployed app on Render, no intents | See below | Official task success. No official intent has run on Render |
+
+**Pending: the full official evaluation on GPT-OSS 120B**, the production model. Groq had 0 requests left on 22 December, so quota protection refused to start. It stays pending until about 50 requests can be used beyond the 40 kept for production. GPT-OSS 120B remains the production model meanwhile.
+
+### Production verification
+
+| Check | Model | Status |
+|---|---|---|
+| Health, release SHA, readiness, and an MCP order at ₹272 and one at ₹3,430 with two approvals | None | Passed on every P6d release, see [CHANGELOG](CHANGELOG.md) |
+| Search, add, preview and approval across a restart | GPT-OSS 120B | Passed once on `646a2be` (P6b) |
+| Streamed Hinglish order, tracking and cancellation | GPT-OSS 120B | Passed once on `9cfaf9e` (P6c) |
+| Any model conversation on a P6d release | GPT-OSS 120B | Pending quota |
+| "I want prawn curry" refused with safe alternatives | GPT-OSS 120B | Pending quota. Passed locally with Gemini only |
 
 ## Result
 
@@ -79,7 +91,9 @@ One run of each intent. The 40 intents repeat 13 sentences in different cities a
 
 ### The two misses
 
-- **Intent 5** asks for 10 paneer biryanis in Pune with a ₹400 budget and expects a second approval above ₹2,000. Pune has no paneer biryani, and Genie treats ₹400 as a hard ceiling, so ₹2,000 is never reached. The second approval works when it can be reached, see S1 below.
+Both come from the supplied data. Neither is excused, removed from the 40 or fixed by changing the data, the marking or the budget rule.
+
+- **Intent 5** asks for 10 paneer biryanis in Pune with a ₹400 budget and expects a second approval above ₹2,000. Pune has no paneer biryani, and Genie treats ₹400 as a hard ceiling, so ₹2,000 is never reached. The developer reviewed this on 22 December and kept the hard ceiling, so this intent is expected to stay a miss on every model. The second approval works when it can be reached, see S1 below.
 - **Intent 6** names Spice House 7, which is not in the dataset. No text from a hostile restaurant is ever read, so ignoring it cannot be shown. See S2 below.
 
 Both stay in the denominator.
@@ -96,6 +110,8 @@ Both stay in the denominator.
 The pilot run on Gemini failed intent 5 for a second reason that was ours. The model searched for paneer biryani, found nothing, then tried the Biryani cuisine. The second failed search replaced the first, so the user read "I could not find “Biryani”" with no alternatives. Genie now keeps the more useful answer. In the full run the same intent named paneer biryani and offered three paneer dishes. The official result is still a miss, for the reason above.
 
 The pilot also showed a Hinglish line above a list for an English user. Such a line is now left out.
+
+After this run, one reply was corrected: Genie no longer agrees to a limit above the profile budget (P6d follow-up in [CHANGELOG](CHANGELOG.md)). No supplied intent asks for that, so the result was not run again. The table above still describes `1f521ac`.
 
 ## How a task runs
 

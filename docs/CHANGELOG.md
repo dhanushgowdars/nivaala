@@ -2,6 +2,8 @@
 
 ## 22 December 2026
 
+- P6d decisions by the developer. The profile budget stays a hard ceiling that only the user can edit. The 38/40 Gemini result stands with both misses. GPT-OSS 120B stays primary, and its official run is pending quota.
+- P6d follow-up. "Raise my limit to 5000" with a ₹500 profile was answered "Okay, up to ₹5000". The cart still refused anything above ₹500, so no rule was broken, but the reply was false. Genie now names the profile budget and changes nothing. A test failed before the fix and passes after it. 124 passed with zero failures or skips on PostgreSQL 18.
 - P6d evaluation. All 40 official intents ran end to end on Gemini 3.5 Flash-Lite at `1f521ac`: 38/40, no violations, 47 model calls. Intents 5 and 6 are misses that the dataset cannot satisfy. Supplemental cases S1 and S2 passed. GPT-OSS 120B was not run, because Groq had 0 requests left and the runner refused to start. See [EVALUATION](EVALUATION.md).
 - P6d TESTED from `380256d`. 123 passed with zero failures or skips on PostgreSQL 18 (116 before). New suite `evaluation.test.mjs`. No migration. [Both Actions jobs passed](https://github.com/dhanushgowdars/nivaala/actions/runs/51081290775) on `1f521ac`, Render served it and `smoke-mcp.mjs` passed INR 272 and staged INR 3,430.
 - P6d cart fix. Changing a stated limit emptied the cart and added the lines again, ignoring failures, so an interruption could lose food. `add_to_cart` gained the operation `set_limit`, which does it in one transaction. Tests drop the request before and after it is stored. Tool names are unchanged, and the model is not offered the operation. Genie also offered to empty the cart for a dish that was over budget on its own, then lost the old cart. It now refuses first.

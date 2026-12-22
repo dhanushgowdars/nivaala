@@ -2,7 +2,7 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P6d TESTED, real run on the production model pending**, implementation release `1f521ac` from verified baseline `380256d`. See [results](docs/EVALUATION.md) and [evidence](docs/CHANGELOG.md).
+**P6d COMPLETE and handed off. The official run on the production model is pending quota**, implementation release `1f521ac` from verified baseline `380256d`. See [results](docs/EVALUATION.md) and [evidence](docs/CHANGELOG.md).
 
 - [x] P6d.1 A stated limit changes in one transaction. An interruption cannot lose cart lines.
 - [x] P6d.2 Reusable runner for all 40 intents: real chat API and MCP, new user each time, resume, quota stops, strict marking.
@@ -12,9 +12,11 @@
 - [x] `AI_DAILY_CALLS=90` set on Render by the developer.
 - [ ] Pilot and all 40 intents on GPT-OSS 120B. Commands are in EVALUATION. About 50 calls.
 - [ ] "I want prawn curry" on Render with the production model.
-- [ ] Developer decides what intent 5 means: hard budget, or a default the user may exceed with approval.
+- [x] Developer decided on 22 December: the profile budget stays a hard ceiling. Users may edit it in their profile. The AI never raises or bypasses it.
+- [x] P6d.6 Follow-up: Genie answered "up to ₹5000" to a user with a ₹500 profile. The ceiling still held, but the reply was false. It now says that only the user can change the budget. 124 passed, zero failures or skips.
+- [x] P6d.7 Every open check and P7 dependency is in one place in the roadmap.
 
-Next is P7, the browser workspace. It has not started.
+**Next: a frontend design review in a new session.** Do not write P7 code before it. Read [Phase 7 dependencies](docs/ROADMAP.md#phase-7-dependencies), [DESIGN](docs/DESIGN.md) and the [feature checklist](docs/ROADMAP.md#feature-checklist). Open checks are in [one list](docs/ROADMAP.md#outstanding-checks-after-p6d). GPT-OSS 120B stays the production model.
 
 **P6c LIVE VERIFIED in part**, implementation release `a4e255b23ad607766eba6dcc7a0f1a6dfc30997e` from verified baseline `0d0bdea`. One real-model Hinglish order, tracking and cancellation passed on Render on `9cfaf9e`. The last fix is tested but not seen with a real model, because Groq's daily requests ran out. See [evidence and limits](docs/CHANGELOG.md).
 

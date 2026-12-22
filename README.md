@@ -182,7 +182,7 @@ One end-to-end run of all 40 supplied intents on 22 December 2026: chat API, con
 | Task time, median / mean / p95 | 1.6 / 4.6 / 16.5 s |
 | List-price cost | at least $0.0006 per task, nothing billed |
 
-**Production uses GPT-OSS 120B on Groq, which has not been evaluated yet** because its daily requests were used up. The two misses are intent 5, whose ₹400 budget cannot reach the ₹2,000 check it expects, and intent 6, which names a restaurant that is not in the dataset. Each intent ran once, and the 40 intents repeat 13 sentences.
+This ran on a development computer, not on the deployed site. **Production uses GPT-OSS 120B on Groq, whose official evaluation is pending** because its daily requests were used up. The two misses are intent 5, whose ₹400 budget cannot reach the ₹2,000 check it expects, and intent 6, which names a restaurant that is not in the dataset. Each intent ran once, and the 40 intents repeat 13 sentences.
 
 ~~~cmd
 set "BENCH_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres"
@@ -190,7 +190,7 @@ npm run evaluate -- groq openai/gpt-oss-120b --intents all --label full-120b
 npm run evaluate -- --scripted --intents all
 ~~~
 
-The second command uses no model and only tests the runner. See [results for each intent, marking rules and limits](docs/EVALUATION.md).
+The profile budget is a hard limit by design. Only the user can change it, in the profile, so intent 5 stays a miss. The second command uses no model and only tests the runner. Its score is not a model result. See [production checks, results for each intent, marking rules and limits](docs/EVALUATION.md).
 
 ## Model comparison
 

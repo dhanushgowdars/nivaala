@@ -80,15 +80,53 @@ Demo in order — Hinglish search, fit receipt, quantity over budget, recovery, 
 
 ## Open decisions after P5b
 
-- Budget. The profile budget stays a hard ceiling in REST and MCP. Official intent 5 pairs a ₹400 budget with an expected second approval above ₹2,000, which a hard ceiling never reaches. Review the exact requirement before changing profile or conversational caps. P6d confirmed it: intent 5 is a miss and Pune also has no paneer biryani. Needs the developer's decision before P9, because hidden budget tests may read the budget as a default.
+- **Decided 22 December: the profile budget stays a hard ceiling** in REST, MCP and Genie. The user may edit it in the profile, which also cancels an open preview. The AI never raises or bypasses it, and says so when asked in chat. Accepted cost: intent 5 stays a miss, and a hidden budget test that reads the budget as a default could too. Background: official intent 5 pairs a ₹400 budget with an expected second approval above ₹2,000, which a hard ceiling never reaches. P6d confirmed it, and Pune also has no paneer biryani.
 - Hosting. The free instance answers 502 or waits about 20 to 30 seconds after idling. Decide on an always-on instance or an external keep-alive before P10. Neither is configured or authorized yet.
 - Menu across cities. `get_menu` on R001 returns `not_found` for users outside Bengaluru, while the dataset README says organiser tests use R001 and D0001. City restrictions stay for now. After P6a consider a read-only menu marked undeliverable. No exceptions for individual IDs. Reviewed in P6c: restrictions stay. Revisit if the official contract or a failed evaluation needs it.
 - Missing evaluation budgets. 39 of 40 supplied intents have no budget and `/api/eval/token` requires one. The brief and dataset README do not say it may be omitted, so the contract is unchanged. The evaluation runner sends ₹500 when absent and never changes a supplied budget.
 - Allergies and diet stated in a conversation only tighten. A spending limit can be raised when the user says so, up to the saved budget. Changing an allergy needs the profile or a new conversation.
-- Provider. Cloudflare stays provisional until integrated P6 comparisons. In the P5b schema probe Llama quoted every number, boolean and list, so P6a added strict conversion for lists and objects. In P6a Llama completed every final journey but is weak at clarifying questions. Gemini replies better and timed out often. P6b recommends GPT-OSS 120B on Groq as primary with fallback off. The developer approved the switch and configured Render on 22 December.
+- Provider. Cloudflare stays provisional until integrated P6 comparisons. In the P5b schema probe Llama quoted every number, boolean and list, so P6a added strict conversion for lists and objects. In P6a Llama completed every final journey but is weak at clarifying questions. Gemini replies better and timed out often. P6b recommends GPT-OSS 120B on Groq as primary with fallback off. The developer approved the switch and configured Render on 22 December. Confirmed again after P6d: GPT-OSS 120B stays primary for now, although only Gemini has a full official run.
 - Model capacity. Groq's free tier allows 100 requests a day per model, about 20 conversations. P6c cut model use: 40 first messages took 43 calls with a scripted model. Follow-ups and real-model retries add more, so measure in P6d. The full set may still need two days, or a paid tier, or a provider with more room. Decide before P9 and keep one model for the whole evaluation. P6d measured 47 calls for all 40 intents on Gemini, so one quiet day on Groq should be enough.
 - Decided for P6c. A bare "400 se kam" limits the order. If it blocks a second plate, Genie asks whether it is per dish or for the order. The profile budget never changes.
 - Decided for P6c. An explicit cancellation of one clear order needs no second yes. Two possible orders need a choice. MCP explains refusals.
+
+## Outstanding checks after P6d
+
+One list of everything still open. A row leaves only with evidence in [CHANGELOG](CHANGELOG.md).
+
+| Check | Waiting for | Close by |
+|---|---|---|
+| Pilot, then all 40 intents and S1–S2 on GPT-OSS 120B | About 60 Groq requests beyond the 40 reserved | P9 |
+| "I want prawn curry" on Render with GPT-OSS 120B | One or two Groq requests | P9, sooner if quota allows |
+| Core benchmark scenarios on GPT-OSS 120B after P6c | About 15 Groq requests, on another day than the full run | P9 |
+| `@cf/openai/gpt-oss-120b` as a possible fallback. Fallback stays off until it passes | Cloudflare allowance, resets 05:30 IST | P9, optional |
+| Hinglish refusal and one injected restaurant with the production model on Render | Quota | P9 |
+| The 15 additional scenarios and all eight injection restaurants, reported separately | Runner has S1 and S2 only | P9 |
+| Gemini list price from Google's own page | A manual check | P9 |
+| Always-on hosting or keep-alive. An idle instance answered 502 or took 20 to 30 s | Developer's decision, may cost money | P10 |
+| Independent review of source and authenticated behaviour since P3 | A second reviewer | P10 |
+| Safe demo logins for judges | P7 signup screens | P10 |
+| Final deadline, 26 or 27 December | Submission portal | P11 |
+
+## Phase 7 dependencies
+
+Checked against the code on 22 December. P7 has not started. A separate session reviews the design first.
+
+| P7 needs | State today | Gap |
+|---|---|---|
+| Accounts and profile | Signup, login, logout, `/api/auth/me`, GET and PATCH `/api/profile` | None. Budget edits work here and only here |
+| Discovery | REST search, five sorts, menus, reasons and suggestions | None. The dataset has no dish photos |
+| Cart | GET `/api/cart`, POST `/api/cart/items` | None |
+| Chat | POST `/api/chat` as JSON or events, GET list and one conversation | Events come from a POST, so use a fetch reader. `EventSource` cannot send it |
+| Approval | In chat, "yes" with `reply_to`. In the manual path, `confirmation_id` from `/api/orders/preview` | Two separate paths. Chat never returns a `confirmation_id` |
+| Tracking | GET `/api/orders/:id` by polling | Live push is G3 in P8 |
+| Order history | None | **No endpoint lists a user's orders.** Needed for an orders page and for G2 |
+| Serving the site | `/` returns 404. Express serves the API and MCP only | Static files and page fallback that never catch `/api`, `/mcp`, `/health` or `/ready` |
+| Security headers | None are set | Decide a content security policy with the first page |
+| Build and deploy | `tsc` for `server/` only. Render's build command is in its dashboard | Web build, its own tsconfig, and a developer check of the Render command |
+| Tools | No React, Vite, Tailwind or Playwright installed | Add with P7. Use the scripted model in browser tests to save quota |
+| Browser checks in CI | None | Add a job after the first complete order works |
+| Design inputs | [DESIGN](DESIGN.md) and `web/src/styles/tokens.css` | Design review in a new session |
 
 ## Agent and bonus decisions after P2
 
@@ -113,9 +151,9 @@ Checklist introduced in 00f0f6b. Keep this table current in the same commit as f
 | Search recall | LIVE VERIFIED on 0078d65. TESTED in search.test.mjs and mcp.mjs (P5b) | P6a moves spice and food words into their own filters and hides `query` from the model. P6b confirmed structured spice, price, time and allergen filters on every candidate except Qwen. |
 | F4 Conversational alternatives | PARTIALLY IMPLEMENTED. Chat references TESTED in conversation.test.mjs (P6c). UI pending. P2 exclusions and exact spice TESTED. R085 combined bounds LIVE VERIFIED on f4530f5. P3 TESTED in cart.test.mjs (inclusive comparative spice on discovery and menu, atomic swaps, milder constraint and database rollback) | P7–P8 show and resolve “another”, “cheaper”, “faster”, “less spicy” and “skip that restaurant” against prior IDs. Assert no repeats or silent cart edits. |
 | F5 Meal combinations | DEFERRED until core ordering is stable | P8 only if time remains. For a two-person request verify a single restaurant and aggregate budget. Avoid unsupported serving claims. |
-| Agent boundaries | PARTIALLY IMPLEMENTED. Hostile menu text and messages, asking and fact checks TESTED in conversation.test.mjs (P6c). Consent, stated limits and look-only requests TESTED in genie.test.mjs and consent.test.mjs | P6d–P9 test unrelated requests, secret recipe requests and unsupported languages mid-order. Redirect, preserve the cart and require fresh explicit consent for checkout. |
+| Agent boundaries | PARTIALLY IMPLEMENTED. Hostile menu text and messages, asking and fact checks TESTED in conversation.test.mjs (P6c). Consent, stated limits and look-only requests TESTED in genie.test.mjs and consent.test.mjs | P7–P9 test unrelated requests, secret recipe requests and unsupported languages mid-order. Redirect, preserve the cart and require fresh explicit consent for checkout. |
 | G1 Streaming and trace | PARTIALLY IMPLEMENTED. Streamed tool events and checked text TESTED in conversation.test.mjs and LIVE VERIFIED on 9cfaf9e. UI pending | P7 show the events and the expandable trace. Verify against MCP calls. |
-| G2 Preference memory | PLANNED if stable | P8 derive a usual meal from delivered orders and recheck current restrictions. |
+| G2 Preference memory | PLANNED if stable | P8 derive a usual meal from delivered orders and recheck current restrictions. Needs the missing order list. |
 | G3 Live tracking | PARTIALLY IMPLEMENTED. Tracking and cancelling in chat LIVE VERIFIED on 9cfaf9e. REST timeline LIVE VERIFIED through delivery on 4166ce8 and TESTED in tests/orders.mjs. P7 UI pending. | P8 verify SSE reconnect displays current status without placing another order. |
 | Bonus · Hinglish | PARTIALLY IMPLEMENTED. Search, correction, preview and consent LIVE VERIFIED on 50abfe6 through the API. Replies written by code are Hinglish since P6c, LIVE VERIFIED on 9cfaf9e. Refusals TESTED only | P7–P9 demonstrate search, edits, refusal, preview and explicit confirmation in Hinglish. English and Hinglish only. |
 | Bonus · Time of day | PLANNED | P8 compare morning and evening IST using a fixed clock. Reorder only eligible meals. |
