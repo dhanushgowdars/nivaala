@@ -148,5 +148,7 @@ export const turns = pgTable('turns', {
   journal: jsonb().$type<string[]>().notNull(),
   result: jsonb().$type<TurnResult>(),
   modelCalls: integer('model_calls').notNull().default(0),
+  /** The same calls by provider. Each provider has its own daily allowance. */
+  providerCalls: jsonb('provider_calls').$type<Record<string, number>>().notNull().default({}),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 }, t => [primaryKey({ columns: [t.userId, t.id] }), index().on(t.conversationId, t.createdAt), index().on(t.createdAt)]);

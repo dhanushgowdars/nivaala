@@ -3,7 +3,7 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { z } from 'zod';
 import { evaluationTokens, profiles, sessions, users } from '../db/schema.js';
-import { origins, type evaluation, type signup, type login, type patch } from './input.js';
+import { locate, origins, type evaluation, type signup, type login, type patch } from './input.js';
 
 export const lifetime = 24 * 60 * 60 * 1000;
 const random = () => randomBytes(32).toString('base64url');
@@ -40,14 +40,16 @@ export function accounts(db: NodePgDatabase) {
 
   return {
     async register({ email, password, profile }: z.infer<typeof signup>) {
+      const { budget, latitude, longitude, ...details } = profile;
+      const point = locate(profile.city, latitude, longitude);
+      if (!point) return 'outside_city' as const;
       const salt = random();
       const passwordHash = 'scrypt-v1:' + salt + ':' + (await derive(password, salt)).toString('hex');
       return db.transaction(async tx => {
         const [user] = await tx.insert(users).values({ email, passwordHash })
           .onConflictDoNothing({ target: users.email }).returning({ id: users.id, email: users.email });
         if (!user) return;
-        const { budget, ...details } = profile;
-        await tx.insert(profiles).values({ ...details, userId: user.id, budgetPaise: Math.round(budget * 100) });
+        await tx.insert(profiles).values({ ...details, ...point, userId: user.id, budgetPaise: Math.round(budget * 100) });
         return { user, token: await issue(tx, sessions, user.id) };
       });
     },
@@ -85,9 +87,19 @@ export function accounts(db: NodePgDatabase) {
       return present(row);
     },
     async update(id: string, data: z.infer<typeof patch>) {
-      const [row] = await db.update(profiles).set({ ...fields(data), revision: sql`${profiles.revision} + 1` })
-        .where(eq(profiles.userId, id)).returning();
-      return present(row);
+      return db.transaction(async tx => {
+        const [old] = await tx.select().from(profiles).where(eq(profiles.userId, id)).for('update');
+        const { latitude, longitude, ...rest } = data;
+        const city = data.city ?? old.city;
+        const moved = city !== old.city || (data.address !== undefined && data.address !== old.address);
+        // A form that sends every field repeats the old point. After a move that point is out of date.
+        const given = latitude !== undefined && !(city !== old.city && latitude === old.latitude && longitude === old.longitude);
+        const point = given ? locate(city, latitude, longitude) : moved ? locate(city) : {};
+        if (!point) return 'outside_city' as const;
+        const [row] = await tx.update(profiles).set({ ...fields(rest), ...point, revision: sql`${profiles.revision} + 1` })
+          .where(eq(profiles.userId, id)).returning();
+        return present(row);
+      });
     }
   };
 }

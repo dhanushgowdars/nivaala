@@ -1,6 +1,6 @@
 // Deterministic text matching. A word that is neither filler nor in the text never matches,
 // so "no peanuts" and "non veg biryani" find nothing instead of the opposite of the request.
-const filler = new Set(['a','an','the','some','please','food','foods','dish','dishes','cuisine','item','items',
+const filler = new Set(['a','an','the','some','something','anything','please','food','foods','dish','dishes','cuisine','item','items',
   'meal','meals','restaurant','restaurants']);
 const aliases: Record<string,string> = { shrimp:'prawn', shrimps:'prawn', chili:'chilli', chilly:'chilli',
   biriyani:'biryani', biriyanis:'biryani', briyani:'biryani', sweets:'dessert' };
@@ -20,6 +20,16 @@ export function includesWords(text: string, wanted: string[]) {
 
 export function sameWords(a: string, b: string) {
   return a === b || (includesWords(a,words(b)) && includesWords(b,words(a)));
+}
+
+const spicy = '(?:spicy|teekh[aei]|tikh[aei])';
+const mild = new RegExp(`\\b(?:(?:not|no|non|less|without|kam)[ -]+(?:too |very |so |that )?${spicy}|mild|milder)\\b`,'g');
+const hot = new RegExp(`\\b(?:(?:very|extra|really) )?${spicy}\\b`,'g');
+/** Takes words about heat out of a search term. They describe a dish and are never part of its name. */
+export function taste(term: string) {
+  const level = mild.test(term) ? 'mild' as const : hot.test(term) ? 'hot' as const : undefined;
+  mild.lastIndex = hot.lastIndex = 0;
+  return { level, rest: level ? term.replace(mild,' ').replace(hot,' ').replace(/\s+/g,' ').trim() : term };
 }
 
 type Diets = { veg_type: string, jain_friendly: boolean };

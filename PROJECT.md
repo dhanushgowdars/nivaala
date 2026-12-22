@@ -1,6 +1,21 @@
 # Nivaala · Twiggy Genie | Start here
 
-## Current checkpoint · 22 December 2026 IST
+## Current checkpoint · 23 December 2026 IST
+
+**P6e backend readiness: TESTED**, from verified baseline `58f90ce`. An independent audit found 14 gaps (N1 to N14) that earlier tests missed. Release status is in the [CHANGELOG](docs/CHANGELOG.md).
+
+- [x] P6e.1 N1 to N5 and N7 to N14 fixed with tests. Every finding is listed in the [roadmap](docs/ROADMAP.md#backend-readiness-findings-p6e).
+- [x] P6e.2 143 passed, zero failures or skips on PostgreSQL 18 (124 before). Migration 0005 adds one column.
+- [x] P6e.3 15 of 15 rehearsal tasks through a real MCP client on a local server. Inspector 2.20.0 rerun.
+- [x] P6e.4 "For two" is asked about and marked. The 38/40 keeps its old rules, with the limit disclosed.
+- [x] P6e.5 Provider switch tested with scripted failures and one real Gemini conversation.
+- [ ] Production fallback stays off. The free Gemini terms forbid personal data. Cloudflare's terms fit, but its model is not qualified.
+- [ ] N6, personal MCP tokens, is planned for P7.
+- [ ] Hosting is decided in P10.
+
+**Next: the frontend design review.** Do not write P7 code before it.
+
+## Previous checkpoint · 22 December 2026 IST
 
 **P6d COMPLETE and handed off. The official run on the production model is pending quota**, implementation release `1f521ac` from verified baseline `380256d`. See [results](docs/EVALUATION.md) and [evidence](docs/CHANGELOG.md).
 
@@ -16,7 +31,7 @@
 - [x] P6d.6 Follow-up: Genie answered "up to ₹5000" to a user with a ₹500 profile. The ceiling still held, but the reply was false. It now says that only the user can change the budget. 124 passed, zero failures or skips.
 - [x] P6d.7 Every open check and P7 dependency is in one place in the roadmap.
 
-**Next: a frontend design review in a new session.** Do not write P7 code before it. Read [Phase 7 dependencies](docs/ROADMAP.md#phase-7-dependencies), [DESIGN](docs/DESIGN.md) and the [feature checklist](docs/ROADMAP.md#feature-checklist). Open checks are in [one list](docs/ROADMAP.md#outstanding-checks-after-p6d). GPT-OSS 120B stays the production model.
+Before P7 read [Phase 7 dependencies](docs/ROADMAP.md#phase-7-dependencies), [DESIGN](docs/DESIGN.md) and the [feature checklist](docs/ROADMAP.md#feature-checklist). Open checks are in [one list](docs/ROADMAP.md#outstanding-checks). GPT-OSS 120B stays the production model.
 
 **P6c LIVE VERIFIED in part**, implementation release `a4e255b23ad607766eba6dcc7a0f1a6dfc30997e` from verified baseline `0d0bdea`. One real-model Hinglish order, tracking and cancellation passed on Render on `9cfaf9e`. The last fix is tested but not seen with a real model, because Groq's daily requests ran out. See [evidence and limits](docs/CHANGELOG.md).
 

@@ -7,7 +7,7 @@ This compares models inside the real Genie controller. It is not the official M6
 | Decision | Choice | Why |
 |---|---|---|
 | Primary | GPT-OSS 120B on Groq (`openai/gpt-oss-120b`) | The only model to pass every scenario, no violations, fastest tail, always valid arguments |
-| Fallback | Keep disabled. First candidate is the same model on Cloudflare (`@cf/openai/gpt-oss-120b`), then Gemini 3.5 Flash-Lite | The Cloudflare copy has only passed a connection check. Gemini 3.5 guessed a quantity instead of asking |
+| Fallback | Built and tested in P6e, off in production. First candidate is Gemini 3.5 Flash-Lite, then the same model on Cloudflare (`@cf/openai/gpt-oss-120b`) | The free Gemini terms forbid personal data, see below. The Cloudflare copy has only passed a connection check |
 | Production | Switched to GPT-OSS 120B on Groq by the developer on 22 December | Approved after this comparison. Other providers stay configured in code |
 
 The weak point is capacity, not quality. Groq allows 100 requests a day and 8,000 tokens a minute for each model on this account. That is about 20 conversations a day and about two turns a minute across all users.
@@ -164,3 +164,20 @@ node --import tsx scripts/benchmark/overhead.mjs
 ~~~
 
 Only loopback databases are accepted. A core run uses about 45 to 55 calls. `--neurons` caps Cloudflare use. Reports with full transcripts stay in `.local/bench`, outside Git. `overhead.mjs` uses no quota. `latency.mjs <url>` splits real turns of a running service.
+
+## Provider data terms
+
+Read on 23 December 2026 from each provider's own pages. Not legal advice.
+
+| Provider | Training on inputs | Human review | Personal data | Verdict for real users |
+|---|---|---|---|---|
+| [Gemini API, unpaid](https://ai.google.dev/gemini-api/terms) (effective 23 March 2026) | Yes, used to "provide, improve, and develop" products | Reviewers "may read, annotate, and process" input and output | "Do not submit sensitive, confidential, or personal information to the Unpaid Services" | **Not allowed as it is.** Chat can contain allergies, diet or anything a user types |
+| Gemini API, paid | "doesn't use your prompts" to improve products | Not mentioned | No such warning | Would change the verdict. Needs billing, which is not authorized |
+| Groq ([data page](https://console.groq.com/docs/your-data), [agreement](https://console.groq.com/docs/legal/services-agreement) of 22 June 2026) | "not permitted to use Inputs or Outputs for training" | Not mentioned | No such warning. Only the first half of the agreement was read word for word | Acceptable as primary. Logs for abuse and reliability can be kept up to 30 days. Zero data retention can be switched on in the console |
+| [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/data-usage/) (16 October 2026) | "does not use Customer Content processed by Workers AI to train" | Not mentioned | No such warning | Terms fit. Quality still has to be qualified |
+
+So the safest route to a production fallback is Cloudflare, once it passes the core scenarios. Gemini fits synthetic tests, or production only with paid terms.
+
+### P6e fallback check on a real provider
+
+One Hinglish conversation with a synthetic user, an injected Groq 503 and real Gemini 3.5 Flash-Lite. Gemini answered both model steps in 4.3 s and 2.1 s. Pick, preview, "looks good", and "haan" needed no model. One order was placed. This shows the switch works. It is one conversation and says nothing about reliability.

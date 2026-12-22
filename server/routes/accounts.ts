@@ -2,7 +2,7 @@ import express, { type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts, lifetime } from '../auth/service.js';
-import { evaluation, login, patch, signup } from '../auth/input.js';
+import { evaluationRequest, login, patch, signup } from '../auth/input.js';
 
 function throttle(): RequestHandler {
   const attempts = new Map<string, number>();
@@ -69,13 +69,15 @@ export function accountRoutes(db?: NodePgDatabase) {
     };
   }
 
-  router.post('/eval/token', validate(evaluation, async (data, res) => {
+  router.post('/eval/token', validate(evaluationRequest, async (data, res) => {
     res.json({ token: await service!.evaluate(data) });
   }));
 
+  const outside = (res: express.Response) => { res.status(400).json({ error: 'Location is outside the selected city' }); };
   const limit = throttle();
   router.post('/auth/signup', limit, validate(signup, async (data, res) => {
     const result = await service!.register(data);
+    if (result === 'outside_city') return outside(res);
     if (!result) {
       res.status(409).json({ error: 'Email already registered' });
       return;
@@ -111,7 +113,9 @@ export function accountRoutes(db?: NodePgDatabase) {
     res.json(await service!.read(res.locals.user.id));
   });
   router.patch('/profile', authenticated, validate(patch, async (data, res) => {
-    res.json(await service!.update(res.locals.user.id, data));
+    const result = await service!.update(res.locals.user.id, data);
+    if (result === 'outside_city') return outside(res);
+    res.json(result);
   }));
   return router;
 }

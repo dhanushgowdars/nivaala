@@ -20,7 +20,7 @@ const recent = (db: NodePgDatabase, id: string, limit: number) => db.select().fr
   .where(and(eq(turns.conversationId, id), sql`${turns.result} is not null`)).orderBy(desc(turns.createdAt)).limit(limit);
 
 export function conversationStore(db: NodePgDatabase, userId: string) {
-  async function begin(input: Incoming, approval: boolean, retry = true): Promise<Begin> {
+  async function begin(input: Incoming, keeps: boolean, retry = true): Promise<Begin> {
     try {
       return await db.transaction(async (tx): Promise<Begin> => {
         const mine = and(eq(turns.userId, userId), eq(turns.id, input.turn_id));
@@ -45,8 +45,8 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
         // A message must answer the newest reply. Otherwise a second "yes" sent together with the first
         // could approve a challenge the user has not seen.
         if ((input.reply_to ?? null) !== row.lastTurn) return { kind: 'stale_reply', last_turn: row.lastTurn };
-        // Anything except an approval cancels the preview now, before any other work can fail.
-        const pending = approval || row.pending?.placing ? row.pending : null;
+        // Anything except a yes, or an "ok" that needs one more question, cancels the preview now, before other work can fail.
+        const pending = keeps || row.pending?.placing ? row.pending : null;
         const token = crypto.randomUUID();
         await tx.update(conversations).set({ pending, lease: token, leaseUntil: lease, updatedAt: sql`now()` })
           .where(eq(conversations.id, id));
@@ -57,7 +57,7 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
       });
     } catch (error: any) {
       // Two first messages with one turn_id. The loser rolled back, so look again.
-      if (retry && (error?.cause?.code ?? error?.code) === '23505') return begin(input, approval, false);
+      if (retry && (error?.cause?.code ?? error?.code) === '23505') return begin(input, keeps, false);
       throw error;
     }
   }
@@ -103,14 +103,17 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
         }) };
     },
     /** Reserves one model call before it is made, so retries, crashes and other processes on this database all count.
-     * The window rolls over 24 hours, which holds for providers that refill gradually and for those that reset daily. */
-    async spend(turnId: string, ceiling: number) {
+     * The window rolls over 24 hours, which holds for providers that refill gradually and for those that reset daily.
+     * Calls recorded before providers were told apart count against every provider. */
+    async spend(turnId: string, ceiling: number, provider: string) {
       return db.transaction(async tx => {
         await tx.execute(sql`select pg_advisory_xact_lock(730100)`);
-        const [used] = await tx.select({ total: sql<number>`coalesce(sum(${turns.modelCalls}), 0)::int` }).from(turns)
+        const [used] = await tx.select({ total: sql<number>`coalesce(sum(${turns.modelCalls} - coalesce((
+          select sum(c.value::int) from jsonb_each_text(${turns.providerCalls}) c where c.key <> ${provider}), 0)), 0)::int` }).from(turns)
           .where(sql`${turns.createdAt} > now() - interval '24 hours'`);
         if (used!.total >= ceiling) return false;
-        await tx.update(turns).set({ modelCalls: sql`${turns.modelCalls} + 1` }).where(and(eq(turns.userId, userId), eq(turns.id, turnId)));
+        await tx.update(turns).set({ modelCalls: sql`${turns.modelCalls} + 1`,
+          providerCalls: sql`${turns.providerCalls} || jsonb_build_object(${provider}::text, coalesce((${turns.providerCalls} ->> ${provider})::int, 0) + 1)` }).where(and(eq(turns.userId, userId), eq(turns.id, turnId)));
         return true;
       });
     },

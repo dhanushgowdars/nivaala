@@ -9,9 +9,11 @@ import { healthRouter } from './routes/health.js';
 import { handleError, notFound } from './middleware/errors.js';
 import { mcpRoutes } from './mcp/http.js';
 import { chatRoutes } from './routes/chat.js';
+import { correlate } from './log.js';
 
 export const app = express();
 app.disable('x-powered-by');
+app.use(correlate);
 app.use(healthRouter);
 app.get('/ready', readiness(database?.check));
 app.use('/api', accountRoutes(database?.db));

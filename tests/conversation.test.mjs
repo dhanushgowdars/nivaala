@@ -92,6 +92,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
       headers,
       get: async path => (await fetch(base + '/api/' + path, { headers })).json(),
       body: message => ({ ...(conversation ? { conversation_id: conversation, reply_to: last } : {}), turn_id: crypto.randomUUID(), message }),
+      fresh() { conversation = last = undefined; },
       accept(body) { conversation = body.conversation_id; last = body.turn_id; },
       post: (body, extra = {}) => fetch(base + '/api/chat', { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) }),
       async say(message, ...script) {
@@ -371,6 +372,89 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     const last = await user.say('order cancel kar do');
     assert.equal(last.order.order_id, first);
     assert.match(last.reply, /cancel ho gaya/);
+  });
+  await t.test('orders are found from a new conversation, and only for their owner', async () => {
+    const user = await person();
+    const buy = async dish_id => { await user.edit({ dish_id }); await user.say('checkout'); return (await user.say('yes')).order.order_id; };
+    const first = await buy('D7001');
+    user.fresh();
+    const found = await user.say('Where is my order?');
+    assert.equal(found.order.order_id, first);
+    const second = await buy('D7002');
+    user.fresh();
+    assert.match((await user.say('cancel my order')).reply, /Which order[\s\S]*Masala Dosa[\s\S]*Plain Dosa/);
+    assert.equal((await user.say('2')).order.order_id, second);
+    const page = await user.get('orders?limit=1');
+    assert.deepEqual([page.total, page.next_offset, page.orders[0].order_id, page.orders[0].status], [2, 1, second, 'CANCELLED']);
+    assert.equal((await user.get('orders?limit=1&offset=1')).orders[0].order_id, first);
+    for (const bad of ['orders?limit=0', 'orders?limit=51', 'orders?offset=-1', 'orders?user_id=1', 'orders?limit=1&limit=2']) assert.equal((await user.get(bad)).orders, undefined, bad);
+    const other = await person();
+    assert.deepEqual((await other.get('orders')).orders, []);
+    assert.match((await other.say('Where is my order?')).reply, /no order in this conversation or in your account/);
+  });
+  await t.test('"for two" is asked about once, and an explicit number is not', async () => {
+    const user = await person();
+    await user.say('masala dosa for two', find({ dish: 'masala dosa' }));
+    const asked = await user.say('add the first one');
+    assert.match(asked.reply, /For 2 people, how many Masala Dosa/);
+    assert.deepEqual(await user.cart(), []);
+    await user.say('2');
+    assert.deepEqual(await user.cart(), [['D7001', 2]]);
+    const plates = await person();
+    await plates.say('dosas for four people', dosas);
+    await plates.say('add 3 of the first one');
+    assert.equal((await plates.cart())[0][1], 3);
+    const plain = await person();
+    await plain.say('show me dosas', dosas);
+    await plain.say('add the first one');
+    assert.equal((await plain.cart())[0][1], 1);
+    // The model may not settle it either.
+    const guess = await person();
+    assert.match((await guess.say('add masala dosa for two', find({ dish: 'masala dosa' }), use('add_to_cart', { dish_id: 'D7001', quantity: 2 }))).reply, /For 2 people, how many/);
+    assert.deepEqual(await guess.cart(), []);
+  });
+  await t.test('an unclear "ok" keeps the preview and never approves it', async () => {
+    const user = await person();
+    await user.edit({ dish_id: 'D7001' });
+    const preview = await user.say('checkout');
+    for (const message of ['looks good', 'ok', 'theek hai', '👍', 'yes do it']) {
+      const again = await user.say(message);
+      assert.deepEqual([again.kind, again.awaiting_approval, again.approval.expires_at], ['preview', true, preview.approval.expires_at], message);
+      assert.equal(await user.orders(), 0, message);
+    }
+    // A changed cart is still caught after an "ok".
+    await user.edit({ dish_id: 'D7002' });
+    const changed = await user.say('looks good');
+    assert.match(changed.reply, /cart changed/);
+    assert.equal(changed.approval.total, 210);
+    assert.equal((await user.say('yes')).order.total, 210);
+    assert.equal(await user.orders(), 1);
+    await user.edit({ dish_id: 'D7001' });
+    await user.say('checkout');
+    await user.say('looks good but remove the dosa', ...[{ text: 'Okay.' }].slice(0, 0));
+    assert.equal((await user.get('orders')).total, 1);
+  });
+  await t.test('"order it" does not answer the limit question', async () => {
+    const user = await person({ budget: 1000 });
+    await user.say('dosa under 200', dosas);
+    await user.say('add the first one');
+    assert.match((await user.say('make it two')).reply, /one dish or/);
+    const reply = await user.say('order it');
+    assert.doesNotMatch(reply.reply, /for the whole order\./);
+    assert.equal(await user.orders(), 0);
+    assert.deepEqual(await user.cart(), [['D7001', 1]]);
+    assert.ok((await user.get('cart')).cart.total <= 200);
+  });
+  await t.test('more food comes from the cart\'s restaurant first, and the basket is never replaced', async () => {
+    const user = await person();
+    await user.edit({ dish_id: 'D7003' });
+    const more = await user.say('show me dosas', body => { assert.match(body.messages[0].content, /"restaurant":"Curry House"/); return dosas; });
+    assert.equal(more.options[0].id, 'D7003');
+    assert.ok(more.options.length > 1, 'other restaurants stay visible');
+    assert.match(more.reply, /Curry House comes first/);
+    const elsewhere = await user.say('show dosas from a different restaurant', dosas);
+    assert.doesNotMatch(elsewhere.reply, /comes first/);
+    assert.deepEqual(await user.cart(), [['D7003', 1]]);
   });
   await t.test('cancelling right after placing, too late, and in another account', async () => {
     const user = await person();

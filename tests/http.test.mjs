@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import express from 'express';
 import { app } from '../server/app.ts';
 import { readPort } from '../server/config/env.ts';
+import { correlate } from '../server/log.ts';
 import { handleError } from '../server/middleware/errors.ts';
 
 async function listen(t, application) {
@@ -58,4 +59,26 @@ test('invalid PORT fails validation before startup', () => {
   for (const PORT of ['', ' ', '0', '-1', '3000.5', '65536', 'abc', '1e3']) {
     assert.throws(() => readPort({ PORT }), { message: 'PORT must be an integer between 1 and 65535.' });
   }
+});
+
+test('unexpected failures are logged with a request ID and without their content', async t => {
+  const web = express();
+  web.use(correlate);
+  web.get('/api/orders/:id', () => { throw new Error('address 12 Hidden Street, Bearer abc123'); });
+  web.use(handleError);
+  const base = await listen(t, web);
+  const lines = [];
+  t.mock.method(console, 'error', text => lines.push(String(text)));
+  const get = id => fetch(`${base}/api/orders/${crypto.randomUUID()}?token=abc`, { headers: { 'x-request-id': id } });
+  const given = crypto.randomUUID();
+  const res = await get(given);
+  assert.equal(res.status, 500);
+  assert.deepEqual(await res.json(), { error: 'Internal server error' });
+  assert.equal(res.headers.get('x-request-id'), given);
+  const line = JSON.parse(lines[0]);
+  assert.deepEqual([line.event, line.request_id, line.path, line.method], ['request_failed', given, '/api/orders/:id', 'GET']);
+  assert.ok(line.ms >= 0);
+  assert.doesNotMatch(lines[0], /Hidden|abc/);
+  // Only a UUID is taken from a client, so nothing else can be written into the log.
+  assert.match((await get('forged value')).headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
 });

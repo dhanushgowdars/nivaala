@@ -78,6 +78,7 @@ export function replies(lang: Language) {
       };
       return t(...text[kind]!) + ' ' + t('Tell me what else you would like.', 'Batao aur kya chahiye.');
     },
+    home: (restaurant: string) => t(`${restaurant} comes first because your cart is from there.`, `${restaurant} pehle hai kyunki aapka cart wahin se hai.`),
     swapHint: (name: string) => t(`Pick one and I will swap it for ${name}.`, `Ek chuno, main ${name} ki jagah daal doonga.`),
     skipped: (restaurant: string) => t(`Okay, I will leave out ${restaurant}.`, `Theek hai, ${restaurant} nahi dikhaunga.`),
     changed(before: any, after: any) {
@@ -126,6 +127,7 @@ export function replies(lang: Language) {
       range: (n: number) => t(`I showed ${n} ${n === 1 ? 'dish' : 'dishes'}. Which number would you like?`, `Maine ${n} dish dikhayi hain. Kaunsa number chahiye?`),
       craving: t('What are you in the mood for? For example a dish or cuisine, spicy or mild, or a price limit.', 'Kya khane ka mann hai? Jaise koi dish ya cuisine, teekha ya halka, ya kitne tak.'),
       change: (name: string) => t(`What should I change about ${name}: how many, or a different dish?`, `${name} mein kya badlun: kitni, ya koi aur dish?`),
+      portions: (name: string, people: number) => t(`For ${people} people, how many ${name} should I add?`, `${people} logon ke liye ${name} kitni plate daalun?`),
       more: (name: string) => t(`Do you want one more ${name}, or a different dish?`, `Ek aur ${name} chahiye, ya koi alag dish?`),
       scope: (cap: number) => t(`Is ${rupees(cap)} the limit for one dish or for the whole order?`, `${rupees(cap)} ek dish ki limit hai ya poore order ki?`),
       replace: (dish: string) => t(`Shall I empty the cart and add ${dish} instead?`, `Cart khali karke ${dish} daal doon?`),
@@ -143,7 +145,7 @@ export function replies(lang: Language) {
     },
     cancelled: (o: any) => t(`Your order from ${o.restaurant.name} for ${rupees(o.total)} is cancelled.`, `${o.restaurant.name} ka ${rupees(o.total)} wala order cancel ho gaya.`),
     tooLate: (o: any) => t(`I could not cancel it because preparation has started. Status ${o.status}.`, `Cancel nahi ho paya kyunki khana banna shuru ho gaya hai. Status ${o.status}.`),
-    noOrder: t('There is no order in this conversation. If you have an order ID, send it to me.', 'Is baatcheet mein koi order nahi hai. Order ID ho toh bhej do.'),
+    noOrder: t('There is no order in this conversation or in your account. If you have an order ID, send it to me.', 'Is baatcheet ya aapke account mein koi order nahi hai. Order ID ho toh bhej do.'),
     unknownOrder: t('I could not find that order in your account.', 'Aapke account mein woh order nahi mila.'),
     cancelRule: t('An order can be cancelled until preparation starts, about 35 seconds after it is placed.', 'Order banna shuru hone tak cancel ho sakta hai, yaani place hone ke lagbhag 35 second tak.'),
     previewCancelled: t('The earlier preview is cancelled, so nothing was ordered.', 'Pehla preview cancel ho gaya, kuch order nahi hua.'),
@@ -173,6 +175,8 @@ export function replies(lang: Language) {
       unknown: t('I could not confirm the result of your earlier order.', 'Pehle order ka result confirm nahi ho paya.'),
       not: t('Your earlier order was not placed.', 'Aapka pehla order place nahi hua tha.') },
     needsChange: (list: string[]) => t(`Your cart needs a change before checkout: ${list.join('. ')}.`, `Checkout se pehle cart mein badlaav chahiye: ${list.join('. ')}.`),
+    remind: (total: number, restaurant: string) => t(`Nothing is ordered yet. Shall I place this order from ${restaurant} for ${rupees(total)}? Reply "yes" to order, or tell me what to change.`,
+      `Abhi kuch order nahi hua hai. ${restaurant} se ${rupees(total)} ka yeh order place karun? Order ke liye "haan" likho, ya batao kya badalna hai.`),
     noneOrdered: t('Nothing has been ordered yet.', 'Abhi tak kuch order nahi hua hai.'),
     noneChanged: t('Nothing in your cart changed.', 'Cart mein kuch nahi badla.'),
     stopped: t('I stopped before finishing that. Nothing was ordered.', 'Main woh poora nahi kar paya. Kuch order nahi hua.'),
@@ -185,7 +189,7 @@ export function replies(lang: Language) {
         `Total ${rupees(p.total)}`,
         allergens.length && t(`None of these dishes list ${names(allergens).join(', ')}.`, `In dishes mein ${names(allergens).join(', ')} listed nahi hai.`),
         untracked.length && t(`I cannot check for ${untracked.join(', ')}. The menu data does not record it.`, `${untracked.join(', ')} main check nahi kar sakta. Menu data mein yeh likha nahi hota.`),
-        t('Nothing is ordered yet. Reply "yes" or "haan" to place this order. Any other reply cancels this preview.', 'Abhi kuch order nahi hua hai. Order karne ke liye "haan" ya "yes" likho. Koi aur jawab dene par yeh preview cancel ho jayega.')
+        t('Nothing is ordered yet. Reply "yes" or "haan" to place this order. Asking for a change cancels this preview.', 'Abhi kuch order nahi hua hai. Order karne ke liye "haan" ya "yes" likho. Kuch badalne par yeh preview cancel ho jayega.')
       ].filter(Boolean).join('\n');
     }
   };

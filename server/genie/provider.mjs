@@ -14,6 +14,21 @@ export function config(provider,env=process.env){
   return {provider,url,key:env[keyName],model:env[provider.toUpperCase()+'_MODEL']||defaultModel};
 }
 
+// Checks the settings once, at startup, so a missing key is one clear log line and not a failure on every message.
+// Returns the usable providers in order, first choice first, and a code for each setting that is wrong.
+/** @returns {{list: ReturnType<typeof config>[], problems: string[]}} */
+export function configured(env=process.env){
+  const list=[],problems=[];
+  for(const key of ['AI_PROVIDER','AI_FALLBACK']){
+    const name=env[key]?.trim();
+    if(!name){if(key==='AI_PROVIDER')problems.push('AI_PROVIDER:missing');continue;}
+    if(list.some(c=>c.provider===name)){problems.push(key+':same_as_primary');continue;}
+    try{list.push(config(name,env));}
+    catch(e){problems.push(key+(/^Choose/.test(e.message)?':unsupported':':incomplete'));}
+  }
+  return {list,problems};
+}
+
 // One inference attempt. Never logs prompts, replies or credentials.
 async function infer(c,payload,send,signal,read){
   const start=Date.now();
@@ -91,9 +106,9 @@ function writtenCall(text){
 // message is the provider's own assistant turn. Return it unchanged with the tool results,
 // because Gemini rejects a tool loop whose thought signatures (extra_content) were dropped.
 /** @param {{messages: any[], tools: any[], answer?: boolean}} input  answer asks for text instead of another call
- * @param {{env?: NodeJS.ProcessEnv, send?: typeof fetch, signal?: AbortSignal}} [options] */
-export async function converse({messages,tools,answer=false},{env=process.env,send=fetch,signal}={}){
-  const c=config(env.AI_PROVIDER,env);
+ * @param {{env?: NodeJS.ProcessEnv, send?: typeof fetch, signal?: AbortSignal, use?: ReturnType<typeof config>}} [options]  use is an already checked provider */
+export async function converse({messages,tools,answer=false},{env=process.env,send=fetch,signal,use}={}){
+  const c=use??config(env.AI_PROVIDER,env);
   return infer(c,{messages,tools,max_tokens:1024,...(answer?{tool_choice:'none'}:{})},send,signal,(body,usage,result)=>{
     const message=body?.choices?.[0]?.message;
     if(!message)return result('invalid_response',usage);

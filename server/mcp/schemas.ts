@@ -42,7 +42,9 @@ export const searchResult = z.strictObject({
   }).optional(),
   suggestions: z.array(z.strictObject({ basis: z.enum(['similar', 'other']), item: match })).optional()
 });
-export const menuResult = searchResult.extend({ restaurant });
+export const menuResult = searchResult.extend({ restaurant,
+  // False for a restaurant in another city. Its menu can be read, but the cart refuses its dishes.
+  deliverable: flag, notice: text.optional() });
 
 const line = z.strictObject({
   dish_id: dishId, name: text, restaurant_id: restaurantId, restaurant_name: text, quantity: count,

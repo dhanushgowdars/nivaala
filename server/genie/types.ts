@@ -24,6 +24,7 @@ export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear' | 's
 /** What Genie last asked. It applies to the next message only. It can never stand for approval of an order. */
 export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
   { kind: 'quantity' | 'change' | 'more' | 'previous', dish_id: string } |
+  { kind: 'portions', dish_id: string, order?: boolean } |
   { kind: 'which', ids: string[], edit: Edit, order?: boolean } |
   { kind: 'scope' | 'replace', edit: Edit, order?: boolean } |
   { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] };
@@ -39,7 +40,9 @@ export type ConversationState = {
   query?: { name: string, args: Record<string, any>, subject: string },
   /** The dish "it" refers to, the one it replaced, and the dish a new pick would replace. */
   focus?: string, replaced?: string, swap?: string,
-  rejected?: { id: string, name: string }[]
+  rejected?: { id: string, name: string }[],
+  /** "For two" says who eats, not how many plates. Kept until a quantity is settled. */
+  people?: number
 };
 
 export type PendingApproval = { sealed: string, stage: number, version: number, expires: string, placing?: boolean };
@@ -50,6 +53,8 @@ export type Usage = {
   provider?: string, model?: string, model_calls: number, model_ms: number,
   input: number | null, output: number | null,
   arguments: { raw_valid: number, normalized: number, rejected: number }, failures: string[],
+  /** The first choice did not answer and another provider did the rest of the turn. */
+  switched?: { from: string, reason: string },
   /** Tool and reason for each rejected call. Never the arguments. */
   rejections?: string[]
 };

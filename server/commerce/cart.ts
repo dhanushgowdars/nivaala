@@ -3,17 +3,18 @@ import { and, eq, inArray, getTableColumns } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { carts, cartItems, profiles, dishes, restaurants } from '../db/schema.js';
 import { evaluation } from '../auth/input.js';
-import { dishId, paise } from './input.js';
+import { dishId, paise, restaurantId } from './input.js';
 import { available, compatible } from './search.js';
 
 const quantity = z.int().min(1).max(99);
 const revision = { expected_version: z.int32().nonnegative().optional() };
 const line = { ...revision, dish_id: dishId };
 const spending = z.strictObject({ mode:z.enum(['under','up_to']), amount:evaluation.shape.budget });
+const from = { restaurant_id:restaurantId.optional() };
 const constrained = { ...line, cap:spending.optional() };
 export const mutation = z.union([
-  z.strictObject({...constrained, operation:z.literal('add').default('add'), quantity:quantity.default(1)}),
-  z.strictObject({...constrained, operation:z.literal('set'), quantity}),
+  z.strictObject({...constrained, ...from, operation:z.literal('add').default('add'), quantity:quantity.default(1)}),
+  z.strictObject({...constrained, ...from, operation:z.literal('set'), quantity}),
   z.strictObject({...constrained, operation:z.literal('swap'), replacement_dish_id:dishId,
     less_spicy:z.boolean().optional()}),
   z.strictObject({...line, operation:z.literal('remove')}),
@@ -27,6 +28,7 @@ export const editFields = z.strictObject({
   operation: z.enum(['add','set','swap','remove','clear','set_limit']).default('add')
     .describe('add increases quantity, set replaces it, swap exchanges one dish for another, remove deletes a dish, clear empties the cart, set_limit replaces the spending limit the user stated and changes no dish'),
   dish_id: dishId.optional().describe('Dish ID from search or menu. Required to add, set, swap or remove. For swap, the dish now in the cart.'),
+  restaurant_id: restaurantId.optional().describe('Optional check for add and set: the restaurant this dish belongs to. The edit is refused if it does not match.'),
   quantity: quantity.optional().describe('add: portions to add, default 1. set: new total, required. Omit for the other operations.'),
   replacement_dish_id: dishId.optional().describe('swap only, required: the new dish ID. Quantity is kept.'),
   less_spicy: z.boolean().optional().describe('swap only: true rejects a replacement that is not milder'),
@@ -108,6 +110,8 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
         const target = edit.operation==='swap'?edit.replacement_dish_id:id;
         const product = products.get(target);
         if (!product) return reject('unknown_dish','Choose a listed dish');
+        if ('restaurant_id' in edit && edit.restaurant_id && edit.restaurant_id!==product.restaurant.id)
+          return reject('restaurant_mismatch','That dish belongs to a different restaurant. Cart unchanged');
         if (edit.operation==='swap') {
           if (lines.has(target)) return reject('duplicate_target','Choose a different dish outside the cart');
           if (edit.less_spicy && product.dish.spice_level>=products.get(id)!.dish.spice_level)

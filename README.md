@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Persistent personal carts and comparative spice filters are implemented. Simulated checkout and tracking are available. The authenticated MCP interface is implemented. The Genie conversation API orders food in English and Hinglish through the same MCP tools. The official evaluation runner is ready. The browser workspace is next.
+A food-ordering assistant for India AI Open. The backend is built and deployed: accounts, evaluation access, catalogue search and ranking, carts, simulated checkout and tracking, an authenticated MCP server with eight tools, and the Genie conversation API, which orders in English and Hinglish through those same tools. Orders and payments are simulated. The browser app is the next phase.
 
 ## Quick start
 
@@ -57,7 +57,7 @@ Check pass count, latency and remaining quota. Provider names in these commands 
 
 AI_PROVIDER selects gemini, cloudflare, mistral or groq. The corresponding credentials and model names are in .env.example. To switch manually, change AI_PROVIDER and restart the process. Host environment changes may require a restart or redeployment. No application source edit is required for these routes.
 
-Leave AI_FALLBACK blank until both providers qualify and data handling is approved. To test the configured pair, set a different AI_FALLBACK and run the synthetic check without a provider name.
+Leave AI_FALLBACK blank in production. Chat can switch to a second provider since P6e, but the free Gemini terms forbid personal data, see [provider data terms](docs/BENCHMARK.md#provider-data-terms). To test the configured pair locally, set a different AI_FALLBACK and run the synthetic check without a provider name.
 
 ~~~cmd
 node --env-file=.env scripts/probe.mjs --live
@@ -73,7 +73,7 @@ For disposable PostgreSQL tests set DIRECT_DATABASE_URL and TEST_DATABASE_URL to
 
 ## Evidence and open work
 
-The official archive audit found 120 restaurants across six cities, 111 open, 3,000 dishes and 40 scenarios with 13 distinct request texts. The current synthetic tool suite has no order execution.
+The official archive audit found 120 restaurants across six cities, 111 open, 3,000 dishes and 40 scenarios with 13 distinct request texts. The early probe suite has no order execution. Later suites do.
 
 | Capability | Evidence |
 |---|---|
@@ -92,9 +92,9 @@ Baseline `a0624d0` passed the offline-tests workflow. The developer also ran all
 | Cloudflare Llama 3.3 70B | 12/12 | 7 | 12 | 0 | 0 |
 | Gemini 3.1 Flash-Lite | 2/12 | 0 | 0 | 2 | 10 |
 
-Cloudflare averaged 2.13 seconds per request. Five responses needed field-specific scalar conversion. Both languages passed 6/6 after conversion. Gemini returned HTTP 503 on the first two requests, one per language, so the runner stopped. Its language accuracy remains unknown for this run. Use `AI_PROVIDER=cloudflare` for development and leave `AI_FALLBACK=` empty until a backup qualifies.
+Cloudflare averaged 2.13 seconds per request. Five responses needed field-specific scalar conversion. Both languages passed 6/6 after conversion. Gemini returned HTTP 503 on the first two requests, one per language, so the runner stopped. Its language accuracy remains unknown for this run. These were the first probes. Production has used GPT-OSS 120B on Groq since 22 December.
 
-These probes measure tool selection and arguments only. Live failover, conversational checkout safety and official end-to-end evaluations remain pending.
+They measure tool selection and arguments only. Conversations, checkout and the official intents are covered by the sections below.
 
 ## Additional provider comparison
 
@@ -116,7 +116,13 @@ Before release add live and MCP URLs, deployment and migration commands, isolate
 
 ## AI usage log
 
-On 21 December 2026 ChatGPT and Codex helped plan and implement the adapter, synthetic tests, typed conversions and documentation. Cloudflare and Gemini supplied runtime probe results. The developer verified 22 offline tests and ran both providers independently. See the [detailed decisions and limits](docs/AI_USAGE.md).
+| Date | Work |
+|---|---|
+| 21 December | ChatGPT and Codex helped plan and build the adapter, probes and documentation. The developer verified 22 offline tests and ran both providers |
+| 22 December | Codex implemented accounts, catalogue, cart, checkout and MCP (P1 to P5). Claude Code reviewed them and implemented P5b to P6d: hardening, conversation API, model comparison and official evaluation |
+| 23 December | Claude Code audited the backend, then fixed the approved findings (P6e) |
+
+The developer chose the scope and policy decisions at each step. See the [detailed decisions and limits](docs/AI_USAGE.md).
 
 ## PostgreSQL readiness
 
@@ -161,7 +167,7 @@ Follow the disposable PostgreSQL instructions above with migration 0003_orders. 
 
 ## Genie conversation
 
-Set `AI_PROVIDER` and its key, apply migration 0004, and generate `GENIE_STATE_KEY` with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Use a different value locally and on the host. Then run real-model journeys against a seeded service. They create synthetic users and simulated orders.
+Set `AI_PROVIDER` and its key, apply all migrations, and generate `GENIE_STATE_KEY` with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Use a different value locally and on the host. Then run real-model journeys against a seeded service. They create synthetic users and simulated orders.
 
 ~~~cmd
 npm run smoke:genie -- http://127.0.0.1:3000
@@ -182,7 +188,7 @@ One end-to-end run of all 40 supplied intents on 22 December 2026: chat API, con
 | Task time, median / mean / p95 | 1.6 / 4.6 / 16.5 s |
 | List-price cost | at least $0.0006 per task, nothing billed |
 
-This ran on a development computer, not on the deployed site. **Production uses GPT-OSS 120B on Groq, whose official evaluation is pending** because its daily requests were used up. The two misses are intent 5, whose ₹400 budget cannot reach the ₹2,000 check it expects, and intent 6, which names a restaurant that is not in the dataset. Each intent ran once, and the 40 intents repeat 13 sentences.
+This ran on a development computer, not on the deployed site. **Production uses GPT-OSS 120B on Groq, whose official evaluation is pending** because its daily requests were used up. The two misses are intent 5, whose ₹400 budget cannot reach the ₹2,000 check it expects, and intent 6, which names a restaurant that is not in the dataset. Each intent ran once, and the 40 intents repeat 13 sentences. **The 38/40 did not check quantity:** five intents say "for two" and got one plate. Genie now asks, and those five passed again under a stricter rule. The total has not been rerun.
 
 ~~~cmd
 set "BENCH_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres"
@@ -211,6 +217,32 @@ Both misses by the recommended model were Groq token limits, and both passed whe
 ## Streamable HTTP MCP
 
 Connect to [Nivaala's MCP endpoint](https://nivaala-ojmd.onrender.com/mcp). First send a JSON POST to `/api/eval/token` with `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}`. Set the returned token as the bearer for each MCP request.
+
+### Connect your own client
+
+Tokens last 24 hours. Replace TOKEN with a fresh one and never commit the file. The settings below follow each client's usual format. Only the official SDK and Inspector have been tested with this server.
+
+Claude Code:
+
+~~~cmd
+claude mcp add --transport http nivaala https://nivaala-ojmd.onrender.com/mcp --header "Authorization: Bearer TOKEN"
+~~~
+
+Cursor, in `.cursor/mcp.json`:
+
+~~~json
+{"mcpServers":{"nivaala":{"url":"https://nivaala-ojmd.onrender.com/mcp","headers":{"Authorization":"Bearer TOKEN"}}}}
+~~~
+
+Claude Desktop, in `claude_desktop_config.json`, through the community bridge `mcp-remote`:
+
+~~~json
+{"mcpServers":{"nivaala":{"command":"npx","args":["-y","mcp-remote","https://nivaala-ojmd.onrender.com/mcp","--header","Authorization:${NIVAALA_AUTH}"],"env":{"NIVAALA_AUTH":"Bearer TOKEN"}}}}
+~~~
+
+Web clients that run in a browser, or that need OAuth, cannot connect yet. A signed-up user cannot create a personal token yet either. That is planned for P7.
+
+To rehearse 15 tasks against a local seeded server, run `node scripts/rehearse-mcp.mjs http://127.0.0.1:3000`.
 
 The eight tools cover search, menus, cart edits and reads, preview, placement, tracking and cancellation. The SDK client test exercises compiled Express with PostgreSQL. Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>` for a synthetic check. It places and cancels two simulated orders. See the [API and Inspector setup](docs/API.md#mandatory-mcp-interface) and [release evidence](docs/CHANGELOG.md).
 

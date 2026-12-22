@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
-import { evaluation, patch } from '../server/auth/input.ts';
+import { evaluation, evaluationRequest, locate, origins, patch } from '../server/auth/input.ts';
 import { accounts } from '../server/auth/service.ts';
 import { sessions, evaluationTokens, users, profiles } from '../server/db/schema.ts';
 import { eq } from 'drizzle-orm';
@@ -18,6 +18,25 @@ test('strict profile patches and evaluation input', () => {
   }
   assert.deepEqual(patch.parse({ allergens: ['Moongfali', 'peanut'] }), { allergens: ['peanut'] });
   assert.equal(evaluation.safeParse(profile).success, false);
+});
+
+test('evaluation profiles accept known spellings and defaults, never unknown restrictions', () => {
+  const read = extra => evaluationRequest.parse({ diet: 'veg', city: 'Pune', ...extra });
+  assert.deepEqual(read(), { diet: 'veg', city: 'Pune', allergens: [], budget: 500 });
+  assert.deepEqual(read({ allergens: ['Peanuts'], budget: 80 }), { diet: 'veg', city: 'Pune', allergens: ['peanut'], budget: 80 });
+  for (const [given, city] of [['bengaluru', 'Bengaluru'], ['Bangalore', 'Bengaluru'], ['BOMBAY', 'Mumbai'], [' New Delhi ', 'Delhi'], ['madras', 'Chennai'], ['poona', 'Pune']]) assert.equal(read({ city: given }).city, city);
+  for (const [given, diet] of [['Veg', 'veg'], ['Vegetarian', 'veg'], ['non-veg', 'nonveg'], ['Non Vegetarian', 'nonveg'], ['JAIN', 'jain'], ['Eggetarian', 'eggetarian']]) assert.equal(read({ diet: given }).diet, diet);
+  for (const bad of [{ diet: 'vegan' }, { diet: 'constructor' }, { diet: null }, { city: 'Goa' }, { city: '__proto__' }, { allergens: ['nuts'] }, { allergens: ['fish'] }, { allergens: null }, { allergens: 'peanut' },
+    { budget: '500' }, { budget: 0 }, { budget: null }, { extra: 1 }]) assert.equal(evaluationRequest.safeParse({ diet: 'veg', city: 'Pune', ...bad }).success, false, JSON.stringify(bad));
+  for (const missing of ['diet', 'city']) assert.equal(evaluationRequest.safeParse({ diet: 'veg', city: 'Pune', [missing]: undefined }).success, false);
+  assert.equal(evaluation.safeParse({ diet: 'veg', city: 'Pune' }).success, false, 'the defaults stay with the evaluation endpoint');
+});
+
+test('a location must belong to its city, for every pair of cities', () => {
+  for (const [name, [lat, lng]] of Object.entries(origins)) for (const city of Object.keys(origins)) {
+    assert.equal(locate(city, lat + 0.02, lng + 0.02) !== undefined, name === city, `${name} for ${city}`);
+    assert.deepEqual(locate(city), { latitude: origins[city][0], longitude: origins[city][1] });
+  }
 });
 
 const url = process.env.TEST_DATABASE_URL;
@@ -73,6 +92,34 @@ test('disposable PostgreSQL accounts over HTTP', { skip: !url }, async t => {
     assert.ok(!await service.bearer('Bearer ' + second.cookie.split('=')[1]));
   });
 
+  await t.test('location is optional, follows the city and is never left in another one', async () => {
+    const { latitude, longitude, ...plain } = profile;
+    const credentials = () => ({ email: randomUUID() + '@example.org', password: randomUUID() });
+    const { cookie } = await request('auth/signup', 201, { ...credentials(), profile: plain });
+    const at = async () => { const { data } = await request('profile', 200, undefined, cookie); return [data.city, data.latitude, data.longitude]; };
+    const names = Object.keys(origins);
+    assert.deepEqual(await at(), ['Bengaluru', ...origins.Bengaluru]);
+    await request('auth/signup', 400, { ...credentials(), profile: { ...plain, latitude: 12.9 } });
+    await request('auth/signup', 400, { ...credentials(), profile: { ...plain, latitude: 19.07, longitude: 72.87 } });
+    for (const from of names) for (const to of names.filter(n => n !== from)) {
+      const [lat, lng] = origins[from];
+      await request('profile', 200, { city: from, latitude: lat + 0.01, longitude: lng }, cookie);
+      await request('profile', 200, { city: to }, cookie);
+      assert.deepEqual(await at(), [to, ...origins[to]]);
+      await request('profile', 400, { latitude: lat + 0.01, longitude: lng }, cookie);
+    }
+    const [city, lat, lng] = await at();
+    await request('profile', 200, { latitude: lat + 0.02, longitude: lng }, cookie);
+    await request('profile', 200, { budget: 300 }, cookie);
+    assert.deepEqual(await at(), [city, lat + 0.02, lng], 'other edits keep a precise location');
+    // A form that resends the old point with a new city, and a new address without a point.
+    await request('profile', 200, { city: 'Delhi', latitude: lat + 0.02, longitude: lng }, cookie);
+    assert.deepEqual(await at(), ['Delhi', ...origins.Delhi]);
+    await request('profile', 200, { latitude: 28.6, longitude: 77.2 }, cookie);
+    await request('profile', 200, { address: 'Another street' }, cookie);
+    assert.deepEqual(await at(), ['Delhi', ...origins.Delhi]);
+  });
+
   await t.test('login throttle', async () => {
     const unknown = { email: randomUUID() + '@example.org', password: randomUUID() };
     for (let i = 0; i < 5; i++) await request('auth/login', 401, unknown);
@@ -82,6 +129,9 @@ test('disposable PostgreSQL accounts over HTTP', { skip: !url }, async t => {
   await t.test('fresh evaluation identities, hashed expiring tokens and all diets', async () => {
     const ids = new Set();
     await request('eval/token', 400, profile, '', false);
+    const bare = (await request('eval/token', 200, { diet: 'Non-Veg', city: 'bangalore' }, '', false)).data;
+    const [made] = await db.select().from(profiles).where(eq(profiles.userId, (await service.bearer('Bearer ' + bare.token)).id));
+    assert.deepEqual([made.diet, made.city, made.allergens, made.budgetPaise], ['nonveg', 'Bengaluru', [], 50000]);
     for (const diet of ['veg','veg','jain','eggetarian','nonveg']) {
       const { data } = await request('eval/token', 200, { ...sample, diet }, '', false);
       assert.deepEqual(Object.keys(data), ['token']);

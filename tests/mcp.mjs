@@ -82,7 +82,7 @@ export async function mcpTests(t, db, request, base) {
     const edit = schemaOf('add_to_cart');
     assert.deepEqual(edit.properties.operation.enum, ['add', 'set', 'swap', 'remove', 'clear', 'set_limit']);
     assert.deepEqual(Object.keys(edit.properties).sort(), ['cap', 'dish_id', 'expected_version', 'less_spicy',
-      'operation', 'quantity', 'replacement_dish_id']);
+      'operation', 'quantity', 'replacement_dish_id', 'restaurant_id']);
     assert.equal(edit.required, undefined);
     assert.deepEqual(schemaOf('get_menu').required, ['restaurant_id']);
     assert.equal(schemaOf('search_restaurants').properties.limit.maximum, 50);
@@ -136,7 +136,23 @@ export async function mcpTests(t, db, request, base) {
     assert.ok(menu.items.every(item => item.restaurant.id === 'R800' && item.dish.veg_type === 'veg' &&
       !item.dish.allergens.some(a => ['peanut', 'shellfish'].includes(a))));
     assert.equal((await a.call('get_menu', { restaurant_id: 'R802' })).restaurant.is_open, false);
-    assert.match((await a.call('get_menu', { restaurant_id: 'R803' }, 'not_found')).error, /delivery city/);
+    // Another city's menu can be read, under the same diet and allergies, but nothing on it can be bought.
+    const away = await a.call('get_menu', { restaurant_id: 'R803' });
+    assert.equal(away.deliverable, false);
+    assert.match(away.notice, /does not deliver to Pune/);
+    assert.ok(away.items.every(item => item.dish.veg_type === 'veg' && item.evidence.eta.origin === 'city_reference'));
+    await a.call('add_to_cart', { dish_id: 'D8009' }, 'wrong_city');
+    await a.call('add_to_cart', { dish_id: 'D8009', restaurant_id: 'R803' }, 'wrong_city');
+    assert.equal((await a.call('view_cart')).cart.items.length, 0);
+    assert.match((await a.call('get_menu', { restaurant_id: 'R998' }, 'not_found')).error, /not found/);
+    assert.equal(menu.deliverable, true);
+    // A restaurant ID is checked against the dish, never trusted.
+    await a.call('add_to_cart', { dish_id: 'D8000', restaurant_id: 'R802' }, 'restaurant_mismatch');
+    await a.call('add_to_cart', { dish_id: 'D8000', restaurant_id: 'nonsense' }, 'invalid_input');
+    await a.call('add_to_cart', { operation: 'remove', dish_id: 'D8000', restaurant_id: 'R800' }, 'invalid_input');
+    // Words about heat become a spice limit instead of finding nothing.
+    const hot = await (await connect(await issue({ diet: 'nonveg', allergens: [] }))).call('search_restaurants', { query: 'something spicy' });
+    assert.ok(hot.status === 'no_match' || hot.items.every(item => item.dish.spice_level >= 3));
     const seen = [];
     let next = 0;
     while (next !== null) {

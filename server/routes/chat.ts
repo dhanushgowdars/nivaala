@@ -2,10 +2,12 @@ import express, { type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
-import { isApproval } from '../genie/consent.js';
+import { acknowledges, isApproval } from '../genie/consent.js';
 import { conversationStore } from '../genie/conversations.js';
 import { takeTurn } from '../genie/controller.js';
-import { sealer } from '../genie/seal.js';
+import { configured } from '../genie/provider.mjs';
+import { sealer, type Sealer } from '../genie/seal.js';
+import { report } from '../log.js';
 import { identity } from './catalogue.js';
 
 const incoming = z.strictObject({
@@ -46,10 +48,24 @@ function eventStream(res: express.Response) {
 type Options = { env?: NodeJS.ProcessEnv, send?: typeof fetch };
 export function chatRoutes(db?: NodePgDatabase, { env = process.env, send }: Options = {}) {
   const router = express.Router();
-  const seals = sealer(env.GENIE_STATE_KEY);
+  // A wrong setting turns the assistant off. It must never take the store, REST or MCP down with it.
+  const { list: providers, problems: wrong } = configured(env);
+  let seals: Sealer;
+  try { seals = sealer(env.GENIE_STATE_KEY); } catch { seals = sealer(); wrong.push('GENIE_STATE_KEY:invalid'); }
+  const ceiling = (key: 'AI_DAILY_CALLS' | 'AI_FALLBACK_DAILY_CALLS', otherwise: number) => {
+    const text = env[key]?.trim();
+    if (!text) return otherwise;
+    if (/^\d{1,7}$/.test(text)) return Number(text);
+    wrong.push(key + ':invalid');
+    return otherwise;
+  };
+  const ceilings = [ceiling('AI_DAILY_CALLS', 500), ceiling('AI_FALLBACK_DAILY_CALLS', 100)];
+  const models = providers.map(use => ({ use, ceiling: use.provider === env.AI_PROVIDER?.trim() ? ceilings[0]! : ceilings[1]! }));
+  if (db && wrong.length) console.error(JSON.stringify({ level: 'error', event: 'assistant_settings', problems: wrong }));
+  /** Providers that just refused for quota or access, so later messages do not wait for them again. */
+  const resting = new Map<string, number>();
   const recent = new Map<string, number>();
   setInterval(() => recent.clear(), 60_000).unref();
-  const ceiling = Number(env.AI_DAILY_CALLS) || 500;
 
   const signedIn: RequestHandler = async (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
@@ -76,7 +92,7 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send }: Opt
     recent.set(userId, count + 1);
 
     const store = conversationStore(db!, userId);
-    const started = await store.begin(input.data, isApproval(input.data.message));
+    const started = await store.begin(input.data, isApproval(input.data.message) || acknowledges(input.data.message));
     const { turn_id, message } = input.data;
     // The same endpoint streams when asked to. Refusals before the turn starts stay plain JSON with their status.
     const wanted = req.accepts(['json', 'text/event-stream']) === 'text/event-stream' && ['replay', 'run'].includes(started.kind);
@@ -90,14 +106,14 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send }: Opt
     const { run } = started;
     stream?.event({ type: 'turn', conversation_id: run.id, turn_id });
     try {
-      const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, run, store, seals, env, send,
-        endpoint: `http://127.0.0.1:${req.socket.localPort}/mcp`, spend: () => store.spend(turn_id, ceiling),
+      const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, run, store, seals, models, resting, send, requestId: res.locals.requestId,
+        endpoint: `http://127.0.0.1:${req.socket.localPort}/mcp`, spend: (provider, most) => store.spend(turn_id, most, provider),
         emit: stream?.event });
       await store.finish(run, turn_id, result);
       finish({ conversation_id: run.id, turn_id, ...result });
     } catch (error) {
       // The journal decides whether a retry repeats work. Log the kind of failure only.
-      console.error('Chat turn failed:', error instanceof Error ? error.name : 'unknown');
+      report('chat_turn_failed', error, { id: res.locals.requestId, started: res.locals.startedAt });
       await store.release(run).catch(() => {});
       const text = 'The message was not completed. Retry with the same turn_id';
       if (stream) stream.fail({ code: 'interrupted', error: text, conversation_id: run.id });

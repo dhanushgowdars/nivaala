@@ -1,5 +1,5 @@
 import {createHash,randomBytes} from 'node:crypto';
-import {and,eq,sql} from 'drizzle-orm';
+import {and,count,desc,eq,inArray,sql} from 'drizzle-orm';
 import type {NodePgDatabase as DB} from 'drizzle-orm/node-postgres';
 import {approvals,carts,cartItems,orders,orderItems} from '../db/schema.js';
 import {lockedBasket, type assess} from '../commerce/cart.js';
@@ -28,11 +28,18 @@ export function timeline(placed:Date,observed:Date,cancelled:Date|null) {
   return {history,status:history.at(-1)!.status,can_cancel:!cancelled && history.length<3};
 }
 
+function present({id,placed,observed,cancelled,summary,total}:typeof orders.$inferSelect,lines:(typeof orderItems.$inferSelect)[]) {
+  const items = lines.map(({dishId,price,quantity,detail})=>({...detail,dish_id:dishId,quantity,
+    unit_price:price/100,line_total:quantity*price/100}));
+  return {order_id:id,...summary,items,total:total/100,placed_at:placed,cancelled_at:cancelled,
+    ...timeline(placed,observed,cancelled)};
+}
+
 async function reconcile(tx:DB,userId:string,id:string,cancel=false) {
   const [row] = await tx.select().from(orders)
     .where(and(eq(orders.id,id),eq(orders.userId,userId))).for('update');
   if(!row) return {code:'not_found',error:'Order not found'};
-  const {placed,summary} = row;
+  const {placed} = row;
   let {observed,cancelled} = row;
   if(!cancelled && +observed-+placed<90000) {
     const now = await clock(tx);
@@ -41,10 +48,7 @@ async function reconcile(tx:DB,userId:string,id:string,cancel=false) {
     await tx.update(orders).set({observed,cancelled}).where(eq(orders.id,id));
   }
   const lines = await tx.select().from(orderItems).where(eq(orderItems.orderId,id)).orderBy(orderItems.dishId);
-  const items = lines.map(({dishId,price,quantity,detail})=>({...detail,dish_id:dishId,quantity,
-    unit_price:price/100,line_total:quantity*price/100}));
-  const order = {order_id:id,...summary,items,total:row.total/100,placed_at:placed,cancelled_at:cancelled,
-    ...timeline(placed,observed,cancelled)};
+  const order = present({...row,observed,cancelled},lines);
   if(cancel && !cancelled) return {code:'cancellation_unavailable',error:'Preparation already started',order};
   return {order};
 }
@@ -104,7 +108,22 @@ export function orderService(db:DB,userId:string) {
       return reconcile(tx,userId,order!.id);
     });
   }
+  /** Newest first. Reads the current status without writing it, so listing never competes with checkout. */
+  async function list_orders({limit,offset}:{limit:number,offset:number}) {
+    const mine = eq(orders.userId,userId);
+    return db.transaction(async tx=>{
+      const [{total}] = await tx.select({total:count()}).from(orders).where(mine) as [{total:number}];
+      const rows = await tx.select().from(orders).where(mine).orderBy(desc(orders.placed),desc(orders.id)).limit(limit).offset(offset);
+      const lines = rows.length ? await tx.select().from(orderItems)
+        .where(inArray(orderItems.orderId,rows.map(row=>row.id))).orderBy(orderItems.dishId) : [];
+      const now = await clock(tx);
+      const next = offset+rows.length;
+      return {orders:rows.map(row=>present({...row,observed:now>row.observed?now:row.observed},lines.filter(l=>l.orderId===row.id))),
+        total,limit,offset,next_offset:rows.length && next<total?next:null};
+    },{isolationLevel:'repeatable read',accessMode:'read only'});
+  }
   return {
+    list_orders,
     preview_order:()=>checkout(),
     place_order:(confirmation_id:string)=>checkout(confirmation_id),
     track_order:(id:string)=>db.transaction(tx=>reconcile(tx,userId,id)),

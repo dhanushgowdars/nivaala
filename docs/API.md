@@ -1,6 +1,6 @@
 # Twiggy Genie API contract
 
-**Implemented in P1a.** `GET /health` returns HTTP 200 and `{"status":"ok"}` with JSON content type. It checks HTTP liveness and requires no credentials. Unknown paths return HTTP 404 and `{"error":"Not found"}`. Unexpected handler failures before headers are sent return HTTP 500 and `{"error":"Internal server error"}`.
+**Implemented in P1a.** `GET /health` returns HTTP 200 and `{"status":"ok"}` with JSON content type. It checks HTTP liveness and requires no credentials. Unknown paths return HTTP 404 and `{"error":"Not found"}`. Unexpected handler failures before headers are sent return HTTP 500 and `{"error":"Internal server error"}`. Every response has an `X-Request-Id`, which matches the server's error log line. A client may send its own UUID in that header.
 
 **P1b** GET /ready runs SELECT 1. It returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"unavailable"}` if unconfigured or unreachable.
 
@@ -15,6 +15,8 @@ POST /api/auth/signup with Content-Type application/json and X-Nivaala set to 1.
 ~~~
 
 Signup returns 201 with id and normalized email. POST /api/auth/login takes only email and password (12–256 characters) and returns the same fields with 200. Both set a 24-hour HttpOnly SameSite=Lax cookie, Secure in production. GET /api/auth/me returns that identity. POST /api/auth/logout takes {} and revokes the current session with 204.
+
+Latitude and longitude are optional at signup, but must be sent together. Without them the city's reference point is used and every ETA says `origin: city_reference`, which means approximate. With them the ETA says `profile`. A point that is nearer to another supported city, or more than about 130 km from this one, returns 400. Changing the city or the address without a new point returns to the reference point, so a location never stays behind in the old city.
 
 GET /api/profile returns the profile shape above. PATCH /api/profile accepts a nonempty subset and returns the updated profile. Address is 1–500 trimmed characters. Latitude and longitude use signed degrees within ±90 and ±180. Budget is positive INR up to 21474836.47 with at most two decimals. Unknown fields and unsupported allergens fail validation. Moongfali and peanuts map to peanut. Tree nuts maps to tree_nut.
 
@@ -34,6 +36,8 @@ Public JSON POST requires no cookie or custom header. Success returns 200. Use A
 {"token":"<fresh-bearer>"}
 ~~~
 
+For this endpoint only, a missing `budget` means ₹500 and missing `allergens` means none. Diet and city ignore case, spaces, hyphens and underscores, so `Non-Veg` works. Also accepted: vegetarian, pure veg, non-vegetarian, eggitarian, Bangalore, Bombay, New Delhi, Madras and Poona. Diet and city are required. Unknown values such as `vegan` or the allergen `nuts` return 400, because dropping a restriction would be unsafe. `null`, text budgets and extra fields also return 400.
+
 Use veg, jain, eggetarian or nonveg. Support Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. Allergen vocabulary includes dairy, gluten, soy, peanut, tree_nut, egg and shellfish. Normalize known synonyms. Clarify unsupported exclusions. The evaluation profile omits coordinates, so use documented deterministic city reference points and include the origin in ETA metadata. For normal profiles store address and chosen coordinates. Never derive identity from a tool argument.
 
 ## Mandatory MCP interface
@@ -43,15 +47,15 @@ Connect to the [public MCP endpoint](https://nivaala-ojmd.onrender.com/mcp) over
 | Tool | Arguments | Structured result |
 |---|---|---|
 | search_restaurants | Catalogue filters below, plus optional query and veg | status, total, offset, limit, next_offset, items with restaurant, dish and match evidence, plus non-actionable alternatives |
-| get_menu | restaurant_id and optional search filters | Same page shape with restaurant summary and availability. A closed menu has no actionable items |
-| add_to_cart | Cart edit fields below with operation add and quantity 1 by default | cart, or code and error with unchanged cart and optional rejected proposal |
+| get_menu | restaurant_id and optional search filters | Same page shape with restaurant summary, availability and `deliverable`. A closed menu has no actionable items. A restaurant outside the stored city can be read with `deliverable: false` and a `notice`, under the same diet, allergies and budget. Its dishes are still refused as `wrong_city` by the cart |
+| add_to_cart | Cart edit fields below with operation add and quantity 1 by default. Optional `restaurant_id` on add and set is checked against the dish and refused as `restaurant_mismatch` if it differs | cart, or code and error with unchanged cart and optional rejected proposal |
 | view_cart | {} | cart with line prices, restaurant IDs and names, version, totals, limits and conflicts |
 | preview_order | {} | code preview, preview snapshot, confirmation_id, expires_at and stage 1 |
 | place_order | confirmation_id, 64 lowercase hexadecimal characters | order and optional replayed, or additional_confirmation_required with a new reference, preview, expiry and stage 2 |
 | track_order | order_id, UUID | order snapshot with status, history, ETA, timestamps and can_cancel |
 | cancel_order | order_id, UUID | order with CANCELLED status, or cancellation_unavailable with current order |
 
-The tool list publishes the JSON Schemas. Filter defaults are `mode=best_match`, `offset=0`, `limit=10` with a maximum of 50, and empty exclusion lists. `query` matches words from dish, restaurant or cuisine as described under text matching. `next_offset` is the offset of the next page, or null on the last page. `veg: true` requires vegetarian eligibility. `veg: false` leaves the stored diet binding in force. Amounts are INR and ETA is in minutes. Results carry matching JSON in `structuredContent` and the text block. No match and additional confirmation are normal outcomes. `add_to_cart` publishes a flat object because some model APIs reject a union at the root of a tool schema. Its descriptions say which fields each operation needs, and the server still rejects any other combination. `invalid_input` names the field and the reason. Tool errors set `isError: true` and return `{code,error}` plus applicable owner-scoped state. Unexpected tool failures return `unavailable`.
+The tool list publishes the JSON Schemas. Filter defaults are `mode=best_match`, `offset=0`, `limit=10` with a maximum of 50, and empty exclusion lists. `query` matches words from dish, restaurant or cuisine as described under text matching. Words about heat in `query` or `dish`, such as spicy, mild or teekha, become a spice limit (3 and above, or 2 and below) unless a listing contains the exact text or a spice field is already set. `next_offset` is the offset of the next page, or null on the last page. `veg: true` requires vegetarian eligibility. `veg: false` leaves the stored diet binding in force. Amounts are INR and ETA is in minutes. Results carry matching JSON in `structuredContent` and the text block. No match and additional confirmation are normal outcomes. `add_to_cart` publishes a flat object because some model APIs reject a union at the root of a tool schema. Its descriptions say which fields each operation needs, and the server still rejects any other combination. `invalid_input` names the field and the reason. Tool errors set `isError: true` and return `{code,error}` plus applicable owner-scoped state. Unexpected tool failures return `unavailable`.
 
 Above ₹2,000 the first placement issues a second-stage reference and preserves the basket. The client must obtain separate approval before submitting that reference. Retrying a successful final reference returns the existing order with `replayed: true`. An expired or stale reference requires a fresh preview. References expire after five minutes and must stay out of logs and model context. Reconcile the cart before retrying an uncertain additive edit.
 
@@ -63,7 +67,7 @@ Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>`
 |---|---|
 | Catalogue | Implemented below |
 | Basket | Cart implemented below. POST /api/orders/preview implemented |
-| Orders | POST /api/orders, GET /api/orders/:id and POST /api/orders/:id/cancel |
+| Orders | GET /api/orders, POST /api/orders, GET /api/orders/:id and POST /api/orders/:id/cancel |
 | Conversation | POST /api/chat as JSON or streamed events, GET /api/chat and GET /api/chat/:id implemented below. GET /api/orders/:id/events for SSE is planned |
 | Operations | GET /health and a separate database readiness check |
 
@@ -92,7 +96,7 @@ Omit `conversation_id` and `reply_to` only on the first message. A message is 1 
 | 429 rate_limited | More than 20 messages in a minute |
 | 503 interrupted | Not completed. Retry the same turn_id. Completed cart edits and orders are not repeated |
 
-A preview ends the turn. Only a whole-message yes such as "yes", "haan ji" or "confirm" approves it. Anything else cancels it. Above ₹2,000 the first yes returns stage 2 and orders nothing. Model outages return 200 with a plain explanation and the current cart.
+A preview ends the turn. Only a whole-message yes such as "yes", "haan ji" or "confirm" approves it. A friendly but unclear reply such as "ok", "looks good" or "theek hai" orders nothing: Genie asks again and the same preview stays open until its original expiry. Anything else cancels it. Above ₹2,000 the first yes returns stage 2 and orders nothing. Model outages and wrong provider settings return 200 with a plain explanation and the current cart. `usage.switched` {from, reason} appears when the second provider answered.
 
 GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting_approval`. Each turn has its message, reply, time, `kind`, `language`, `options`, `approval` and `order`, so a reloaded page can redraw it. GET /api/chat lists the 20 newest conversations with a title.
 
@@ -113,7 +117,7 @@ Send `Accept: text/event-stream` to the same POST for events:
 
 Errors found before the turn starts keep their JSON body and status. If the connection drops, the turn still finishes. Send the same turn_id again: 409 busy means wait, and 200 returns the saved reply. Nothing is added or ordered twice.
 
-"Cancel my order" and "where is my order" act on orders placed in this conversation, or on an order ID in the message. When two could be meant, Genie asks. Cancelling a preview never cancels a placed order.
+"Cancel my order" and "where is my order" act on orders placed in this conversation, on the same user's other open orders, or on an order ID in the message. When two could be meant, Genie asks. Cancelling a preview never cancels a placed order.
 
 ### Failed searches
 
@@ -133,7 +137,7 @@ Issue two tokens. Search with the first, select a real eligible menu ID, add, vi
 
 GET /api/restaurants returns the best matching dish for each open restaurant. GET /api/dishes returns individual matches. GET /api/restaurants/R001 returns details including is_open and accepts no filters. GET /api/restaurants/R001/menu includes restaurant metadata and a dish page. Closed menus have no actionable dishes.
 
-Browse anonymously or send a session cookie or evaluation bearer. A supplied bearer selects the evaluation profile. Invalid credentials return 401. Profile city, diet, exclusions and budget always apply. Unknown or out-of-profile restaurant IDs return 404. Malformed IDs, unknown filters and invalid values return 400. Missing database configuration returns 503.
+Browse anonymously or send a session cookie or evaluation bearer. A supplied bearer selects the evaluation profile. Invalid credentials return 401. Profile city, diet, exclusions and budget always apply. Unknown restaurant IDs return 404. Details outside the profile city also return 404, but the menu can be read with `deliverable: false`. Malformed IDs, unknown filters and invalid values return 400. Missing database configuration returns 503.
 
 | Query | Meaning |
 |---|---|
@@ -160,8 +164,8 @@ GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. 
 
 | operation | Required fields | Optional fields |
 |---|---|---|
-| add (default) | dish_id | quantity (delta, default 1), cap |
-| set | dish_id, quantity (absolute, existing line) | cap |
+| add (default) | dish_id | quantity (delta, default 1), cap, restaurant_id |
+| set | dish_id, quantity (absolute, existing line) | cap, restaurant_id |
 | remove | dish_id (existing) | none |
 | swap | dish_id (existing), replacement_dish_id (absent from basket) | less_spicy boolean, cap |
 | clear | none | none |
@@ -181,16 +185,17 @@ set_limit (P6d) is the only way to raise that ceiling without emptying the baske
 
 200 returns {cart}. Cart has items (empty array initially), version (initially 0), total, budget (effective inclusive ceiling), remaining (signed), excess, valid, conflicts (codes), additional_approval_required (total above INR 2000). Each item has dish_id, name, restaurant_id, restaurant_name, quantity, unit_price, line_total, veg_type, jain_friendly, spice_level, allergens and conflicts. Money is numeric INR. An invalid cart still displays its lines. Remove or clear to recover.
 
-409 returns {code,error,cart} with the unchanged state. Codes include stale_version, missing_line, unknown_dish, duplicate_target and not_milder. Full policy failures also include proposal with the same schema and base version. Inspect conflicts for closed, wrong_city, diet, allergen, quantity_limit, restaurant_conflict and budget_exceeded. Input errors use 400 invalid_input, 401 unauthorized, 403 missing_header, 415 media_type or 503 unavailable with code and error. Shared parser errors (400/413/415) and unexpected database failures (500) use error only.
+409 returns {code,error,cart} with the unchanged state. Codes include restaurant_mismatch, stale_version, missing_line, unknown_dish, duplicate_target and not_milder. Full policy failures also include proposal with the same schema and base version. Inspect conflicts for closed, wrong_city, diet, allergen, quantity_limit, restaurant_conflict and budget_exceeded. Input errors use 400 invalid_input, 401 unauthorized, 403 missing_header, 415 media_type or 503 unavailable with code and error. Shared parser errors (400/413/415) and unexpected database failures (500) use error only.
 
 Send the version just read for every conditional write. Omission applies the command to the latest locked cart. Identical valid set and empty clear leave version unchanged. After a lost response read again and reconcile before retrying, especially for additive commands. No automatic retries or order approval occur here.
 
 ## Simulated orders (P4 REST)
 
-Use the same authenticated session or evaluation bearer as the cart. Browser POST requires X-Nivaala set to 1. Use same-origin JSON, no query or extra keys. All successes return 200. P5 will map the four operations below to MCP.
+Use the same authenticated session or evaluation bearer as the cart. Browser POST requires X-Nivaala set to 1. Use same-origin JSON, no query or extra keys. All successes return 200. Four operations are also MCP tools. The list is REST only.
 
-| REST | Future tool | Input and result |
+| REST | MCP tool | Input and result |
 |---|---|---|
+| GET /api/orders | none | Optional `limit` (1–50, default 20) and `offset`. Returns {orders,total,limit,offset,next_offset}, newest first, with only the caller's orders. Each entry has the {order} shape below with its current status |
 | POST /api/orders/preview | preview_order | {} returns {code,preview,confirmation_id,expires_at,stage} with code preview and stage 1 |
 | POST /api/orders | place_order | {"confirmation_id":"<64 lowercase hex characters>"} returns {order} or the preview envelope with stage 2 and code additional_confirmation_required |
 | GET /api/orders/:id | track_order | UUID path, no body. Returns {order} |

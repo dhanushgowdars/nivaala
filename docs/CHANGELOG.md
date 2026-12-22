@@ -1,9 +1,18 @@
 # Significant milestones
 
+## 23 December 2026
+
+- P6e TESTED from `58f90ce`. 143 passed with zero failures or skips on PostgreSQL 18 (124 before). New suite `fallback.test.mjs`. Findings N1 to N14 are listed in the [roadmap](ROADMAP.md#backend-readiness-findings-p6e).
+- P6e migration 0005 adds `turns.provider_calls`, a JSON count of model calls by provider. Calls recorded earlier count against every provider. Applied to the Neon production branch before the release. Before and after: 255 users, 51 orders, 40 turns, 120 restaurants, 3,000 dishes. No reseed.
+- P6e tests changed on purpose, following approved decisions: a menu in another city is readable instead of `not_found`, the cart schema lists `restaurant_id`, the "fallback stays disabled" check now covers a second key without `AI_FALLBACK`, and the marking examples for "for two" order two plates. Their other assertions are unchanged.
+- P6e contract check. Inspector 2.20.0 on loopback listed the eight tools, refused a wrong `restaurant_id` and accepted the right one. The seeded SDK smoke passed INR 272 and staged INR 3,430. The 15-task rehearsal passed 15 of 15 after two mistakes in its own script were fixed.
+- P6e real model, synthetic users: intents 8, 15, 22, 29 and 36 passed 5/5 on Gemini 3.5 Flash-Lite under the quantity rule. One conversation finished on Gemini after an injected Groq outage. GPT-OSS 120B was not called.
+- P6e decision. Production fallback stays off, see [provider data terms](BENCHMARK.md#provider-data-terms).
+
 ## 22 December 2026
 
 - P6d decisions by the developer. The profile budget stays a hard ceiling that only the user can edit. The 38/40 Gemini result stands with both misses. GPT-OSS 120B stays primary, and its official run is pending quota.
-- P6d release `b6c2e71`. [Both Actions jobs passed](https://github.com/dhanushgowdars/nivaala/actions/runs/51089217564) and Render served it. The MCP smoke passed 9 of 12 runs. The three failures were at connection, before any cart or order step, and could not be reproduced. See open checks in [ROADMAP](ROADMAP.md#outstanding-checks-after-p6d).
+- P6d release `b6c2e71`. [Both Actions jobs passed](https://github.com/dhanushgowdars/nivaala/actions/runs/51089217564) and Render served it. The MCP smoke passed 9 of 12 runs. The three failures were at connection, before any cart or order step, and could not be reproduced. See open checks in [ROADMAP](ROADMAP.md#outstanding-checks).
 - P6d follow-up. "Raise my limit to 5000" with a ₹500 profile was answered "Okay, up to ₹5000". The cart still refused anything above ₹500, so no rule was broken, but the reply was false. Genie now names the profile budget and changes nothing. A test failed before the fix and passes after it. 124 passed with zero failures or skips on PostgreSQL 18.
 - P6d evaluation. All 40 official intents ran end to end on Gemini 3.5 Flash-Lite at `1f521ac`: 38/40, no violations, 47 model calls. Intents 5 and 6 are misses that the dataset cannot satisfy. Supplemental cases S1 and S2 passed. GPT-OSS 120B was not run, because Groq had 0 requests left and the runner refused to start. See [EVALUATION](EVALUATION.md).
 - P6d TESTED from `380256d`. 123 passed with zero failures or skips on PostgreSQL 18 (116 before). New suite `evaluation.test.mjs`. No migration. [Both Actions jobs passed](https://github.com/dhanushgowdars/nivaala/actions/runs/51081290775) on `1f521ac`, Render served it and `smoke-mcp.mjs` passed INR 272 and staged INR 3,430.

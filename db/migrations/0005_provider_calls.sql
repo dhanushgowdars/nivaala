@@ -1,0 +1,1 @@
+ALTER TABLE "turns" ADD COLUMN "provider_calls" jsonb DEFAULT '{}'::jsonb NOT NULL;

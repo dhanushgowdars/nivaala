@@ -17,12 +17,43 @@ export const evaluation = z.strictObject({
   city: z.enum(city.enumValues),
   budget: z.number().positive().max(21474836.47).multipleOf(0.01)
 });
-export const profile = evaluation.extend({
-  address: z.string().trim().min(1).max(500).regex(/^[^\x00]+$/),
-  latitude: z.number().min(-90).max(90),
-  longitude: z.number().min(-180).max(180)
+
+// The evaluation endpoint is called by programs we do not control, and most official intents have no budget.
+// Known spellings and missing optional fields are accepted here only. Anything unknown is still an error,
+// because dropping a diet or an allergen would be unsafe.
+export const defaultBudget = 500;
+const diets: Record<string, typeof diet.enumValues[number]> = { vegetarian: 'veg', pureveg: 'veg', nonvegetarian: 'nonveg', eggitarian: 'eggetarian' };
+const cities: Record<string, typeof city.enumValues[number]> = { bangalore: 'Bengaluru', bombay: 'Mumbai', newdelhi: 'Delhi', madras: 'Chennai', poona: 'Pune',
+  ...Object.fromEntries(city.enumValues.map(name => [name.toLowerCase(), name])) };
+const letters = (value: string) => value.toLowerCase().replace(/[\s_-]+/g, '');
+const known = <T extends string>(table: Record<string, T>, key: string) => Object.hasOwn(table, key) ? table[key]! : key;
+export const evaluationRequest = evaluation.extend({
+  diet: z.string().max(40).transform(value => known(diets, letters(value))).pipe(evaluation.shape.diet),
+  city: z.string().max(40).transform(value => known(cities, letters(value))).pipe(evaluation.shape.city),
+  allergens: evaluation.shape.allergens.default([]),
+  budget: evaluation.shape.budget.default(defaultBudget)
 });
-export const patch = profile.partial().refine(data => Object.keys(data).length > 0);
+
+const together = (data: { latitude?: number, longitude?: number }) => (data.latitude === undefined) === (data.longitude === undefined);
+const account = evaluation.extend({
+  address: z.string().trim().min(1).max(500).regex(/^[^\x00]+$/),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional()
+});
+/** Coordinates are optional. Without them the city reference point is used and ETAs say they are approximate. */
+export const profile = account.refine(together);
+export const patch = account.partial().refine(data => Object.keys(data).length > 0).refine(together);
+
+/** The point for a profile: the one given, or the city's reference. Undefined when it is nowhere near the city. */
+export function locate(place: typeof city.enumValues[number], latitude?: number, longitude?: number) {
+  const [lat, lng] = origins[place];
+  if (latitude === undefined || longitude === undefined) return { latitude: lat, longitude: lng };
+  // A rough distance is enough to catch coordinates left over from another city. Mumbai and Pune are only
+  // about 120 km apart, so the point must also be closer to this city than to any other.
+  const km = ([y, x]: readonly [number, number]) => 111 * Math.hypot(latitude - y, (longitude - x) * Math.cos(y * Math.PI / 180));
+  const here = km([lat, lng]);
+  return here <= 130 && Object.values(origins).every(o => km(o) >= here) ? { latitude, longitude } : undefined;
+}
 export const login = z.strictObject({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   password: z.string().min(12).max(256)

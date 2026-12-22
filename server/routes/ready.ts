@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { report } from '../log.js';
 
 export function readiness(check?: () => Promise<boolean>): RequestHandler {
   return async (_req, res) => {
@@ -8,8 +9,9 @@ export function readiness(check?: () => Promise<boolean>): RequestHandler {
         res.json({ status: 'ready' });
         return;
       }
-    } catch {
-      // Database errors can include private connection details.
+    } catch (error) {
+      // Database errors can include private connection details, so only their kind is logged.
+      report('readiness_failed', error, { id: res.locals.requestId, started: res.locals.startedAt });
     }
     res.status(503).json({ status: 'unavailable' });
   };

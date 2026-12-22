@@ -1,9 +1,9 @@
 import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { dishes, restaurants } from '../db/schema.js';
-import { origins } from '../auth/input.js';
+import { locate, origins } from '../auth/input.js';
 import { paise, type Filters } from './input.js';
-import { describes, includesWords, sameWords, words } from './text.js';
+import { describes, includesWords, sameWords, taste, words } from './text.js';
 
 type Restaurant = typeof restaurants.$inferSelect;
 type Dish = typeof dishes.$inferSelect;
@@ -16,7 +16,11 @@ type Place = Pick<Restaurant,'id'|'name'|'city'|'cuisine'|'rating'|'is_open'|'la
 type Row = { restaurant: Place, dish: Dish };
 
 export function estimate(r: Place, prep: number, profile?: Profile) {
-  const precise = profile && profile.address !== null && profile.latitude != null && profile.longitude != null;
+  // A profile at exactly the city's reference point has no location of its own, so its ETA is approximate.
+  // So is one whose saved point belongs to another city, which older city changes could leave behind.
+  const [refLat, refLng] = origins[profile?.city ?? r.city];
+  const precise = profile && profile.address !== null && profile.latitude != null && profile.longitude != null &&
+    !(profile.latitude === refLat && profile.longitude === refLng) && !!locate(profile.city, profile.latitude, profile.longitude);
   const [lat, lng] = precise ? [profile.latitude!, profile.longitude!] : origins[r.city];
   const rad = Math.PI / 180;
   const a = Math.sin((lat-r.lat)*rad/2)**2 +
@@ -52,6 +56,22 @@ function wording(rows: Row[], q: Filters) {
     x => x.dish.name+' '+x.restaurant.cuisine);
   const named = matcher(rows,q.dish,x => [x.dish.name],x => x.dish.name);
   return (row: Row) => queried(row) && named(row);
+}
+
+/** "spicy dosa" is a dish and a spice level. Skipped when a listing really contains the words, or the caller set a level. */
+function heat(rows: Row[], q: Filters): Filters {
+  const out = { ...q };
+  for (const field of ['query','dish'] as const) {
+    const term = q[field];
+    if (!term) continue;
+    const { level, rest } = taste(term);
+    if (!level || rows.some(x => [x.dish.name,...(field === 'query' ? [x.restaurant.name] : [])].some(v => v.toLowerCase().includes(term)))) continue;
+    out[field] = words(rest).length ? rest : undefined;
+    if (q.spice == null && q.min_spice == null && q.max_spice == null) {
+      if (level === 'hot') out.min_spice = 3; else out.max_spice = 2;
+    }
+  }
+  return out;
 }
 
 function classify(rows: Row[], q: Filters, profile?: Profile) {
@@ -201,7 +221,7 @@ export function explain(rows: Row[], q: Filters, profile?: Profile) {
   const reason = otherCity ? 'other_city' as const : found.length ? 'limits' as const : 'not_listed' as const;
   const explanation = { reason, limits: found,
     message: reason === 'other_city' ? 'Only the stored delivery city can be searched.'
-      : reason === 'not_listed' ? 'No listed dish in the delivery city matches those words.'
+      : reason === 'not_listed' ? 'No listed dish in the delivery city matches those words. Put price, time, spice and exclusions in their own fields.'
       : `Matching dishes exist, but the closest ones ${found.map(sentence).join(fewest > 1 ? ' and ' : ' or ')}.`,
     examples: [...new Set(closest.map(x => x.row.dish.name))].slice(0,3) };
 
@@ -232,22 +252,29 @@ export function catalogue(db: NodePgDatabase, profile?: Profile) {
       profile && eq(restaurants.city,profile.city)));
     return row;
   }
-  async function search(q: Filters, distinct = false, id?: string) {
-    const city = profile?.city ?? q.city;
+  async function search(given: Filters, distinct = false, id?: string, who = profile) {
+    const city = who?.city ?? given.city;
     const read = (open?: boolean) => db.select({ restaurant: place, dish: dishes }).from(restaurants)
       .innerJoin(dishes,eq(restaurants.id,dishes.restaurant_id))
       .where(and(open ? eq(restaurants.is_open,true) : undefined,city && eq(restaurants.city,city),
         id ? eq(restaurants.id,id) : undefined));
-    const found = recommend(await read(true),q,profile,distinct);
+    const open = await read(true);
+    const q = heat(open,given);
+    const found = recommend(open,q,who,distinct);
     // Only a failed search pays for the second read, which adds closed restaurants to the explanation.
-    return found.total ? found : { ...found, ...explain(await read(),q,profile) };
+    return found.total ? found : { ...found, ...explain(await read(),q,who) };
   }
   return { details, searchDishes: (q: Filters) => search(q),
     search_restaurants: (q: Filters) => search(q,true),
     async get_menu(id: string, q: Filters) {
-      const restaurant = await details(id);
+      const [restaurant] = await db.select(place).from(restaurants).where(eq(restaurants.id,id));
       if (!restaurant) return;
-      return { restaurant, ...await search(q,false,id) };
+      if (!profile || profile.city === restaurant.city) return { restaurant, deliverable: true, ...await search(q,false,id) };
+      // Reading is harmless and the rest of the profile still applies. The cart refuses this city on its own.
+      const visitor = { ...profile, city: restaurant.city, address: null };
+      return { restaurant, deliverable: false,
+        notice: `This restaurant is in ${restaurant.city} and does not deliver to ${profile.city}, the stored city. Its dishes cannot be ordered. Times are measured from the centre of ${restaurant.city}.`,
+        ...await search(q,false,id,visitor) };
     }
   };
 }

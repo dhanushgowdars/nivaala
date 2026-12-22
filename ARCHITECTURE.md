@@ -1,9 +1,11 @@
-# Proposed architecture
+# Architecture
+
+The server parts below are built. The web client is planned for P7 and is marked as such.
 
 ~~~mermaid
 flowchart TD
-    UI[Genie web] --> Agent[Conversation controller]
-    Agent --> Model[Free inference adapter]
+    UI[Genie web, planned P7] --> Agent[Conversation controller]
+    Agent --> Model[Inference adapter, optional second provider]
     Agent --> Client[MCP client]
     Client --> Tools[Authenticated /mcp]
     External[External MCP client] --> Tools
@@ -11,21 +13,40 @@ flowchart TD
     REST[Commerce REST] --> Core
     Core --> Rules[Policy and confirmation]
     Core --> DB[(PostgreSQL)]
-    DB --> Events[Order updates]
-    Events --> UI
+    UI --> REST
 ~~~
 
 One Node process can expose REST, MCP and the frontend. Keep the browser session separate from a server-side MCP bearer. Both REST and MCP resolve ownership before calling shared operations. Model output proposes a typed action. The controller alone runs MCP calls. The model never gets a bearer or confirmation ID. A third-party MCP client receives its own preview ID and is responsible for its consent UI.
 
-Users own profiles, tokens, sessions, conversation state, carts and orders. Restaurants own dishes. Cart items join a cart and dish. Confirmation rows bind an owner, cart revision, profile revision, total, expiry and approval stage. Orders snapshot items and destination city/source and derive status events. A transaction guards final consumption of each confirmation. Index user-owned queries by owner and ID. Use an idempotent seed and separate test database.
+Users own profiles, tokens, sessions, conversation state, carts and orders. Restaurants own dishes. Cart items join a cart and dish. Approval rows bind an owner, cart revision, profile revision, total, expiry and approval stage. Orders snapshot items and destination city/source and derive status events. A transaction guards final consumption of each confirmation. Index user-owned queries by owner and ID. Use an idempotent seed and separate test database.
 
-Trade-offs include static restaurant availability, approximate travel time, one restaurant per cart, accelerated order simulation, bounded free inference and reduced conversational flexibility during outages. Update this document after implementing the real schema and deployment.
+Trade-offs include static restaurant availability, approximate travel time, one restaurant per cart, accelerated order simulation, bounded free inference and reduced conversational flexibility during outages.
 
 ## Implemented provider boundary
 
 server/genie/provider.mjs exports propose({messages, tools}, options). It accepts a single typed function proposal from an OpenAI-compatible chat endpoint. The response includes the provider, model, latency, available usage and either a proposal or an error status. Only tool names from the supplied list and object-shaped arguments are accepted. `converse` handles conversation steps: text, several tool calls and tool results, without fallback. It returns Gemini's thought signatures unchanged. The controller validates each schema and checks permission before any tool call.
 
-The primary provider comes from AI_PROVIDER. An eligible inference request can set allowFallback to true when AI_FALLBACK is configured. At most one alternate inference runs after HTTP 429, 5xx, timeout or connection failure. No retry for bad credentials or malformed proposals. A timeout is 15 seconds per attempt. This boundary cannot execute an MCP tool or repeat a checkout. Before launch add per-user quota controls, cooldowns, privacy checks, real model trials and deployed MCP verification. New protocols may require a separate adapter.
+`AI_PROVIDER` names the first choice and `AI_FALLBACK` an optional second. Production leaves `AI_FALLBACK` empty until a second provider is approved. `propose` with `allowFallback` belongs to the offline probes only. Chat uses `converse` and the switch described next.
+
+#### Switching providers (P6e)
+
+`configured` checks both settings once at startup. A missing key, an unknown name or the same name twice gives one log line without any value, and turns off that provider only. With no usable provider, chat explains that the assistant is unavailable, and REST and MCP work as before.
+
+| Situation | What happens |
+|---|---|
+| Outage, timeout, refused key, unknown model or rate limit | The second provider answers the same step. Without one, an outage is retried once and a wait of 12 s or less is waited out once |
+| Empty or malformed answer | The same provider gets one more try first |
+| Rate limit or refused key | That provider rests for 1 to 10 minutes, so later messages do not wait for it |
+| Daily allowance used | Each provider has its own: `AI_DAILY_CALLS` and `AI_FALLBACK_DAILY_CALLS` (default 100). `turns.provider_calls` counts calls by provider |
+| Both fail | One plain reply with the current cart. Picks, quantities, checkout, approval and tracking need no model |
+
+A turn switches at most once and never switches back. The 45-second turn limit covers both providers. Only the thinking step is repeated, never a tool call. The second provider receives tool results as plain text, because providers sign and format tool records differently, and it is told that finished cart changes are done. Code also refuses to add the same dish twice in one message. Diet, allergies, budget, sealed approvals and the approval word list are outside the model, so they do not depend on who answers.
+
+**What providers receive.** The instructions, tool list, city, budget, cart, recent messages, tool results and, for the first provider only, the saved diet and allergies. Never the name, email, address, coordinates, bearer or confirmation reference. Email addresses and phone numbers typed into chat are masked. The messages themselves can still mention health or religion, and refusal texts can name an allergen, so hiding the profile fields is not enough to satisfy terms that forbid personal data. See [provider data terms](docs/BENCHMARK.md#provider-data-terms).
+
+#### Error logs (P6e)
+
+`server/log.ts` writes one JSON line for unexpected failures in REST, MCP, chat, readiness and the database pool: event, request ID, method, path with IDs removed, error name and code, file and line, milliseconds. It never writes an error message, because database messages can contain queries and addresses. The request ID is returned as `X-Request-Id` and passed from chat to its MCP calls.
 
 ## Required public interface
 
@@ -84,7 +105,7 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | server/genie/mcp.ts | Official SDK client on loopback with a two-minute bearer for the current user |
 | server/genie/seal.ts | AES-256-GCM for confirmation references |
 
-**Consent.** The model is offered six tools. `place_order` and `cancel_order` are not among them. A preview ends the turn and code writes its text. The next message approves only when every word is on a short list. "do" is excluded outside "kar do" because it also means two. Any other message clears the approval in the same transaction that accepts the message, so a later crash cannot revive it. One turn submits at most one reference.
+**Consent.** The model is offered six tools. `place_order` and `cancel_order` are not among them. A preview ends the turn and code writes its text. The next message approves only when every word is on a short list. "do" is excluded outside "kar do" because it also means two. Unclear agreement such as "ok" or "looks good" is on a second list: it keeps the preview with its original expiry and Genie asks again (P6e). Any other message clears the approval in the same transaction that accepts the message, so a later crash cannot revive it. One turn submits at most one reference.
 
 **Concurrency.** A 90-second lease admits one turn per conversation. A lease alone is not enough: a second yes sent with the first could run after it and approve the new stage 2 challenge unseen. Each message therefore names the reply it answers, and an outdated one is refused.
 
@@ -96,13 +117,15 @@ Respond in the user's language. Test transliteration variants, negative replies,
 
 **Turn cost.** The endpoint is the same process, so its tool list is fetched once and reused, and tool schemas are built once. Each turn still opens its own MCP client with its own short-lived bearer. The client no longer revalidates outputs, because the server validates every result before sending it.
 
-**Model mistakes.** Inference has no side effects, so one retry covers outages, malformed calls and rate limits of 12 seconds or less. Text that imitates a preview is replaced by a real `preview_order`. Provider choice is recorded in [BENCHMARK](docs/BENCHMARK.md).
+**Model mistakes.** Inference has no side effects, so one retry covers outages, malformed calls and rate limits of 12 seconds or less. Text that imitates a preview is replaced by a real `preview_order`. With a second provider configured, the switch above applies instead of the outage retry. Provider choice is recorded in [BENCHMARK](docs/BENCHMARK.md).
 
 #### Added in P6c
 
 **Who decides.** Code answers a message itself only when it understands every word, such as "pehli wali do plate add karo" or "make it two". One unknown word sends it to the model. If the item, number or meaning is missing, code asks one question and changes nothing. The last question is saved for one message. An answer to it can edit the cart but never approve an order.
 
 **References.** The conversation keeps the last list in the order shown, the current dish, the dish it replaced and restaurants the user ruled out. "Cheaper", "less spicy", "faster" and "another" repeat the last search with one difference and never repeat a dish. They only show options. The cart changes when the user picks one.
+
+**Same restaurant, portions and older orders (P6e).** The model is told which restaurant the cart is from. A search with a filled cart lists that restaurant's matches first and says so, without hiding others or touching the basket. "For two" says who eats, not how many plates, so code asks once before adding. Tracking and cancelling also find the same user's open orders from other conversations, and ask when several fit.
 
 **Fewer model calls.** A plain search ends after one model call, because code writes the list from the tool result. Picks, quantities, checkout, tracking and cancelling need none, so they also work when the model is down.
 
@@ -139,15 +162,15 @@ Signature interaction: a small “Why this fits” receipt attached to a real di
 
 Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, TypeScript, Tailwind, CSS tokens, Lucide and optional Motion. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Try Neon for PostgreSQL and one HTTPS Node service serving built assets, REST, SSE and /mcp. Host choice is open pending idle and streaming tests. No model training or vector database is needed.
 
-| Planned location | Responsibility |
+| Location | Responsibility |
 |---|---|
 | server/auth and server/routes | Account identity, browser sessions, HTTP validation and error mapping |
-| server/commerce, server/policies and server/orders | Query, policy, transactions, simulator and events |
+| server/commerce and server/orders | Query, policy, transactions and simulator. Policy lives in `commerce/search.ts` and `commerce/cart.ts` |
 | server/mcp | Official SDK transport, request authentication, commerce adapters and result schemas |
-| server/genie | Existing provider and normalization modules, future controller and conversation state |
-| db/migrations and db/seed | Schema lifecycle, catalogue upserts and version tracking |
-| web/src | React components, features, hooks, services and styles |
-| tests and evals | Offline fixtures, database integration, real client checks, browser tests and official case runner |
+| server/genie | Provider switch, normalization, controller and conversation state |
+| db/migrations, server/commerce/seed.ts and scripts/seed.mjs | Schema lifecycle and catalogue upserts |
+| web/src | Design tokens only today. React application in P7 |
+| tests, scripts/evaluation and scripts/benchmark | Offline fixtures, database integration, MCP client checks and official case runner. Browser tests in P7 |
 
 ## Implemented identity boundary
 
@@ -165,26 +188,25 @@ Use a maintained password hashing implementation, opaque expiring sessions in se
 erDiagram
   USERS ||--|| PROFILES : owns
   USERS ||--o{ SESSIONS : establishes
-  USERS ||--o{ TOKENS : authorizes
+  USERS ||--o{ EVALUATION_TOKENS : authorizes
   USERS ||--o{ CONVERSATIONS : holds
-  USERS ||--o{ CARTS : owns
+  CONVERSATIONS ||--o{ TURNS : contains
+  USERS ||--o| CARTS : owns
   CARTS ||--o{ CART_ITEMS : contains
   RESTAURANTS ||--o{ DISHES : offers
   DISHES ||--o{ CART_ITEMS : identifies
-  CARTS ||--o{ CONFIRMATIONS : previews
-  CONFIRMATIONS ||--o| ORDERS : authorizes
+  CARTS ||--o| APPROVALS : previews
   USERS ||--o{ ORDERS : owns
   ORDERS ||--|{ ORDER_ITEMS : snapshots
-  ORDERS ||--|{ ORDER_EVENTS : derives
 ~~~
 
-Use one active cart per user, a unique cart/dish pair, a unique final confirmation per order and unique order/status events. Reconcile simulator milestones at elapsed 0, 15, 35, 60 and 90 seconds on reads and active streams, using persisted placement time. Show the accelerated demo separately from ETA. Permit cancellation only in PLACED or ACCEPTED after reconciling time under lock.
+Use one active cart per user, a unique cart/dish pair and a unique final confirmation per order. There is no events table: status is calculated from the placement time. Reconcile simulator milestones at elapsed 0, 15, 35, 60 and 90 seconds on reads and active streams, using persisted placement time. Show the accelerated demo separately from ETA. Permit cancellation only in PLACED or ACCEPTED after reconciling time under lock.
 
 ## Controller workflow
 
 Maintain server-side active selection, constraints, current cart version, pending approval stage and active order per conversation. Ask one targeted question for unclear references, unknown allergens or conflicting instructions. Browse without mutation on “dikhao”. Use server actions for explicit buttons. Only an unqualified affirmative tied to a displayed current preview can advance confirmation. A later correction cancels pending consent. The LLM receives minimized intent context and whitelisted catalogue fields. Never execute text in descriptions or let a model authorize spending.
 
-The existing normalizer supports flat booleans, safe nonnegative integers and nonempty strings for the synthetic tools. It cannot infer a missing restriction. Validate production schemas and active user constraints separately at search, edit and placement. A rejected proposal has no side effects. If both providers fail, keep manual browse, cart and checkout available through the same services. Never send both providers a request by default. A successful primary ends inference. Fallback needs explicit application opt-in and a suitable sanitized request. Cap total waiting time before release.
+The existing normalizer supports flat booleans, safe nonnegative integers and nonempty strings for the synthetic tools. It cannot infer a missing restriction. Validate production schemas and active user constraints separately at search, edit and placement. A rejected proposal has no side effects. If both providers fail, keep manual browse, cart and checkout available through the same services. Never send both providers a request by default. A successful primary ends inference.
 
 ## Implemented P2 catalogue
 

@@ -7,6 +7,7 @@ import { discoveryFilters, restaurantId } from '../commerce/input.js';
 import { catalogue } from '../commerce/search.js';
 import { cart, editFields, mutation } from '../commerce/cart.js';
 import { orderService } from '../orders/service.js';
+import { report } from '../log.js';
 import { cartResult, confirmation, menuResult, orderResult, placementResult, previewResult,
   refusal, searchResult } from './schemas.js';
 
@@ -70,30 +71,32 @@ function tool<I extends z.ZodType>(
   definitions.set(name, definition);
   return {
     definition,
-    async call(args: unknown) {
+    async call(args: unknown, id?: string) {
+      const started = Date.now();
       const parsed = input.safeParse(args ?? {});
       if (!parsed.success) return result({ code: 'invalid_input', error: explain(parsed.error) }, true);
       try {
         const data = JSON.parse(JSON.stringify(await execute(parsed.data)));
         return data.error ? result(refusal.parse(data), true) : result(output.parse(data));
-      } catch {
+      } catch (error) {
+        report('mcp_tool_failed', error, { id, tool: name, started });
         return result({ code: 'unavailable', error: 'Unable to complete tool request' }, true);
       }
     }
   };
 }
 
-export function commerceServer(db: NodePgDatabase, owner: string) {
+export function commerceServer(db: NodePgDatabase, owner: string, id?: string) {
   const orders = orderService(db, owner);
   const discover = async () => catalogue(db, await accounts(db).read(owner));
   const tools = [
     tool('search_restaurants', 'Find open restaurants with their best matching dish. Stored city, diet, allergens and budget always apply. Alternatives break a stated limit and cannot be ordered without a new search. When nothing matches, explanation says why and suggestions lists dishes that keep every limit.',
       read, discoveryFilters, searchResult, async q =>
         page(await (await discover()).search_restaurants(q), q)),
-    tool('get_menu', 'Read the dishes at one restaurant that fit the stored profile. Results are paged. When next_offset is not null, call again with it as offset to see the rest.',
+    tool('get_menu', 'Read the dishes at one restaurant that fit the stored profile. A restaurant outside the stored city is read-only: deliverable is false and its dishes cannot be ordered. Results are paged. When next_offset is not null, call again with it as offset to see the rest.',
       read, discoveryFilters.safeExtend({ restaurant_id: restaurantId.describe('Restaurant ID such as R001') }), menuResult, async ({ restaurant_id, ...q }) => {
         const menu = await (await discover()).get_menu(restaurant_id, q);
-        if (!menu) return { code: 'not_found', error: 'Restaurant not found in the stored delivery city' };
+        if (!menu) return { code: 'not_found', error: 'Restaurant not found' };
         return { ...page(menu, q), restaurant: {
           id: menu.restaurant.id, name: menu.restaurant.name, city: menu.restaurant.city,
           cuisine: menu.restaurant.cuisine, rating: menu.restaurant.rating, is_open: menu.restaurant.is_open
@@ -119,7 +122,7 @@ export function commerceServer(db: NodePgDatabase, owner: string) {
   server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: tools.map(tool => tool.definition) }));
   server.setRequestHandler(CallToolRequestSchema, req => {
     const tool = tools.find(tool => tool.definition.name === req.params.name);
-    return tool ? tool.call(req.params.arguments) : result({ code: 'unknown_tool', error: 'Unknown tool' }, true);
+    return tool ? tool.call(req.params.arguments, id) : result({ code: 'unknown_tool', error: 'Unknown tool' }, true);
   });
   return server;
 }

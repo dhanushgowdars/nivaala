@@ -3,6 +3,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { accounts } from '../auth/service.js';
 import { commerceServer } from './tools.js';
+import { report } from '../log.js';
 
 function fail(res: express.Response, status: number, message: string, code = -32000) {
   res.status(status).json({ jsonrpc: '2.0', id: null, error: { code, message } });
@@ -34,7 +35,7 @@ export function mcpRoutes(db?: NodePgDatabase) {
   router.post('/', express.json({ limit: '64kb', strict: false }), async (req, res) => {
     if (!db) return fail(res, 503, 'Service unavailable');
     if (!req.is('application/json')) return fail(res, 415, 'Expected application/json');
-    const server = commerceServer(db, res.locals.owner);
+    const server = commerceServer(db, res.locals.owner, res.locals.requestId);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined, enableJsonResponse: true
     });
@@ -46,7 +47,9 @@ export function mcpRoutes(db?: NodePgDatabase) {
     res.set('Allow', 'POST');
     fail(res, 405, 'Method not allowed');
   });
-  const handleError: express.ErrorRequestHandler = (error, _req, res, _next) => {
+  const handleError: express.ErrorRequestHandler = (error, req, res, _next) => {
+    const expected = error?.type === 'entity.parse.failed' || error?.status === 413 || error?.status === 415;
+    if (!expected) report('mcp_failed', error, { id: res.locals.requestId, method: req.method, started: res.locals.startedAt });
     if (res.headersSent) {
       res.destroy();
       return;

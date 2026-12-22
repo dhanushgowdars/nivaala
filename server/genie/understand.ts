@@ -170,6 +170,15 @@ export function namesNumber(message: string) {
   return / (?:double|dugna|both|dono|half|pair) /.test(text) || text.split(' ').some(w => value(w) !== undefined);
 }
 
+const unit = '(?:plates?|portions?|pieces?|servings?|dish\\w*|items?|min\\w*|hours?|days?|km|rs|rupees?|each|or|to)';
+/** How many people the food is for: "for two", "4 logo ke liye". Undefined when it does not say, or says one. */
+export function people(message: string) {
+  const text = ' ' + clean(message) + ' ';
+  const said = new RegExp(` for (${number})(?! ${unit} ) | (${number}) (?:people|persons?|log|logo|logon) `).exec(text);
+  const n = said ? value(said[1] ?? said[2]!) : undefined;
+  return n && n > 1 && n <= 20 ? n : undefined;
+}
+
 const ordering = / (?:order|buy|book|check ?out|preview|proceed|purchase|mangwa\w*|manga(?:o|na|ni|do)|bill|payment) /;
 /** The user wants to check out, not only to change the cart. */
 export function wantsOrder(message: string) {

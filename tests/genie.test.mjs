@@ -32,11 +32,12 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
   await migrate(db, { migrationsFolder: 'db/migrations' });
   const { chatRoutes } = await import('../dist/routes/chat.js');
   const rows = async query => (await db.execute(query)).rows;
-  const env = { AI_PROVIDER: 'cloudflare', AI_FALLBACK: 'gemini', GEMINI_API_KEY: 'unused', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
+  const env = { AI_PROVIDER: 'cloudflare', GEMINI_API_KEY: 'unused', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
     CLOUDFLARE_API_TOKEN: 'fixture', GENIE_STATE_KEY: randomBytes(32).toString('base64'), AI_DAILY_CALLS: '100000' };
   let steps = [];
   let sent = [];
   const send = async (url, options) => {
+    // A second key alone must not switch providers. AI_FALLBACK has its own tests in fallback.test.mjs.
     assert.match(String(url), /cloudflare/, 'fallback stays disabled');
     sent.push(options.body);
     let step = steps.shift();
