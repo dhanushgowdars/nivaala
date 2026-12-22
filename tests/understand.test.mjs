@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aboutOrder, language, limitScope, missesQuantity, namesNumber, read, single, wantsOrder } from '../server/genie/understand.ts';
+import { aboutOrder, foodWords, language, limitScope, missesQuantity, namesNumber, read, single, wantsOrder } from '../server/genie/understand.ts';
 
 const wrong = [];
 const same = (actual, expected, message) => { if ((actual ?? null) !== expected) wrong.push({ message, actual, expected }); };
@@ -60,6 +60,8 @@ test('missing quantities, ordering intent, limits and order requests', () => {
   for (const no of ['add the first one', 'where is my order', 'Order mat karna, sirf dosa dikhao', "don't order", 'mera order kahan hai', 'make it two', 'track my order', 'show me dosas', 'do not order anything']) assert.ok(!wantsOrder(no), no);
   for (const yes of ['add it and order', 'show me dosas', 'order the paneer biryani']) assert.ok(single(yes), yes);
   for (const no of ['add a dosa and an idli', 'remove it and add the second', 'dosa hata ke biryani daal do', 'show dosas, then add one']) assert.ok(!single(no), no);
+  for (const [text, food] of [['I want prawn curry', 'prawn curry'], ['egg fried rice please', 'egg fried rice'], ['mujhe masala dosa chahiye', 'masala dosa'], ['something nice', ''],
+    ['biryani with no peanuts', ''], ['paneer under 200', ''], ['write a python function that reverses a list', '']]) assert.equal(foodWords(text), food, text);
   for (const [text, scope] of [['under 300 each', 'dish'], ['per plate', 'dish'], ['ek dish ka', 'dish'], ['300 total', 'order'], ['for the whole order', 'order'], ['pura order', 'order'], ['400 se kam', undefined], ['order something under 300', undefined]]) assert.equal(limitScope(text), scope, text);
   for (const [text, want] of [['cancel my order', 'cancel'], ['order cancel kar do', 'cancel'], ['please cancel that dosa order', 'cancel'], ["don't cancel it", undefined], ['order cancel mat karo', undefined],
     ['can I cancel?', 'cancel_question'], ['kya main cancel kar sakta hoon', 'cancel_question'], ['Where is my order?', 'track'], ['mera order kahan hai', 'track'], ['track it', 'track'], ['order the first one', undefined],

@@ -234,6 +234,13 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.deepEqual(await user.cart(), []);
     await user.say('add the first one');
     assert.deepEqual(await user.cart(), [['D7006', 1]]);
+    // The model may turn it down from the profile alone. The reason and alternatives still come from a search.
+    const lazy = await person({ allergens: ['shellfish'] });
+    const looked = await lazy.say('I want prawn curry', { text: 'Sorry, I can’t suggest prawn dishes because of your allergy.' });
+    assert.deepEqual([looked.kind, looked.options[0].id, looked.usage.model_calls], ['refusal', 'D7006', 1]);
+    assert.ok(looked.trace.some(x => x.tool === 'search_restaurants'));
+    const empty = await lazy.say('show me dosas', find({ dish: 'dosa', exclude_dishes: null, restaurant: '' }));
+    assert.deepEqual([empty.kind, empty.usage.model_calls, empty.usage.arguments.normalized], ['options', 1, 1]);
     const soy = await person({ allergens: ['soy'], diet: 'veg' });
     assert.match((await soy.say('Chinese khana dikhao', find({ cuisine: 'chinese' }))).reply, /soy hai, jo aapki saved profile mein mana hai/);
     const stated = await person();

@@ -138,6 +138,16 @@ export function read(message: string): Reading {
   return out;
 }
 
+/** The words of a food request that name the food: "I want prawn curry" gives "prawn curry". Empty when unsure. */
+export function foodWords(message: string) {
+  const text = ' ' + clean(message) + ' ';
+  // Limits and exclusions need their own fields, so such messages are not reduced to words.
+  if (/ (?:no|not|without|dont|nahi|nahin|mat|bina|under|below|within|less|allergic|allergy|free|than|se kam) /.test(text) || /\d/.test(text)) return '';
+  const left = text.trim().split(' ').filter(word => value(word) === undefined && !filler.has(word) && !vague.has(word) && !pronoun.test(word) && !measure.test(word) &&
+    !quantityWord.test(word) && !verbs.some(([, pattern]) => pattern.test(word)));
+  return left.length && left.length < 5 ? left.join(' ') : '';
+}
+
 function value(word: string) {
   const n = /^\d{1,4}$/.test(word) ? Number(word) : Object.hasOwn(counts, word) ? counts[word] : undefined;
   return n || undefined;

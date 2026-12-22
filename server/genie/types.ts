@@ -49,7 +49,9 @@ export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean,
 export type Usage = {
   provider?: string, model?: string, model_calls: number, model_ms: number,
   input: number | null, output: number | null,
-  arguments: { raw_valid: number, normalized: number, rejected: number }, failures: string[]
+  arguments: { raw_valid: number, normalized: number, rejected: number }, failures: string[],
+  /** Tool and reason for each rejected call. Never the arguments. */
+  rejections?: string[]
 };
 
 export type TurnEvent = { type: 'thinking' } | { type: 'tool', tool: string, state: 'started' | 'done', label: string, ok?: boolean, code?: string, ms?: number };

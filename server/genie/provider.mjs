@@ -54,6 +54,15 @@ function request(c,{messages,tools},send){
   });
 }
 
+// Models often fill unused optional fields with null or "". Here that means not given: the controller reads the
+// user's limits from their own words, so none can be lost this way. An empty price or list is still an error.
+function withoutBlanks(args,schema){
+  if(!args||typeof args!=='object'||Array.isArray(args))return {given:args,blank:[]};
+  const blank=Object.keys(args).filter(key=>Object.hasOwn(schema.properties??{},key)&&!(schema.required??[]).includes(key)
+    &&(args[key]===null||(args[key]===''&&schema.properties[key].type==='string')));
+  return {given:Object.fromEntries(Object.entries(args).filter(([key])=>!blank.includes(key))),blank};
+}
+
 function readCall(call,tools){
   const fn=call?.function;
   const base={id:call.id,name:typeof fn?.name==='string'?fn.name:'',args:null,converted:[]};
@@ -61,8 +70,9 @@ function readCall(call,tools){
   if(!selected)return {...base,error:'unknown_tool'};
   let args=fn.arguments;
   try{if(typeof args==='string')args=JSON.parse(args||'{}');}catch{return {...base,error:'bad_json'};}
-  const parsed=normalizeArgs(args,selected.function.parameters);
-  return parsed?{...base,...parsed}:{...base,error:'bad_arguments'};
+  const {given,blank}=withoutBlanks(args,selected.function.parameters);
+  const parsed=normalizeArgs(given,selected.function.parameters);
+  return parsed?{...base,args:parsed.args,converted:[...blank,...parsed.converted]}:{...base,error:'bad_arguments'};
 }
 
 // Llama sometimes writes its call as the whole reply. Only an exact call object counts, and it is
