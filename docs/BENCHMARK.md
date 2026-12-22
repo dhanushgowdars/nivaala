@@ -97,6 +97,7 @@ What the failures looked like:
 | Change | Measured effect |
 |---|---|
 | Reuse the tool list and schemas, skip an unused GET stream | Scripted turn 326 ms to 110 ms locally |
+| The same change on Render, with the model quota spent so inference is near zero | Time outside model and MCP calls 3.0 to 6.4 s before, 0.3 to 1.2 s after, four turns each |
 | Drop size limits from model-facing schemas that the server enforces anyway | First-call input about 7 to 8% smaller |
 | Wait once for a rate limit of 12 s or less | Covered by tests. No live run has needed it yet |
 | Retry once when Groq rejects a malformed call | Covered by tests |

@@ -2,7 +2,7 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P6b TESTED** from verified baseline `2f23f9015c5d71b54453c07beb87db61c3c5a60e`. Seven models ran through the real controller, MCP and PostgreSQL. See the [comparison](docs/BENCHMARK.md) and [release evidence](docs/CHANGELOG.md).
+**P6b TESTED**, implementation release `d76b98953345609ffc7972fba023f5045f8fd560` from verified baseline `2f23f9015c5d71b54453c07beb87db61c3c5a60e`. CI, deployment, MCP and the overhead fix are live verified. Model conversations on this release are not. Seven models ran through the real controller, MCP and PostgreSQL. See the [comparison](docs/BENCHMARK.md) and [release evidence](docs/CHANGELOG.md).
 
 - [x] P6b.1 Reproducible benchmark with 17 scenarios, graded from tool results, cart and orders.
 - [x] P6b.2 No policy violation by any model. GPT-OSS 120B on Groq is recommended as primary. Fallback stays off.

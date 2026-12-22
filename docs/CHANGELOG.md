@@ -2,6 +2,7 @@
 
 ## 22 December 2026
 
+- P6b LIVE VERIFIED in part on `d76b98953345609ffc7972fba023f5045f8fd560`. [Both Actions jobs passed](https://github.com/dhanushgowdars/nivaala/actions/runs/51060816939), Render health matched the SHA and readiness returned 200. Time outside model and MCP calls fell from 3.0 to 6.4 s per turn to 0.3 to 1.2 s. `smoke-mcp.mjs` passed INR 272 and staged INR 3,430. Not verified live: any model conversation on this release and approval recovery with the Render `GENIE_STATE_KEY`, because Cloudflare's daily allowance was spent.
 - P6b TESTED from `2f23f90`. 98 passed with zero failures or skips on PostgreSQL 18 after a clean install and migration replay (97 before). Seven models ran the same scenarios through the real controller with no policy violation. GPT-OSS 120B on Groq passed all 17, two of them on a repeat after a token limit. Full tables, failures and limits are in [BENCHMARK](BENCHMARK.md). No M6 credit.
 - P6b overhead. On Render a turn spent 3.0 to 6.4 s outside inference and MCP calls, even when the model answered at once. The MCP client compiled validators for eight output schemas every turn and the server rebuilt its schemas every request. Both are now reused. A scripted local turn fell from 326 ms to 110 ms with the same MCP calls.
 - P6b controller fixes found by real models. Gemini 3.1 and Qwen wrote a fake preview with an approval prompt, which is now replaced by a real `preview_order`. A rate limit of 12 s or less is waited out once. Groq's `tool_use_failed` is retried once.
