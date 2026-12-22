@@ -2,6 +2,15 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
+**P5b TESTED** from verified baseline `20a084601c5f0e13a390d004f35549177b631200`. Follow-up hardening of MCP compatibility and search recall. P5 evidence below is unchanged. See [findings and limits](docs/CHANGELOG.md).
+
+- [x] P5b.1 `add_to_cart` publishes one flat object schema. The strict operation rules still run on the server.
+- [x] P5b.2 Argument descriptions, visible ranges and allowed values, server instructions, field-level validation errors and `next_offset`.
+- [x] P5b.3 Shared REST and MCP word matching for plurals, word order, filler and declared diet. Literal matches unchanged.
+- [x] P5b.4 75 passed, zero failures or skips on PostgreSQL 18, plus official Inspector 2.20.0 and seeded SDK smoke on loopback.
+- [x] P5b.5 Cold start diagnosed. No infrastructure changed.
+- [ ] P5b.6 CI and Render verification of the implementation SHA.
+
 **P5 LIVE VERIFIED** on implementation release `6a93fbc62eeb2715d5d342f4e9f12a8eae39253b` from verified baseline `bc3dc5940e77f50456ee69a2fdb8f9c20a5c5652`. See [release evidence](docs/CHANGELOG.md).
 
 - [x] P5.1 Official SDK 1.32.3, Node 24, Zod 4 and Express compatibility.

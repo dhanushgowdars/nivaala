@@ -42,7 +42,7 @@ Connect to the [public MCP endpoint](https://nivaala-ojmd.onrender.com/mcp) over
 
 | Tool | Arguments | Structured result |
 |---|---|---|
-| search_restaurants | Catalogue filters below, plus optional query and veg | status, total, offset, limit, items with restaurant, dish and match evidence, plus non-actionable alternatives |
+| search_restaurants | Catalogue filters below, plus optional query and veg | status, total, offset, limit, next_offset, items with restaurant, dish and match evidence, plus non-actionable alternatives |
 | get_menu | restaurant_id and optional search filters | Same page shape with restaurant summary and availability. A closed menu has no actionable items |
 | add_to_cart | Cart edit fields below with operation add and quantity 1 by default | cart, or code and error with unchanged cart and optional rejected proposal |
 | view_cart | {} | cart with line prices, restaurant IDs and names, version, totals, limits and conflicts |
@@ -51,7 +51,7 @@ Connect to the [public MCP endpoint](https://nivaala-ojmd.onrender.com/mcp) over
 | track_order | order_id, UUID | order snapshot with status, history, ETA, timestamps and can_cancel |
 | cancel_order | order_id, UUID | order with CANCELLED status, or cancellation_unavailable with current order |
 
-The tool list publishes the JSON Schemas. Filter defaults are `mode=best_match`, `offset=0`, `limit=10` with a maximum of 50, and empty exclusion lists. `query` matches a substring of dish, restaurant or cuisine. `veg: true` requires vegetarian eligibility. `veg: false` leaves the stored diet binding in force. Amounts are INR and ETA is in minutes. Results carry matching JSON in `structuredContent` and the text block. No match and additional confirmation are normal outcomes. Tool errors set `isError: true` and return `{code,error}` plus applicable owner-scoped state. Unexpected tool failures return `unavailable`.
+The tool list publishes the JSON Schemas. Filter defaults are `mode=best_match`, `offset=0`, `limit=10` with a maximum of 50, and empty exclusion lists. `query` matches words from dish, restaurant or cuisine as described under text matching. `next_offset` is the offset of the next page, or null on the last page. `veg: true` requires vegetarian eligibility. `veg: false` leaves the stored diet binding in force. Amounts are INR and ETA is in minutes. Results carry matching JSON in `structuredContent` and the text block. No match and additional confirmation are normal outcomes. `add_to_cart` publishes a flat object because some model APIs reject a union at the root of a tool schema. Its descriptions say which fields each operation needs, and the server still rejects any other combination. `invalid_input` names the field and the reason. Tool errors set `isError: true` and return `{code,error}` plus applicable owner-scoped state. Unexpected tool failures return `unavailable`.
 
 Above ₹2,000 the first placement issues a second-stage reference and preserves the basket. The client must obtain separate approval before submitting that reference. Retrying a successful final reference returns the existing order with `replayed: true`. An expired or stale reference requires a fresh preview. References expire after five minutes and must stay out of logs and model context. Reconcile the cart before retrying an uncertain additive edit.
 
@@ -82,8 +82,9 @@ Browse anonymously or send a session cookie or evaluation bearer. A supplied bea
 | Query | Meaning |
 |---|---|
 | city, diet | Same vocabulary as evaluation |
-| restaurant, dish, exclude_dish | Case-insensitive name substrings |
-| cuisine, exclude_cuisine | Case-insensitive whole cuisine |
+| restaurant | Case-insensitive name substring |
+| dish, exclude_dish | Case-insensitive name substring or words |
+| cuisine, exclude_cuisine | Case-insensitive whole cuisine, singular or plural |
 | allergens, exclude_restaurants, exclude_dishes | Comma-separated exclusions, e.g. peanut,soy or D0001,D0002 |
 | max_price, max_eta_minutes | Inclusive INR with up to two decimals and whole minutes |
 | min_rating, min_dish_rating | Inclusive restaurant and dish ratings from 0 to 5 |
@@ -92,6 +93,8 @@ Browse anonymously or send a session cookie or evaluation bearer. A supplied bea
 | offset, limit | Zero-based offset, page size 1–50, defaults 0 and 10 |
 
 Example GET /api/dishes?city=Bengaluru&diet=veg&allergens=peanut&max_price=300&mode=fastest
+
+Text matching for `query` and `dish` first looks for the literal substring among open restaurants in scope. If any row contains it, only literal matches count. Otherwise every remaining word must appear as a whole word in the dish name (or its cuisine, for `query`), in any order. Plurals, a short list of filler words such as food and dish, and spellings such as biriyani and shrimp are normalized. The words veg, vegetarian and jain narrow results by declared dish fields. Any other unmatched word gives no match, so "no peanuts" or "non veg biryani" never returns the opposite. Use the dedicated filters for exclusions, spice, price and time. Exclusions use the literal and word forms together.
 
 Pages contain status (matches or no_match), total before paging, items and alternatives. Each item contains restaurant, dish and evidence with compatible diets, exclusions, remaining INR, match flags and ETA breakdown. Null flags mean no preference. Declared allergens provide no cross-contact guarantee. With no exact matches, an alternative may exceed one explicit price or ETA limit. Its conflict and actionable=false require a new search before selection. Stored caps remain binding.
 

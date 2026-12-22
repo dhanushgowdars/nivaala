@@ -15,6 +15,10 @@ Record meaningful contributions with an actual date, tool, accepted and rejected
 | 21 Dec 2026 | Cloudflare and Gemini paired checks with Codex-assisted reporting | Baseline a0624d0. Developer ran both providers independently. Cloudflare 7/12 raw and 12/12 normalized, mean 2.13 s. Gemini returned two 503s, ten skipped. Retained strict scoring and chose Cloudflare for development. Keep backup disabled until verified. |
 | 21 Dec 2026 | Codex implemented P1a on base `61e5472` | Split Express composition from startup so real HTTP tests can use ephemeral ports. Kept provider ESM and environment files intact. Verified clean npm install, typecheck, build, 27/27 offline tests, dataset audit and both dev and production health checks on Windows. No live model calls. Hosted HTTPS and the expanded remote CI run remain pending. |
 
+### 22 December 2026 · P5b hardening
+
+Claude Code (Claude Opus 5.6) independently reviewed the project, then implemented P5b with the developer's approval. Kept the existing cart union as the authority and added a flat published schema. Chose fallback word matching over stemming or embeddings so existing results stay identical. The review had suggested the root `anyOf` could block outside models. Both configured providers accepted it, so the changelog limits that claim to Anthropic's documentation. One new test wrongly expected "food" to match nothing. It already matches Seafood literally, so the test was corrected and the behaviour kept. The developer declined a budget override, paid hosting and keep-alive for now.
+
 ## Repeatable entry
 
 Record the task and change, why the developer kept or rejected it, commands run, observed evidence, remaining uncertainty and one design explanation. For provider comparisons record model ID, date, tested revision, raw and normalized scores, latency, errors and skips. Separate offline, live synthetic and official evaluation results. Do not substitute tool argument scores for completed orders.

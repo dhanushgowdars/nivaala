@@ -3,6 +3,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { dishes, restaurants } from '../db/schema.js';
 import { origins } from '../auth/input.js';
 import { paise, type Filters } from './input.js';
+import { describes, includesWords, sameWords, words } from './text.js';
 
 type Restaurant = typeof restaurants.$inferSelect;
 type Dish = typeof dishes.$inferSelect;
@@ -39,22 +40,35 @@ export function compatible(d: Dish, diet: Diet, exclusions: string[]) {
 
 export const available = (r: Place) => r.is_open === true;
 
+// Any literal substring match keeps the original behaviour. Word matching is only a fallback.
+function matcher(rows: Row[], term: string | undefined, literal: (row: Row) => string[], text: (row: Row) => string) {
+  if (!term) return () => true;
+  const exact = (row: Row) => literal(row).some(value => value.toLowerCase().includes(term));
+  return rows.some(exact) ? exact : (row: Row) => describes(text(row),row.dish,term);
+}
+
 function classify(rows: Row[], q: Filters, profile?: Profile) {
+  const queried = matcher(rows,q.query,x => [x.dish.name,x.restaurant.name,x.restaurant.cuisine],
+    x => x.dish.name+' '+x.restaurant.cuisine);
+  const named = matcher(rows,q.dish,x => [x.dish.name],x => x.dish.name);
+  const unwanted = words(q.exclude_dish ?? '');
   const diets = [...new Set<Diet>([profile?.diet ?? 'nonveg', ...(q.diet ? [q.diet] : []),
     ...(q.veg ? ['veg'] as const : [])])];
   const excluded = [...new Set([...(profile?.allergens ?? []), ...q.allergens])];
   const cap = Math.min(profile ? paise(profile.budget) : Infinity,
     q.max_price == null ? Infinity : paise(q.max_price));
-  return rows.flatMap(({ restaurant: r, dish: d }) => {
+  return rows.flatMap(row => {
+    const { restaurant: r, dish: d } = row;
     const cuisine = r.cuisine.toLowerCase();
     const name = d.name.toLowerCase();
-    if (q.query && ![name, r.name.toLowerCase(), cuisine].some(value => value.includes(q.query!))) return [];
+    if (!queried(row) || !named(row)) return [];
     if (!available(r) || !Number.isFinite(r.lat) || !Number.isFinite(r.lng) || r.id !== d.restaurant_id || (profile && profile.city !== r.city) ||
         (q.city && q.city !== r.city) || q.exclude_restaurants.includes(r.id) ||
-        q.exclude_dishes.includes(d.id) || !name.includes(q.dish ?? '') ||
+        q.exclude_dishes.includes(d.id) ||
         !r.name.toLowerCase().includes(q.restaurant ?? '') ||
-        (q.cuisine && cuisine !== q.cuisine) || cuisine === q.exclude_cuisine ||
-        (q.exclude_dish && name.includes(q.exclude_dish)) ||
+        (q.cuisine && !sameWords(cuisine,q.cuisine)) ||
+        (q.exclude_cuisine && sameWords(cuisine,q.exclude_cuisine)) ||
+        (q.exclude_dish && (name.includes(q.exclude_dish) || includesWords(name,unwanted))) ||
         r.rating < (q.min_rating ?? 0) || d.rating < (q.min_dish_rating ?? 0) ||
         d.spice_level < (q.min_spice ?? 0) || d.spice_level > (q.max_spice ?? 5) ||
         (q.spice != null && d.spice_level !== q.spice) ||

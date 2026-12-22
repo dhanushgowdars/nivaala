@@ -28,6 +28,7 @@ const match = z.strictObject({
 });
 export const searchResult = z.strictObject({
   status: z.enum(['matches', 'no_match']), total: count, offset: count, limit: count,
+  next_offset: count.nullable(),
   items: z.array(match), alternatives: z.array(z.strictObject({
     conflict: z.enum(['max_price', 'max_eta_minutes']), actionable: z.literal(false), item: match
   }))

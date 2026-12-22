@@ -20,6 +20,18 @@ export const mutation = z.union([
   z.strictObject({...revision, operation:z.literal('clear')})
 ]);
 export type Edit = z.infer<typeof mutation>;
+// Published to MCP clients, because some model APIs reject unions at the root of a tool schema.
+// mutation above still decides which fields each operation accepts.
+export const editFields = z.strictObject({
+  operation: z.enum(['add','set','swap','remove','clear']).default('add')
+    .describe('add increases quantity, set replaces it, swap exchanges one dish for another, remove deletes a dish, clear empties the cart'),
+  dish_id: dishId.optional().describe('Dish ID from search or menu. Required except for clear. For swap, the dish now in the cart.'),
+  quantity: quantity.optional().describe('add: portions to add, default 1. set: new total, required. Omit for swap, remove and clear.'),
+  replacement_dish_id: dishId.optional().describe('swap only, required: the new dish ID. Quantity is kept.'),
+  less_spicy: z.boolean().optional().describe('swap only: true rejects a replacement that is not milder'),
+  cap: spending.optional().describe('add, set or swap: spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it.'),
+  expected_version: revision.expected_version.describe('Cart version last read. The edit is refused if the cart changed since.')
+});
 type Product = { dish:typeof dishes.$inferSelect, restaurant:Omit<typeof restaurants.$inferSelect,'description'> };
 type Lines = Map<string,number>;
 
