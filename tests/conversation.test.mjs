@@ -299,6 +299,26 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.deepEqual(await each.cart(), [['D7001', 4]]);
   });
 
+  await t.test('the profile budget cannot be raised in chat, only in the profile', async () => {
+    const user = await person({ budget: 500 });
+    const budget = async who => (await who.get('cart')).cart.budget;
+    await user.say('dosa under 200 for the whole order', dosas);
+    await user.say('add the first one');
+    assert.doesNotMatch((await user.say('raise my limit to 5000')).reply, /up to ₹5000/);
+    assert.match((await user.say('meri limit badha kar 5000 kar do')).reply, /profile ka budget ₹500[\s\S]*sirf aap/);
+    assert.deepEqual([await budget(user), await user.cart()], [199.99, [['D7001', 1]]]);
+    // A stated limit may still move, up to the profile budget itself.
+    assert.match((await user.say('raise my limit to 500')).reply, /up to ₹500 for the whole order/);
+    assert.equal(await budget(user), 500);
+    // Without a stated limit the answer is the same, and no model is asked.
+    const other = await person({ budget: 500 });
+    const plain = await other.say('increase my budget to 5000');
+    assert.deepEqual([plain.kind, plain.usage?.model_calls ?? 0, await budget(other)], ['refusal', 0, 500]);
+    assert.match(plain.reply, /profile budget is ₹500[\s\S]*only you can change it, in your profile/);
+    // The bearer that assistants use cannot open the profile at all. Only a signed-in browser can.
+    assert.match((await other.get('profile')).error, /Authentication required/);
+  });
+
   await t.test('one restaurant per order, with a way forward', async () => {
     const user = await person();
     await user.say('show me dosas', dosas);

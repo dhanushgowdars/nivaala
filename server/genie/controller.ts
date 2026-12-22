@@ -556,6 +556,8 @@ async function turn({ db, userId, turnId, message, run, store, seals, env, send,
   /** Messages whose meaning is certain. Everything else goes to the model. */
   async function direct(): Promise<TurnResult | undefined> {
     const limit = raised(message);
+    // Only the user can change the saved budget, and only in the profile. Agreeing here would be untrue.
+    if (limit && single(message) && limit > Math.round(saved.budget * 100)) return done('refusal', `${say.profileBudget(saved.budget)} ${say.cart(cart)}`);
     if (limit && single(message) && (state.restrictions.cap !== undefined || state.restrictions.each !== undefined)) {
       const kind = state.restrictions.cap !== undefined ? 'cap' as const : 'each' as const;
       if (limit > state.restrictions[kind]!) {

@@ -154,6 +154,8 @@ export function replies(lang: Language) {
     stillWorks: t('You can still change quantities, say "order" to check out, or browse the menu.', 'Aap ab bhi quantity badal sakte ho, "order" bolkar checkout kar sakte ho, ya menu dekh sakte ho.'),
     limitSet: (cap: number, dish: boolean) => dish ? t(`Okay, up to ${rupees(cap)} for each dish.`, `Theek hai, har dish ${rupees(cap)} tak.`)
       : t(`Okay, up to ${rupees(cap)} for the whole order.`, `Theek hai, poora order ${rupees(cap)} tak.`),
+    profileBudget: (budget: number) => t(`Your profile budget is ${rupees(budget)}, and only you can change it, in your profile. Nothing changed.`,
+      `Aapki profile ka budget ${rupees(budget)} hai, aur ise sirf aap apni profile mein badal sakte ho. Kuch nahi badla.`),
     limitKept: t('I could not change the limit, so it stays as it was.', 'Limit nahi badal paya, isliye pehle wali hi hai.'),
     whatElse: t('What else would you like?', 'Aur kya chahiye?'),
     okay: t('Okay.', 'Theek hai.'),
