@@ -8,7 +8,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P0b | 21 evening | Back up local files, verify fresh public repo after unlock, check CI, verify .env is ignored and push reviewed baseline. Audit the official ZIP. Select hosting and PostgreSQL. |
 | P1 | 22 morning | Express health route, external HTTPS test, migrations, registration, login, logout, profile and evaluation token. Two new users cannot view or mutate each other's data. |
 | P2 | 22 morning | Seed twice without duplicates. Compare menu and ETA with known fixtures. Verify all six cities, all diets and closed restaurants. |
-| P3 | 22 afternoon | Add, set, remove, swap and clear. Test negative quantities, aggregate budgets, dietary conflicts and an atomic failed swap. |
+| P3 | 22 afternoon | TESTED REST and PostgreSQL in tests/cart.test.mjs. Add, set, remove, swap and clear. Test negative quantities, aggregate budgets, dietary conflicts and an atomic failed swap. |
 | P4 | 22 evening | Preview, placement, high-value challenge, cancellation and persisted simulator. Reload after restart and race two confirmations. Exactly one order survives. |
 | P5 | 23 morning | Eight typed Streamable HTTP tools. Get a fresh bearer via REST. Verify list, order, refusal and tracking with a real remote MCP Inspector client. Save a redacted transcript. |
 | P6 | 23 afternoon | Controller uses the authenticated MCP client. Start six official cases and one genuine end-to-end browser order. Record actual failures immediately. |
@@ -23,6 +23,11 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 Protect M1–M6, deployment and interview preparation. Hinglish is the first bonus. G1 streaming and visible actions, G3 tracking and G2 delivered-order memory follow the basic ordering flow. Time-of-day ranking uses local IST and only eligible dishes. If behind, drop weather, group links, speech in/out, then time ranking and memory before touching the mandatory flow. No bonus score is assumed.
 
 ## Evidence by scoring area
+
+PLANNED means pending, PARTIALLY IMPLEMENTED identifies incomplete layers, IMPLEMENTED awaits checks, TESTED requires passing checks in the stated environment, LIVE VERIFIED requires a deployed demonstration and DEFERRED records a deliberate cut. Track blockers in PROJECT.md. See [release evidence](CHANGELOG.md).
+
+M1 accounts TESTED in accounts.test.mjs. M2 and M5 PARTIALLY IMPLEMENTED through catalogue and cart REST tests. Both need P4 order checks and P5 direct tool enforcement. M3 PLANNED after P4, M4 PLANNED after M3, M6 PLANNED after the integrated agent. Engineering PARTIALLY IMPLEMENTED with CI and hosting, final rehearsal P10. F1-F5 are product choices. G1-G3 are enhancements. The bonus plan below carries no scoring guarantee.
+
 
 | Area | Points | Judge-facing evidence |
 |---|---:|---|
@@ -82,23 +87,23 @@ Contextual rankers may reorder only the exact items from commerce eligibility. K
 
 ## Feature checklist
 
-Baseline c17fd5f. Keep this table current in the same commit as feature work. The P2 catalogue release covers backend capabilities only. For each row record the latest verified layer and evidence. Mark live only after a deployed check. At P9 review pending rows and document what shipped or was deferred in README. Never count a plan as shipped.
+Checklist introduced in 00f0f6b. Keep this table current in the same commit as feature work. The P2 catalogue release covers backend capabilities only. For each row record the latest verified layer and evidence. Mark live only after a deployed check. At P9 review pending rows and document what shipped or was deferred in README. Never count a plan as shipped.
 
-| Feature | Verified at P2 | Next phase and acceptance check |
+| Feature | Status and evidence | Next phase and acceptance check |
 |---|---|---|
-| F1 Explainable recommendations | Backend evidence in commerce/search.ts and catalogue tests | P7–P8 show “Why this fits” from actual fields. For D2114 at the Bengaluru reference point with ₹300, verify ₹272, ₹28 left and 12 + 8 = 20 min. Say “no peanuts listed” only when supported. |
-| F2 Five ranking modes | Backend modes in docs/API.md and catalogue tests | P6–P7 expose best match, fastest, lowest price, highest rated and best value. Change sort without changing eligibility. Verify the same IDs across all pages, including ties. |
-| F3 No-result recovery | Backend offers non-actionable single-limit price or ETA alternatives | P6–P8 explain conflicts, ask one question and rerun with consent. Test an impossible price plus ETA together. Preserve profile caps, diet and allergies. Never claim an alternative exists without evidence. |
-| F4 Conversational alternatives | Backend exclusions by dish, restaurant and name. Exact spice only | P3 support comparative spice for swaps and preserve the original on failure. P6–P8 resolve “another”, “cheaper”, “faster”, “less spicy” and “skip that restaurant” against prior IDs. Assert no repeats or silent cart edits. |
-| F5 Meal combinations | Deferred idea, no combination engine | P8 only if time remains. For a two-person request verify a single restaurant and aggregate budget. Avoid unsupported serving claims. |
-| Agent boundaries | Planned | P6 test unrelated requests, secret recipe requests and unsupported languages mid-order. Redirect, preserve the cart and require fresh explicit consent for checkout. |
-| G1 Streaming and trace | Planned | P6–P7 stream replies and show actual redacted tool actions. Verify against MCP calls. |
-| G2 Preference memory | Planned if stable | P8 derive a usual meal from delivered orders and recheck current restrictions. |
-| G3 Live tracking | Planned | P8 verify SSE reconnect displays current status without placing another order. |
-| Bonus · Hinglish | Provider probes only | P6–P9 demonstrate search, edits, refusal, preview and explicit confirmation in Hinglish. English and Hinglish only. |
-| Bonus · Time of day | Planned | P8 compare morning and evening IST using a fixed clock. Reorder only eligible meals. |
-| Bonus · Weather | Planned if time permits | P8 cache Open-Meteo by city, use city reference coordinates and attribute the source. Verify rain and timeout fallback to time ranking without blocking checkout. |
-| Bonus · Voice | Planned if time permits | P8 test speech in and out, text fallback and explicit confirmation. |
-| Bonus · Group link | Conditional after mandatory flow | P8 decision, ship only if time permits. Verify two signed-in participants, expiring link, isolated contributions, dietary checks, one restaurant, host-only checkout and stale preview rejection after edits. |
+| F1 Explainable recommendations | PARTIALLY IMPLEMENTED. Backend evidence in commerce/search.ts and catalogue tests | P7–P8 show “Why this fits” from actual fields. For D2114 at the Bengaluru reference point with ₹300, verify ₹272, ₹28 left and 12 + 8 = 20 min. Say “no peanuts listed” only when supported. |
+| F2 Five ranking modes | PARTIALLY IMPLEMENTED. Backend modes in docs/API.md and catalogue tests | P6–P7 expose best match, fastest, lowest price, highest rated and best value. Change sort without changing eligibility. Verify the same IDs across all pages, including ties. |
+| F3 No-result recovery | PARTIALLY IMPLEMENTED. Backend offers non-actionable single-limit price or ETA alternatives | P6–P8 explain conflicts, ask one question and rerun with consent. Test an impossible price plus ETA together. Preserve profile caps, diet and allergies. Never claim an alternative exists without evidence. |
+| F4 Conversational alternatives | PARTIALLY IMPLEMENTED. P2 exclusions and exact spice TESTED. P3 TESTED in cart.test.mjs (inclusive comparative spice on discovery and menu, atomic swaps, milder constraint and database rollback) | P6–P8 resolve “another”, “cheaper”, “faster”, “less spicy” and “skip that restaurant” against prior IDs. Assert no repeats or silent cart edits. |
+| F5 Meal combinations | DEFERRED until core ordering is stable | P8 only if time remains. For a two-person request verify a single restaurant and aggregate budget. Avoid unsupported serving claims. |
+| Agent boundaries | PLANNED | P6 test unrelated requests, secret recipe requests and unsupported languages mid-order. Redirect, preserve the cart and require fresh explicit consent for checkout. |
+| G1 Streaming and trace | PLANNED | P6–P7 stream replies and show actual redacted tool actions. Verify against MCP calls. |
+| G2 Preference memory | PLANNED if stable | P8 derive a usual meal from delivered orders and recheck current restrictions. |
+| G3 Live tracking | PLANNED | P8 verify SSE reconnect displays current status without placing another order. |
+| Bonus · Hinglish | PARTIALLY IMPLEMENTED. Provider probes only | P6–P9 demonstrate search, edits, refusal, preview and explicit confirmation in Hinglish. English and Hinglish only. |
+| Bonus · Time of day | PLANNED | P8 compare morning and evening IST using a fixed clock. Reorder only eligible meals. |
+| Bonus · Weather | PLANNED if time permits | P8 cache Open-Meteo by city, use city reference coordinates and attribute the source. Verify rain and timeout fallback to time ranking without blocking checkout. |
+| Bonus · Voice | PLANNED if time permits | P8 test speech in and out, text fallback and explicit confirmation. |
+| Bonus · Group link | PLANNED only after mandatory flow | P8 decision, ship only if time permits. Verify two signed-in participants, expiring link, isolated contributions, dietary checks, one restaurant, host-only checkout and stale preview rejection after edits. |
 
 Before closing P9, report official intent results separately from these feature checks. Keep optional cuts explicit and preserve mandatory M1–M6.

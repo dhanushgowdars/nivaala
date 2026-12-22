@@ -4,7 +4,7 @@
 
 **P1b** GET /ready runs SELECT 1. It returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"unavailable"}` if unconfigured or unreachable.
 
-Accounts and evaluation access are implemented. Catalogue reads are implemented. MCP and commerce mutations are planned. Freeze the required path, transport, names, profile and token shape. Reconcile proposed routes, tool arguments and response fields with organizer clarifications and actual SDK schemas before publishing client examples.
+Accounts and evaluation access are implemented. Catalogue reads are implemented. Personal cart edits are implemented. MCP and orders are planned. Freeze the required path, transport, names, profile and token shape. Reconcile proposed routes, tool arguments and response fields with organizer clarifications and actual SDK schemas before publishing client examples.
 
 ## Browser accounts
 
@@ -60,7 +60,7 @@ For the proposed high-value flow, consume the first valid ID only to issue a new
 | Group | Routes |
 |---|---|
 | Catalogue | Implemented below |
-| Basket | GET /api/cart, POST /api/cart/items and /api/orders/preview |
+| Basket | Cart implemented below. POST /api/orders/preview planned |
 | Orders | POST /api/orders, GET /api/orders/:id and POST /api/orders/:id/cancel |
 | Conversation | POST /api/chat with streamed events and GET /api/orders/:id/events for SSE |
 | Operations | GET /health and a separate database readiness check |
@@ -85,10 +85,38 @@ Browse anonymously or send a session cookie or evaluation bearer. A supplied bea
 | allergens, exclude_restaurants, exclude_dishes | Comma-separated exclusions, e.g. peanut,soy or D0001,D0002 |
 | max_price, max_eta_minutes | Inclusive INR with up to two decimals and whole minutes |
 | min_rating, min_dish_rating | Inclusive restaurant and dish ratings from 0 to 5 |
-| spice | Exact integer 0 to 5 |
+| spice, min_spice, max_spice | Exact, inclusive minimum and inclusive maximum integers 0 to 5. Bounds must agree with one another and any exact value. |
 | mode | best_match (default), fastest, lowest_price, highest_rated or best_value |
 | offset, limit | Zero-based offset, page size 1–50, defaults 0 and 10 |
 
 Example GET /api/dishes?city=Bengaluru&diet=veg&allergens=peanut&max_price=300&mode=fastest
 
 Pages contain status (matches or no_match), total before paging, items and alternatives. Each item contains restaurant, dish and evidence with compatible diets, exclusions, remaining INR, match flags and ETA breakdown. Null flags mean no preference. Declared allergens provide no cross-contact guarantee. With no exact matches, an alternative may exceed one explicit price or ETA limit. Its conflict and actionable=false require a new search before selection. Stored caps remain binding.
+
+## Personal cart (P3 REST)
+
+GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. No query parameters. Use a valid evaluation bearer or a browser cookie with X-Nivaala set to 1 on edits. A supplied bearer always wins, including when invalid.
+
+| operation | Required fields | Optional fields |
+|---|---|---|
+| add (default) | dish_id | quantity (delta, default 1), cap |
+| set | dish_id, quantity (absolute, existing line) | cap |
+| remove | dish_id (existing) | none |
+| swap | dish_id (existing), replacement_dish_id (absent from basket) | less_spicy boolean, cap |
+| clear | none | none |
+
+All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
+
+Example body for a synthetic Bengaluru profile
+
+~~~json
+{"dish_id":"D2114","expected_version":0,"cap":{"mode":"under","amount":500}}
+~~~
+
+Cap mode up_to includes the amount. Under subtracts one paise. Amount follows profile budget validation. A successful edit stores the tightest explicit ceiling until the last line leaves. The current profile ceiling also always applies. A failed edit saves nothing, so a future controller must resend any uncommitted constraint. A tighter stored cap counts as an edit.
+
+200 returns {cart}. Cart has items (empty array initially), version (initially 0), total, budget (effective inclusive ceiling), remaining (signed), excess, valid, conflicts (codes), additional_approval_required (total above INR 2000). Each item has dish_id, name, restaurant_id, restaurant_name, quantity, unit_price, line_total, veg_type, jain_friendly, spice_level, allergens and conflicts. Money is numeric INR. An invalid cart still displays its lines. Remove or clear to recover.
+
+409 returns {code,error,cart} with the unchanged state. Codes include stale_version, missing_line, unknown_dish, duplicate_target and not_milder. Full policy failures also include proposal with the same schema and base version. Inspect conflicts for closed, wrong_city, diet, allergen, quantity_limit, restaurant_conflict and budget_exceeded. Input errors use 400 invalid_input, 401 unauthorized, 403 missing_header, 415 media_type or 503 unavailable with code and error. Shared parser errors (400/413/415) and unexpected database failures (500) use error only.
+
+Send the version just read for every conditional write. Omission applies the command to the latest locked cart. Identical valid set and empty clear leave version unchanged. After a lost response read again and reconcile before retrying, especially for additive commands. No automatic retries or order approval occur here.

@@ -28,3 +28,7 @@ Codex implemented account services, validation, Drizzle migration, HTTP and data
 ## 22 December 2026 · Phase 2
 
 Codex inspected the official JSON, proposed the Drizzle migration, transactional seed, filters, ranking, HTTP handlers and synthetic tests. Validation included disposable PostgreSQL, compiled HTTP tests, the official audit and linked Neon migration and replay. Actual spice levels include zero. Descriptions stay out of search responses. No inference or expected intent answers drive recommendations.
+
+### 22 December 2026 - P3
+
+Codex implemented and reviewed profile locking, persistent cart edits, policy responses, spice bounds, migration and tests. Reused P2 compatibility checks. Corrected a test helper call that sent a GET body. Verified replay and 51/51 PostgreSQL-enabled tests, including forced replacement failure, plus two local official dish checks. See [history](CHANGELOG.md) for rollout evidence. Independent verification pending.

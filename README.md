@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Cart, checkout, MCP, chat and official evaluation are pending.
+A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Persistent personal carts and comparative spice filters are implemented. Checkout, MCP, chat and official evaluation are pending.
 
 ## Quick start
 
@@ -80,7 +80,7 @@ The official archive audit found 120 restaurants across six cities, 111 open, 3,
 | Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
 | Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
 | Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Paired run below. |
-| M1–M5 and bonuses | Accounts and catalogue implemented. Cart, orders, remote MCP, conversational UI, Hinglish ordering and tracking pending |
+| M1–M5 and bonuses | Accounts, catalogue and personal cart implemented. Orders, remote MCP, conversational UI, Hinglish ordering and tracking pending |
 | M6 | Official evaluation has not run. Target all 40, minimum 25 end to end. |
 
 ### Paired probe results · 21 December 2026
@@ -148,3 +148,9 @@ See [API](docs/API.md) for signup and evaluation examples. Use same-origin HTTPS
 After the a8ac8e2 push, Render returned 200 for /health and /ready. Paginated discovery matched all 111 open IDs and excluded all nine closed restaurants. R013 returned a closed menu with zero items. R085 returned 25 dishes. D2114 matched a Bengaluru vegetarian Mysore search excluding peanut, with spice 4, minimum restaurant rating 3, INR 300 cap and 20-minute limit. Its estimate used 12 minutes of preparation and 8 minutes of travel over 2.372 km.
 
 Pune searches excluding peanut and soy matched the official data counts for Jain (88), vegetarian (205), eggetarian (225) and nonveg (275). All five ranking modes returned the same 209 eligible Bengaluru vegetarian dishes excluding peanut up to INR 300. For subsequent deployments compare the X-Release-Commit response header on /health with the full Git SHA.
+
+## Verify the P3 API
+
+Use a disposable loopback PostgreSQL database. Set DIRECT_DATABASE_URL and TEST_DATABASE_URL to that same disposable URL (127.0.0.1 without query parameters). Run npm run db:migrate twice, npm run build and npm test. The compiled cart tests seed synthetic rows and temporarily add a failure constraint to prove rollback. Never use a shared database for these tests.
+
+With a locally seeded official catalogue, follow [evaluation access](docs/API.md#mandatory-evaluation-access) with Bengaluru, veg, no exclusions and INR 500. Keep the fresh bearer private. POST {"dish_id":"D2114"} twice to /api/cart/items. Expect 272 then 409 with proposal total 544, excess 44. GET /api/cart must still show 272 and version 1. POST {"operation":"clear"} to finish. See [milestone evidence](docs/CHANGELOG.md).

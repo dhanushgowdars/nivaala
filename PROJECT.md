@@ -2,12 +2,14 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P2 catalogue** on main from verified base 9b0f0dc0ae86b3b9d88f5012518729931f3040c9.
+**P3 personal cart on main** from verified 00f0f6bf9c1cab198e366cd6c4d01ddc543afe1b. Deliver persistent, policy-checked edits and comparative spice.
 
-- Added server/commerce, catalogue routes, app wiring, shared allergen validation, schema, migration 0001, seed command, catalogue tests, CI and supporting docs.
-- Clean install, typecheck, build, 43/43 tests including compiled HTTP, disposable PostgreSQL 18 migration replay and official audit passed. Linked production Neon verified via process-local DNS and TLS. Applied 0001 and seeded 120 restaurants and 3,000 dishes. Replay unchanged. Verified 111 open in six cities.
-- Released catalogue a8ac8e21f388bd5f89355e9d4293782a5b967990 to main. [Actions](https://github.com/dhanushgowdars/nivaala/actions/runs/50981689772) passed both jobs including 43/43 PostgreSQL tests. Render HTTP checks passed after rollout. All 111 open IDs matched, R013 had no actionable dishes and D2114 returned INR 272 and 20 minutes. See README for filter checks.
-- Release follow-up adds X-Release-Commit on /health for exact Render revision checks. Compare with remote main after each rollout. Next pending milestone is P3 cart policy, including aggregate budgets and atomic failed swaps.
+- [x] TESTED server/db/schema.ts, db/migrations/0002_cart, server/commerce, server/routes, server/app.ts and tests/cart.test.mjs. Updated API, architecture, roadmap, README, AI usage and [history](docs/CHANGELOG.md).
+- [x] Offline npm ci, typecheck, build, disposable PostgreSQL 18 migration and replay, npm test 51 passed / 0 failed / 0 skipped including compiled HTTP. Official audit and local D2114 and D0076 checks passed.
+- [x] Linked Neon production migration verified with 8 public tables and 3 journal entries. No seed.
+- [ ] Verify Actions and Render exact release, then record public synthetic smoke evidence. Independent verification pending.
+
+Risk: unversioned retries may duplicate adds. Re-read before retry. No checkout yet. After P3 verification, P4 starts with a locked preview snapshot. First test an eligible cart yielding an expiring owner-bound preview with current cart and profile revisions and no order.
 
 ## Feature handoff
 

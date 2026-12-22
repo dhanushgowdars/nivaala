@@ -54,6 +54,7 @@ function classify(rows: Row[], q: Filters, profile?: Profile) {
         (q.cuisine && cuisine !== q.cuisine) || cuisine === q.exclude_cuisine ||
         (q.exclude_dish && name.includes(q.exclude_dish)) ||
         r.rating < (q.min_rating ?? 0) || d.rating < (q.min_dish_rating ?? 0) ||
+        d.spice_level < (q.min_spice ?? 0) || d.spice_level > (q.max_spice ?? 5) ||
         (q.spice != null && d.spice_level !== q.spice) ||
         !diets.every(diet => compatible(d, diet, excluded))) return [];
     const eta = estimate(r,d.prep_minutes,profile);
@@ -66,7 +67,7 @@ function classify(rows: Row[], q: Filters, profile?: Profile) {
         veg_type: d.veg_type, jain_friendly: d.jain_friendly, spice_level: d.spice_level, allergens: d.allergens },
       evidence: { compatible_diets: diets, excluded_allergens: excluded, eta,
         budget_remaining: Number.isFinite(cap) ? (cap-d.price_paise)/100 : null,
-        cuisine_match: q.cuisine ? true : null, spice_match: q.spice != null ? true : null }
+        cuisine_match: q.cuisine ? true : null, spice_match: (q.spice ?? q.min_spice ?? q.max_spice) != null ? true : null }
     };
     return [{ item, conflict: over ? 'max_price' : late ? 'max_eta_minutes' : null }];
   });

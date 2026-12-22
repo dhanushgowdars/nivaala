@@ -41,10 +41,13 @@ export const filters = z.strictObject({
   allergens: list(allergen), exclude_restaurants: list(restaurantId), exclude_dishes: list(dishId),
   max_price: number.pipe(evaluation.shape.budget).optional(),
   min_rating: number.pipe(rating).optional(), min_dish_rating: number.pipe(rating).optional(),
+  min_spice: number.pipe(z.int().min(0).max(5)).optional(),
   spice: number.pipe(z.int().min(0).max(5)).optional(),
+  max_spice: number.pipe(z.int().min(0).max(5)).optional(),
   max_eta_minutes: number.pipe(z.int32().nonnegative()).optional(),
   mode: z.enum(['best_match','fastest','lowest_price','highest_rated','best_value']).default('best_match'),
   offset: number.pipe(z.int32().nonnegative()).default(0),
   limit: number.pipe(z.int().positive().max(50)).default(10)
-});
+}).refine(q => (q.min_spice ?? 0) <= (q.spice ?? q.max_spice ?? 5) &&
+  (q.spice ?? 0) <= (q.max_spice ?? 5));
 export type Filters = z.infer<typeof filters>;

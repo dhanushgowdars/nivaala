@@ -36,7 +36,7 @@ Preserve the organiser IDs. Validate and seed 120 restaurants and 3,000 dishes. 
 
 Proposed ETA uses Haversine distance, 20 km/h travel rounded up to minutes and max prep for simultaneous dishes. Test D2114 from Bengaluru (12.9716, 77.5946) at ₹272 and about 20 minutes. Treat ETA as an estimate. Support other locations without a paid geocoder.
 
-### P3 · Cart and policy
+### P3 · Implemented cart and policy
 
 Accept only valid dish IDs, integer quantities and authorized cart operations. Use authoritative catalogue prices. One restaurant per cart. Add, set, remove and swap atomically. Recheck diet, allergens, closures, quantity, full total, profile budget and stricter explicit caps. Keep edits reversible. Reject invalid swaps without losing the previous line.
 
@@ -130,3 +130,9 @@ Each joined dish independently passes both diet policies, the union of allergen 
 ETA uses a 6,371 km sphere and Haversine distance from profile coordinates or the existing city reference for evaluation and anonymous browsing. Round travel up at 20 km/h before adding prep_minutes. Only the displayed km is rounded to three decimals. No live traffic or geocoding.
 
 Best match maximizes summed dish and restaurant ratings to one decimal. Fastest and cheapest minimize total minutes and price. Highest rated maximizes dish rating. Value maximizes dish rating per rupee. Break ties by higher restaurant rating, shorter ETA, lower price then ascending dish ID. Restaurant discovery keeps the first dish per restaurant before paging.
+
+## P3 transaction boundary
+
+0002_cart adds carts keyed by users.id and cart_items keyed by owner and dish with a catalogue foreign key. Creation and update timestamps track both. Keeping an empty header preserves the version across clears. Restaurant membership is derived from joined dishes and enforced in the service. All writers must use that service.
+
+The HTTP adapter shares catalogue identity resolution. In PostgreSQL READ COMMITTED each operation first locks the existing profile FOR UPDATE, serializing first creation, later edits, reads and profile updates per owner. It reads the saved revision and lines, then locks joined catalogue rows FOR SHARE in dish order. This trades some same-user read throughput for a coherent snapshot. The assess function evaluates a candidate map with current metadata, shared compatibility helpers and integer paise. Only material accepted changes write a new revision and line differences. An exception rolls back both halves of a swap. Only remove and clear can commit with remaining conflicts. An edit cannot approve an order. P4 must repeat validation and compare profile revision, cart revision and quoted amounts because prices can change without a cart write.

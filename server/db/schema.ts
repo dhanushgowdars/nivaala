@@ -1,4 +1,4 @@
-import { boolean } from 'drizzle-orm/pg-core';
+import { boolean, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { check, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
@@ -64,4 +64,26 @@ export const dishes = pgTable('dishes', {
 }, d => [
   index('menu_price').on(d.restaurant_id, d.price_paise),
   check('dish_fields', sql`${d.id} ~ '^D[0-9]{4}$' and ${d.rating} between 0 and 5 and ${d.price_paise} > 0 and ${d.prep_minutes} > 0 and ${d.spice_level} between 0 and 5 and ${d.veg_type} in ('veg','egg','nonveg')`)
+]);
+
+const times = () => ({
+  createdAt: timestamp('created_at',{withTimezone:true}).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at',{withTimezone:true}).defaultNow().notNull()
+});
+
+export const carts = pgTable('carts', {
+  userId: owner().primaryKey(),
+  version: integer().notNull(),
+  cap: integer('cap_paise'),
+  ...times()
+}, t => [check('cart_limits', sql`${t.version} > 0 and ${t.cap} >= 0`)]);
+
+export const cartItems = pgTable('cart_items', {
+  userId: uuid('user_id').notNull().references(() => carts.userId,{onDelete:'cascade'}),
+  dishId: text('dish_id').notNull().references(() => dishes.id),
+  quantity: integer().notNull(),
+  ...times()
+}, t => [
+  primaryKey({columns:[t.userId,t.dishId]}), index().on(t.dishId),
+  check('cart_quantity', sql`${t.quantity} between 1 and 99`)
 ]);

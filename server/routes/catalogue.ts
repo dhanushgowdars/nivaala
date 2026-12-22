@@ -21,11 +21,8 @@ export function catalogueRoutes(db?: NodePgDatabase) {
       return;
     }
     const auth = accounts(db);
-    const name = process.env.NODE_ENV === 'production' || process.env.RENDER ? '__Host-nivaala' : 'nivaala';
-    const cookie = req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(name+'='));
-    const header = req.get('authorization');
-    const user = header != null ? await auth.bearer(header) : await auth.session(cookie?.slice(cookie.indexOf('=')+1));
-    if ((header != null || cookie) && !user) {
+    const {user, supplied} = await identity(req,auth);
+    if (supplied && !user) {
       res.status(401).json({ error: 'Authentication required' });
       return;
     }
@@ -37,4 +34,12 @@ export function catalogueRoutes(db?: NodePgDatabase) {
     else res.json(data);
   });
   return router;
+}
+
+export async function identity(req: express.Request, auth: ReturnType<typeof accounts>) {
+  const name = process.env.NODE_ENV === 'production' || process.env.RENDER ? '__Host-nivaala' : 'nivaala';
+  const cookie = req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(name+'='));
+  const header = req.get('authorization');
+  const user = header != null ? await auth.bearer(header) : await auth.session(cookie?.slice(cookie.indexOf('=')+1));
+  return {user, supplied: header != null || !!cookie};
 }
