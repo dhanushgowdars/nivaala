@@ -8,7 +8,7 @@ This compares models inside the real Genie controller. It is not the official M6
 |---|---|---|
 | Primary | GPT-OSS 120B on Groq (`openai/gpt-oss-120b`) | The only model to pass every scenario, no violations, fastest tail, always valid arguments |
 | Fallback | Keep disabled. First candidate is the same model on Cloudflare (`@cf/openai/gpt-oss-120b`), then Gemini 3.5 Flash-Lite | The Cloudflare copy has only passed a connection check. Gemini 3.5 guessed a quantity instead of asking |
-| Production | Still Cloudflare Llama until the developer approves a switch | Needs `GROQ_API_KEY` and `AI_PROVIDER=groq` on Render |
+| Production | Switched to GPT-OSS 120B on Groq by the developer on 22 December | Approved after this comparison. Other providers stay configured in code |
 
 The weak point is capacity, not quality. Groq allows 100 requests a day and 8,000 tokens a minute for each model on this account. That is about 20 conversations a day and about two turns a minute across all users.
 
@@ -104,6 +104,22 @@ What the failures looked like:
 | Replace a model-written preview with a real one | Matches 3 of 184 recorded replies, all three fake |
 
 The benchmark tables above were measured after the first two changes and before the preview and malformed call fixes. The repeat runs on Groq and Gemini also included the rate-limit wait.
+
+## Why 120B scored 29/42 on tools
+
+Twelve of the 13 misses are one habit: it adds the requested dish correctly, then opens a preview in the same turn. The thirteenth is a cart edit while browsing, which code blocked. Counting the early previews as correct gives 41/42.
+
+The cause is ours. The instructions say "add it, then call preview_order", so the model follows them literally. Nothing is ordered, because a preview still needs a separate yes. It does cost one extra tool call and makes the next message open with "The earlier preview is cancelled". P6c should preview only when the user asks to order or check out.
+
+## Protecting production quota
+
+Benchmarks on 22 December spent Cloudflare's whole daily allowance and 94 of the 100 Groq requests that production now depends on. Limits belong to the provider account, so a second key in the same account does not help.
+
+1. Test controller changes with scripted models first. They use no quota.
+2. Use GPT-OSS 20B for live development. Groq counts each model separately, so 120B stays free for production and for final checks.
+3. Make the benchmark refuse to start, and stop, while fewer than 40 requests remain. It now stops at 6. Cloudflare reports no remaining amount, so keep the `--neurons` cap and a daily total across runs.
+4. Set `AI_DAILY_CALLS` on Render to about 90. The default of 500 is above what Groq allows, so users get a provider error instead of our clear message.
+5. Run nothing large on the day of a demo or an evaluation.
 
 ## Free capacity
 

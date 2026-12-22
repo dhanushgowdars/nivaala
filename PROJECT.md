@@ -9,7 +9,7 @@
 - [x] P6b.3 Per-turn overhead found and fixed. Short rate limits, malformed calls and model-written previews are handled in code.
 - [x] P6b.4 98 passed, zero failures or skips on PostgreSQL 18 after a clean install.
 - [x] P6b.5 The local `GENIE_STATE_KEY` recovers a pending approval across a process restart. Missing and wrong keys ask for a new preview.
-- [ ] Developer decision: switch production to Groq by adding `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b` and `AI_PROVIDER=groq` on Render.
+- [x] Developer approved GPT-OSS 120B on Groq and configured it on Render. Fallback stays off.
 - [ ] Verify the Render `GENIE_STATE_KEY`: preview, restart the service within five minutes, then "yes" must place the order. It needs a model, and Cloudflare's daily allowance ran out during P6b.
 - [ ] Qualify `@cf/openai/gpt-oss-120b` with the core scenarios after the allowance resets at 00:00 UTC.
 
