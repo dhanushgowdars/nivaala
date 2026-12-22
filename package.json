@@ -12,6 +12,7 @@
     "build": "tsc",
     "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/index.js",
     "test": "node --import tsx --test",
+    "evaluate": "npm run build && node --env-file-if-exists=.env --import tsx scripts/evaluation/run.mjs",
     "benchmark": "node --env-file-if-exists=.env --import tsx scripts/benchmark/run.mjs",
     "smoke:genie": "node scripts/smoke-genie.mjs",
     "probe": "node --env-file-if-exists=.env scripts/probe.mjs",

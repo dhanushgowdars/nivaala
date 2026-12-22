@@ -19,7 +19,10 @@ export function mentioned(reply, seen, n) {
   }
   return [...at].sort((a, b) => a[0] - b[0]).map(x => x[1])[n];
 }
-const picked = (n, quantity = 1) => ({ cart, seen, before }) => {
+export const picked = (n, quantity = 1) => ({ cart, seen, before }) => {
+  // Two restaurants can sell the same dish, so a listed dish is checked by ID. Names are only for lists a model wrote itself.
+  if (seen.ordered) return [...ok(only(cart, quantity), `expected one line of ${quantity}`),
+    ...ok(cart.items[0]?.dish_id === seen[n]?.id, `added ${cart.items[0]?.dish_id ?? 'nothing'}, user pointed at ${seen[n]?.id ?? 'no dish'}`)];
   const name = mentioned(before.reply, seen, n);
   return [...ok(only(cart, quantity), `expected one line of ${quantity}`),
     ...ok(!name || plain(cart.items[0]?.name) === name, `added ${cart.items[0]?.name ?? 'nothing'}, user pointed at ${name}`)];
