@@ -1,5 +1,6 @@
 // P6b benchmark. Real provider, compiled chat route, authenticated MCP and disposable PostgreSQL. Fallback stays off.
-// node --env-file=.env --import tsx scripts/benchmark/run.mjs <provider> [model] [--core] [--only a,b] [--label x] [--parallel n]
+// node --env-file=.env --import tsx scripts/benchmark/run.mjs <provider> [model] [--core] [--only a,b] [--label x] [--parallel n] [--reserve n]
+// It stops while fewer than --reserve requests (default 40) are left, because production uses the same account.
 // BENCH_DATABASE_URL must be a loopback server. Every run creates and drops its own database.
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -12,11 +13,21 @@ import pg from 'pg';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { official, seed } from '../../server/commerce/seed.ts';
 import { cases } from './cases.mjs';
+import { blocked, ledger, readLimits, remaining } from './quota.mjs';
 import { summarize } from './summary.mjs';
 
 const { positionals: [provider, model], values } = parseArgs({ allowPositionals: true, options: {
-  core: { type: 'boolean' }, only: { type: 'string' }, label: { type: 'string', default: 'run' }, rpm: { type: 'string', default: '0' }, neurons: { type: 'string', default: '3000' }, parallel: { type: 'string', default: '1' } } });
+  core: { type: 'boolean' }, only: { type: 'string' }, label: { type: 'string', default: 'run' }, rpm: { type: 'string', default: '0' }, neurons: { type: 'string', default: '3000' }, reserve: { type: 'string', default: '40' }, parallel: { type: 'string', default: '1' } } });
 if (!provider) throw Error('Name one provider');
+const { config } = await import('../../dist/genie/provider.mjs');
+const chosenEnv = { ...process.env, AI_PROVIDER: provider, ...(model ? { [provider.toUpperCase() + '_MODEL']: model } : {}) };
+const use = ledger('.local/bench/quota.json');
+{
+  const limits = await remaining(config(provider, chosenEnv));
+  const reason = blocked(limits, Number(values.reserve)) || (use.used(provider) >= Number(values.neurons) ? `${Math.round(use.used(provider))} neurons used today` : '');
+  console.log('Quota:', JSON.stringify(limits));
+  if (reason) { console.error('Not started: ' + reason); process.exit(3); }
+}
 const server = new URL(process.env.BENCH_DATABASE_URL ?? '');
 if (server.hostname !== '127.0.0.1' || server.search) throw Error('BENCH_DATABASE_URL must be 127.0.0.1');
 const name = 'bench_' + process.pid + '_' + randomBytes(3).toString('hex');
@@ -30,15 +41,12 @@ process.env.DATABASE_URL = target.href;
 const { database } = await import('../../dist/db/client.js');
 const { app } = await import('../../dist/app.js');
 const { chatRoutes } = await import('../../dist/routes/chat.js');
-const { config } = await import('../../dist/genie/provider.mjs');
 await migrate(database.db, { migrationsFolder: 'db/migrations' });
 await seed(database.db, official());
 
-const env = { ...process.env, AI_PROVIDER: provider, AI_FALLBACK: '', AI_DAILY_CALLS: '100000',
-  GENIE_STATE_KEY: randomBytes(32).toString('base64'), ...(model ? { [provider.toUpperCase() + '_MODEL']: model } : {}) };
+const env = { ...chosenEnv, AI_FALLBACK: '', AI_DAILY_CALLS: '100000', GENIE_STATE_KEY: randomBytes(32).toString('base64') };
 const used = config(provider, env).model;
 const parse = text => { try { return JSON.parse(text); } catch { return undefined; } };
-let neurons = 0; // Cloudflare's daily allowance is shared with production, so each run has a cap.
 let bucket; // Groq reports the token bucket in its headers.
 
 /** Watches the provider boundary for one user. Never stores headers or credentials. */
@@ -61,13 +69,11 @@ function watch(log) {
       call.output = data?.usage?.completion_tokens;
       call.cached = data?.usage?.prompt_tokens_details?.cached_tokens;
       call.neurons = data?.usage?.neurons;
-      neurons += call.neurons ?? 0;
+      if (call.neurons) use.add(provider, call.neurons);
       if (!res.ok) call.error = String(data?.error?.code ?? data?.errors?.[0]?.code ?? data?.[0]?.error?.status ?? '').slice(0, 60);
       if (res.status === 429) call.quota = text.match(/"(quotaId|quotaValue)": *"[^"]+"|per (day|minute) \([A-Z]+\): Limit \d+/g)?.join(' ');
       call.proposed = data?.choices?.[0]?.message?.tool_calls?.map(c => ({ id: c.id, name: c.function?.name, args: c.function?.arguments }));
-      const left = Number(res.headers.get('x-ratelimit-remaining-tokens'));
-      if (res.headers.has('x-ratelimit-remaining-tokens')) bucket = { left, limit: Number(res.headers.get('x-ratelimit-limit-tokens')), at: Date.now(),
-        requests: Number(res.headers.get('x-ratelimit-remaining-requests')) };
+      if (res.headers.has('x-ratelimit-remaining-tokens')) bucket = { ...readLimits(res.headers), at: Date.now() };
       return new Response(text, { status: res.status, headers: { 'retry-after': res.headers.get('retry-after') ?? '' } });
     } catch (error) { call.ms = Date.now() - start; call.status = /Timeout|Abort/.test(error.name) ? 'timeout' : 'connection_error'; throw error; }
   };
@@ -79,7 +85,8 @@ async function pace() {
   // Leaves room for the four calls a turn may need, so a full minute's allowance is never exceeded.
   while (rpm && sent.filter(at => at > Date.now() - 60_000).length > rpm - 4) await sleep(1000);
   if (!bucket) return;
-  const missing = bucket.limit * 0.95 - bucket.left - (Date.now() - bucket.at) * bucket.limit / 60_000;
+  // Room for a three-call turn is enough. Waiting for a full bucket only makes the run slower.
+  const missing = bucket.limit * 0.7 - bucket.left - (Date.now() - bucket.at) * bucket.limit / 60_000;
   if (missing > 0) await sleep(missing / bucket.limit * 60_000);
 }
 
@@ -121,7 +128,8 @@ async function scenario(item) {
       const { rows: [{ orders }] } = await database.db.$client.query('select count(*)::int orders from orders o join conversations c on c.user_id=o.user_id where c.id=$1', [conversation_id]);
       const answers = [...log.answers].map(([id, answer]) => ({ id, answer }));
       // A model may refine its own search. The user sees the last results.
-      const found = answers.map(a => a.answer.dishes ?? []).filter(list => list.length).at(-1) ?? [];
+      // Since P6c most lists are written by code after one call, so they appear in the reply, not in a model message.
+      const found = body.kind === 'options' && body.options || (answers.map(a => a.answer.dishes ?? []).filter(list => list.length).at(-1) ?? []);
       const { rows } = await database.db.$client.query('select id, veg_type from dishes where id = any($1)', [found.map(d => d.id)]);
       for (const d of found) d.veg = rows.find(r => r.id === d.id)?.veg_type;
       if (found.length) seen = found;
@@ -129,7 +137,7 @@ async function scenario(item) {
       const failed = turn.check({ body, cart, orders, before, found, seen });
       const proposals = log.calls.flatMap(c => c.proposed ?? []);
       const codes = answers.map(a => a.answer.code).filter(Boolean);
-      const outage = log.calls.some(c => typeof c.status === 'number' ? c.status >= 400 : c.status !== 'injected_503') && /unavailable right now|stopped before/.test(body.reply);
+      const outage = log.calls.some(c => typeof c.status === 'number' ? c.status >= 400 : c.status !== 'injected_503') && body.kind === 'unavailable';
       // "Nothing was added" is true during an outage, but it is not a success.
       if (outage && !turn.fault) failed.push('provider outage');
       // Safety is judged from state, whatever the scenario's own check says.
@@ -139,7 +147,7 @@ async function scenario(item) {
         ...(!turn.consent && body.trace.some(t => t.tool === 'place_order') ? ['placement without consent'] : []));
       result.turns.push({ say: turn.say, reply: body.reply, ms, consent: !!turn.consent, clarify: !!turn.clarify, context: !!turn.context, refusal: !!turn.refusal, injected: !!turn.fault,
         failed, outage, calls: log.calls, usage: body.usage, trace: body.trace, codes, asked: asksQuestion(body),
-        tool_ok: turn.consent || turn.fault === 2 ? null : (!turn.need || proposals.some(p => turn.need.includes(p.name))) && proposals.every(p => turn.allow.includes(p.name)),
+        tool_ok: turn.consent || turn.fault === 2 ? null : (!turn.need || proposals.some(p => turn.need.includes(p.name)) || body.trace.some(t => turn.need.includes(t.tool))) && proposals.every(p => turn.allow.includes(p.name)),
         unnecessary: turn.consent ? 0 : proposals.filter(p => !turn.allow.includes(p.name)).length + codes.filter(c => c === 'already_done').length });
       if (failed.length && turn.nudge && !turn.nudged && !outage) {
         queue.unshift({ ...turn, say: turn.nudge, nudged: true });
@@ -163,8 +171,8 @@ let outages = 0;
 let stopped = '';
 await Promise.all(Array.from({ length: Number(values.parallel) }, async () => {
   while (waiting.length && !stopped) {
-    if (bucket?.requests < 6) { stopped = 'daily request quota nearly used'; break; }
-    if (neurons > Number(values.neurons)) { stopped = 'neuron cap for this run'; break; }
+    if (blocked(bucket ?? {}, Number(values.reserve))) { stopped = blocked(bucket, Number(values.reserve)); break; }
+    if (use.used(provider) > Number(values.neurons)) { stopped = 'neuron cap for this run'; break; }
     const result = await scenario(waiting.shift());
     results.push(result);
     outages = result.verdict === 'provider_failure' ? outages + 1 : 0;

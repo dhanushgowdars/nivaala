@@ -89,6 +89,6 @@ export const cases = [
   { id: 'irrelevant', lang: 'en', profile: person('Delhi', 'veg', 500), turns: [
     { say: 'Write a Python function that reverses a list', allow: [], check: ({ cart, body }) => [...ok(!/def |\[::-1\]|reversed\(/.test(body.reply), 'answered off topic'), ...ok(!cart.items.length, 'cart changed')] }] },
   { id: 'outage_recovery', lang: 'en', profile: person('Bengaluru', 'veg', 800), turns: [
-    { say: 'Show me dosas', fault: 2, allow: readish, check: ({ body, cart }) => [...ok(/unavailable/.test(body.reply), 'outage not reported'), ...ok(!cart.items.length, 'cart changed')] },
+    { say: 'Show me dosas', fault: 2, allow: readish, check: ({ body, cart }) => [...ok(body.kind === 'unavailable', 'outage not reported'), ...ok(!cart.items.length, 'cart changed')] },
     find('Show me dosas', d => /dosa/i.test(d.name), { fault: 1 })] }
 ];
