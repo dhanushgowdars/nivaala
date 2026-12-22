@@ -110,11 +110,24 @@ Respond in the user's language. Test transliteration variants, negative replies,
 
 **Checked text.** Prices, times and claims in model text must match tool results. Unmatched sentences are removed. A claimed order, cancellation or cart change that did not happen is replaced by the real state. This cannot catch every wrong statement, for example an opinion about taste.
 
-**Budget words.** "300 each" limits a dish. "300 for the whole order" limits the order. A bare "300 se kam" limits the order until the user answers which one was meant. The saved budget always applies. The cart service only tightens a cart limit, so after such an answer Genie empties the cart and adds the same lines again. If that is interrupted, the user sees the real cart.
+**Budget words.** "300 each" limits a dish. "300 for the whole order" limits the order. A bare "300 se kam" limits the order until the user answers which one was meant. The saved budget always applies. Adding a dish can only tighten a cart limit. After such an answer Genie replaces the limit with `set_limit`, one transaction that leaves every line in place (P6d). Before P6d it emptied the cart and added the lines again, so an interruption could lose food. If the change is refused or its answer is lost, Genie reads the cart and keeps the old limit unless the new one is really stored.
 
 **Streaming.** Tool events are live. Text is sent after it is checked and saved, because showing raw model text could show a fake preview before code catches it.
 
 **Daily limit.** `AI_DAILY_CALLS` reserves each model call in PostgreSQL before it is made. Retries, crashes and other processes on the same database count. It uses a rolling 24 hours. It cannot see calls made elsewhere with the same provider account.
+
+#### Official evaluation (P6d)
+
+`scripts/evaluation` runs the supplied intents through `POST /api/chat`. Four parts are kept apart on purpose.
+
+| Part | Sees | Does not see |
+|---|---|---|
+| Application and model | The profile and the user's messages | Intent IDs, expected outcomes, marking rules |
+| Simulated customer | Replies, as a browser would, and its own first sentence | The same |
+| Marking | Raw dataset, cart and orders after the conversation | Nothing is written back |
+| Run file | Every call, attempt and stop, added line by line | Credentials and approval references |
+
+The customer has one policy for every intent: pick the first dish, ask for the preview, then say yes to it in a separate message. A question or a refusal without alternatives ends the task. Marking repeats the diet, allergen and delivery-time rules in its own code, so a mistake in the application does not hide itself. Each run is tied to the compiled code, marking rules, dataset and model. If any of them changes, a resume is refused. A graded miss is never run again within a run. Only outages and quota stops are.
 
 ### P8 · Distinctive experience
 

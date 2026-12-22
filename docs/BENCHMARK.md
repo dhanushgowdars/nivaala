@@ -135,6 +135,8 @@ Real models on 22 December, as far as quota allowed:
 | 20B `high_value`, `rejection`, `consent_with_change` | First search worked, but the grader looked for results in the wrong place and stopped. Fixed, not rerun |
 | 120B on Render | One Hinglish order, tracked and cancelled. See [CHANGELOG](CHANGELOG.md) |
 
+P6d fixed three grading mistakes. A dish without the Jain flag was not counted as a violation for a Jain user, and an egg dish was missed when egg was not in its allergen list. No scenario had a Jain user or an egg allergy, so the tables above are unaffected. "The second one" was matched by dish name, which is wrong when two restaurants sell the same dish. It is now matched by the listed row. The corrected grader was run on Gemini 3.5 Flash-Lite: `high_value`, `rejection`, `consent_with_change` and `constraints` passed strictly, and `alternatives` was assisted. No violations.
+
 Not measured: the full 17 scenarios on 120B after P6c, and `@cf/openai/gpt-oss-120b`.
 
 ## Free capacity

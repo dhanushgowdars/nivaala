@@ -2,6 +2,20 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
+**P6d TESTED, real run on the production model pending**, implementation release `1f521ac` from verified baseline `380256d`. See [results](docs/EVALUATION.md) and [evidence](docs/CHANGELOG.md).
+
+- [x] P6d.1 A stated limit changes in one transaction. An interruption cannot lose cart lines.
+- [x] P6d.2 Reusable runner for all 40 intents: real chat API and MCP, new user each time, resume, quota stops, strict marking.
+- [x] P6d.3 Benchmark grading corrected and rerun on a real model.
+- [x] P6d.4 All 40 intents on Gemini 3.5 Flash-Lite: 38/40, no violations. Misses are 5 and 6.
+- [x] P6d.5 123 passed, zero failures or skips on PostgreSQL 18. Both CI jobs passed.
+- [x] `AI_DAILY_CALLS=90` set on Render by the developer.
+- [ ] Pilot and all 40 intents on GPT-OSS 120B. Commands are in EVALUATION. About 50 calls.
+- [ ] "I want prawn curry" on Render with the production model.
+- [ ] Developer decides what intent 5 means: hard budget, or a default the user may exceed with approval.
+
+Next is P7, the browser workspace. It has not started.
+
 **P6c LIVE VERIFIED in part**, implementation release `a4e255b23ad607766eba6dcc7a0f1a6dfc30997e` from verified baseline `0d0bdea`. One real-model Hinglish order, tracking and cancellation passed on Render on `9cfaf9e`. The last fix is tested but not seen with a real model, because Groq's daily requests ran out. See [evidence and limits](docs/CHANGELOG.md).
 
 - [x] P6c.1 Benchmarks stop before they use production quota.
@@ -17,9 +31,7 @@
 - [x] P6c.11 116 passed, zero failures or skips on PostgreSQL 18 after a clean install.
 - [ ] Confirm "I want prawn curry" with the real model on Render. Needs one or two Groq requests.
 - [ ] Core scenarios on GPT-OSS 120B after P6c, about 15 calls.
-- [ ] Developer sets `AI_DAILY_CALLS=90` on Render.
-
-Next is P6d. Extend the benchmark runner to send six official intents to the full flow, starting with intents 1, 3, 4, 5, 11 and 12.
+- [x] Developer set `AI_DAILY_CALLS=90` on Render.
 
 **P6b LIVE VERIFIED**, implementation release `d76b98953345609ffc7972fba023f5045f8fd560` from verified baseline `2f23f9015c5d71b54453c07beb87db61c3c5a60e`. Production runs GPT-OSS 120B on Groq, verified with one real-model order on `646a2be`. Seven models ran through the real controller, MCP and PostgreSQL. See the [comparison](docs/BENCHMARK.md) and [release evidence](docs/CHANGELOG.md).
 
@@ -89,6 +101,7 @@ A Markdown file cannot force every assistant to load it. Use this prompt every t
 | How do services, policy and persistence work? | [Architecture](ARCHITECTURE.md) |
 | What can clients send and receive? | [API](docs/API.md) |
 | What should users see and feel? | [Design](docs/DESIGN.md) |
+| How does Genie score on the official intents? | [Evaluation](docs/EVALUATION.md) |
 | What did AI suggest and how was it checked? | [AI usage](docs/AI_USAGE.md) |
 
 ## Work without losing changes

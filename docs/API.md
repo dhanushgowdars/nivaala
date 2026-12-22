@@ -165,6 +165,7 @@ GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. 
 | remove | dish_id (existing) | none |
 | swap | dish_id (existing), replacement_dish_id (absent from basket) | less_spicy boolean, cap |
 | clear | none | none |
+| set_limit | none | cap |
 
 All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
 
@@ -175,6 +176,8 @@ Example body for a synthetic Bengaluru profile
 ~~~
 
 Cap mode up_to includes the amount. Under subtracts one paise. Amount follows profile budget validation. A successful edit stores the tightest explicit ceiling until the last line leaves. The current profile ceiling also always applies. A failed edit saves nothing, so a future controller must resend any uncommitted constraint. A tighter stored cap counts as an edit.
+
+set_limit (P6d) is the only way to raise that ceiling without emptying the basket. It replaces the stored ceiling with cap, or removes it when cap is absent, and changes no line. The profile budget still applies, and a ceiling below the current total is refused with budget_exceeded. It raises the version, so an open preview becomes invalid. Use it only when the user changes their own limit. Genie decides that from the user's words and never offers the operation to the model.
 
 200 returns {cart}. Cart has items (empty array initially), version (initially 0), total, budget (effective inclusive ceiling), remaining (signed), excess, valid, conflicts (codes), additional_approval_required (total above INR 2000). Each item has dish_id, name, restaurant_id, restaurant_name, quantity, unit_price, line_total, veg_type, jain_friendly, spice_level, allergens and conflicts. Money is numeric INR. An invalid cart still displays its lines. Remove or clear to recover.
 

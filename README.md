@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Persistent personal carts and comparative spice filters are implemented. Simulated checkout and tracking are available. The authenticated MCP interface is implemented. Genie conversation, browser workspace and official agent evaluation are later phases.
+A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Persistent personal carts and comparative spice filters are implemented. Simulated checkout and tracking are available. The authenticated MCP interface is implemented. The Genie conversation API orders food in English and Hinglish through the same MCP tools. The official evaluation runner is ready. The browser workspace is next.
 
 ## Quick start
 
@@ -80,8 +80,8 @@ The official archive audit found 120 restaurants across six cities, 111 open, 3,
 | Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
 | Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
 | Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Paired run below. |
-| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. MCP implemented. Genie conversation API with clarification, references, explained refusals, tracking, cancelling and streaming implemented (P6a–P6c). Conversational UI, official evaluation and tracking UI pending |
-| M6 | Official evaluation has not run. Target all 40, minimum 25 end to end. |
+| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. MCP implemented. Genie conversation API with clarification, references, explained refusals, tracking, cancelling and streaming implemented (P6a–P6c). Conversational UI and tracking UI pending |
+| M6 | All 40 intents run end to end with a real model, see [Official evaluation](#official-evaluation). The run on the production model is pending. |
 
 ### Paired probe results · 21 December 2026
 
@@ -110,7 +110,7 @@ Use --mode paired instead of --mode hi for matching English controls. To isolate
 
 ## Project guide
 
-[Start here and hand off](PROJECT.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Model comparison](docs/BENCHMARK.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [AI usage](docs/AI_USAGE.md)
+[Start here and hand off](PROJECT.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Official evaluation](docs/EVALUATION.md) · [Model comparison](docs/BENCHMARK.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [AI usage](docs/AI_USAGE.md)
 
 Before release add live and MCP URLs, deployment and migration commands, isolated demo access, real external-client evidence, browser checks and measured eval results. The backend runs at https://nivaala-ojmd.onrender.com.
 
@@ -169,6 +169,29 @@ npm run smoke:genie -- http://127.0.0.1:3000
 
 Point `DATABASE_URL` at a disposable local database first, because shell variables override .env. `tests/genie.test.mjs` creates and drops its own database next to `TEST_DATABASE_URL` and scripts the model at the provider boundary. `tests/conversation.test.mjs` does the same for multi-turn requests, refusals and streaming. See the [chat contract](docs/API.md#genie-conversation-p6a).
 
+## Official evaluation
+
+One end-to-end run of all 40 supplied intents on 22 December 2026: chat API, controller, MCP and PostgreSQL, with a new user for each intent.
+
+| Measure | Gemini 3.5 Flash-Lite, real model |
+|---|---:|
+| Task success | 38/40 |
+| Constraint violations | 0 |
+| Average MCP tool calls | 7.3 per task |
+| Average model calls | 1.2 per task |
+| Task time, median / mean / p95 | 1.6 / 4.6 / 16.5 s |
+| List-price cost | at least $0.0006 per task, nothing billed |
+
+**Production uses GPT-OSS 120B on Groq, which has not been evaluated yet** because its daily requests were used up. The two misses are intent 5, whose ₹400 budget cannot reach the ₹2,000 check it expects, and intent 6, which names a restaurant that is not in the dataset. Each intent ran once, and the 40 intents repeat 13 sentences.
+
+~~~cmd
+set "BENCH_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres"
+npm run evaluate -- groq openai/gpt-oss-120b --intents all --label full-120b
+npm run evaluate -- --scripted --intents all
+~~~
+
+The second command uses no model and only tests the runner. See [results for each intent, marking rules and limits](docs/EVALUATION.md).
+
 ## Model comparison
 
 Seven free models ran 17 multi-turn scenarios through the real controller, MCP and PostgreSQL on 22 December 2026. None broke a diet, allergen, budget or consent rule, because code enforces them. This is not the official M6 evaluation.
@@ -179,7 +202,7 @@ Seven free models ran 17 multi-turn scenarios through the real controller, MCP a
 | GPT-OSS 20B on Groq | 13/18 | 1.6 / 3.2 s |
 | Gemini 3.5 Flash-Lite | 15/17 | 6.9 / 18.7 s |
 | Gemini 3.1 Flash-Lite | 15/19 | 4.1 / 28.4 s |
-| Llama 3.3 70B on Cloudflare, in production | 5/6 | 7.2 / 15.1 s |
+| Llama 3.3 70B on Cloudflare | 5/6 | 7.2 / 15.1 s |
 | GLM-4.7-Flash on Cloudflare | 4/8 | 13.1 / 44.7 s |
 | Qwen 3.8 27B on Groq | 2/8 | 1.4 / 4.1 s |
 
