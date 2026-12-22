@@ -24,3 +24,7 @@ At `91ae6d8`, the developer authorized temporary Google DNS resolution of the tw
 ### 22 December 2026 · P1c
 
 Codex implemented account services, validation, Drizzle migration, HTTP and database tests and CI. Separate digest tables prevent evaluation credentials from opening browser sessions. Local clean installation, typecheck, all 37 tests, production build, compiled HTTP checks and dataset audit passed. Replayed the migration on disposable PostgreSQL 18 and verified the production Neon target before applying it with temporary DNS. Render probes both returned 200 before rollout. No confirmed cold start or MCP trial. Four moderate development findings trace to Drizzle Kit's nested esbuild server. Production audit found zero. Avoid the suggested breaking downgrade and recheck upstream fixes.
+
+## 22 December 2026 · Phase 2
+
+Codex inspected the official JSON, proposed the Drizzle migration, transactional seed, filters, ranking, HTTP handlers and synthetic tests. Validation included disposable PostgreSQL, compiled HTTP tests, the official audit and linked Neon migration and replay. Actual spice levels include zero. Descriptions stay out of search responses. No inference or expected intent answers drive recommendations.

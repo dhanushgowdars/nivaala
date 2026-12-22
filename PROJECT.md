@@ -2,12 +2,11 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P1c · Accounts and evaluation** · Verified base e76bd1512c63d5549e341a82cac1be6e44d24706 on main, CI passed. Render DATABASE_URL confirmed. Public /health 200 in 23.72 s and /ready 200 in 1.08 s before changes. Cold start unconfirmed.
+**P2 catalogue** on main from verified base 9b0f0dc0ae86b3b9d88f5012518729931f3040c9.
 
-- Added server/auth, routes/accounts, app wiring, errors, db schema, db/migrations/0000_auth and metadata, tests/accounts, PostgreSQL CI and updated README, architecture, API and AI notes.
-- Disposable PostgreSQL 18 migration and replay passed. Verified linked Neon production branch, direct and pooled host, role and database. Applied 0000_auth from zero public tables to four with one migration record via process-local DNS and TLS. Windows resolver issue remains.
-- npm ci --ignore-scripts, typecheck, 37/37 tests including database checks, build, compiled HTTP flow and data audit passed (120 restaurants, 111 open, 3,000 dishes, 40 intents, 13 unique texts).
-- Release check — verify pushed SHA in Actions and Render signup, login, profile persistence, logout, denied reuse, evaluation token and both probes. After release the next milestone is P2, pending separate authorization.
+- Added server/commerce, catalogue routes, app wiring, shared allergen validation, schema, migration 0001, seed command, catalogue tests, CI and supporting docs.
+- Clean install, typecheck, build, 43/43 tests including compiled HTTP, disposable PostgreSQL 18 migration replay and official audit passed. Linked production Neon verified via process-local DNS and TLS. Applied 0001 and seeded 120 restaurants and 3,000 dishes. Replay unchanged. Verified 111 open in six cities.
+- Release check for this commit covers Actions and Render catalogue HTTP. Next milestone P3 cart policy, including aggregate budgets and atomic failed swaps.
 
 ## Start a session
 

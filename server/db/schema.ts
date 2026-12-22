@@ -1,3 +1,4 @@
+import { boolean } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { check, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
@@ -41,3 +42,26 @@ function credentials(name: 'sessions' | 'evaluation_tokens') {
 
 export const sessions = credentials('sessions');
 export const evaluationTokens = credentials('evaluation_tokens');
+
+
+export const restaurants = pgTable('restaurants', {
+  id: text().primaryKey(), name: text().notNull(), city: city().notNull(),
+  cuisine: text().notNull(), description: text().notNull(),
+  lat: doublePrecision().notNull(), lng: doublePrecision().notNull(),
+  rating: doublePrecision().notNull(), open_hours: text().notNull(),
+  is_open: boolean().notNull(), price_band: integer().notNull()
+}, r => [
+  index('restaurant_city').on(r.city, r.is_open),
+  check('restaurant_fields', sql`${r.id} ~ '^R[0-9]{3}$' and ${r.rating} between 0 and 5 and ${r.lat} between -90 and 90 and ${r.lng} between -180 and 180 and ${r.price_band} between 1 and 4`)
+]);
+
+export const dishes = pgTable('dishes', {
+  id: text().primaryKey(), restaurant_id: text().notNull().references(() => restaurants.id),
+  name: text().notNull(), veg_type: text({ enum: ['veg','egg','nonveg'] }).notNull(),
+  jain_friendly: boolean().notNull(), spice_level: integer().notNull(),
+  allergens: text().array().notNull(), price_paise: integer().notNull(),
+  prep_minutes: integer().notNull(), rating: doublePrecision().notNull()
+}, d => [
+  index('menu_price').on(d.restaurant_id, d.price_paise),
+  check('dish_fields', sql`${d.id} ~ '^D[0-9]{4}$' and ${d.rating} between 0 and 5 and ${d.price_paise} > 0 and ${d.prep_minutes} > 0 and ${d.spice_level} between 0 and 5 and ${d.veg_type} in ('veg','egg','nonveg')`)
+]);

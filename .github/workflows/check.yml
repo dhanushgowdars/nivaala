@@ -45,7 +45,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm run db:migrate
-      - run: node --import tsx --test tests/accounts.test.mjs
+      - run: npm run db:migrate
+      - run: npm test
       - name: Check compiled database readiness
         env:
           DATABASE_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/postgres

@@ -7,7 +7,7 @@ export const origins: Record<typeof city.enumValues[number], [number, number]> =
   Chennai: [13.0827, 80.2707], Pune: [18.5204, 73.8567]
 };
 
-const allergen = z.string().trim().toLowerCase()
+export const allergen = z.string().trim().toLowerCase()
   .transform(value => value.replace(/[ -]/g, '_').replace(/^moongfali$|^peanuts$/, 'peanut').replace(/^tree_nuts$/, 'tree_nut'))
   .pipe(z.enum(['dairy','gluten','soy','peanut','tree_nut','egg','shellfish']));
 

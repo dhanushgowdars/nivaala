@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Commerce, MCP, chat and official evaluation are pending.
+A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Cart, checkout, MCP, chat and official evaluation are pending.
 
 ## Quick start
 
@@ -67,6 +67,10 @@ node --env-file=.env scripts/probe.mjs --live
 
 Extract the [challenge data](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) into data/twiggy_genie_v1. Run node scripts/audit-data.mjs. The archive and local data are excluded from Git.
 
+With the intended direct PostgreSQL URL configured, run `npm run db:migrate`, then `npm run db:seed` twice. Check that the replay reports 120 and 3000 unchanged with zero inserts or updates. Seeding validates v1, locks both catalogue tables inside a transaction and preserves unrelated rows. It never runs at startup. Use `curl.exe "http://localhost:3000/api/dishes?city=Bengaluru&diet=veg&max_price=300&limit=2"` to browse.
+
+For disposable PostgreSQL tests set DIRECT_DATABASE_URL and TEST_DATABASE_URL to the same isolated 127.0.0.1 database without query parameters. Run migrations twice, build and run npm test. CI uses synthetic fixtures without the private archive.
+
 ## Evidence and open work
 
 The official archive audit found 120 restaurants across six cities, 111 open, 3,000 dishes and 40 scenarios with 13 distinct request texts. The current synthetic tool suite has no order execution.
@@ -76,7 +80,7 @@ The official archive audit found 120 restaurants across six cities, 111 open, 3,
 | Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
 | Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
 | Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Paired run below. |
-| M1–M5 and bonuses | Planned commerce, auth, remote MCP, conversational UI, policy, Hinglish and tracking |
+| M1–M5 and bonuses | Accounts and catalogue implemented. Cart, orders, remote MCP, conversational UI, Hinglish ordering and tracking pending |
 | M6 | Official evaluation has not run. Target all 40, minimum 25 end to end. |
 
 ### Paired probe results · 21 December 2026

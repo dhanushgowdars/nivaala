@@ -4,7 +4,7 @@
 
 **P1b** GET /ready runs SELECT 1. It returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"unavailable"}` if unconfigured or unreachable.
 
-Accounts and evaluation access are implemented. MCP and commerce are planned. Freeze the required path, transport, names, profile and token shape. Reconcile proposed routes, tool arguments and response fields with organizer clarifications and actual SDK schemas before publishing client examples.
+Accounts and evaluation access are implemented. Catalogue reads are implemented. MCP and commerce mutations are planned. Freeze the required path, transport, names, profile and token shape. Reconcile proposed routes, tool arguments and response fields with organizer clarifications and actual SDK schemas before publishing client examples.
 
 ## Browser accounts
 
@@ -59,7 +59,7 @@ For the proposed high-value flow, consume the first valid ID only to issue a new
 
 | Group | Routes |
 |---|---|
-| Catalogue | GET /api/restaurants and /api/restaurants/:id/menu |
+| Catalogue | Implemented below |
 | Basket | GET /api/cart, POST /api/cart/items and /api/orders/preview |
 | Orders | POST /api/orders, GET /api/orders/:id and POST /api/orders/:id/cancel |
 | Conversation | POST /api/chat with streamed events and GET /api/orders/:id/events for SSE |
@@ -70,3 +70,25 @@ Return concise typed errors for invalid input, unauthenticated access, inaccessi
 ## Acceptance sequence
 
 Issue two tokens. Search with the first, select a real eligible menu ID, add, view, preview and place once. Track the result, then cancel early. Repeat with an expired preview, changed cart and second identity. Verify denied access and zero duplicate orders. Confirm a request without a bearer cannot use tools. The internal probe function clarify is a controller decision, never a ninth MCP tool.
+
+## Catalogue reads
+
+GET /api/restaurants returns the best matching dish for each open restaurant. GET /api/dishes returns individual matches. GET /api/restaurants/R001 returns details including is_open and accepts no filters. GET /api/restaurants/R001/menu includes restaurant metadata and a dish page. Closed menus have no actionable dishes.
+
+Browse anonymously or send a session cookie or evaluation bearer. A supplied bearer selects the evaluation profile. Invalid credentials return 401. Profile city, diet, exclusions and budget always apply. Unknown or out-of-profile restaurant IDs return 404. Malformed IDs, unknown filters and invalid values return 400. Missing database configuration returns 503.
+
+| Query | Meaning |
+|---|---|
+| city, diet | Same vocabulary as evaluation |
+| restaurant, dish, exclude_dish | Case-insensitive name substrings |
+| cuisine, exclude_cuisine | Case-insensitive whole cuisine |
+| allergens, exclude_restaurants, exclude_dishes | Comma-separated exclusions, e.g. peanut,soy or D0001,D0002 |
+| max_price, max_eta_minutes | Inclusive INR with up to two decimals and whole minutes |
+| min_rating, min_dish_rating | Inclusive restaurant and dish ratings from 0 to 5 |
+| spice | Exact integer 0 to 5 |
+| mode | best_match (default), fastest, lowest_price, highest_rated or best_value |
+| offset, limit | Zero-based offset, page size 1–50, defaults 0 and 10 |
+
+Example GET /api/dishes?city=Bengaluru&diet=veg&allergens=peanut&max_price=300&mode=fastest
+
+Pages contain status (matches or no_match), total before paging, items and alternatives. Each item contains restaurant, dish and evidence with compatible diets, exclusions, remaining INR, match flags and ETA breakdown. Null flags mean no preference. Declared allergens provide no cross-contact guarantee. With no exact matches, an alternative may exceed one explicit price or ETA limit. Its conflict and actionable=false require a new search before selection. Stored caps remain binding.

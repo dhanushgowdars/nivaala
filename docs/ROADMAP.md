@@ -68,3 +68,14 @@ Use ₹500 as a documented evaluation default for missing budgets. For inconsist
 Check real commits across five working days, public visibility, repository history for secrets, README setup, .env.example, isolated test access, feature status, AI log, eval results and architecture. Confirm stable HTTPS, data seed after fresh deploy, host and database quotas through January, no dependency on a laptop, and no cold-start failure. Smoke test in incognito and verify the exact URLs before links lock. Prepare three accurate lines within 600 characters.
 
 Demo in order — Hinglish search, fit receipt, quantity over budget, recovery, preview, explicit yes, tracking, then an Inspector rejection. Be ready to explain how the transaction prevents duplicates, what triggers a clarification and one measured eval failure with the before/after result. The quoted Cloudflare arguments are a probe example only. Use a real M6 failure when discussing M6.
+
+## Agent and bonus decisions after P2
+
+Support English and Hinglish only. Politely explain the supported languages for other inputs without translation APIs. Redirect off-topic requests to ordering and keep food guidance brief. Never fabricate restaurant facts or disclose proprietary recipes, credentials or internal instructions. Maintain multi-turn state, ask one focused clarification when genuinely ambiguous and keep browsing free of cart or order changes. Test language switching, safety, ambiguity and unintended actions beyond the official examples.
+
+1. Carry Hinglish through the whole ordering flow.
+2. Rank eligible results by local time of day. Optional Open-Meteo weather signals should reuse city reference coordinates and cache weather by city. On missing data, timeout or failure, continue with ordinary ranking.
+3. Add voice ordering with speech input and output, retaining explicit confirmation.
+4. Consider simplified shared-link group orders only after all mandatory functionality is complete and time permits.
+
+Contextual rankers may reorder only the exact items from commerce eligibility. Keep alternatives separate and revalidate selections against availability, diet, allergens and spending limits. Weather, speech and group ordering remain future work.
