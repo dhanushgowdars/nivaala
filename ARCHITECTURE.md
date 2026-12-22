@@ -17,7 +17,7 @@ flowchart TD
 
 One Node process can expose REST, MCP and the frontend. Keep the browser session separate from a server-side MCP bearer. Both REST and MCP resolve ownership before calling shared operations. Model output proposes a typed action. The controller alone runs MCP calls. The model never gets a bearer or confirmation ID. A third-party MCP client receives its own preview ID and is responsible for its consent UI.
 
-Users own profiles, tokens, sessions, conversation state, carts and orders. Restaurants own dishes. Cart items join a cart and dish. Confirmation rows bind an owner, cart revision, profile revision, total, expiry and approval stage. Orders snapshot item and address details and own status events. A transaction guards final consumption of each confirmation. Index user-owned queries by owner and ID. Use an idempotent seed and separate test database.
+Users own profiles, tokens, sessions, conversation state, carts and orders. Restaurants own dishes. Cart items join a cart and dish. Confirmation rows bind an owner, cart revision, profile revision, total, expiry and approval stage. Orders snapshot items and destination city/source and derive status events. A transaction guards final consumption of each confirmation. Index user-owned queries by owner and ID. Use an idempotent seed and separate test database.
 
 Trade-offs include static restaurant availability, approximate travel time, one restaurant per cart, accelerated order simulation, bounded free inference and reduced conversational flexibility during outages. Update this document after implementing the real schema and deployment.
 
@@ -110,7 +110,7 @@ erDiagram
   CONFIRMATIONS ||--o| ORDERS : authorizes
   USERS ||--o{ ORDERS : owns
   ORDERS ||--|{ ORDER_ITEMS : snapshots
-  ORDERS ||--|{ ORDER_EVENTS : records
+  ORDERS ||--|{ ORDER_EVENTS : derives
 ~~~
 
 Use one active cart per user, a unique cart/dish pair, a unique final confirmation per order and unique order/status events. Reconcile simulator milestones at elapsed 0, 15, 35, 60 and 90 seconds on reads and active streams, using persisted placement time. Show the accelerated demo separately from ETA. Permit cancellation only in PLACED or ACCEPTED after reconciling time under lock.
@@ -135,4 +135,12 @@ Best match maximizes summed dish and restaurant ratings to one decimal. Fastest 
 
 0002_cart adds carts keyed by users.id and cart_items keyed by owner and dish with a catalogue foreign key. Creation and update timestamps track both. Keeping an empty header preserves the version across clears. Restaurant membership is derived from joined dishes and enforced in the service. All writers must use that service.
 
-The HTTP adapter shares catalogue identity resolution. In PostgreSQL READ COMMITTED each operation first locks the existing profile FOR UPDATE, serializing first creation, later edits, reads and profile updates per owner. It reads the saved revision and lines, then locks joined catalogue rows FOR SHARE in dish order. This trades some same-user read throughput for a coherent snapshot. The assess function evaluates a candidate map with current metadata, shared compatibility helpers and integer paise. Only material accepted changes write a new revision and line differences. An exception rolls back both halves of a swap. Only remove and clear can commit with remaining conflicts. An edit cannot approve an order. P4 must repeat validation and compare profile revision, cart revision and quoted amounts because prices can change without a cart write.
+The HTTP adapter shares catalogue identity resolution. In PostgreSQL READ COMMITTED each operation first locks the existing profile FOR UPDATE, serializing first creation, later edits, reads and profile updates per owner. It reads the saved revision and lines, then locks joined catalogue rows FOR SHARE in dish order. This trades some same-user read throughput for a coherent snapshot. The assess function evaluates a candidate map with current metadata, shared compatibility helpers and integer paise. Only material accepted changes write a new revision and line differences. An exception rolls back both halves of a swap. Only remove and clear can commit with remaining conflicts. An edit cannot approve an order. P4 repeats validation and compares profile revision, cart revision and quoted amounts because prices can change without a cart write.
+
+## P4 persistence and locking
+
+0003_orders stores one replaceable approval per cart owner. Only a SHA-256 digest of each random 32-byte reference persists. A second digest binds a fixed-order JSON array of stage, sorted preview, full locked profile and explicit cap. Revision checks detect edits even after restoration. Changing serialization may safely require a new preview. Retain only city and location source in order history to avoid storing street addresses.
+
+Checkout uses the P3 profile lock and ordered catalogue share locks, then the pending approval lock or a previously committed order lock. Profile updates take the same profile lock. A successful transaction deletes the approval, inserts the order and order_items snapshots, deletes lines and increments cart version with null cap. Unique final digest and unique owner/version prevent duplicate purchases. Retries recover the committed order by owner and digest without promising exactly-once network delivery. Failed writes roll back together.
+
+Tracking and cancellation lock only the owner-filtered order before reading PostgreSQL wall time. Persist the greatest observed time until terminal, freezing it at cancellation. Derive each milestone once from placed plus its fixed offset, including missed events after restart. This trades writes on active reads for monotonic progress without a scheduler. Historical totals and unit prices use integer paise. Line totals derive from immutable price and quantity.

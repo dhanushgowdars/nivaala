@@ -47,7 +47,7 @@ Use 14/16/20px for captions, body and dish names, fluid 28–40px headings. Spac
 1. Returning user sees “What sounds good?” and delivery locality. Ask for spicy veg under ₹300 with no peanuts.
 2. When eligible, show D2114 with ₹272, 4/5 spice, ETA and “No peanuts listed”. Explain remaining ₹28. Never claim guaranteed allergen safety.
 3. Ask for two. Display ₹544 versus the ₹300 cap, retain one and offer a validated alternative. No silent change.
-4. Show the preview with address summary and exact total. A distinct confirmation creates the order. Announce status through a polite live region and recover on refresh.
+4. Show the preview with address summary and exact total. Require deliberate approval. Above INR 2000 show the same total again and require a separate second approval. After expiry or edits show a new preview. Announce status through a polite live region and recover on refresh.
 5. Verify equivalent Hinglish text on errors, alternatives and confirmation. Review focus order, large text, loading, retry and empty states.
 
 Taste Skill, Impeccable and Emil Kowalski's guidance are optional design references. If unavailable, use the checks here. No dependency on a paid plugin. Defer GSAP, Three.js, Three UI and MotionSites. Use Figma MCP only with an actual design file. Playwright screenshots and interaction checks are planned evidence. No visual tests have run on the future UI.

@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Persistent personal carts and comparative spice filters are implemented. Checkout, MCP, chat and official evaluation are pending.
+A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Persistent personal carts and comparative spice filters are implemented. Simulated checkout and tracking are available. MCP, chat and official evaluation are pending.
 
 ## Quick start
 
@@ -80,7 +80,7 @@ The official archive audit found 120 restaurants across six cities, 111 open, 3,
 | Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
 | Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
 | Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Paired run below. |
-| M1–M5 and bonuses | Accounts, catalogue and personal cart implemented. Orders, remote MCP, conversational UI, Hinglish ordering and tracking pending |
+| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. Remote MCP, conversational UI, Hinglish ordering and tracking UI pending |
 | M6 | Official evaluation has not run. Target all 40, minimum 25 end to end. |
 
 ### Paired probe results · 21 December 2026
@@ -154,3 +154,7 @@ Pune searches excluding peanut and soy matched the official data counts for Jain
 Use a disposable loopback PostgreSQL database. Set DIRECT_DATABASE_URL and TEST_DATABASE_URL to that same disposable URL (127.0.0.1 without query parameters). Run npm run db:migrate twice, npm run build and npm test. The compiled cart tests seed synthetic rows and temporarily add a failure constraint to prove rollback. Never use a shared database for these tests.
 
 With a locally seeded official catalogue, follow [evaluation access](docs/API.md#mandatory-evaluation-access) with Bengaluru, veg, no exclusions and INR 500. Keep the fresh bearer private. POST {"dish_id":"D2114"} twice to /api/cart/items. Expect 272 then 409 with proposal total 544, excess 44. GET /api/cart must still show 272 and version 1. POST {"operation":"clear"} to finish. See [milestone evidence](docs/CHANGELOG.md).
+
+## Simulated checkout
+
+Follow the disposable PostgreSQL instructions above with migration 0003_orders. Run npm run typecheck, npm run build and npm test. Check zero skips. tests/cart.test.mjs runs tests/orders.mjs serially against compiled HTTP and tests/orders.test.mjs checks the simulator clock. For a seeded local demo add D2114 as a Bengaluru veg evaluation user with INR 600, POST {} to /api/orders/preview, review INR 272 and explicitly POST the returned confirmation_id to /api/orders. Track and cancel as described in [API](docs/API.md). Use Hyderabad D0076 quantity 10 with INR 4000 to exercise two approvals. These are supplemental REST checks only.

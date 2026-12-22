@@ -164,4 +164,6 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
     const race=await Promise.all([1,2].map(()=>rich({dish_id:'D8014'},null)));
     assert.equal(race.filter(x=>x.code==='quantity_limit').length,1);
   });
+  const {checkoutTests}=await import('./orders.mjs');
+  await checkoutTests(t,db,request,'http://127.0.0.1:'+server.address().port);
 });

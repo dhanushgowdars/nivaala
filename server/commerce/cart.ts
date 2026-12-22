@@ -52,8 +52,7 @@ export function assess(lines:Lines, products:Map<string,Product>, profile:typeof
     additional_approval_required:total>200000};
 }
 
-export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
-  return db.transaction(async tx=>{
+export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
     // A profile exists even before the first cart. PATCH takes the same row lock.
     const [profile] = await tx.select().from(profiles).where(eq(profiles.userId,userId)).for('update');
     if (!profile) throw Error('Missing profile');
@@ -69,6 +68,12 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
       .innerJoin(restaurants,eq(dishes.restaurant_id,restaurants.id))
       .where(inArray(dishes.id,ids)).orderBy(dishes.id).for('share')).map(p=>[p.dish.id,p]));
     const current = assess(lines,products,profile,previous,version);
+    return {current,profile,products,lines,previous,version};
+}
+
+export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
+  return db.transaction(async tx=>{
+    const {current,profile,products,lines,previous,version} = await lockedBasket(tx,userId,edit);
     const reject = (code:string,error:string,proposal?:typeof current)=>({cart:current,code,error,proposal});
     if (!edit) return {cart:current};
     if (edit.expected_version!=null && edit.expected_version!==version)

@@ -4,7 +4,7 @@
 
 **P1b** GET /ready runs SELECT 1. It returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"unavailable"}` if unconfigured or unreachable.
 
-Accounts and evaluation access are implemented. Catalogue reads are implemented. Personal cart edits are implemented. MCP and orders are planned. Freeze the required path, transport, names, profile and token shape. Reconcile proposed routes, tool arguments and response fields with organizer clarifications and actual SDK schemas before publishing client examples.
+Accounts and evaluation access are implemented. Catalogue reads are implemented. Personal cart edits are implemented. Simulated orders are implemented. MCP is planned. Freeze the required path, transport, names, profile and token shape. Reconcile proposed routes, tool arguments and response fields with organizer clarifications and actual SDK schemas before publishing client examples.
 
 ## Browser accounts
 
@@ -53,14 +53,14 @@ Connect a real client to the HTTPS /mcp endpoint using Streamable HTTP and Autho
 
 Use Zod to derive typed input and output schemas. Default add quantity to one, require positive integers for add/set, reject unknown fields and make operation-specific inputs explicit. Enforce one restaurant. Preserve identifiers such as R001 and D0001. Interpret “under” strictly and “up to” inclusively in production. Compare the complete basket with all active caps. The early probes extract thresholds only. Clarify budget changes instead of assuming consent. Never override diet or allergy for a budget exception.
 
-For the proposed high-value flow, consume the first valid ID only to issue a new short-lived second-stage ID. Return a clear confirmation_required outcome without an order. Place only after a second explicit approval using the new ID. Document the final shape and test it with an external client. Recheck ownership, expiry, versions, current availability, price, constraints and spend within the same transaction. A stale ID needs a fresh preview.
+For the REST high-value flow, consume the first valid ID only to issue a new short-lived second-stage ID. Return a clear additional_confirmation_required outcome without an order. Place only after a second explicit approval using the new ID. Document the final shape and test it with an external client. Recheck ownership, expiry, versions, current availability, price, constraints and spend within the same transaction. A stale ID needs a fresh preview.
 
-## Planned web routes
+## Web routes
 
 | Group | Routes |
 |---|---|
 | Catalogue | Implemented below |
-| Basket | Cart implemented below. POST /api/orders/preview planned |
+| Basket | Cart implemented below. POST /api/orders/preview implemented |
 | Orders | POST /api/orders, GET /api/orders/:id and POST /api/orders/:id/cancel |
 | Conversation | POST /api/chat with streamed events and GET /api/orders/:id/events for SSE |
 | Operations | GET /health and a separate database readiness check |
@@ -120,3 +120,22 @@ Cap mode up_to includes the amount. Under subtracts one paise. Amount follows pr
 409 returns {code,error,cart} with the unchanged state. Codes include stale_version, missing_line, unknown_dish, duplicate_target and not_milder. Full policy failures also include proposal with the same schema and base version. Inspect conflicts for closed, wrong_city, diet, allergen, quantity_limit, restaurant_conflict and budget_exceeded. Input errors use 400 invalid_input, 401 unauthorized, 403 missing_header, 415 media_type or 503 unavailable with code and error. Shared parser errors (400/413/415) and unexpected database failures (500) use error only.
 
 Send the version just read for every conditional write. Omission applies the command to the latest locked cart. Identical valid set and empty clear leave version unchanged. After a lost response read again and reconcile before retrying, especially for additive commands. No automatic retries or order approval occur here.
+
+## Simulated orders (P4 REST)
+
+Use the same authenticated session or evaluation bearer as the cart. Browser POST requires X-Nivaala set to 1. Use same-origin JSON, no query or extra keys. All successes return 200. P5 will map the four operations below to MCP.
+
+| REST | Future tool | Input and result |
+|---|---|---|
+| POST /api/orders/preview | preview_order | {} returns {code,preview,confirmation_id,expires_at,stage} with code preview and stage 1 |
+| POST /api/orders | place_order | {"confirmation_id":"<64 lowercase hex characters>"} returns {order} or the preview envelope with stage 2 and code additional_confirmation_required |
+| GET /api/orders/:id | track_order | UUID path, no body. Returns {order} |
+| POST /api/orders/:id/cancel | cancel_order | UUID path and {}. Returns {order} including on repeated cancellation |
+
+Preview extends the cart fields above with profile_revision, restaurant {id,name}, destination {city,source} and eta {origin,distance_km,prep_minutes,travel_minutes,minutes}. Source is profile or city_reference. Evaluation needs no street address. ETA combines maximum preparation with one trip. Order includes restaurant, destination, eta, items and total from preview plus order_id, placed_at, cancelled_at (nullable), status, history [{status,at}] and can_cancel. Timestamps use ISO UTC.
+
+Show the exact preview before a deliberate approval. Never put IDs for approval into logs or model prompts. Only the latest pending reference works, for five minutes per stage. Above INR 2000 the first approval rotates the reference and creates zero orders. Require a second deliberate action. If the challenge is lost, preview again. Retry the same final reference after uncertain delivery to recover the current order with replayed true, even after expiry. A new preview cannot recover a lost final reference.
+
+At elapsed seconds 0/15/35/60/90 the demo reaches PLACED/ACCEPTED/PREPARING/OUT_FOR_DELIVERY/DELIVERED. Cancel strictly before 35 seconds. CANCELLED is terminal and leaves the cart alone. ETA is independent.
+
+Errors carry error and normally code. Expect 400 invalid_input, 401 unauthorized, 403 missing_header, 415 media_type, 404 not_found for absent or inaccessible orders, 503 unavailable for connection failures and generic 500 for unexpected errors. Resolve 409 empty_cart or cart conflicts (closed, wrong_city, diet, allergen, quantity_limit, restaurant_conflict, budget_exceeded) before retry. Request a new preview after invalid_confirmation, expired_confirmation, changed_cart, changed_profile or changed_snapshot. A late cancel returns 409 cancellation_unavailable with the reconciled order.

@@ -1,3 +1,5 @@
+import { jsonb, unique } from 'drizzle-orm/pg-core';
+import type { OrderSummary, ItemDetail } from '../orders/service.js';
 import { boolean, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { check, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
@@ -87,3 +89,39 @@ export const cartItems = pgTable('cart_items', {
   primaryKey({columns:[t.userId,t.dishId]}), index().on(t.dishId),
   check('cart_quantity', sql`${t.quantity} between 1 and 99`)
 ]);
+
+export const approvals = pgTable('approvals',{
+  userId: uuid('user_id').primaryKey().references(()=>carts.userId,{onDelete:'cascade'}),
+  digest:text().unique().notNull(),
+  binding:text().notNull(),
+  stage:integer().notNull(),
+  version:integer().notNull(),
+  revision:integer().notNull(),
+  created:timestamp({withTimezone:true}).notNull(),
+  expires:timestamp({withTimezone:true}).notNull()
+}, t=>[check('approval_limits',sql`${t.stage} in (1,2) and ${t.expires} > ${t.created}`)]);
+
+export const orders = pgTable('orders',{
+  id:uuid().primaryKey().defaultRandom(),
+  userId:owner(),
+  digest:text().unique().notNull(),
+  version:integer().notNull(),
+  total:integer('total_paise').notNull(),
+  summary:jsonb().$type<OrderSummary>().notNull(),
+  placed:timestamp({withTimezone:true}).notNull(),
+  observed:timestamp({withTimezone:true}).notNull(),
+  cancelled:timestamp({withTimezone:true})
+}, t=>[
+  unique().on(t.userId,t.version),
+  check('order_limits',sql`${t.total}>0 and ${t.observed}>=${t.placed} and
+    (${t.cancelled} is null or (${t.cancelled}=${t.observed} and ${t.cancelled}<${t.placed}+interval '35 seconds'))`)
+]);
+
+export const orderItems = pgTable('order_items',{
+  orderId:uuid('order_id').notNull().references(()=>orders.id,{onDelete:'cascade'}),
+  dishId:text('dish_id').notNull(),
+  quantity:integer().notNull(),
+  price:integer('unit_paise').notNull(),
+  detail:jsonb().$type<ItemDetail>().notNull()
+}, t=>[primaryKey({columns:[t.orderId,t.dishId]}),
+  check('order_item_limits',sql`${t.quantity} between 1 and 99 and ${t.price}>0`)]);

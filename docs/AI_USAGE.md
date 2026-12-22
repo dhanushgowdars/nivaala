@@ -32,3 +32,7 @@ Codex inspected the official JSON, proposed the Drizzle migration, transactional
 ### 22 December 2026 - P3
 
 Codex implemented and reviewed profile locking, persistent cart edits, policy responses, spice bounds, migration and tests. Reused P2 compatibility checks. Corrected a test helper call that sent a GET body. Verified replay and 51/51 PostgreSQL-enabled tests, including forced replacement failure, plus two local official dish checks. See [history](CHANGELOG.md) for rollout evidence. Independent verification pending.
+
+### 22 December 2026 P4
+
+Codex extracted shared locked basket validation, implemented staged checkout, retry recovery and timestamp simulation. Compiled HTTP tests exposed a raw timestamp returned as text. Explicit Date conversion fixed expiry. Verified typecheck, build, migration replay, 61 tests without skips, data audit and local REST D2114 (INR 272, 20 minutes) and D0076 x10 (INR 3430). Verified linked Neon metadata and history before applying 0003. See CHANGELOG for deployment. No M6 or independent authenticated evidence claimed.

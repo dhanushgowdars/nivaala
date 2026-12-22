@@ -1,3 +1,4 @@
+import {orderRoutes} from './routes/orders.js';
 import { cartRoutes } from './routes/cart.js';
 import { catalogueRoutes } from './routes/catalogue.js';
 import { accountRoutes } from './routes/accounts.js';
@@ -14,5 +15,6 @@ app.get('/ready', readiness(database?.check));
 app.use('/api', accountRoutes(database?.db));
 app.use('/api', catalogueRoutes(database?.db));
 app.use('/api/cart', cartRoutes(database?.db));
+app.use('/api/orders',orderRoutes(database?.db));
 app.use(notFound);
 app.use(handleError);

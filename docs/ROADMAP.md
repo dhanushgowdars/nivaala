@@ -9,7 +9,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P1 | 22 morning | Express health route, external HTTPS test, migrations, registration, login, logout, profile and evaluation token. Two new users cannot view or mutate each other's data. |
 | P2 | 22 morning | Seed twice without duplicates. Compare menu and ETA with known fixtures. Verify all six cities, all diets and closed restaurants. |
 | P3 | 22 afternoon | [LIVE VERIFIED REST subset](CHANGELOG.md) on f4530f5. TESTED REST and PostgreSQL in tests/cart.test.mjs. Add, set, remove, swap and clear. Test negative quantities, aggregate budgets, dietary conflicts and an atomic failed swap. |
-| P4 | 22 evening | Preview, placement, high-value challenge, cancellation and persisted simulator. Reload after restart and race two confirmations. Exactly one order survives. |
+| P4 | 22 evening | TESTED REST checkout and simulator in tests/orders.mjs and tests/orders.test.mjs. See CHANGELOG for release status. |
 | P5 | 23 morning | Eight typed Streamable HTTP tools. Get a fresh bearer via REST. Verify list, order, refusal and tracking with a real remote MCP Inspector client. Save a redacted transcript. |
 | P6 | 23 afternoon | Controller uses the authenticated MCP client. Start six official cases and one genuine end-to-end browser order. Record actual failures immediately. |
 | P7 | 23–24 | React workspace, signup, preference edits, live cart, explicit preview, streaming, trace and responsive states. Verify English and Hinglish edits and refusals. |
@@ -26,7 +26,7 @@ Protect M1–M6, deployment and interview preparation. Hinglish is the first bon
 
 PLANNED means pending, PARTIALLY IMPLEMENTED identifies incomplete layers, IMPLEMENTED awaits checks, TESTED requires passing checks in the stated environment, LIVE VERIFIED requires a deployed demonstration and DEFERRED records a deliberate cut. Track blockers in PROJECT.md. See [release evidence](CHANGELOG.md).
 
-M1 accounts TESTED in accounts.test.mjs. M2 and M5 PARTIALLY IMPLEMENTED through catalogue and cart REST tests. Both need P4 order checks and P5 direct tool enforcement. M3 PLANNED after P4, M4 PLANNED after M3, M6 PLANNED after the integrated agent. Engineering PARTIALLY IMPLEMENTED with CI and hosting, final rehearsal P10. F1-F5 are product choices. G1-G3 are enhancements. The bonus plan below carries no scoring guarantee.
+M1 accounts TESTED in accounts.test.mjs. M2 and M5 PARTIALLY IMPLEMENTED. Catalogue, cart and order REST TESTED including stale consent, races, rollback and cancellation. P5 verify direct MCP enforcement and P6 conversational consent. M3, M4 and M6 still require P5, P6 and P9 evidence respectively. Engineering PARTIALLY IMPLEMENTED with CI and hosting, final rehearsal P10. F1-F5 are product choices. G1-G3 are enhancements. The bonus plan below carries no scoring guarantee.
 
 
 | Area | Points | Judge-facing evidence |
@@ -99,7 +99,7 @@ Checklist introduced in 00f0f6b. Keep this table current in the same commit as f
 | Agent boundaries | PLANNED | P6 test unrelated requests, secret recipe requests and unsupported languages mid-order. Redirect, preserve the cart and require fresh explicit consent for checkout. |
 | G1 Streaming and trace | PLANNED | P6–P7 stream replies and show actual redacted tool actions. Verify against MCP calls. |
 | G2 Preference memory | PLANNED if stable | P8 derive a usual meal from delivered orders and recheck current restrictions. |
-| G3 Live tracking | PLANNED | P8 verify SSE reconnect displays current status without placing another order. |
+| G3 Live tracking | PARTIALLY IMPLEMENTED. REST timeline TESTED in tests/orders.mjs. P7 UI pending. | P8 verify SSE reconnect displays current status without placing another order. |
 | Bonus · Hinglish | PARTIALLY IMPLEMENTED. Provider probes only | P6–P9 demonstrate search, edits, refusal, preview and explicit confirmation in Hinglish. English and Hinglish only. |
 | Bonus · Time of day | PLANNED | P8 compare morning and evening IST using a fixed clock. Reorder only eligible meals. |
 | Bonus · Weather | PLANNED if time permits | P8 cache Open-Meteo by city, use city reference coordinates and attribute the source. Verify rain and timeout fallback to time ranking without blocking checkout. |

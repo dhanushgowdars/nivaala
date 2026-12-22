@@ -2,15 +2,16 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P3 personal cart on main** from verified 00f0f6bf9c1cab198e366cd6c4d01ddc543afe1b. Deliver persistent, policy-checked edits and comparative spice.
+**P4 TESTED** from c2380b46b69b1facfcfd10ac21be9a3dd0e4321d. See [release evidence](docs/CHANGELOG.md).
 
-- [x] TESTED server/db/schema.ts, db/migrations/0002_cart, server/commerce, server/routes, server/app.ts and tests/cart.test.mjs. Updated API, architecture, roadmap, README, AI usage and [history](docs/CHANGELOG.md).
-- [x] Offline npm ci, typecheck, build, disposable PostgreSQL 18 migration and replay, npm test 51 passed / 0 failed / 0 skipped including compiled HTTP. Official audit and local D2114 and D0076 checks passed.
-- [x] Linked Neon production migration verified with 8 public tables and 3 journal entries. No seed.
-- [x] LIVE VERIFIED implementation f4530f510b73c2f58e61c2389ec4bf5d8a2aeac8. Actions passed and Render matched the SHA. See [public cart checks](docs/CHANGELOG.md).
-- [ ] Independent verification pending. Reproduce the README cart check with a new evaluation identity and confirm a rejected edit leaves the same version.
+- [x] P4.1 schema and 0003_orders, replay on disposable PostgreSQL 18 and linked Neon production migration (11 tables, 4 journal entries).
+- [x] P4.2 preview, P4.3 expiring approvals, P4.4 second challenge.
+- [x] P4.5 atomic placement, P4.6 retry recovery, P4.7 final cart policy.
+- [x] P4.8 persistent simulator, P4.9 tracking, P4.10 cancellation.
+- [x] P4.11 offline ci install, typecheck, build, 61 passed / 0 failed / 0 skipped including PostgreSQL and compiled HTTP. Audit and supplemental D2114 and D0076 passed.
+- [ ] P4.12 verify CI, Render SHA and live synthetic checkout. Update release evidence.
 
-Risk: unversioned retries may duplicate adds. Re-read before retry. No checkout yet. After P3 verification, P4 starts with a locked preview snapshot. First test an eligible cart yielding an expiring owner-bound preview with current cart and profile revisions and no order.
+P3 independent review confirmed Actions and public probes only. Independent source and authenticated checks remain pending for P3 and P4. REST callers control consent. No conversational approval yet.
 
 ## Feature handoff
 
