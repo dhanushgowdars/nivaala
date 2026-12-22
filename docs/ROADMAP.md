@@ -9,7 +9,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P1 | 22 morning | Express health route, external HTTPS test, migrations, registration, login, logout, profile and evaluation token. Two new users cannot view or mutate each other's data. |
 | P2 | 22 morning | Seed twice without duplicates. Compare menu and ETA with known fixtures. Verify all six cities, all diets and closed restaurants. |
 | P3 | 22 afternoon | [LIVE VERIFIED REST subset](CHANGELOG.md) on f4530f5. TESTED REST and PostgreSQL in tests/cart.test.mjs. Add, set, remove, swap and clear. Test negative quantities, aggregate budgets, dietary conflicts and an atomic failed swap. |
-| P4 | 22 evening | TESTED REST checkout and simulator in tests/orders.mjs and tests/orders.test.mjs. See CHANGELOG for release status. |
+| P4 | 22 evening | LIVE VERIFIED REST subset on 4166ce8. TESTED checkout and simulator in tests/orders.mjs and tests/orders.test.mjs. See CHANGELOG for release status. |
 | P5 | 23 morning | Eight typed Streamable HTTP tools. Get a fresh bearer via REST. Verify list, order, refusal and tracking with a real remote MCP Inspector client. Save a redacted transcript. |
 | P6 | 23 afternoon | Controller uses the authenticated MCP client. Start six official cases and one genuine end-to-end browser order. Record actual failures immediately. |
 | P7 | 23–24 | React workspace, signup, preference edits, live cart, explicit preview, streaming, trace and responsive states. Verify English and Hinglish edits and refusals. |
@@ -99,7 +99,7 @@ Checklist introduced in 00f0f6b. Keep this table current in the same commit as f
 | Agent boundaries | PLANNED | P6 test unrelated requests, secret recipe requests and unsupported languages mid-order. Redirect, preserve the cart and require fresh explicit consent for checkout. |
 | G1 Streaming and trace | PLANNED | P6–P7 stream replies and show actual redacted tool actions. Verify against MCP calls. |
 | G2 Preference memory | PLANNED if stable | P8 derive a usual meal from delivered orders and recheck current restrictions. |
-| G3 Live tracking | PARTIALLY IMPLEMENTED. REST timeline TESTED in tests/orders.mjs. P7 UI pending. | P8 verify SSE reconnect displays current status without placing another order. |
+| G3 Live tracking | PARTIALLY IMPLEMENTED. REST timeline LIVE VERIFIED through delivery on 4166ce8 and TESTED in tests/orders.mjs. P7 UI pending. | P8 verify SSE reconnect displays current status without placing another order. |
 | Bonus · Hinglish | PARTIALLY IMPLEMENTED. Provider probes only | P6–P9 demonstrate search, edits, refusal, preview and explicit confirmation in Hinglish. English and Hinglish only. |
 | Bonus · Time of day | PLANNED | P8 compare morning and evening IST using a fixed clock. Reorder only eligible meals. |
 | Bonus · Weather | PLANNED if time permits | P8 cache Open-Meteo by city, use city reference coordinates and attribute the source. Verify rain and timeout fallback to time ranking without blocking checkout. |

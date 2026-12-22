@@ -2,14 +2,16 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P4 TESTED** from c2380b46b69b1facfcfd10ac21be9a3dd0e4321d. See [release evidence](docs/CHANGELOG.md).
+**P4 LIVE VERIFIED REST subset** from c2380b46b69b1facfcfd10ac21be9a3dd0e4321d. See [release evidence](docs/CHANGELOG.md).
 
 - [x] P4.1 schema and 0003_orders, replay on disposable PostgreSQL 18 and linked Neon production migration (11 tables, 4 journal entries).
 - [x] P4.2 preview, P4.3 expiring approvals, P4.4 second challenge.
 - [x] P4.5 atomic placement, P4.6 retry recovery, P4.7 final cart policy.
 - [x] P4.8 persistent simulator, P4.9 tracking, P4.10 cancellation.
 - [x] P4.11 offline ci install, typecheck, build, 61 passed / 0 failed / 0 skipped including PostgreSQL and compiled HTTP. Audit and supplemental D2114 and D0076 passed.
-- [ ] P4.12 verify CI, Render SHA and live synthetic checkout. Update release evidence.
+- [x] P4.12 implementation 4166ce8 passed both Actions jobs, matched Render and passed synthetic checkout through delivery. See CHANGELOG.
+
+Next after independent review, P5 register the eight typed tools over Streamable HTTP. First check that an anonymous client is denied and a fresh evaluation bearer can list exactly eight tools.
 
 P3 independent review confirmed Actions and public probes only. Independent source and authenticated checks remain pending for P3 and P4. REST callers control consent. No conversational approval yet.
 

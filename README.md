@@ -94,7 +94,7 @@ Baseline `a0624d0` passed the offline-tests workflow. The developer also ran all
 
 Cloudflare averaged 2.13 seconds per request. Five responses needed field-specific scalar conversion. Both languages passed 6/6 after conversion. Gemini returned HTTP 503 on the first two requests, one per language, so the runner stopped. Its language accuracy remains unknown for this run. Use `AI_PROVIDER=cloudflare` for development and leave `AI_FALLBACK=` empty until a backup qualifies.
 
-These probes measure tool selection and arguments only. Live failover, checkout safety and official end-to-end evaluations remain pending.
+These probes measure tool selection and arguments only. Live failover, conversational checkout safety and official end-to-end evaluations remain pending.
 
 ## Additional provider comparison
 
@@ -157,4 +157,4 @@ With a locally seeded official catalogue, follow [evaluation access](docs/API.md
 
 ## Simulated checkout
 
-Follow the disposable PostgreSQL instructions above with migration 0003_orders. Run npm run typecheck, npm run build and npm test. Check zero skips. tests/cart.test.mjs runs tests/orders.mjs serially against compiled HTTP and tests/orders.test.mjs checks the simulator clock. For a seeded local demo add D2114 as a Bengaluru veg evaluation user with INR 600, POST {} to /api/orders/preview, review INR 272 and explicitly POST the returned confirmation_id to /api/orders. Track and cancel as described in [API](docs/API.md). Use Hyderabad D0076 quantity 10 with INR 4000 to exercise two approvals. These are supplemental REST checks only.
+Follow the disposable PostgreSQL instructions above with migration 0003_orders. Run npm run typecheck, npm run build and npm test. Check zero skips. tests/cart.test.mjs runs tests/orders.mjs serially against compiled HTTP and tests/orders.test.mjs checks the simulator clock. For a seeded local demo add D2114 as a Bengaluru veg evaluation user with INR 600, POST {} to /api/orders/preview, review INR 272 and explicitly POST the returned confirmation_id to /api/orders. Track and cancel as described in [API](docs/API.md). Use Hyderabad D0076 quantity 10 with INR 4000 to exercise two approvals. Both cases passed locally and on Render at 4166ce8. See [release evidence](docs/CHANGELOG.md). These are supplemental REST checks only.
