@@ -31,7 +31,16 @@ export const searchResult = z.strictObject({
   next_offset: count.nullable(),
   items: z.array(match), alternatives: z.array(z.strictObject({
     conflict: z.enum(['max_price', 'max_eta_minutes']), actionable: z.literal(false), item: match
-  }))
+  })),
+  // Present only when nothing matched.
+  explanation: z.strictObject({
+    reason: z.enum(['limits', 'not_listed', 'other_city']), message: text, examples: z.array(text),
+    limits: z.array(z.strictObject({
+      limit: z.enum(['closed', 'allergen', 'diet', 'budget', 'max_price', 'max_eta_minutes', 'spice', 'rating', 'excluded']),
+      source: z.enum(['profile', 'request', 'restaurant']), values: z.array(text)
+    }))
+  }).optional(),
+  suggestions: z.array(z.strictObject({ basis: z.enum(['similar', 'other']), item: match })).optional()
 });
 export const menuResult = searchResult.extend({ restaurant });
 

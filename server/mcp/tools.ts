@@ -87,7 +87,7 @@ export function commerceServer(db: NodePgDatabase, owner: string) {
   const orders = orderService(db, owner);
   const discover = async () => catalogue(db, await accounts(db).read(owner));
   const tools = [
-    tool('search_restaurants', 'Find open restaurants with their best matching dish. Stored city, diet, allergens and budget always apply. Alternatives break a stated limit and cannot be ordered without a new search.',
+    tool('search_restaurants', 'Find open restaurants with their best matching dish. Stored city, diet, allergens and budget always apply. Alternatives break a stated limit and cannot be ordered without a new search. When nothing matches, explanation says why and suggestions lists dishes that keep every limit.',
       read, discoveryFilters, searchResult, async q =>
         page(await (await discover()).search_restaurants(q), q)),
     tool('get_menu', 'Read the dishes at one restaurant that fit the stored profile. Results are paged. When next_offset is not null, call again with it as offset to see the rest.',

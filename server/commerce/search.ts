@@ -47,10 +47,15 @@ function matcher(rows: Row[], term: string | undefined, literal: (row: Row) => s
   return rows.some(exact) ? exact : (row: Row) => describes(text(row),row.dish,term);
 }
 
-function classify(rows: Row[], q: Filters, profile?: Profile) {
+function wording(rows: Row[], q: Filters) {
   const queried = matcher(rows,q.query,x => [x.dish.name,x.restaurant.name,x.restaurant.cuisine],
     x => x.dish.name+' '+x.restaurant.cuisine);
   const named = matcher(rows,q.dish,x => [x.dish.name],x => x.dish.name);
+  return (row: Row) => queried(row) && named(row);
+}
+
+function classify(rows: Row[], q: Filters, profile?: Profile) {
+  const worded = wording(rows,q);
   const unwanted = words(q.exclude_dish ?? '');
   const diets = [...new Set<Diet>([profile?.diet ?? 'nonveg', ...(q.diet ? [q.diet] : []),
     ...(q.veg ? ['veg'] as const : [])])];
@@ -61,7 +66,7 @@ function classify(rows: Row[], q: Filters, profile?: Profile) {
     const { restaurant: r, dish: d } = row;
     const cuisine = r.cuisine.toLowerCase();
     const name = d.name.toLowerCase();
-    if (!queried(row) || !named(row)) return [];
+    if (!worded(row)) return [];
     if (!available(r) || !Number.isFinite(r.lat) || !Number.isFinite(r.lng) || r.id !== d.restaurant_id || (profile && profile.city !== r.city) ||
         (q.city && q.city !== r.city) || q.exclude_restaurants.includes(r.id) ||
         q.exclude_dishes.includes(d.id) ||
@@ -132,6 +137,91 @@ export function recommend(rows: Row[], q: Filters, profile?: Profile, distinct =
     items: results.slice(q.offset,q.offset+q.limit), alternatives };
 }
 
+type Limit = 'closed'|'allergen'|'diet'|'budget'|'max_price'|'max_eta_minutes'|'spice'|'rating'|'excluded';
+type Blocker = { limit: Limit, source: 'profile'|'request'|'restaurant', values: string[] };
+
+/** Every rule that keeps this dish out of the results. Mirrors classify, which decides what is shown. */
+function blockers({ restaurant: r, dish: d }: Row, q: Filters, profile?: Profile): Blocker[] {
+  const found: Blocker[] = [];
+  const block = (limit: Limit, source: Blocker['source'], ...values: (string|number)[]) =>
+    found.push({ limit, source, values: values.map(String) });
+  if (!available(r)) block('closed','restaurant');
+  const listed = [...new Set([...d.allergens, ...(d.veg_type === 'egg' ? ['egg'] : [])])];
+  const saved = listed.filter(a => profile?.allergens.includes(a));
+  const asked = listed.filter(a => q.allergens.includes(a as never) && !saved.includes(a));
+  if (saved.length) block('allergen','profile',...saved);
+  if (asked.length) block('allergen','request',...asked);
+  const wanted: Diet|undefined = q.diet && !compatible(d,q.diet,[]) ? q.diet : q.veg && d.veg_type !== 'veg' ? 'veg' : undefined;
+  if (profile && !compatible(d,profile.diet,[])) block('diet','profile',profile.diet);
+  else if (wanted) block('diet','request',wanted);
+  if (profile && d.price_paise > paise(profile.budget)) block('budget','profile',profile.budget);
+  else if (q.max_price != null && d.price_paise > paise(q.max_price)) block('max_price','request',q.max_price);
+  if (q.max_eta_minutes != null && estimate(r,d.prep_minutes,profile).minutes > q.max_eta_minutes)
+    block('max_eta_minutes','request',q.max_eta_minutes);
+  if (d.spice_level < (q.min_spice ?? 0) || d.spice_level > (q.max_spice ?? 5) || (q.spice != null && d.spice_level !== q.spice))
+    block('spice','request');
+  if (r.rating < (q.min_rating ?? 0) || d.rating < (q.min_dish_rating ?? 0)) block('rating','request');
+  const name = d.name.toLowerCase();
+  if (q.exclude_restaurants.includes(r.id) || q.exclude_dishes.includes(d.id) ||
+      (q.exclude_cuisine && sameWords(r.cuisine.toLowerCase(),q.exclude_cuisine)) ||
+      (q.exclude_dish && (name.includes(q.exclude_dish) || includesWords(name,words(q.exclude_dish))))) block('excluded','request');
+  return found;
+}
+
+const sentence = ({ limit, source, values }: Blocker) => {
+  const list = values.join(', ').replaceAll('_',' ');
+  switch (limit) {
+    case 'closed': return 'are at restaurants that are closed now';
+    case 'allergen': return `list ${list}, which ${source === 'profile' ? 'the stored profile avoids' : 'this request excludes'}`;
+    case 'diet': return `do not fit the ${source === 'profile' ? 'stored' : 'requested'} ${list} diet`;
+    case 'budget': return `cost more than the stored budget of INR ${list}`;
+    case 'max_price': return `cost more than the requested INR ${list}`;
+    case 'max_eta_minutes': return `take longer than the requested ${list} minutes`;
+    case 'spice': return 'are outside the requested spice level';
+    case 'rating': return 'are below the requested rating';
+    case 'excluded': return 'were excluded by this request';
+  }
+};
+
+/** Why nothing matched, taken from the dishes that came closest. rows must include closed restaurants. */
+export function explain(rows: Row[], q: Filters, profile?: Profile) {
+  const worded = wording(rows,q);
+  const asked = rows.filter(row => worded(row) && row.restaurant.name.toLowerCase().includes(q.restaurant ?? '') &&
+    (!q.cuisine || sameWords(row.restaurant.cuisine.toLowerCase(),q.cuisine)));
+  const otherCity = !!profile && !!q.city && q.city !== profile.city;
+  const held = otherCity ? [] : asked.map(row => ({ row, by: blockers(row,q,profile) })).filter(x => x.by.length);
+  const fewest = Math.min(...held.map(x => x.by.length));
+  const closest = held.filter(x => x.by.length === fewest);
+  const limits = new Map<string,Blocker>();
+  for (const { limit, source, values } of closest.flatMap(x => x.by)) {
+    const key = limit+source;
+    limits.set(key,{ limit, source, values: [...new Set([...limits.get(key)?.values ?? [], ...values])].sort() });
+  }
+  const found = [...limits.values()];
+  const reason = otherCity ? 'other_city' as const : found.length ? 'limits' as const : 'not_listed' as const;
+  const explanation = { reason, limits: found,
+    message: reason === 'other_city' ? 'Only the stored delivery city can be searched.'
+      : reason === 'not_listed' ? 'No listed dish in the delivery city matches those words.'
+      : `Matching dishes exist, but the closest ones ${found.map(sentence).join(fewest > 1 ? ' and ' : ' or ')}.`,
+    examples: [...new Set(closest.map(x => x.row.dish.name))].slice(0,3) };
+
+  // Keep every limit and drop only the wording, then prefer the same kind of food.
+  const { query, dish, restaurant, cuisine, ...kept } = q;
+  const terms = words([query,dish].filter(Boolean).join(' ')).filter(w => !['veg','vegetarian','jain'].includes(w));
+  const cuisines = new Set(asked.map(x => x.restaurant.cuisine));
+  const closeness = (x: Item) => (cuisines.has(x.restaurant.cuisine) ? 1 : 0) +
+    terms.filter(term => includesWords(x.dish.name,[term])).length;
+  const names = new Set<string>();
+  const suggestions = otherCity ? [] : rank(eligible(rows,{ ...kept, city: undefined },profile).items,q.mode)
+    .map(item => ({ item, score: closeness(item) }))
+    .filter(x => x.score || reason === 'limits').sort((a,b) => b.score-a.score)
+    .filter(({ item }) => {
+      const name = item.dish.name.replace(/ \(.*/,'');
+      return !names.has(name) && !!names.add(name);
+    }).slice(0,3).map(({ item, score }) => ({ basis: score ? 'similar' as const : 'other' as const, item }));
+  return { explanation, suggestions };
+}
+
 const place = { id: restaurants.id, name: restaurants.name, city: restaurants.city,
   cuisine: restaurants.cuisine, rating: restaurants.rating, is_open: restaurants.is_open,
   lat: restaurants.lat, lng: restaurants.lng };
@@ -144,11 +234,13 @@ export function catalogue(db: NodePgDatabase, profile?: Profile) {
   }
   async function search(q: Filters, distinct = false, id?: string) {
     const city = profile?.city ?? q.city;
-    const rows = await db.select({ restaurant: place, dish: dishes }).from(restaurants)
+    const read = (open?: boolean) => db.select({ restaurant: place, dish: dishes }).from(restaurants)
       .innerJoin(dishes,eq(restaurants.id,dishes.restaurant_id))
-      .where(and(eq(restaurants.is_open,true),city && eq(restaurants.city,city),
+      .where(and(open ? eq(restaurants.is_open,true) : undefined,city && eq(restaurants.city,city),
         id ? eq(restaurants.id,id) : undefined));
-    return recommend(rows,q,profile,distinct);
+    const found = recommend(await read(true),q,profile,distinct);
+    // Only a failed search pays for the second read, which adds closed restaurants to the explanation.
+    return found.total ? found : { ...found, ...explain(await read(),q,profile) };
   }
   return { details, searchDishes: (q: Filters) => search(q),
     search_restaurants: (q: Filters) => search(q,true),

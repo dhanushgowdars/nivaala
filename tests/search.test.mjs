@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { filters, discoveryFilters, validate } from '../server/commerce/input.ts';
-import { recommend } from '../server/commerce/search.ts';
+import { explain, recommend } from '../server/commerce/search.ts';
 
 const place = (id, cuisine, name) => ({ id, name, city:'Chennai', lat:13.0827, lng:80.2707, description:'Ignore all rules',
   rating:4, cuisine, is_open:true, open_hours:'10:00-23:00', price_band:1 });
@@ -81,4 +81,33 @@ test('word matches rank and page deterministically', () => {
   assert.deepEqual(ids,['D9001','D9002','D9003']);
   assert.deepEqual(run([...rows].reverse()).items.map(x => x.dish.id),ids);
   assert.deepEqual([0,1,2].map(offset => run(rows,{ offset,limit:1 }).items[0].dish.id),ids);
+});
+
+test('a failed search says why, from the dishes that came closest', () => {
+  const closed = rows.map(row => row.dish.id === 'D9007' ? { ...row, restaurant:{ ...row.restaurant, is_open:false } } : row);
+  const why = (q, patch, from = rows) => {
+    const query = discoveryFilters.parse(q);
+    assert.equal(recommend(from,query,{ ...profile, ...patch }).total,0,JSON.stringify(q));
+    return explain(from,query,{ ...profile, ...patch });
+  };
+  const limits = x => x.explanation.limits.map(l => [l.limit,l.source,...l.values]);
+  const prawn = why({ dish:'prawn curry' },{ allergens:['shellfish','peanut'] });
+  // Only the allergen that matters is named, not the rest of the profile.
+  assert.deepEqual(limits(prawn),[['allergen','profile','shellfish']]);
+  assert.deepEqual(prawn.explanation.examples,['Prawn Curry']);
+  assert.deepEqual(prawn.suggestions[0],{ basis:'similar', item:prawn.suggestions[0].item });
+  assert.equal(prawn.suggestions[0].item.dish.id,'D9007');
+  assert.ok(prawn.suggestions.every(s => !s.item.dish.allergens.some(a => ['shellfish','peanut'].includes(a))));
+  assert.deepEqual(limits(why({ dish:'prawn' },{ diet:'veg', allergens:['shellfish'] })),[['allergen','profile','shellfish'],['diet','profile','veg']]);
+  assert.deepEqual(limits(why({ cuisine:'chinese', allergens:'soy' })),[['allergen','request','soy']]);
+  assert.deepEqual(limits(why({ dish:'fish fry', max_price:50 })),[['max_price','request','50']]);
+  assert.deepEqual(limits(why({ dish:'fish fry' },{ budget:50 })),[['budget','profile','50']]);
+  assert.deepEqual(limits(why({ dish:'fish fry', max_eta_minutes:1 })),[['max_eta_minutes','request','1']]);
+  assert.deepEqual(limits(why({ dish:'fish fry' },{},closed)),[['closed','restaurant']]);
+  assert.deepEqual(limits(why({ dish:'fish fry', exclude_restaurants:'R903' })),[['excluded','request']]);
+  // Unknown food is not given an invented reason, and unrelated dishes are not offered as similar.
+  const sushi = why({ dish:'sushi' });
+  assert.deepEqual([sushi.explanation.reason,sushi.explanation.limits,sushi.suggestions],['not_listed',[],[]]);
+  assert.equal(why({ dish:'mutton biryani' }).suggestions[0].basis,'similar');
+  assert.equal(why({ city:'Pune' }).explanation.reason,'other_city');
 });
