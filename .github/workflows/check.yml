@@ -24,6 +24,9 @@ jobs:
           test "$body" = '{"status":"ok"}'
   postgres:
     runs-on: ubuntu-latest
+    env:
+      DIRECT_DATABASE_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/postgres
+      TEST_DATABASE_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/postgres
     permissions:
       contents: read
     services:
@@ -41,6 +44,8 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm run build
+      - run: npm run db:migrate
+      - run: node --import tsx --test tests/accounts.test.mjs
       - name: Check compiled database readiness
         env:
           DATABASE_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/postgres

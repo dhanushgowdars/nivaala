@@ -1,3 +1,4 @@
+import { accountRoutes } from './routes/accounts.js';
 import { database } from './db/client.js';
 import { readiness } from './routes/ready.js';
 import express from 'express';
@@ -8,5 +9,6 @@ export const app = express();
 app.disable('x-powered-by');
 app.use(healthRouter);
 app.get('/ready', readiness(database?.check));
+app.use('/api', accountRoutes(database?.db));
 app.use(notFound);
 app.use(handleError);

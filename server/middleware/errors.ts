@@ -9,5 +9,9 @@ export const handleError: ErrorRequestHandler = (error, _req, res, next) => {
     next(error);
     return;
   }
+  if (['entity.parse.failed', 'entity.too.large', 'encoding.unsupported', 'charset.unsupported'].includes(error?.type)) {
+    res.status(error.status).json({ error: 'Invalid input' });
+    return;
+  }
   res.status(500).json({ error: 'Internal server error' });
 };

@@ -1,0 +1,88 @@
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { and, eq, gt, sql } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import type { z } from 'zod';
+import { evaluationTokens, profiles, sessions, users } from '../db/schema.js';
+import { origins, type evaluation, type signup, type login, type patch } from './input.js';
+
+export const lifetime = 24 * 60 * 60 * 1000;
+const random = () => randomBytes(32).toString('base64url');
+const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+function derive(password: string, salt: string) {
+  return new Promise<Buffer>((resolve, reject) =>
+    scrypt(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 ** 2 },
+      (error, key) => error ? reject(error) : resolve(key)));
+}
+
+function fields({ budget, ...rest }: z.infer<typeof patch>) {
+  return { ...rest, budgetPaise: budget === undefined ? undefined : Math.round(budget * 100) };
+}
+
+function present({ userId, revision, budgetPaise, ...rest }: typeof profiles.$inferSelect) {
+  return { ...rest, budget: budgetPaise / 100 };
+}
+
+async function issue(db: NodePgDatabase, table: typeof sessions, userId: string) {
+  const token = random();
+  await db.insert(table).values({ digest: digest(token), userId, expiresAt: new Date(Date.now() + lifetime) });
+  return token;
+}
+
+export function accounts(db: NodePgDatabase) {
+  async function resolve(table: typeof sessions, token?: string) {
+    if (!token || !/^[\w-]{43}$/.test(token)) return;
+    const [user] = await db.select({ id: users.id, email: users.email }).from(table)
+      .innerJoin(users, eq(users.id, table.userId))
+      .where(and(eq(table.digest, digest(token)), gt(table.expiresAt, sql`now()`)));
+    return user;
+  }
+
+  return {
+    async register({ email, password, profile }: z.infer<typeof signup>) {
+      const salt = random();
+      const passwordHash = 'scrypt-v1:' + salt + ':' + (await derive(password, salt)).toString('hex');
+      return db.transaction(async tx => {
+        const [user] = await tx.insert(users).values({ email, passwordHash })
+          .onConflictDoNothing({ target: users.email }).returning({ id: users.id, email: users.email });
+        if (!user) return;
+        const { budget, ...details } = profile;
+        await tx.insert(profiles).values({ ...details, userId: user.id, budgetPaise: Math.round(budget * 100) });
+        return { user, token: await issue(tx, sessions, user.id) };
+      });
+    },
+
+    async authenticate({ email, password }: z.infer<typeof login>) {
+      const [user] = await db.select().from(users).where(eq(users.email, email));
+      const [, salt, expected] = user?.passwordHash?.split(':') ?? [];
+      const key = await derive(password, salt ?? random());
+      if (!expected || !timingSafeEqual(key, Buffer.from(expected, 'hex'))) return;
+      return { user: { id: user.id, email }, token: await issue(db, sessions, user.id) };
+    },
+
+    session: (token?: string) => resolve(sessions, token),
+    bearer: (authorization?: string) => resolve(evaluationTokens, /^Bearer ([\w-]{43})$/i.exec(authorization ?? '')?.[1]),
+    async logout(token: string) {
+      await db.delete(sessions).where(eq(sessions.digest, digest(token)));
+    },
+
+    async evaluate({ budget, ...data }: z.infer<typeof evaluation>) {
+      const [latitude, longitude] = origins[data.city];
+      return db.transaction(async tx => {
+        const [user] = await tx.insert(users).values({}).returning({ id: users.id });
+        await tx.insert(profiles).values({ ...data, latitude, longitude, userId: user.id, budgetPaise: Math.round(budget * 100) });
+        return issue(tx, evaluationTokens, user.id);
+      });
+    },
+
+    async read(id: string) {
+      const [row] = await db.select().from(profiles).where(eq(profiles.userId, id));
+      return present(row);
+    },
+    async update(id: string, data: z.infer<typeof patch>) {
+      const [row] = await db.update(profiles).set({ ...fields(data), revision: sql`${profiles.revision} + 1` })
+        .where(eq(profiles.userId, id)).returning();
+      return present(row);
+    }
+  };
+}

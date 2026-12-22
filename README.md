@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend serves a health endpoint and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Commerce, MCP, chat and official evaluation are pending.
+A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Commerce, MCP, chat and official evaluation are pending.
 
 ## Quick start
 
@@ -108,7 +108,7 @@ Use --mode paired instead of --mode hi for matching English controls. To isolate
 
 [Start here and hand off](PROJECT.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [AI usage](docs/AI_USAGE.md)
 
-Before release add live and MCP URLs, deployment and migration commands, isolated demo access, real external-client evidence, browser checks and measured eval results. No demo accounts or live endpoints are available in this starter.
+Before release add live and MCP URLs, deployment and migration commands, isolated demo access, real external-client evidence, browser checks and measured eval results. The backend runs at https://nivaala-ojmd.onrender.com.
 
 ## AI usage log
 
@@ -122,4 +122,19 @@ Run npm run build and npm run check:neon. The latter starts the compiled app on 
 
 Use DIRECT_DATABASE_URL or DATABASE_URL_UNPOOLED for Drizzle migrations only. Generate and inspect SQL after adding schema definitions. No migration is needed for the initial readiness probe. Never run migrations on service startup.
 
-On 22 December 2026 the Windows build and 32 offline tests passed. With a temporary DNS lookup the compiled app returned HTTP 200 on /health and /ready against live Neon production. A direct SELECT 1 also passed. The standard Windows resolver still failed locally, producing /ready 503. Verify hosted readiness after configuring the pooled DATABASE_URL on Render.
+On 22 December 2026 the Windows build and 32 offline tests passed. With a temporary DNS lookup the compiled app returned HTTP 200 on /health and /ready against live Neon production. A direct SELECT 1 also passed. The standard Windows resolver still failed locally, producing /ready 503. Hosted health and readiness subsequently returned 200.
+
+## Accounts and database tests
+
+Use a separate empty loopback PostgreSQL database. In CMD set DIRECT_DATABASE_URL to its direct URL, then run the commands below. Confirm the target before migrating. CI provisions its own PostgreSQL 17 service. Tests insert synthetic records and skip the database suite when TEST_DATABASE_URL is absent.
+
+~~~cmd
+set "TEST_DATABASE_URL=%DIRECT_DATABASE_URL%"
+set "DATABASE_URL=%DIRECT_DATABASE_URL%"
+npm run db:migrate
+npm test
+npm run build
+npm start
+~~~
+
+See [API](docs/API.md) for signup and evaluation examples. Use same-origin HTTPS in production and set NODE_ENV=production. Render also enables secure cookies automatically. Proxy /api through Vite during local development. Apply reviewed migrations separately before deployment. Migration 0000_auth was applied to linked Neon production on 22 December.

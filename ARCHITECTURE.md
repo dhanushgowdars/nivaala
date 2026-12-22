@@ -84,7 +84,15 @@ Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs u
 | web/src | React components, features, hooks, services and styles |
 | tests and evals | Offline fixtures, database integration, real client checks, browser tests and official case runner |
 
-## Planned storage and trust boundaries
+## Implemented identity boundary
+
+server/routes/accounts.ts validates HTTP requests. server/auth/service.ts owns transactions, credential checks and owner-scoped profile operations. Signup and evaluation each atomically create a UUID user, profile and credential. Evaluation users have null email and password hash. The browser authenticates only with its cookie. Future MCP handlers can call accounts(db).bearer(authorization) to resolve an unexpired evaluation identity. Never pass credentials into model context.
+
+Node crypto scrypt-v1 uses a random 32-byte salt and N=32768, r=8, p=3. Password checks use timingSafeEqual. Independent 32-byte random session and evaluation secrets are indexed by SHA-256 digest with user and expiry indexes. Logout deletes the session. Profile patches atomically increment revision. Same-origin JSON mutations require a custom header and no cross-origin permissions. The public evaluation route ignores cookies. Keep CORS closed.
+
+Signup and login share five attempts per normalized email per fixed minute and four concurrent requests per process. A multi-instance rollout needs shared limits. Expired credentials are rejected on read. Schedule retention and public evaluation abuse controls before wider rollout.
+
+## Storage and future trust boundaries
 
 Use a maintained password hashing implementation, opaque expiring sessions in secure HttpOnly cookies, CSRF protection on browser mutations and hashed expiring bearer tokens. Resolve owner from credentials on every query. Keep addresses and secrets server-side. Use synthetic demo data. Redact headers, confirmation IDs and private fields in logs and UI traces. Store monetary values as integer paise and expose documented rupee fields.
 

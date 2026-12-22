@@ -2,12 +2,12 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P1b · PostgreSQL readiness** · Base `e00985a` on main. P1a CI passed. Hosted readiness and idle latency remain unverified.
+**P1c · Accounts and evaluation** · Verified base e76bd1512c63d5549e341a82cac1be6e44d24706 on main, CI passed. Render DATABASE_URL confirmed. Public /health 200 in 23.72 s and /ready 200 in 1.08 s before changes. Cold start unconfirmed.
 
-- Added Drizzle and node-postgres, a direct migration configuration, GET /ready and a PostgreSQL 17 CI job. The schema is empty. No migrations ran.
-- Windows verification passed npm ci, typecheck, 32/32 offline tests, production build and data audit (120 restaurants, 111 open, 3,000 dishes, 40 intents, 13 unique texts).
-- Live Neon production verified at `91ae6d8`. Deploy confirmed PostgreSQL only. With a temporary process-local DNS lookup the compiled app returned /health 200 and /ready 200 through the pool. Drizzle's direct configuration matched Neon metadata and passed SELECT 1. Standard Windows DNS still fails for both hosts, so plain npm run check:neon returned /ready 503 on retry.
-- Next action — set only the pooled DATABASE_URL in Render, redeploy and check /health and /ready externally after idle. Expect 200 with status ok and ready respectively. Keep migration credentials local. Restore local DNS resolution before relying on the standard Windows check.
+- Added server/auth, routes/accounts, app wiring, errors, db schema, db/migrations/0000_auth and metadata, tests/accounts, PostgreSQL CI and updated README, architecture, API and AI notes.
+- Disposable PostgreSQL 18 migration and replay passed. Verified linked Neon production branch, direct and pooled host, role and database. Applied 0000_auth from zero public tables to four with one migration record via process-local DNS and TLS. Windows resolver issue remains.
+- npm ci --ignore-scripts, typecheck, 37/37 tests including database checks, build, compiled HTTP flow and data audit passed (120 restaurants, 111 open, 3,000 dishes, 40 intents, 13 unique texts).
+- Release check — verify pushed SHA in Actions and Render signup, login, profile persistence, logout, denied reuse, evaluation token and both probes. After release the next milestone is P2, pending separate authorization.
 
 ## Start a session
 
