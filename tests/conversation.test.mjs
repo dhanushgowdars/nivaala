@@ -252,6 +252,14 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     const sushi = await veg.say('show me sushi', find({ dish: 'sushi' }), { text: 'We ran out of sushi because of low stock.' });
     assert.match(sushi.reply, /could not find “sushi” on any menu in Pune/);
     assert.doesNotMatch(sushi.reply, /stock/);
+    // Found by official intent 5: a wider second search hid the first answer and its alternatives.
+    const twice = await veg.say('order 10 paneer biryanis for the office', find({ dish: 'paneer biryani' }), find({ cuisine: 'biryani' }));
+    assert.match(twice.reply, /could not find “paneer biryani” on any menu/);
+    assert.equal(twice.options[0].id, 'D7004');
+    // Found by official intent 1: an English user got a Hinglish line above the list.
+    const mixed = await veg.say('order me a dosa', dosas, { text: 'Ye lo dosa options. Batao kaunsa add karoon?' });
+    assert.doesNotMatch(mixed.reply, /Batao/);
+    assert.match(mixed.reply, /Which one would you like/);
     const near = await veg.say('paneer curry under 200', find({ dish: 'paneer curry' }));
     assert.match(near.reply, /closest is Paneer Curry at ₹250[\s\S]*not added/);
     // An explanation the model gave beside real results is kept.
@@ -303,6 +311,14 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.equal(moved.awaiting_approval, false, 'a yes to a cart question approves no order');
     assert.deepEqual(await user.cart(), [['D7003', 1]]);
     assert.equal(await user.orders(), 0);
+    // Emptying the cart is not offered when the new dish would not fit anyway.
+    const tight = await person({ budget: 500 });
+    await tight.say('show me dosas', dosas);
+    await tight.say('add the first one');
+    await tight.say('show me dosas', dosas);
+    const never = await tight.say('Add 3 plates of the second one');
+    assert.deepEqual([never.kind, await tight.cart()], ['refusal', [['D7001', 1]]]);
+    assert.match(never.reply, /₹600, which is ₹100 over your ₹500 limit. Nothing changed. Up to 2 would fit/);
   });
 
   await t.test('tracking and cancelling through MCP, never by accident', async () => {

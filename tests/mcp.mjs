@@ -80,7 +80,7 @@ export async function mcpTests(t, db, request, base) {
     }
     const schemaOf = name => tools.find(tool => tool.name === name).inputSchema;
     const edit = schemaOf('add_to_cart');
-    assert.deepEqual(edit.properties.operation.enum, ['add', 'set', 'swap', 'remove', 'clear']);
+    assert.deepEqual(edit.properties.operation.enum, ['add', 'set', 'swap', 'remove', 'clear', 'set_limit']);
     assert.deepEqual(Object.keys(edit.properties).sort(), ['cap', 'dish_id', 'expected_version', 'less_spicy',
       'operation', 'quantity', 'replacement_dish_id']);
     assert.equal(edit.required, undefined);
@@ -92,10 +92,10 @@ export async function mcpTests(t, db, request, base) {
     // Every operation the service accepts must also be valid under the published schema.
     for (const body of [add, { ...add, operation: 'set', quantity: 2, expected_version: 1 }, { ...add, operation: 'remove' },
       { ...add, operation: 'swap', replacement_dish_id: 'D8001', less_spicy: true, cap: { mode: 'under', amount: 300 } },
-      { operation: 'clear' }]) assert.ok(published(body).valid);
+      { operation: 'clear' }, { operation: 'set_limit' }, { operation: 'set_limit', cap: { mode: 'up_to', amount: 300 } }]) assert.ok(published(body).valid);
     // Fields that do not belong to an operation are still refused, with the reason.
     for (const [body, reason] of [[{}, /dish_id/], [{ ...add, operation: 'set' }, /quantity/],
-      [{ ...add, operation: 'swap' }, /replacement_dish_id/], [{ operation: 'clear', ...add }, /dish_id/],
+      [{ ...add, operation: 'swap' }, /replacement_dish_id/], [{ operation: 'clear', ...add }, /dish_id/], [{ operation: 'set_limit', ...add }, /dish_id/],
       [{ ...add, operation: 'remove', quantity: 1 }, /quantity/], [{ ...add, less_spicy: true }, /less_spicy/],
       [{ ...add, operation: 'swap', replacement_dish_id: 'D8001', quantity: 2 }, /quantity/],
       [{ ...add, operation: 'double' }, /operation/], [{ ...add, quantity: 100 }, /quantity.*99/]]) {

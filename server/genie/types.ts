@@ -19,7 +19,7 @@ export type Dish = {
   spice: number, veg_type: string, jain_friendly: boolean, allergens: string[], minutes?: number
 };
 
-export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear', dish_id?: string, quantity?: number, replacement_dish_id?: string };
+export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear' | 'set_limit', dish_id?: string, quantity?: number, replacement_dish_id?: string };
 
 /** What Genie last asked. It applies to the next message only. It can never stand for approval of an order. */
 export type Asked = { kind: 'craving' } | { kind: 'checkout' } |

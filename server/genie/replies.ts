@@ -89,9 +89,10 @@ export function replies(lang: Language) {
       return [...notes, cart(after)].join(' ');
     },
     ready: t('Say "order" when you want the preview, or tell me what to change.', 'Preview ke liye "order" bolo, ya batao kya badalna hai.'),
-    problem(code: string, data: { cart: any, proposal?: any, dish?: Dish | any, quantity?: number, details?: string }) {
+    /** partial: an earlier step of the same message did change the cart. */
+    problem(code: string, data: { cart: any, proposal?: any, dish?: Dish | any, quantity?: number, details?: string, partial?: boolean }) {
       const { dish, proposal, quantity } = data;
-      const same = t('Nothing changed.', 'Kuch nahi badla.');
+      const same = data.partial ? '' : t('Nothing changed.', 'Kuch nahi badla.');
       switch (code) {
         case 'budget_exceeded': {
           const price = dish?.price ?? dish?.unit_price;
@@ -153,6 +154,7 @@ export function replies(lang: Language) {
     stillWorks: t('You can still change quantities, say "order" to check out, or browse the menu.', 'Aap ab bhi quantity badal sakte ho, "order" bolkar checkout kar sakte ho, ya menu dekh sakte ho.'),
     limitSet: (cap: number, dish: boolean) => dish ? t(`Okay, up to ${rupees(cap)} for each dish.`, `Theek hai, har dish ${rupees(cap)} tak.`)
       : t(`Okay, up to ${rupees(cap)} for the whole order.`, `Theek hai, poora order ${rupees(cap)} tak.`),
+    limitKept: t('I could not change the limit, so it stays as it was.', 'Limit nahi badal paya, isliye pehle wali hi hai.'),
     whatElse: t('What else would you like?', 'Aur kya chahiye?'),
     okay: t('Okay.', 'Theek hai.'),
     interrupted: t('I was interrupted while handling that message and will not repeat it.', 'Us message ke beech mein rukawat aa gayi, main use dohraunga nahi.'),

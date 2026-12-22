@@ -36,6 +36,9 @@ export function modelTools(published: Tool[]): ModelTool[] {
     if (!tool) throw new Error('MCP tool missing: ' + name);
     const all = tool.inputSchema.properties as Record<string, any>;
     const properties = Object.fromEntries(fields.map(field => [field, compact(all[field])]));
+    // Changing a stated limit is decided from the user's words in code, like the limit itself.
+    if (properties.operation?.enum) properties.operation = { ...properties.operation,
+      enum: properties.operation.enum.filter((x: string) => x !== 'set_limit'), description: properties.operation.description.replace(/, set_limit.*$/, '') };
     const required = (tool.inputSchema.required ?? []).filter(field => fields.includes(field));
     return { type: 'function', function: { name, description: descriptions[name],
       parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } } };

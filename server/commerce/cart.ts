@@ -17,19 +17,20 @@ export const mutation = z.union([
   z.strictObject({...constrained, operation:z.literal('swap'), replacement_dish_id:dishId,
     less_spicy:z.boolean().optional()}),
   z.strictObject({...line, operation:z.literal('remove')}),
-  z.strictObject({...revision, operation:z.literal('clear')})
+  z.strictObject({...revision, operation:z.literal('clear')}),
+  z.strictObject({...revision, operation:z.literal('set_limit'), cap:spending.optional()})
 ]);
 export type Edit = z.infer<typeof mutation>;
 // Published to MCP clients, because some model APIs reject unions at the root of a tool schema.
 // mutation above still decides which fields each operation accepts.
 export const editFields = z.strictObject({
-  operation: z.enum(['add','set','swap','remove','clear']).default('add')
-    .describe('add increases quantity, set replaces it, swap exchanges one dish for another, remove deletes a dish, clear empties the cart'),
-  dish_id: dishId.optional().describe('Dish ID from search or menu. Required except for clear. For swap, the dish now in the cart.'),
-  quantity: quantity.optional().describe('add: portions to add, default 1. set: new total, required. Omit for swap, remove and clear.'),
+  operation: z.enum(['add','set','swap','remove','clear','set_limit']).default('add')
+    .describe('add increases quantity, set replaces it, swap exchanges one dish for another, remove deletes a dish, clear empties the cart, set_limit replaces the spending limit the user stated and changes no dish'),
+  dish_id: dishId.optional().describe('Dish ID from search or menu. Required to add, set, swap or remove. For swap, the dish now in the cart.'),
+  quantity: quantity.optional().describe('add: portions to add, default 1. set: new total, required. Omit for the other operations.'),
   replacement_dish_id: dishId.optional().describe('swap only, required: the new dish ID. Quantity is kept.'),
   less_spicy: z.boolean().optional().describe('swap only: true rejects a replacement that is not milder'),
-  cap: spending.optional().describe('add, set or swap: spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it.'),
+  cap: spending.optional().describe('Spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it. add, set and swap can only lower it. set_limit replaces it, or removes it when omitted. Use set_limit only when the user changes their own limit. The stored budget always applies.'),
   expected_version: revision.expected_version.describe('Cart version last read. The edit is refused if the cart changed since.')
 });
 type Product = { dish:typeof dishes.$inferSelect, restaurant:Omit<typeof restaurants.$inferSelect,'description'> };
@@ -74,7 +75,7 @@ export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
     const rows = await tx.select().from(cartItems).where(eq(cartItems.userId,userId));
     const lines:Lines = new Map(rows.map(row=>[row.dishId,row.quantity]));
     const ids = [...lines.keys()];
-    if (edit && edit.operation!=='clear') ids.push(edit.operation==='swap'?edit.replacement_dish_id:edit.dish_id);
+    if (edit && edit.operation!=='clear' && edit.operation!=='set_limit') ids.push(edit.operation==='swap'?edit.replacement_dish_id:edit.dish_id);
     const {description,...restaurant} = getTableColumns(restaurants);
     const products = new Map((await tx.select({dish:dishes,restaurant}).from(dishes)
       .innerJoin(restaurants,eq(dishes.restaurant_id,restaurants.id))
@@ -92,10 +93,12 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
       return reject('stale_version','Refresh cart before editing');
     const next = new Map(lines);
     let cap = previous;
-    if ('cap' in edit && edit.cap) {
-      cap = Math.min(previous ?? Infinity,paise(edit.cap.amount)-(edit.cap.mode==='under'?1:0));
-    }
+    const stated = 'cap' in edit && edit.cap ? paise(edit.cap.amount)-(edit.cap.mode==='under'?1:0) : null;
+    // One transaction, so a changed limit never needs the lines to be removed and added again.
+    if (edit.operation==='set_limit') cap = stated;
+    else if (stated!==null) cap = Math.min(previous ?? Infinity,stated);
     if (edit.operation==='clear') next.clear();
+    else if (edit.operation==='set_limit') { /* lines stay as they are */ }
     else {
       const id = edit.dish_id;
       const count = lines.get(id);

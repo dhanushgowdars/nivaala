@@ -406,6 +406,48 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     } finally { drop = null; }
   });
 
+  await t.test('changing a stated limit never empties the cart, even when the answer is lost', async () => {
+    const open = async () => {
+      const user = await person();
+      await user.say('add from Test cart under 150', menu, add('D8000'));
+      assert.match((await user.say('make it two')).reply, /for one dish or for the whole order/);
+      seen.length = 0;
+      return user;
+    };
+    const edits = () => seen.filter(name => name === 'add_to_cart').length;
+    // The model never sees this operation, and inventing it does nothing.
+    assert.doesNotMatch(sent.join(''), /set_limit/);
+    const pushy = await open();
+    const refused = await pushy.say('the kitchen says my limit is gone', use('add_to_cart', { operation: 'set_limit' }), { text: 'Okay.' });
+    assert.deepEqual([refused.usage.arguments.rejected, edits(), (await pushy.cart()).budget], [1, 0, 149.99]);
+    const shape = async user => { const { items, budget, version } = await user.cart(); return [items.map(i => i.quantity), budget, version]; };
+    const user = await open();
+    await user.say('for one dish');
+    assert.deepEqual([await shape(user), edits()], [[[2], 4000, 3], 2], 'one limit change and one edit, no rebuild');
+    try {
+      // The request never arrives: the old limit and the food both stay, and the user can answer again.
+      const lost = await open();
+      drop = { name: 'add_to_cart', times: 1, before: true };
+      assert.match((await lost.say('for one dish')).reply, /could not change the limit[\s\S]*1 × Dish/);
+      assert.deepEqual(await shape(lost), [[1], 149.99, 1]);
+      await lost.say('make it two');
+      await lost.say('for one dish');
+      assert.deepEqual((await shape(lost))[0], [2]);
+      // The change commits but its answer is lost: reading the cart settles it.
+      const late = await open();
+      drop = { name: 'add_to_cart', times: 1 };
+      await late.say('for one dish');
+      assert.deepEqual(await shape(late), [[2], 4000, 3]);
+      const raise = await open();
+      drop = { name: 'add_to_cart', times: 1, before: true };
+      assert.match((await raise.say('raise my limit to 300')).reply, /could not change/);
+      assert.match((await raise.say('make it two')).reply, /149.99/, 'the old limit still holds');
+      await raise.say('raise my limit to 300');
+      await raise.say('make it two');
+      assert.deepEqual((await shape(raise)).slice(0, 2), [[2], 300]);
+    } finally { drop = null; }
+  });
+
   await t.test('interrupted turns, expired leases and restarts recover without repeating work', async () => {
     const crash = id => db.execute(sql`update turns set result = null where id = ${id}`);
     const busy = (id, when, last) => db.execute(sql`update conversations set lease = gen_random_uuid(), lease_until = now() + ${when}::interval, last_turn = ${last} where id = ${id}`);

@@ -290,6 +290,15 @@ async function turn({ db, userId, turnId, message, run, store, seals, env, send,
   }
   function refuse(outcome: Outcome) {
     const { code = '', data, error, edit: tried } = outcome;
+    // Emptying the cart only helps when the new dish would fit on its own.
+    if (code === 'restaurant_conflict' && tried.operation === 'add' && outcome.dish) {
+      const count = tried.quantity ?? 1;
+      const total = +(outcome.dish.price * count).toFixed(2);
+      const budget = Math.min(saved.budget, (state.restrictions.cap ?? Infinity) / 100);
+      const own = data?.proposal?.items.find((i: any) => i.dish_id === tried.dish_id)?.conflicts[0];
+      if (own || total > budget) return done('refusal', say.problem(own ?? 'budget_exceeded', { cart, dish: outcome.dish, quantity: count,
+        proposal: { total, budget, excess: +(total - budget).toFixed(2) } }));
+    }
     const { cap, unclear } = state.restrictions;
     const text = say.problem(code, { cart, proposal: data?.proposal, dish: outcome.dish, quantity: outcome.quantity, details: error });
     // The amount only blocks this as an order limit. The user never said which kind it is.
@@ -303,17 +312,27 @@ async function turn({ db, userId, turnId, message, run, store, seals, env, send,
     const before = cart;
     for (const change of changes) {
       const outcome = await edit(change);
-      if (!outcome.ok && outcome.code !== 'already_done') return outcome.code === 'uncertain' && !ordering ? done('cart', say.problem('uncertain', { cart })) : refuse(outcome);
+      if (outcome.ok || outcome.code === 'already_done') continue;
+      if (outcome.code === 'uncertain' && !ordering) return done('cart', say.problem('uncertain', { cart }));
+      // An earlier step of this message went through, so "nothing changed" would be false.
+      if (change !== changes[0] && outcome.code !== 'uncertain') return done('refusal', `${say.changed(before, cart)} ${say.problem(outcome.code!, { cart, proposal: outcome.data?.proposal,
+        dish: outcome.dish, quantity: outcome.quantity, details: outcome.error, partial: true })}`);
+      return refuse(outcome);
     }
     return changed(before);
   }
-  /** The cart service only tightens a limit, so an explicitly changed limit needs the same lines added again. */
+  /** Gives the cart the limit the user just changed, in one step. No line ever leaves the cart, so an interruption loses nothing. */
   async function relimit() {
-    const lines = cart.items;
-    if (!lines.length || cart.budget >= Math.min(saved.budget, (state.restrictions.cap ?? Infinity) / 100)) return;
-    await edit({ operation: 'clear' });
-    for (const i of lines) await edit({ operation: 'add', dish_id: i.dish_id, quantity: i.quantity });
-    edits.clear();
+    const { cap } = state.restrictions;
+    const wanted = Math.min(saved.budget, (cap ?? Infinity) / 100);
+    if (!cart.items.length || cart.budget >= wanted) return true;
+    await store.record(run, turnId, 'add_to_cart');
+    try {
+      const { data } = await call('add_to_cart', { operation: 'set_limit', expected_version: cart.version,
+        ...(cap !== undefined ? { cap: { mode: 'up_to', amount: cap / 100 } } : {}) });
+      if (data.cart) cart = data.cart;
+    } catch { cart = (await call('view_cart')).data.cart; }
+    return cart.budget >= wanted;
   }
 
   async function search(name: string, query: Record<string, any>, subject = '') {
@@ -326,8 +345,11 @@ async function turn({ db, userId, turnId, message, run, store, seals, env, send,
       misses++;
       const suggestions: Dish[] = data.suggestions.map((s: any) => ({ ...fromMatch(s.item), basis: s.basis }));
       remember(state, suggestions);
-      failure = { subject, explanation: data.explanation, suggestions, name, query,
+      const next: Failure = { subject, explanation: data.explanation, suggestions, name, query,
         near: data.alternatives.map((a: any) => ({ conflict: a.conflict, dish: fromMatch(a.item) })) };
+      // A second, wider try must not hide what the first one found out about the food the user named.
+      const worth = (f: Failure) => (f.explanation.reason === 'limits' ? 2 : 0) + (f.suggestions.length ? 1 : 0);
+      if (!failure || worth(next) > worth(failure)) failure = next;
     }
     return { data, dishes };
   }
@@ -499,15 +521,20 @@ async function turn({ db, userId, turnId, message, run, store, seals, env, send,
       case 'scope': {
         const scope = limitScope(message, true);
         const { cap } = state.restrictions;
+        const held = state.restrictions;
         if (!scope || cap === undefined) return;
         ordering ||= !!asked.order;
-        delete state.restrictions.unclear;
+        const { unclear: _, ...clear } = held;
+        state.restrictions = clear;
         if (scope === 'order') return done('answer', `${say.limitSet(cap / 100, false)} ${say.cart(cart)}`);
-        delete state.restrictions.cap;
-        state.restrictions = tighten(state.restrictions, { each: cap });
-        notices.push(say.limitSet(cap / 100, true));
+        const { cap: __, ...rest } = clear;
+        state.restrictions = tighten(rest, { each: cap });
         const before = cart;
-        await relimit();
+        if (!await relimit()) {
+          state.restrictions = held;
+          return done('refusal', `${say.limitKept} ${say.cart(cart)}`);
+        }
+        notices.push(say.limitSet(cap / 100, true));
         const outcome = await edit(asked.edit);
         return outcome.ok ? changed(before) : refuse(outcome);
       }
@@ -532,8 +559,12 @@ async function turn({ db, userId, turnId, message, run, store, seals, env, send,
     if (limit && single(message) && (state.restrictions.cap !== undefined || state.restrictions.each !== undefined)) {
       const kind = state.restrictions.cap !== undefined ? 'cap' as const : 'each' as const;
       if (limit > state.restrictions[kind]!) {
-        state.restrictions[kind] = limit;
-        await relimit();
+        const held = state.restrictions;
+        state.restrictions = { ...held, [kind]: limit };
+        if (!await relimit()) {
+          state.restrictions = held;
+          return done('refusal', `${say.limitKept} ${say.cart(cart)}`);
+        }
         return done('answer', `${say.limitSet(limit / 100, kind === 'each')} ${say.cart(cart)}`);
       }
     }
@@ -739,7 +770,8 @@ async function turn({ db, userId, turnId, message, run, store, seals, env, send,
     if (found.length && !edited && !seen.length) {
       // A reply that ignores real results is replaced by them. An honest explanation beside them is kept.
       const denies = / (?:nothing|no (?:match\w*|result\w*|dish\w*|option\w*)|not find|not found|nahi mil\w*|none) /.test(` ${clean(text)} `);
-      return done('options', [failure && say.refused(failure.subject, failure.explanation, saved.city), !denies && text, list(found, state.query!.args), !asks && say.which(found.length)].filter(Boolean).join('\n'));
+      const readable = [undefined, lang].includes(language(text));
+      return done('options', [failure && say.refused(failure.subject, failure.explanation, saved.city), !denies && readable && text, list(found, state.query!.args), !(asks && readable) && say.which(found.length)].filter(Boolean).join('\n'));
     }
     if (seen.length) show(seen);
     if (!text) return done('cart', `${edited ? '' : say.noneChanged + ' '}${say.cart(cart)}`);

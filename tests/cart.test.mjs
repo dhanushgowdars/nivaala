@@ -143,6 +143,20 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
       await other.close();
     }
   });
+  await t.test('a stated limit is replaced in one step and never above the profile budget',async()=>{
+    const a=await client({budget:500});
+    await a({...add,cap:{mode:'up_to',amount:150}});
+    const {cart:raised}=await a({operation:'set_limit',cap:{mode:'under',amount:300}});
+    assert.deepEqual([raised.budget,raised.total,raised.version],[299.99,100,2]);
+    assert.equal((await a({operation:'set_limit',cap:{mode:'up_to',amount:9000}})).cart.budget,500);
+    assert.equal((await a({operation:'set_limit',cap:{mode:'up_to',amount:99}},409)).code,'budget_exceeded');
+    assert.equal((await a({operation:'set_limit',expected_version:0},409)).code,'stale_version');
+    const {cart:free}=await a({operation:'set_limit'});
+    assert.deepEqual([free.budget,free.items.length],[500,1]);
+    assert.equal((await a({operation:'set_limit'})).cart.version,free.version,'no change, no new version');
+    await a({operation:'clear'});
+    assert.equal((await a({operation:'set_limit',cap:{mode:'up_to',amount:50}})).cart.budget,500,'an empty cart keeps no limit');
+  });
   await t.test('stored caps, paise, dietary and approval boundaries',async()=>{
     const a=await client();
     await a({...add,cap:{mode:'under',amount:100}},409);
