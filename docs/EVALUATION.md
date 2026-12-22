@@ -18,7 +18,7 @@ Three kinds of evidence are kept apart. One never stands in for another.
 
 | Check | Model | Status |
 |---|---|---|
-| Health, release SHA, readiness, and an MCP order at ₹272 and one at ₹3,430 with two approvals | None | Passed on every P6d release, see [CHANGELOG](CHANGELOG.md) |
+| Health, release SHA, readiness, and an MCP order at ₹272 and one at ₹3,430 with two approvals | None | Passed on every P6d release, with intermittent connection failures on `b6c2e71`, see [CHANGELOG](CHANGELOG.md) |
 | Search, add, preview and approval across a restart | GPT-OSS 120B | Passed once on `646a2be` (P6b) |
 | Streamed Hinglish order, tracking and cancellation | GPT-OSS 120B | Passed once on `9cfaf9e` (P6c) |
 | Any model conversation on a P6d release | GPT-OSS 120B | Pending quota |

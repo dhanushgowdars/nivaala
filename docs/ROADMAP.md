@@ -105,6 +105,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Gemini list price from Google's own page | A manual check | P9 |
 | Always-on hosting or keep-alive. An idle instance answered 502 or took 20 to 30 s | Developer's decision, may cost money | P10 |
 | Independent review of source and authenticated behaviour since P3 | A second reviewer | P10 |
+| Three of 12 smoke runs on `b6c2e71` failed while connecting, at the token or MCP initialization step. The next 193 requests to those endpoints and six more smoke runs passed. Cause unknown, the script hid the error then and names it now | A repeat, or clean runs from another network | P10 |
 | Safe demo logins for judges | P7 signup screens | P10 |
 | Final deadline, 26 or 27 December | Submission portal | P11 |
 

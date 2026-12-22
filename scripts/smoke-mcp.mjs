@@ -120,8 +120,9 @@ try {
   assert.equal(final.order.order_id, retry.order.order_id);
   assert.equal((await high.call('cancel_order', { order_id: final.order.order_id })).order.status, 'CANCELLED');
   console.log('Confirmed standard INR 272 and staged INR 3430 simulated checkout.');
-} catch {
-  console.error('MCP smoke failed at ' + step);
+} catch (error) {
+  // The kind of error only. Messages could contain a token or a reference.
+  console.error('MCP smoke failed at ' + step, error?.name, error?.cause?.code ?? error?.code ?? '');
   process.exitCode = 1;
 } finally {
   await Promise.all(clients.map(client => client.close()));
