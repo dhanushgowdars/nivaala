@@ -75,6 +75,9 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | server/routes/chat.ts | Authentication, input, rate limit and status mapping |
 | server/genie/conversations.ts | Turn records, ownership, lease, journal and saved replies |
 | server/genie/controller.ts | Tool loop, approvals, recovery and all order and preview text |
+| server/genie/understand.ts | Reads short English and Hinglish messages: picks, quantities, comparisons, ordering and cancelling |
+| server/genie/replies.ts | Every reply that code writes, in English and Hinglish |
+| server/genie/grounding.ts | Checks facts and claims in text the model wrote |
 | server/genie/consent.ts | Decides whether a whole message is an approval |
 | server/genie/restrictions.ts | Reads stated allergies, diet and limits, and checks baskets with the shared `compatible` rule |
 | server/genie/tools.ts | Tools and fields the model may see, search argument repair |
@@ -87,13 +90,31 @@ Respond in the user's language. Test transliteration variants, negative replies,
 
 **Recovery.** Each write is journalled before it is sent. A retried turn with a journalled cart edit reports the cart instead of repeating the edit. A retried approval resubmits the same reference, which recovers the same order. When a placement answer is lost, the next message first requests a new preview. That replaces the old reference under the checkout lock, so a late request has either already ordered or never will.
 
-**Stated limits.** Limits come from the user's words, plus model arguments the words support. They only tighten and last for the conversation, except the spending limit, which ends with an order. Search, edits, preview and approval all apply them. Placement needs no extra check in commerce because the reference is bound to the exact lines already checked. Changing one's mind about an allergy needs a new conversation for now.
+**Stated limits.** Limits come from the user's words, plus model arguments the words support. They last for the conversation, except the spending limit, which ends with an order. Allergies and diet only tighten. Search, edits, preview and approval all apply them. Placement needs no extra check in commerce because the reference is bound to the exact lines already checked. Changing one's mind about an allergy needs a new conversation for now.
 
 **Confirmation references.** Commerce keeps only a digest. The controller needs the original, so it is encrypted with a key held outside PostgreSQL and bound to conversation, owner and stage. Without `GENIE_STATE_KEY` a random process key is used and a restart asks for a new preview.
 
 **Turn cost.** The endpoint is the same process, so its tool list is fetched once and reused, and tool schemas are built once. Each turn still opens its own MCP client with its own short-lived bearer. The client no longer revalidates outputs, because the server validates every result before sending it.
 
 **Model mistakes.** Inference has no side effects, so one retry covers outages, malformed calls and rate limits of 12 seconds or less. Text that imitates a preview is replaced by a real `preview_order`. Provider choice is recorded in [BENCHMARK](docs/BENCHMARK.md).
+
+#### Added in P6c
+
+**Who decides.** Code answers a message itself only when it understands every word, such as "pehli wali do plate add karo" or "make it two". One unknown word sends it to the model. If the item, number or meaning is missing, code asks one question and changes nothing. The last question is saved for one message. An answer to it can edit the cart but never approve an order.
+
+**References.** The conversation keeps the last list in the order shown, the current dish, the dish it replaced and restaurants the user ruled out. "Cheaper", "less spicy", "faster" and "another" repeat the last search with one difference and never repeat a dish. They only show options. The cart changes when the user picks one.
+
+**Fewer model calls.** A plain search ends after one model call, because code writes the list from the tool result. Picks, quantities, checkout, tracking and cancelling need none, so they also work when the model is down.
+
+**Refusals.** Commerce explains a failed search from the dishes that came closest. The model sees the saved diet, allergies, budget and city, never the address. If it turns food down without searching, code searches and reports the real reason.
+
+**Checked text.** Prices, times and claims in model text must match tool results. Unmatched sentences are removed. A claimed order, cancellation or cart change that did not happen is replaced by the real state. This cannot catch every wrong statement, for example an opinion about taste.
+
+**Budget words.** "300 each" limits a dish. "300 for the whole order" limits the order. A bare "300 se kam" limits the order until the user answers which one was meant. The saved budget always applies. The cart service only tightens a cart limit, so after such an answer Genie empties the cart and adds the same lines again. If that is interrupted, the user sees the real cart.
+
+**Streaming.** Tool events are live. Text is sent after it is checked and saved, because showing raw model text could show a fake preview before code catches it.
+
+**Daily limit.** `AI_DAILY_CALLS` reserves each model call in PostgreSQL before it is made. Retries, crashes and other processes on the same database count. It uses a rolling 24 hours. It cannot see calls made elsewhere with the same provider account.
 
 ### P8 · Distinctive experience
 

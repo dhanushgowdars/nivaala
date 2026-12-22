@@ -80,7 +80,7 @@ The official archive audit found 120 restaurants across six cities, 111 open, 3,
 | Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
 | Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
 | Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Paired run below. |
-| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. MCP implemented. Genie conversation API implemented (P6a). Conversational UI, official evaluation and tracking UI pending |
+| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. MCP implemented. Genie conversation API with clarification, references, explained refusals, tracking, cancelling and streaming implemented (P6a–P6c). Conversational UI, official evaluation and tracking UI pending |
 | M6 | Official evaluation has not run. Target all 40, minimum 25 end to end. |
 
 ### Paired probe results · 21 December 2026
@@ -167,7 +167,7 @@ Set `AI_PROVIDER` and its key, apply migration 0004, and generate `GENIE_STATE_K
 npm run smoke:genie -- http://127.0.0.1:3000
 ~~~
 
-Point `DATABASE_URL` at a disposable local database first, because shell variables override .env. `tests/genie.test.mjs` creates and drops its own database next to `TEST_DATABASE_URL` and scripts the model at the provider boundary. See the [chat contract](docs/API.md#genie-conversation-p6a).
+Point `DATABASE_URL` at a disposable local database first, because shell variables override .env. `tests/genie.test.mjs` creates and drops its own database next to `TEST_DATABASE_URL` and scripts the model at the provider boundary. `tests/conversation.test.mjs` does the same for multi-turn requests, refusals and streaming. See the [chat contract](docs/API.md#genie-conversation-p6a).
 
 ## Model comparison
 

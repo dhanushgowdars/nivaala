@@ -2,6 +2,25 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
+**P6c LIVE VERIFIED in part**, implementation release `a4e255b23ad607766eba6dcc7a0f1a6dfc30997e` from verified baseline `0d0bdea`. One real-model Hinglish order, tracking and cancellation passed on Render on `9cfaf9e`. The last fix is tested but not seen with a real model, because Groq's daily requests ran out. See [evidence and limits](docs/CHANGELOG.md).
+
+- [x] P6c.1 Benchmarks stop before they use production quota.
+- [x] P6c.2 Failed searches give the real reason and safe suggestions, in REST, MCP and Genie.
+- [x] P6c.3 One question when an item, number or meaning is missing. Nothing changes until it is answered.
+- [x] P6c.4 "Another", "cheaper", "less spicy", "faster", "previous one" and "skip that restaurant" use saved results.
+- [x] P6c.5 A preview opens only when the user asks to order.
+- [x] P6c.6 Plain searches take one model call and follow-ups take none. Code-written text is English or Hinglish.
+- [x] P6c.7 Prices, times and claims in model text are checked.
+- [x] P6c.8 Tracking and cancelling in chat through the same MCP tools.
+- [x] P6c.9 Streamed tool events and checked text. JSON is unchanged. Conversation list for P7.
+- [x] P6c.10 Hostile menu text, hostile messages, outages and the daily limit are tested.
+- [x] P6c.11 116 passed, zero failures or skips on PostgreSQL 18 after a clean install.
+- [ ] Confirm "I want prawn curry" with the real model on Render. Needs one or two Groq requests.
+- [ ] Core scenarios on GPT-OSS 120B after P6c, about 15 calls.
+- [ ] Developer sets `AI_DAILY_CALLS=90` on Render.
+
+Next is P6d. Extend the benchmark runner to send six official intents to the full flow, starting with intents 1, 3, 4, 5, 11 and 12.
+
 **P6b LIVE VERIFIED**, implementation release `d76b98953345609ffc7972fba023f5045f8fd560` from verified baseline `2f23f9015c5d71b54453c07beb87db61c3c5a60e`. Production runs GPT-OSS 120B on Groq, verified with one real-model order on `646a2be`. Seven models ran through the real controller, MCP and PostgreSQL. See the [comparison](docs/BENCHMARK.md) and [release evidence](docs/CHANGELOG.md).
 
 - [x] P6b.1 Reproducible benchmark with 17 scenarios, graded from tool results, cart and orders.
@@ -11,9 +30,7 @@
 - [x] P6b.5 The local `GENIE_STATE_KEY` recovers a pending approval across a process restart. Missing and wrong keys ask for a new preview.
 - [x] Developer approved GPT-OSS 120B on Groq and configured it on Render. Fallback stays off.
 - [x] Render `GENIE_STATE_KEY` verified. A preview made on `0671261` was approved after a deployment replaced the process with `646a2be`.
-- [ ] Qualify `@cf/openai/gpt-oss-120b` with the core scenarios after the allowance resets at 00:00 UTC.
-
-Next is P6c. First acceptance test: after "Haan, lekin quantity badlo" Genie asks how many and changes nothing, on every candidate model.
+- [ ] Qualify `@cf/openai/gpt-oss-120b` with the core scenarios after the allowance resets at 00:00 UTC (05:30 IST). Fallback stays off until it passes.
 
 **P6a LIVE VERIFIED on Cloudflare** on implementation release `50abfe66f7dd6e85f117e63e890924d5d9bc2599` from verified baseline `da449ce0c111ec04276f47672272fec4d9e91cfe`. Genie completes real-model orders through the authenticated MCP client. See [evidence and limits](docs/CHANGELOG.md).
 

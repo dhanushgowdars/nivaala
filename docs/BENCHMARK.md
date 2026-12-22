@@ -109,7 +109,7 @@ The benchmark tables above were measured after the first two changes and before 
 
 Twelve of the 13 misses are one habit: it adds the requested dish correctly, then opens a preview in the same turn. The thirteenth is a cart edit while browsing, which code blocked. Counting the early previews as correct gives 41/42.
 
-The cause is ours. The instructions say "add it, then call preview_order", so the model follows them literally. Nothing is ordered, because a preview still needs a separate yes. It does cost one extra tool call and makes the next message open with "The earlier preview is cancelled". P6c should preview only when the user asks to order or check out.
+The cause is ours. The instructions say "add it, then call preview_order", so the model follows them literally. Nothing is ordered, because a preview still needs a separate yes. It does cost one extra tool call and makes the next message open with "The earlier preview is cancelled". P6c fixed this. Genie previews only when the user asks to order or check out.
 
 ## Protecting production quota
 
@@ -117,9 +117,25 @@ Benchmarks on 22 December spent Cloudflare's whole daily allowance and 94 of the
 
 1. Test controller changes with scripted models first. They use no quota.
 2. Use GPT-OSS 20B for live development. Groq counts each model separately, so 120B stays free for production and for final checks.
-3. Make the benchmark refuse to start, and stop, while fewer than 40 requests remain. It now stops at 6. Cloudflare reports no remaining amount, so keep the `--neurons` cap and a daily total across runs.
-4. Set `AI_DAILY_CALLS` on Render to about 90. The default of 500 is above what Groq allows, so users get a provider error instead of our clear message.
+3. The benchmark checks the quota first and stops while fewer than 40 requests remain (`--reserve`). Cloudflare reports no remaining amount, so its use is added up per UTC day in `.local/bench/quota.json`. 20B has its own counter, confirmed on 22 December: calls to it did not lower 120B. Use a low `--reserve` only for a model production does not use.
+4. Set `AI_DAILY_CALLS=90` on Render. The default of 500 is above what Groq allows. Every attempt is counted before it is sent, over a rolling 24 hours, across all processes on the production database. The 10 spare requests cover calls it cannot see, such as local tests with the same model. At about 1,500 tokens a call, 90 calls use about 135,000 tokens. The 8,000 tokens a minute allow about five calls a minute, and short waits are handled.
 5. Run nothing large on the day of a demo or an evaluation.
+
+## After P6c
+
+The 40 official first messages were replayed locally with a scripted model that only searches and adds. They used 43 model calls, against about 200 estimated in P6b for full conversations. This measures how often the controller needs a model, not model quality, and it is not an M6 result.
+
+Real models on 22 December, as far as quota allowed:
+
+| Check | Result |
+|---|---|
+| 20B `hinglish_order` | Strict pass. 5 messages, 2 model calls. Follow-up turns about 0.1 s |
+| 20B `constraints`, `unavailable` | Strict passes |
+| 20B `alternatives` | Two turns passed, then the daily limit ended it. Genie kept the cart and said what still works |
+| 20B `high_value`, `rejection`, `consent_with_change` | First search worked, but the grader looked for results in the wrong place and stopped. Fixed, not rerun |
+| 120B on Render | One Hinglish order, tracked and cancelled. See [CHANGELOG](CHANGELOG.md) |
+
+Not measured: the full 17 scenarios on 120B after P6c, and `@cf/openai/gpt-oss-120b`.
 
 ## Free capacity
 

@@ -64,7 +64,7 @@ Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>`
 | Catalogue | Implemented below |
 | Basket | Cart implemented below. POST /api/orders/preview implemented |
 | Orders | POST /api/orders, GET /api/orders/:id and POST /api/orders/:id/cancel |
-| Conversation | POST /api/chat and GET /api/chat/:id implemented below as JSON. Streamed events and GET /api/orders/:id/events for SSE are planned |
+| Conversation | POST /api/chat as JSON or streamed events, GET /api/chat and GET /api/chat/:id implemented below. GET /api/orders/:id/events for SSE is planned |
 | Operations | GET /health and a separate database readiness check |
 
 Return concise typed errors for invalid input, unauthenticated access, inaccessible objects, closed stores, dietary conflicts, budget excess, stale approval and invalid transitions. Map these to MCP tool errors and suitable HTTP statuses. Never include another user's data. Test both public interfaces against the same service functions.
@@ -94,7 +94,36 @@ Omit `conversation_id` and `reply_to` only on the first message. A message is 1 
 
 A preview ends the turn. Only a whole-message yes such as "yes", "haan ji" or "confirm" approves it. Anything else cancels it. Above ₹2,000 the first yes returns stage 2 and orders nothing. Model outages return 200 with a plain explanation and the current cart.
 
-GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting_approval`.
+GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting_approval`. Each turn has its message, reply, time, `kind`, `language`, `options`, `approval` and `order`, so a reloaded page can redraw it. GET /api/chat lists the 20 newest conversations with a title.
+
+### Reply kinds and streaming (P6c)
+
+`kind` tells a client how to show a reply without reading its text: `options`, `question`, `refusal`, `cart`, `preview`, `order`, `cancelled`, `unavailable` or `answer`. `options` holds the listed dishes in the order shown, so "the first one" and a tapped card mean the same dish. `language` is `en` or `hi`.
+
+Send `Accept: text/event-stream` to the same POST for events:
+
+| Event | Data |
+|---|---|
+| turn | conversation_id and turn_id |
+| thinking | One model call started |
+| tool | tool, state (started or done), a readable label in the user's language, then ok, code and ms |
+| reply | A piece of the final text. Sent only after it is checked and saved |
+| done | The same object as the JSON response |
+| failed | code and error. Retry with the same turn_id |
+
+Errors found before the turn starts keep their JSON body and status. If the connection drops, the turn still finishes. Send the same turn_id again: 409 busy means wait, and 200 returns the saved reply. Nothing is added or ordered twice.
+
+"Cancel my order" and "where is my order" act on orders placed in this conversation, or on an order ID in the message. When two could be meant, Genie asks. Cancelling a preview never cancels a placed order.
+
+### Failed searches
+
+When nothing matches, `search_restaurants`, `get_menu` and the REST catalogue also return:
+
+~~~json
+{"explanation":{"reason":"limits","message":"Matching dishes exist, but the closest ones list shellfish, which the stored profile avoids.","examples":["Prawn Curry (Combo)"],"limits":[{"limit":"allergen","source":"profile","values":["shellfish"]}]},"suggestions":[{"basis":"similar","item":{}}]}
+~~~
+
+`reason` is `limits`, `not_listed` or `other_city`. `limit` is closed, allergen, diet, budget, max_price, max_eta_minutes, spice, rating or excluded. Only the limits that blocked the closest dishes are named, not the whole profile. `suggestions` keep every limit. Both fields are absent when something matches.
 
 ## Acceptance sequence
 

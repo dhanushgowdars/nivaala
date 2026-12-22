@@ -1,5 +1,7 @@
 # AI usage and verification
 
+On 22 December 2026, Claude Code (Claude Opus 5.6) planned and implemented P6c after the developer approved seven decisions. The developer deferred menus in other cities and kept streaming and fact checks in scope. Claude first loosened the shared argument normalizer for empty values. An existing test rejected that, so the change was moved to the conversation path only. Reading a production transcript showed a correct refusal without alternatives, which no test had caught. Checks: 116 tests on disposable PostgreSQL, Inspector, both CI jobs, one real order on Render and MCP smoke. Real-model coverage is small because free quota ran out. See CHANGELOG.
+
 On 22 December 2026, Codex integrated the official MCP SDK 1.32.3 with the existing Express and PostgreSQL services. It selected the v1 initialization handshake for external client compatibility and used explicit SDK tool registration handlers so operation-specific schemas and refusal results remain visible. Verification used the official SDK client and a disposable PostgreSQL database. See CHANGELOG for separate Inspector, deployment and production evidence.
 
 The Inspector CLI ran under temporary Node 24.24.0 because Inspector 2.20.0 requires a later Node 24 patch than the installed 24.19.0. Codex corrected an expanded revocation test to assert the SDK error's numeric code, then reran the full PostgreSQL suite. GitHub author attribution was checked using commit metadata after push.
