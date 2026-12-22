@@ -27,7 +27,7 @@ export function estimate(r: Place, prep: number, profile?: Profile) {
     prep_minutes: prep, travel_minutes: travel, minutes: prep + travel };
 }
 
-export function compatible(d: Dish, diet: Diet, exclusions: string[]) {
+export function compatible(d: Pick<Dish,'veg_type'|'jain_friendly'|'allergens'>, diet: Diet, exclusions: string[]) {
   if (!Array.isArray(d.allergens) || d.allergens.some(a => !a || exclusions.includes(a))) return false;
   if (d.veg_type === 'egg' && exclusions.includes('egg')) return false;
   switch (diet) {

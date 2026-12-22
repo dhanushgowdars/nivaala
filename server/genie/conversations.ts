@@ -1,0 +1,108 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { conversations, turns } from '../db/schema.js';
+import { none } from './restrictions.js';
+import type { ConversationState, PendingApproval, TurnResult } from './types.js';
+
+export type Incoming = { conversation_id?: string, turn_id: string, reply_to?: string, message: string };
+export type Run = {
+  id: string, lease: string, state: ConversationState, pending: PendingApproval | null,
+  history: { message: string, reply: string }[], journal: string[],
+  /** This message cancelled a preview that was waiting for approval. */
+  cancelled: boolean
+};
+type Begin = { kind: 'run', run: Run } | { kind: 'replay', id: string, result: TurnResult } |
+  { kind: 'not_found' | 'busy' | 'turn_conflict' } | { kind: 'stale_reply', last_turn: string | null };
+
+// Longer than a turn may run, so a live turn never loses its lease to a retry.
+const lease = sql`now() + interval '90 seconds'`;
+const recent = (db: NodePgDatabase, id: string, limit: number) => db.select().from(turns)
+  .where(and(eq(turns.conversationId, id), sql`${turns.result} is not null`)).orderBy(desc(turns.createdAt)).limit(limit);
+
+export function conversationStore(db: NodePgDatabase, userId: string) {
+  async function begin(input: Incoming, approval: boolean, retry = true): Promise<Begin> {
+    try {
+      return await db.transaction(async (tx): Promise<Begin> => {
+        const mine = and(eq(turns.userId, userId), eq(turns.id, input.turn_id));
+        const [first] = await tx.select({ id: turns.conversationId }).from(turns).where(mine);
+        let id = input.conversation_id ?? first?.id;
+        if (!id) {
+          const [made] = await tx.insert(conversations).values({ userId, state: { restrictions: none(), dishes: [] } })
+            .returning({ id: conversations.id });
+          id = made!.id;
+        }
+        const [row] = await tx.select({ state: conversations.state, pending: conversations.pending,
+          lastTurn: conversations.lastTurn, busy: sql<boolean>`coalesce(${conversations.leaseUntil} > now(), false)` })
+          .from(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, userId))).for('update');
+        if (!row) return { kind: 'not_found' };
+        // Read again under the lock. A parallel copy of this turn may have finished meanwhile.
+        const [turn] = await tx.select().from(turns).where(mine);
+        // A copy of this first message won the race. Roll back our new conversation and use its one.
+        if (turn && !input.conversation_id && turn.conversationId !== id) throw { code: '23505' };
+        if (turn && (turn.conversationId !== id || turn.message !== input.message)) return { kind: 'turn_conflict' };
+        if (turn?.result) return { kind: 'replay', id, result: turn.result };
+        if (row.busy) return { kind: 'busy' };
+        // A message must answer the newest reply. Otherwise a second "yes" sent together with the first
+        // could approve a challenge the user has not seen.
+        if ((input.reply_to ?? null) !== row.lastTurn) return { kind: 'stale_reply', last_turn: row.lastTurn };
+        // Anything except an approval cancels the preview now, before any other work can fail.
+        const pending = approval || row.pending?.placing ? row.pending : null;
+        const token = crypto.randomUUID();
+        await tx.update(conversations).set({ pending, lease: token, leaseUntil: lease, updatedAt: sql`now()` })
+          .where(eq(conversations.id, id));
+        if (!turn) await tx.insert(turns).values({ userId, id: input.turn_id, conversationId: id, message: input.message, journal: [] });
+        const history = (await recent(tx, id, 4)).reverse().map(t => ({ message: t.message, reply: t.result!.reply }));
+        return { kind: 'run', run: { id, lease: token, state: row.state, pending, history, journal: turn?.journal ?? [],
+          cancelled: !!row.pending && !pending } };
+      });
+    } catch (error: any) {
+      // Two first messages with one turn_id. The loser rolled back, so look again.
+      if (retry && (error?.cause?.code ?? error?.code) === '23505') return begin(input, approval, false);
+      throw error;
+    }
+  }
+
+  const held = (run: Run) => and(eq(conversations.id, run.id), eq(conversations.lease, run.lease));
+  const lost = () => new Error('Conversation lease lost');
+  return {
+    begin,
+    /** Records a write before it is sent, and proves this turn still owns the conversation. */
+    async record(run: Run, turnId: string, step: string) {
+      await db.transaction(async tx => {
+        const kept = await tx.update(conversations).set({ pending: run.pending, leaseUntil: lease }).where(held(run))
+          .returning({ id: conversations.id });
+        if (!kept.length) throw lost();
+        run.journal.push(step);
+        await tx.update(turns).set({ journal: run.journal }).where(and(eq(turns.userId, userId), eq(turns.id, turnId)));
+      });
+    },
+    async finish(run: Run, turnId: string, result: TurnResult) {
+      await db.transaction(async tx => {
+        const kept = await tx.update(conversations).set({ state: run.state, pending: run.pending, lastTurn: turnId,
+          lease: null, leaseUntil: null, updatedAt: sql`now()` }).where(held(run)).returning({ id: conversations.id });
+        if (!kept.length) throw lost();
+        await tx.update(turns).set({ result, modelCalls: result.usage.model_calls })
+          .where(and(eq(turns.userId, userId), eq(turns.id, turnId)));
+      });
+    },
+    /** Lets the same turn be retried at once after an unexpected failure. */
+    async release(run: Run) {
+      await db.update(conversations).set({ lease: null, leaseUntil: null }).where(held(run));
+    },
+    async read(id: string) {
+      const [row] = await db.select({ lastTurn: conversations.lastTurn, pending: conversations.pending,
+        busy: sql<boolean>`coalesce(${conversations.leaseUntil} > now(), false)` }).from(conversations)
+        .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
+      if (!row) return;
+      const items = (await recent(db, id, 50)).reverse();
+      return { conversation_id: id, last_turn: row.lastTurn, busy: row.busy,
+        awaiting_approval: !!row.pending && Date.parse(row.pending.expires) > Date.now(),
+        turns: items.map(t => ({ turn_id: t.id, message: t.message, reply: t.result!.reply })) };
+    },
+    async modelCallsToday() {
+      const [row] = await db.select({ total: sql<number>`coalesce(sum(${turns.modelCalls}), 0)::int` }).from(turns)
+        .where(sql`${turns.createdAt} >= date_trunc('day', now())`);
+      return row!.total;
+    }
+  };
+}

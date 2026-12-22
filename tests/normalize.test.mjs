@@ -58,3 +58,18 @@ test('simulated Cloudflare 503 switches to Gemini once and validates backup',asy
   assert.equal(r.status,'pass');
   assert.equal(r.previous.status,'http_503');
 });
+test('numbers, lists and objects convert only to the published type',()=>{
+  const schema={properties:{max_price:{type:'number',exclusiveMinimum:0,maximum:1000},
+    allergens:{type:'array',items:{type:'string',enum:['peanut','soy']}},
+    ids:{type:'array',items:{type:'string',pattern:'^D\\d{4}$'}},
+    cap:{type:'object',properties:{mode:{type:'string',enum:['under','up_to']},amount:{type:'number'}},required:['mode','amount']}}};
+  const read=args=>normalizeArgs(args,schema);
+  assert.deepEqual(read({max_price:'299.50',allergens:'["peanut","soy"]',cap:'{"mode":"under","amount":"300"}'}),
+    {args:{max_price:299.5,allergens:['peanut','soy'],cap:{mode:'under',amount:300}},converted:['max_price','allergens','cap']});
+  assert.deepEqual(read({allergens:'peanut, soy'}).args.allergens,['peanut','soy']);
+  assert.deepEqual(read({max_price:300,allergens:['peanut'],cap:{mode:'under',amount:3}}).converted,[]);
+  assert.deepEqual(read({allergens:[]}).args.allergens,[]);
+  for(const bad of [{max_price:'0'},{max_price:'1e2'},{max_price:'300.555'},{max_price:1001},{max_price:NaN},{max_price:null},
+    {allergens:'["peanut"'},{allergens:'peanut,nuts'},{allergens:['peanut',1]},{allergens:''},{allergens:{0:'peanut'}},{ids:'D1'},{ids:'D0001;D0002'},
+    {cap:'300'},{cap:{mode:'under'}},{cap:{mode:'under',amount:3,extra:1}},{cap:[]}]) assert.equal(read(bad),null,JSON.stringify(bad));
+});

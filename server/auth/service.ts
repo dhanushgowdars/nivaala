@@ -23,9 +23,9 @@ function present({ userId, revision, budgetPaise, ...rest }: typeof profiles.$in
   return { ...rest, budget: budgetPaise / 100 };
 }
 
-async function issue(db: NodePgDatabase, table: typeof sessions, userId: string) {
+async function issue(db: NodePgDatabase, table: typeof sessions, userId: string, ttl = lifetime) {
   const token = random();
-  await db.insert(table).values({ digest: digest(token), userId, expiresAt: new Date(Date.now() + lifetime) });
+  await db.insert(table).values({ digest: digest(token), userId, expiresAt: new Date(Date.now() + ttl) });
   return token;
 }
 
@@ -62,6 +62,11 @@ export function accounts(db: NodePgDatabase) {
 
     session: (token?: string) => resolve(sessions, token),
     bearer: (authorization?: string) => resolve(evaluationTokens, /^Bearer ([\w-]{43})$/i.exec(authorization ?? '')?.[1]),
+    // A short-lived MCP bearer for a user the server has already authenticated. Never send it to a client.
+    async delegate(userId: string) {
+      const token = await issue(db, evaluationTokens, userId, 2 * 60 * 1000);
+      return { token, revoke: async () => { await db.delete(evaluationTokens).where(eq(evaluationTokens.digest, digest(token))); } };
+    },
     async logout(token: string) {
       await db.delete(sessions).where(eq(sessions.digest, digest(token)));
     },

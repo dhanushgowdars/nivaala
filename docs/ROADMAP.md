@@ -12,7 +12,8 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P4 | 22 evening | LIVE VERIFIED REST subset on 4166ce8. TESTED checkout and simulator in tests/orders.mjs and tests/orders.test.mjs. See CHANGELOG for release status. |
 | P5 | 23 morning | LIVE VERIFIED eight typed Streamable HTTP tools, including an official remote Inspector order flow and SDK staged checkout. See CHANGELOG. |
 | P5b | 22 evening | LIVE VERIFIED follow-up hardening. Flat cart schema, argument descriptions, actionable errors, `next_offset`, shared word matching and a cold start diagnosis. See CHANGELOG. |
-| P6 | 23 afternoon | Controller uses the authenticated MCP client. Start six official cases and one genuine end-to-end browser order. Record actual failures immediately. |
+| P6a | 22 evening | Authenticated conversation API, real-model journeys over MCP, consent in code and recovery. TESTED in genie.test.mjs and consent.test.mjs. See CHANGELOG for release status. |
+| P6b–d | 23 afternoon | Controller uses the authenticated MCP client. Start six official cases and one genuine end-to-end browser order. Record actual failures immediately. |
 | P7 | 23–24 | React workspace, signup, preference edits, live cart, explicit preview, streaming, trace and responsive states. Verify English and Hinglish edits and refusals. |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
@@ -79,6 +80,9 @@ Demo in order — Hinglish search, fit receipt, quantity over budget, recovery, 
 
 - Budget. The profile budget stays a hard ceiling in REST and MCP. Official intent 5 pairs a ₹400 budget with an expected second approval above ₹2,000, which a hard ceiling never reaches. Review the exact requirement before changing profile or conversational caps.
 - Hosting. The free instance answers 502 or waits about 20 to 30 seconds after idling. Decide on an always-on instance or an external keep-alive before P10. Neither is configured or authorized yet.
+- Menu across cities. `get_menu` on R001 returns `not_found` for users outside Bengaluru, while the dataset README says organiser tests use R001 and D0001. City restrictions stay for now. After P6a consider a read-only menu marked undeliverable. No exceptions for individual IDs.
+- Missing evaluation budgets. 39 of 40 supplied intents have no budget and `/api/eval/token` requires one. The brief and dataset README do not say it may be omitted, so the contract is unchanged. The evaluation runner sends ₹500 when absent and never changes a supplied budget.
+- Relaxing a stated allergy, diet or limit inside a conversation needs an agreed design. P6a only tightens.
 - Provider. Cloudflare stays provisional until integrated P6 comparisons. In the P5b schema probe Llama quoted every number, boolean and list, so P6 needs schema-aware conversion for lists as well as scalars.
 
 ## Agent and bonus decisions after P2

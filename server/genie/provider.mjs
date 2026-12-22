@@ -14,17 +14,27 @@ export function config(provider,env=process.env){
   return {provider,url,key:env[keyName],model:env[provider.toUpperCase()+'_MODEL']||defaultModel};
 }
 
-async function request(c,{messages,tools},send){
+// One inference attempt. Never logs prompts, replies or credentials.
+async function infer(c,payload,send,signal,read){
   const start=Date.now();
   const result=(status,extra={})=>({provider:c.provider,model:c.model,ms:Date.now()-start,status,...extra});
+  const limit=AbortSignal.timeout(15000);
   try{
-    const res=await send(c.url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+    const res=await send(c.url,{method:'POST',redirect:'error',signal:signal?AbortSignal.any([signal,limit]):limit,
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},
-      body:JSON.stringify({model:c.model,messages,tools})});
+      body:JSON.stringify({model:c.model,...payload})});
     if(!res.ok)return result('http_'+res.status,{retry_after:res.headers.get('retry-after')});
     const body=await res.json();
-    const calls=body?.choices?.[0]?.message?.tool_calls;
     const usage={input:body?.usage?.prompt_tokens??null,output:body?.usage?.completion_tokens??null};
+    return read(body,usage,result);
+  }catch(e){
+    return result(['TimeoutError','AbortError'].includes(e.name)?'timeout':e.name==='SyntaxError'?'invalid_response':'connection_error');
+  }
+}
+
+function request(c,{messages,tools},send){
+  return infer(c,{messages,tools},send,undefined,(body,usage,result)=>{
+    const calls=body?.choices?.[0]?.message?.tool_calls;
     if(!Array.isArray(calls)||calls.length!==1)return result('missing_or_multiple_calls',usage);
     const fn=calls[0]?.function;
     const selected = tools.find(t => t.function.name === fn?.name);
@@ -37,9 +47,55 @@ async function request(c,{messages,tools},send){
       ...usage, converted: parsed.converted,
       proposal: {name:fn.name, args:parsed.args}
     });
-  }catch(e){
-    return result(e.name==='TimeoutError'?'timeout':e.name==='SyntaxError'?'invalid_response':'connection_error');
-  }
+  });
+}
+
+function readCall(call,tools){
+  const fn=call?.function;
+  const base={id:call.id,name:typeof fn?.name==='string'?fn.name:'',args:null,converted:[]};
+  const selected=tools.find(t=>t.function.name===fn?.name);
+  if(!selected)return {...base,error:'unknown_tool'};
+  let args=fn.arguments;
+  try{if(typeof args==='string')args=JSON.parse(args||'{}');}catch{return {...base,error:'bad_json'};}
+  const parsed=normalizeArgs(args,selected.function.parameters);
+  return parsed?{...base,...parsed}:{...base,error:'bad_arguments'};
+}
+
+// Llama sometimes writes its call as the whole reply. Only an exact call object counts, and it is
+// validated like any other. Text that merely contains JSON stays text.
+function writtenCall(text){
+  if(!text.startsWith('{')||!text.endsWith('}'))return;
+  try{
+    const {type,name,parameters,arguments:args,...rest}=JSON.parse(text);
+    const input=parameters??args;
+    if(typeof name==='string'&&input&&typeof input==='object'&&!Object.keys(rest).length)
+      return {function:{name,arguments:JSON.stringify(input)}};
+  }catch{}
+}
+
+// One step of a conversation: text, or tool calls the caller must still authorize and execute.
+// message is the provider's own assistant turn. Return it unchanged with the tool results,
+// because Gemini rejects a tool loop whose thought signatures (extra_content) were dropped.
+/** @param {{messages: any[], tools: any[], answer?: boolean}} input  answer asks for text instead of another call
+ * @param {{env?: NodeJS.ProcessEnv, send?: typeof fetch, signal?: AbortSignal}} [options] */
+export async function converse({messages,tools,answer=false},{env=process.env,send=fetch,signal}={}){
+  const c=config(env.AI_PROVIDER,env);
+  return infer(c,{messages,tools,max_tokens:1024,...(answer?{tool_choice:'none'}:{})},send,signal,(body,usage,result)=>{
+    const message=body?.choices?.[0]?.message;
+    if(!message)return result('invalid_response',usage);
+    const text=typeof message.content==='string'?message.content.trim():'';
+    const written=!message.tool_calls?.length&&writtenCall(text);
+    if(written)message.tool_calls=[written];
+    if(!Array.isArray(message.tool_calls)||!message.tool_calls.length)
+      return text?result('text',{...usage,text}):result('empty',usage);
+    const tool_calls=message.tool_calls.map((call,i)=>({...call,type:'function',id:call?.id||'call_'+messages.length+'_'+i,
+      function:{...call?.function,arguments:typeof call?.function?.arguments==='string'
+        ?call.function.arguments:JSON.stringify(call?.function?.arguments??{})}}));
+    const calls=tool_calls.map(call=>readCall(call,tools));
+    if(written)calls[0].converted=['written_call',...calls[0].converted];
+    return result('calls',{...usage,calls,
+      message:{...message,role:'assistant',content:written?'':message.content??'',tool_calls}});
+  });
 }
 
 // A maximum of two inference attempts. Only opt in for eligible, sanitized data.

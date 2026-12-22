@@ -23,7 +23,7 @@ Trade-offs include static restaurant availability, approximate travel time, one 
 
 ## Implemented provider boundary
 
-server/genie/provider.mjs exports propose({messages, tools}, options). It accepts a single typed function proposal from an OpenAI-compatible chat endpoint. The response includes the provider, model, latency, available usage and either a proposal or an error status. Only tool names from the supplied list and object-shaped arguments are accepted. The future controller must validate each schema and check permission before any tool call.
+server/genie/provider.mjs exports propose({messages, tools}, options). It accepts a single typed function proposal from an OpenAI-compatible chat endpoint. The response includes the provider, model, latency, available usage and either a proposal or an error status. Only tool names from the supplied list and object-shaped arguments are accepted. `converse` handles conversation steps: text, several tool calls and tool results, without fallback. It returns Gemini's thought signatures unchanged. The controller validates each schema and checks permission before any tool call.
 
 The primary provider comes from AI_PROVIDER. An eligible inference request can set allowFallback to true when AI_FALLBACK is configured. At most one alternate inference runs after HTTP 429, 5xx, timeout or connection failure. No retry for bad credentials or malformed proposals. A timeout is 15 seconds per attempt. This boundary cannot execute an MCP tool or repeat a checkout. Before launch add per-user quota controls, cooldowns, privacy checks, real model trials and deployed MCP verification. New protocols may require a separate adapter.
 
@@ -67,6 +67,29 @@ Keep typed intent separate from permission to execute. Persist active item, cons
 | Kal wala phir se | Read own history, revalidate and preview |
 
 Respond in the user's language. Test transliteration variants, negative replies, code switching and ambiguous pronouns. Compare normalized English and Hinglish plans for equivalent requests. No exact-prompt routing in production.
+
+#### Implemented in P6a
+
+| Module | Responsibility |
+|---|---|
+| server/routes/chat.ts | Authentication, input, rate limit and status mapping |
+| server/genie/conversations.ts | Turn records, ownership, lease, journal and saved replies |
+| server/genie/controller.ts | Tool loop, approvals, recovery and all order and preview text |
+| server/genie/consent.ts | Decides whether a whole message is an approval |
+| server/genie/restrictions.ts | Reads stated allergies, diet and limits, and checks baskets with the shared `compatible` rule |
+| server/genie/tools.ts | Tools and fields the model may see, search argument repair |
+| server/genie/mcp.ts | Official SDK client on loopback with a two-minute bearer for the current user |
+| server/genie/seal.ts | AES-256-GCM for confirmation references |
+
+**Consent.** The model is offered six tools. `place_order` and `cancel_order` are not among them. A preview ends the turn and code writes its text. The next message approves only when every word is on a short list. "do" is excluded outside "kar do" because it also means two. Any other message clears the approval in the same transaction that accepts the message, so a later crash cannot revive it. One turn submits at most one reference.
+
+**Concurrency.** A 90-second lease admits one turn per conversation. A lease alone is not enough: a second yes sent with the first could run after it and approve the new stage 2 challenge unseen. Each message therefore names the reply it answers, and an outdated one is refused.
+
+**Recovery.** Each write is journalled before it is sent. A retried turn with a journalled cart edit reports the cart instead of repeating the edit. A retried approval resubmits the same reference, which recovers the same order. When a placement answer is lost, the next message first requests a new preview. That replaces the old reference under the checkout lock, so a late request has either already ordered or never will.
+
+**Stated limits.** Limits come from the user's words, plus model arguments the words support. They only tighten and last for the conversation, except the spending limit, which ends with an order. Search, edits, preview and approval all apply them. Placement needs no extra check in commerce because the reference is bound to the exact lines already checked. Changing one's mind about an allergy needs a new conversation for now.
+
+**Confirmation references.** Commerce keeps only a digest. The controller needs the original, so it is encrypted with a key held outside PostgreSQL and bound to conversation, owner and stage. Without `GENIE_STATE_KEY` a random process key is used and a restart asks for a new preview.
 
 ### P8 · Distinctive experience
 

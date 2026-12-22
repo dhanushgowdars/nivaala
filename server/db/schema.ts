@@ -1,4 +1,5 @@
 import { jsonb, unique } from 'drizzle-orm/pg-core';
+import type { ConversationState, PendingApproval, TurnResult } from '../genie/types.js';
 import type { OrderSummary, ItemDetail } from '../orders/service.js';
 import { boolean, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
@@ -125,3 +126,27 @@ export const orderItems = pgTable('order_items',{
   detail:jsonb().$type<ItemDetail>().notNull()
 }, t=>[primaryKey({columns:[t.orderId,t.dishId]}),
   check('order_item_limits',sql`${t.quantity} between 1 and 99 and ${t.price}>0`)]);
+
+export const conversations = pgTable('conversations', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: owner(),
+  state: jsonb().$type<ConversationState>().notNull(),
+  // The confirmation reference inside is encrypted. See server/genie/seal.ts.
+  pending: jsonb().$type<PendingApproval>(),
+  lastTurn: uuid('last_turn'),
+  lease: uuid(),
+  leaseUntil: timestamp('lease_until', { withTimezone: true }),
+  ...times()
+}, t => [index().on(t.userId), check('conversation_lease', sql`(${t.lease} is null) = (${t.leaseUntil} is null)`)]);
+
+// Keyed by owner, so a retried first message cannot open a second conversation.
+export const turns = pgTable('turns', {
+  userId: owner(),
+  id: uuid().notNull(),
+  conversationId: uuid('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+  message: text().notNull(),
+  journal: jsonb().$type<string[]>().notNull(),
+  result: jsonb().$type<TurnResult>(),
+  modelCalls: integer('model_calls').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+}, t => [primaryKey({ columns: [t.userId, t.id] }), index().on(t.conversationId, t.createdAt), index().on(t.createdAt)]);

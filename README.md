@@ -80,7 +80,7 @@ The official archive audit found 120 restaurants across six cities, 111 open, 3,
 | Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
 | Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
 | Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Paired run below. |
-| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. MCP implemented. Conversational UI, Hinglish ordering and tracking UI pending |
+| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. MCP implemented. Genie conversation API implemented (P6a). Conversational UI, official evaluation and tracking UI pending |
 | M6 | Official evaluation has not run. Target all 40, minimum 25 end to end. |
 
 ### Paired probe results · 21 December 2026
@@ -158,6 +158,16 @@ With a locally seeded official catalogue, follow [evaluation access](docs/API.md
 ## Simulated checkout
 
 Follow the disposable PostgreSQL instructions above with migration 0003_orders. Run npm run typecheck, npm run build and npm test. Check zero skips. tests/cart.test.mjs runs tests/orders.mjs serially against compiled HTTP and tests/orders.test.mjs checks the simulator clock. For a seeded local demo add D2114 as a Bengaluru veg evaluation user with INR 600, POST {} to /api/orders/preview, review INR 272 and explicitly POST the returned confirmation_id to /api/orders. Track and cancel as described in [API](docs/API.md). Use Hyderabad D0076 quantity 10 with INR 4000 to exercise two approvals. Both cases passed locally and on Render at 4166ce8. See [release evidence](docs/CHANGELOG.md). These are supplemental REST checks only.
+
+## Genie conversation
+
+Set `AI_PROVIDER` and its key, apply migration 0004, and generate `GENIE_STATE_KEY` with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Use a different value locally and on the host. Then run real-model journeys against a seeded service. They create synthetic users and simulated orders.
+
+~~~cmd
+npm run smoke:genie -- http://127.0.0.1:3000
+~~~
+
+Point `DATABASE_URL` at a disposable local database first, because shell variables override .env. `tests/genie.test.mjs` creates and drops its own database next to `TEST_DATABASE_URL` and scripts the model at the provider boundary. See the [chat contract](docs/API.md#genie-conversation-p6a).
 
 ## Streamable HTTP MCP
 

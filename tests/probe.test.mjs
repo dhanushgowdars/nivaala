@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {config,propose} from '../server/genie/provider.mjs';
+import {config,converse,propose} from '../server/genie/provider.mjs';
 import {score,attempt} from '../scripts/probe.mjs';
 const call=(name,args)=>({function:{name,arguments:args}});
 const body=(...tool_calls)=>({choices:[{message:{tool_calls}}]});
@@ -52,4 +52,26 @@ test('no fallback on auth error or invalid tool or without opt-in',async()=>{
   const r=await propose(input,{env,allowFallback,send:async()=>{n++;return status===200?Response.json(body(call('place_order',{}))):new Response(null,{status})}});
   assert.equal(n,1);assert.equal(r.proposal,undefined);
  }
+});
+test('conversation steps return text, validated calls or errors without executing anything',async()=>{
+  const tools=[{type:'function',function:{name:'view_cart',parameters:{type:'object',properties:{limit:{type:'integer'}}}}}];
+  const ask=(message,options={})=>converse({messages:[{role:'user',content:'hi'}],tools},{env:cfg,
+    send:async(url,o)=>{options.sent=JSON.parse(o.body);return Response.json({choices:[{message}],usage:{prompt_tokens:9,completion_tokens:2}})}});
+  assert.deepEqual((({status,text,input,output})=>({status,text,input,output}))(await ask({content:' Hello '})),{status:'text',text:'Hello',input:9,output:2});
+  assert.equal((await ask({content:null})).status,'empty');
+  const signed={id:'g1',type:'function',function:{name:'view_cart',arguments:'{"limit":"2"}'},extra_content:{google:{thought_signature:'sig'}}};
+  const step=await ask({role:'assistant',content:null,tool_calls:[signed,call('place_order',{}),call('view_cart','{'),call('view_cart',{limit:'x'})]});
+  assert.equal(step.status,'calls');
+  assert.deepEqual(step.calls.map(c=>[c.args,c.error]),[[{limit:2},undefined],[null,'unknown_tool'],[null,'bad_json'],[null,'bad_arguments']]);
+  assert.deepEqual(step.calls[0].converted,['limit']);
+  // Gemini requires its signature back unchanged in the same tool loop.
+  assert.deepEqual(step.message.tool_calls[0],signed);
+  assert.ok(step.message.tool_calls.every(c=>c.id&&typeof c.function.arguments==='string'));
+  const written=await ask({content:'{"type":"function","name":"view_cart","parameters":{"limit":"2"}}'});
+  assert.deepEqual([written.status,written.calls[0].args,written.calls[0].converted],['calls',{limit:2},['written_call','limit']]);
+  assert.equal((await ask({content:'{"name":"place_order","parameters":{}}'})).calls[0].error,'unknown_tool');
+  for(const text of ['Use {"name":"view_cart","parameters":{}}','{"name":"view_cart"}','{"name":"view_cart","parameters":{},"x":1}'])
+    assert.equal((await ask({content:text})).status,'text');
+  const down=await converse({messages:[],tools},{env:{...cfg,AI_FALLBACK:'mistral',MISTRAL_API_KEY:'x'},send:async()=>new Response(null,{status:503})});
+  assert.equal(down.status,'http_503');assert.equal(down.provider,'gemini');
 });

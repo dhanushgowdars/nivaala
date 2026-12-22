@@ -5,9 +5,10 @@
     "rootDir": "server",
     "outDir": "dist",
     "strict": true,
+    "allowJs": true,
     "skipLibCheck": true,
     "noEmitOnError": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["server/**/*.ts"]
+  "include": ["server/**/*.ts", "server/**/*.mjs"]
 }

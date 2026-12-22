@@ -64,10 +64,37 @@ Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>`
 | Catalogue | Implemented below |
 | Basket | Cart implemented below. POST /api/orders/preview implemented |
 | Orders | POST /api/orders, GET /api/orders/:id and POST /api/orders/:id/cancel |
-| Conversation | POST /api/chat with streamed events and GET /api/orders/:id/events for SSE |
+| Conversation | POST /api/chat and GET /api/chat/:id implemented below as JSON. Streamed events and GET /api/orders/:id/events for SSE are planned |
 | Operations | GET /health and a separate database readiness check |
 
 Return concise typed errors for invalid input, unauthenticated access, inaccessible objects, closed stores, dietary conflicts, budget excess, stale approval and invalid transitions. Map these to MCP tool errors and suitable HTTP statuses. Never include another user's data. Test both public interfaces against the same service functions.
+
+## Genie conversation (P6a)
+
+POST /api/chat uses the browser cookie with X-Nivaala set to 1, or an evaluation bearer. It acts on that user's existing cart.
+
+~~~json
+{"turn_id":"<new UUID per message>","message":"Teekhi biryani dikhao, moongfali nahi","conversation_id":"<after the first reply>","reply_to":"<turn_id of the newest reply>"}
+~~~
+
+Omit `conversation_id` and `reply_to` only on the first message. A message is 1 to 500 characters. `reply_to` proves the client has seen the newest reply, so two approvals sent together can never pass two stages.
+
+200 returns `conversation_id`, `turn_id`, `reply`, `awaiting_approval`, `cart`, `trace` (tool, arguments, outcome, milliseconds), `usage` (provider, model, calls, tokens, argument quality, failures) and, when relevant, `approval` {stage, expires_at, total} and `order`. Confirmation references are never returned. Repeating a `turn_id` returns the saved reply.
+
+| Status and code | Meaning |
+|---|---|
+| 400 invalid_input | Unknown field, bad UUID, empty or long message |
+| 401, 403, 415 | Same rules as the cart |
+| 404 not_found | Absent, or another user's conversation |
+| 409 busy | The previous message is still running. Retry the same turn_id |
+| 409 stale_reply | A newer reply exists. `last_turn` names it. Read it with GET /api/chat/:id |
+| 409 turn_conflict | turn_id already used for different text |
+| 429 rate_limited | More than 20 messages in a minute |
+| 503 interrupted | Not completed. Retry the same turn_id. Completed cart edits and orders are not repeated |
+
+A preview ends the turn. Only a whole-message yes such as "yes", "haan ji" or "confirm" approves it. Anything else cancels it. Above ₹2,000 the first yes returns stage 2 and orders nothing. Model outages return 200 with a plain explanation and the current cart.
+
+GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting_approval`.
 
 ## Acceptance sequence
 
