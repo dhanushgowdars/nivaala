@@ -55,16 +55,19 @@ function result(data: Record<string, unknown>, isError = false) {
   return { structuredContent: data, content: [{ type: 'text' as const, text: JSON.stringify(data) }], isError };
 }
 
+// Each request builds its own server, but the schemas are the same every time.
+const definitions = new Map<string, Tool>();
 function tool<I extends z.ZodType>(
   name: string, description: string, annotations: Tool['annotations'],
   input: I, output: z.ZodType<Record<string, unknown>>, execute: (args: z.output<I>) => Promise<unknown>,
   published: z.ZodType = input
 ) {
-  const definition: Tool = {
+  const definition: Tool = definitions.get(name) ?? {
     name, description, annotations: { ...annotations, openWorldHint: false },
     inputSchema: inputSchema(published),
     outputSchema: schema(z.union([output, refusal]), 'output')
   };
+  definitions.set(name, definition);
   return {
     definition,
     async call(args: unknown) {

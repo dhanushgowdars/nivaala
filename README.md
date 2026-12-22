@@ -110,7 +110,7 @@ Use --mode paired instead of --mode hi for matching English controls. To isolate
 
 ## Project guide
 
-[Start here and hand off](PROJECT.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [AI usage](docs/AI_USAGE.md)
+[Start here and hand off](PROJECT.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Model comparison](docs/BENCHMARK.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [AI usage](docs/AI_USAGE.md)
 
 Before release add live and MCP URLs, deployment and migration commands, isolated demo access, real external-client evidence, browser checks and measured eval results. The backend runs at https://nivaala-ojmd.onrender.com.
 
@@ -168,6 +168,22 @@ npm run smoke:genie -- http://127.0.0.1:3000
 ~~~
 
 Point `DATABASE_URL` at a disposable local database first, because shell variables override .env. `tests/genie.test.mjs` creates and drops its own database next to `TEST_DATABASE_URL` and scripts the model at the provider boundary. See the [chat contract](docs/API.md#genie-conversation-p6a).
+
+## Model comparison
+
+Seven free models ran 17 multi-turn scenarios through the real controller, MCP and PostgreSQL on 22 December 2026. None broke a diet, allergen, budget or consent rule, because code enforces them. This is not the official M6 evaluation.
+
+| Model | Strict passes / runs | Median / p95 turn |
+|---|---:|---:|
+| GPT-OSS 120B on Groq, recommended | 17/19 | 1.6 / 2.7 s |
+| GPT-OSS 20B on Groq | 13/18 | 1.6 / 3.2 s |
+| Gemini 3.5 Flash-Lite | 15/17 | 6.9 / 18.7 s |
+| Gemini 3.1 Flash-Lite | 15/19 | 4.1 / 28.4 s |
+| Llama 3.3 70B on Cloudflare, in production | 5/6 | 7.2 / 15.1 s |
+| GLM-4.7-Flash on Cloudflare | 4/8 | 13.1 / 44.7 s |
+| Qwen 3.8 27B on Groq | 2/8 | 1.4 / 4.1 s |
+
+Both misses by the recommended model were Groq token limits, and both passed when repeated. The last three ran core scenarios only. See [method, failures, cost and capacity](docs/BENCHMARK.md).
 
 ## Streamable HTTP MCP
 

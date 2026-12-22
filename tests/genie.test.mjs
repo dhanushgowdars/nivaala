@@ -43,6 +43,8 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     assert.ok(step !== undefined, 'unexpected model call');
     if (typeof step === 'function') step = await step(JSON.parse(options.body));
     if (typeof step === 'number') return new Response(null, { status: step });
+    if (step.badCall) return Response.json({ error: { code: 'tool_use_failed' } }, { status: 400 });
+    if (step.wait) return new Response(null, { status: 429, headers: { 'retry-after': step.wait } });
     const message = step.text ? { content: step.text } : { content: null, tool_calls: step.calls.map(([name, args], i) =>
       ({ id: 'c' + i, type: 'function', function: { name, arguments: JSON.stringify(args) } })) };
     return Response.json({ choices: [{ message }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
@@ -143,6 +145,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
   await t.test('Genie completes a journey for the signed-in user on their existing cart', async () => {
     const user = await person({}, true);
     const other = await person({}, true);
+    seen.length = 0;
     await user.request('cart/items', { dish_id: 'D8001' });
     sent = [];
     const start = await user.say('add one more thing and order', use('view_cart'), find, menu, add('D8000'), preview);
@@ -153,6 +156,10 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     assert.equal(await user.orders(), 0);
     assert.deepEqual(start.trace.map(x => x.tool), ['view_cart', 'view_cart', 'search_restaurants', 'get_menu', 'add_to_cart', 'preview_order']);
     assert.deepEqual(start.usage.arguments, { raw_valid: 5, normalized: 0, rejected: 0 });
+    // Every traced action really went through MCP.
+    assert.deepEqual(seen, start.trace.map(x => x.tool));
+    // Limits the server checks itself are not repeated to the model on every call.
+    assert.doesNotMatch(sent[0], /maxLength|multipleOf|maxItems|2147483647/);
     const done = await user.say('Haan ji!');
     assert.match(done.reply, /order is placed/);
     assert.equal(done.order.total, 200);
@@ -313,6 +320,25 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     assert.equal(await user.orders(), 1);
   });
 
+  await t.test('a preview written by the model is replaced by a real one', async () => {
+    const user = await ready();
+    const copied = 'Order preview\n1 × Dish: ₹1\nTotal ₹1\nNothing is ordered yet. Reply "yes" or "haan" to place this order.';
+    const shown = await user.say('show it again', { text: copied });
+    assert.equal(shown.awaiting_approval, true);
+    assert.match(shown.reply, /Total ₹100/);
+    assert.doesNotMatch(shown.reply, /₹1\n/);
+    assert.equal(shown.trace.at(-1).tool, 'preview_order');
+    assert.equal(await user.orders(), 0);
+    await user.say('yes');
+    assert.equal(await user.orders(), 1);
+    // With an empty cart there is nothing to approve, whatever the model says.
+    const empty = await user.say('preview', { text: 'Here is your order. Please approve to place your order.' });
+    assert.equal(empty.awaiting_approval, false);
+    assert.match(empty.reply, /Nothing has been ordered. The cart is empty/);
+    // Offering a preview is not the same as imitating one.
+    assert.match((await user.say('hi', { text: 'Would you like to see the order preview?' })).reply, /Would you like/);
+  });
+
   await t.test('duplicate turns replay, including a first message sent twice at once', async () => {
     const user = await person();
     steps = [menu, add('D8000'), { text: 'Added' }];
@@ -447,6 +473,13 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     assert.match((await user.say('hi', 503, { text: 'Hello' })).reply, /Hello/);
     assert.match((await user.say('hi', 429)).reply, /unavailable/);
     assert.match((await user.say('hi', 401)).reply, /unavailable/);
+    assert.match((await user.say('hi', { badCall: true }, { text: 'Hello' })).reply, /Hello/);
+    // A short rate limit is waited out once. A daily limit, or a second refusal, ends the turn.
+    const waited = await user.say('hi', { wait: '0.05' }, { text: 'Hello' });
+    assert.match(waited.reply, /Hello/);
+    assert.deepEqual(waited.usage.failures, ['http_429']);
+    assert.match((await user.say('hi', { wait: '900' })).reply, /unavailable/);
+    assert.match((await user.say('hi', { wait: '0.05' }, { wait: '0.05' })).reply, /unavailable/);
     const partial = await user.say('add', menu, add('D8000'), 503, 503);
     assert.match(partial.reply, /unavailable[\s\S]*1 × Dish/);
     assert.deepEqual(partial.usage.failures, ['http_503', 'http_503']);

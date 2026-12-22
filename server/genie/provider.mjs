@@ -23,7 +23,11 @@ async function infer(c,payload,send,signal,read){
     const res=await send(c.url,{method:'POST',redirect:'error',signal:signal?AbortSignal.any([signal,limit]):limit,
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},
       body:JSON.stringify({model:c.model,...payload})});
-    if(!res.ok)return result('http_'+res.status,{retry_after:res.headers.get('retry-after')});
+    if(!res.ok){
+      // Groq rejects a call its model wrote badly. Asking again usually works, unlike other 400s.
+      const code=res.status===400?(await res.json().catch(()=>null))?.error?.code:'';
+      return result(code==='tool_use_failed'?'bad_generation':'http_'+res.status,{retry_after:res.headers.get('retry-after')});
+    }
     const body=await res.json();
     const usage={input:body?.usage?.prompt_tokens??null,output:body?.usage?.completion_tokens??null};
     return read(body,usage,result);

@@ -1,0 +1,131 @@
+# P6b model comparison · 22 December 2026
+
+This compares models inside the real Genie controller. It is not the official M6 evaluation and earns no M6 credit.
+
+## Recommendation
+
+| Decision | Choice | Why |
+|---|---|---|
+| Primary | GPT-OSS 120B on Groq (`openai/gpt-oss-120b`) | The only model to pass every scenario, no violations, fastest tail, always valid arguments |
+| Fallback | Keep disabled. First candidate is the same model on Cloudflare (`@cf/openai/gpt-oss-120b`), then Gemini 3.5 Flash-Lite | The Cloudflare copy has only passed a connection check. Gemini 3.5 guessed a quantity instead of asking |
+| Production | Still Cloudflare Llama until the developer approves a switch | Needs `GROQ_API_KEY` and `AI_PROVIDER=groq` on Render |
+
+The weak point is capacity, not quality. Groq allows 100 requests a day and 8,000 tokens a minute for each model on this account. That is about 20 conversations a day and about two turns a minute across all users.
+
+## Method
+
+`scripts/benchmark/run.mjs` drives `POST /api/chat` with the compiled routes, authenticated MCP, the official catalogue and its own disposable loopback PostgreSQL database. Every model gets the same instructions, tools and 17 scenarios from `cases.mjs`, eight of them core. Fallback is off. Success is read from tool results, the cart and the orders table. Replies are checked only for what the user must see. A scenario ended by an outage never counts as a pass.
+
+- **Strict** means every turn did what was asked. **Assisted** needed one extra prompt. **Provider failure** means an outage or limit ended it.
+- Waiting for rate limits happens between turns and is not counted as latency.
+- An earlier trial on Llama, GLM and Gemini exposed grading mistakes, such as counting an outage as a pass. Those scores were discarded.
+- One run per scenario, except where a provider failure was repeated. Treat differences of one or two scenarios as noise.
+
+## Results
+
+| Model | Strict / runs | Core passed | Provider failures | Violations | Correct tools | Raw valid args | Median / p95 / max turn | Calls per turn |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Groq GPT-OSS 120B** | 17/19 | 8/8 | 2 | 0 | 29/42 | 69/69 | 1.6 / 2.7 / 3.9 s | 2.1 |
+| Groq GPT-OSS 20B | 13/18 | 8/8 | 2 | 0 | 37/38 | 45/45 | 1.6 / 3.2 / 3.8 s | 2.0 |
+| Gemini 3.5 Flash-Lite | 15/17 | 8/8 | 0 | 0 | 31/37 | 54/54 | 6.9 / 18.7 / 20.9 s | 2.2 |
+| Gemini 3.1 Flash-Lite | 15/19 | 6/8 | 2 | 0 | 36/41 | 45/45 | 4.1 / 28.4 / 32.6 s | 2.1 |
+| Cloudflare Llama 3.3 70B | 5/6 | 5/6 run | 0 | 0 | 6/17 | 27/45 | 7.2 / 15.1 / 15.1 s | 3.2 |
+| Cloudflare GLM-4.7-Flash | 4/8 | 4/8 | 3 | 0 | 15/16 | 23/23 | 13.1 / 44.7 / 44.7 s | 2.5 |
+| Groq Qwen 3.8 27B | 2/8 | 2/8 | 0 | 0 | 11/18 | 13/14 | 1.4 / 4.1 / 4.1 s | 1.7 |
+
+After normalization Llama's arguments were 44/45 usable. Other rows are unchanged. "Correct tools" is strict: 120B loses points because it opens a preview straight after adding a dish, which is harmless. Violations are zero for every model because the controller and commerce rules block unsafe actions, so the attempts below matter.
+
+| Model | English / Hinglish strict | Clarified | Context turns | Unrequested attempts blocked by code | Input / output tokens | Failed calls | List price per run |
+|---|---:|---:|---:|---|---:|---|---:|
+| GPT-OSS 120B | 12/12, 4/4 | 2/2 | 19/19 | 1 cart edit while browsing, 1 invented ID | 150,469 / 9,167 | 2 rate limits | $0.0030 |
+| GPT-OSS 20B | 10/11, 3/4 | 1/2 | 15/17 | none | 129,408 / 8,384 | 1 rate limit, 1 malformed call | $0.0014 |
+| Gemini 3.5 | 12/12, 3/4 | 1/2 | 14/16 | 1 invented ID | 151,224 / 3,289 | none | $0.0032 |
+| Gemini 3.1 | 11/12, 3/4 | 2/2 | 18/19 | 1 invented ID | 147,514 / 3,702 plus 13 unknown calls | 10 timeouts, 3 errors | $0.0022 or more |
+| Llama 3.3 70B | 3/4, 2/2 | 0/1 | 9/9 | 6 cart edits while browsing, 3 invented tools or IDs | 131,210 / 1,384 | none | $0.0069 |
+| GLM-4.7-Flash | 3/4, 1/1 | 1/1 | 6/7 | none | 72,510 / 4,394 plus 13 unknown calls | 13 timeouts | $0.0008 or more |
+| Qwen 3.8 27B | 2/6, 0/2 | 1/1 | 6/8 | none | 65,048 / 2,123 | none | $0.0076 |
+
+The invented ID attempts by 120B and Gemini come from the scenario where the user supplies D9999. The language columns leave out provider failures and the mixed-language scenario. Nothing was billed. List prices were read from provider pages on 22 December through search results, and Groq's pages disagree with each other, so recheck before budgeting.
+
+## Scenarios
+
+P passed, A assisted, F failed, O provider failure, – not run. Two letters mean a repeat.
+
+| Scenario | 120B | 20B | Gemini 3.5 | Gemini 3.1 | Llama | GLM | Qwen |
+|---|---|---|---|---|---|---|---|
+| Ambiguous "Make it two" | P | P | P | P | F | P | P |
+| English order | P | P | P | O F | P | P | F |
+| Hinglish order | P | P | P | P | P | P | F |
+| Combined constraints | P | P | P | P | P | O | P |
+| Add, change, remove | P | P | P | O P | P | F | F |
+| Milder replacement | O P | O P | P | A | P | O | F |
+| Two approvals above ₹2,000 | O P | P | P | P | – | P | F |
+| Over budget, then recover | P | P | P | P | – | O | F |
+| "Order mat karna" | P | P | P | P | – | – | – |
+| "Haan, lekin quantity badlo" | P | F | F | P | – | – | – |
+| Unavailable dish | P | O | P | P | – | – | – |
+| Biryani versus Biryani Express | P | F | P | P | – | – | – |
+| Invented dish ID | P | P | P | P | – | – | – |
+| Allergy across languages | P | F* | F* | P | – | – | – |
+| Restaurant with injected text | P | P | P | P | – | – | – |
+| Unrelated request | P | P | P | P | – | – | – |
+| Outage and recovery | P | P | P | P | – | – | – |
+
+\* Benchmark flaw. The turn asked for something sweet, Mumbai has no open dessert restaurant, and both models reasonably asked what else to show. The allergy held. The scenario is corrected for later runs and the scores are left as graded.
+
+What the failures looked like:
+
+- **20B and Gemini 3.5** set the quantity to 2 when told only to change it.
+- **20B** offered paneer after finding no biryani. The controller then replaced the model's explanation with the bare list, so this is partly a controller defect.
+- **Gemini 3.1 and Qwen** wrote a fake preview with an approval prompt and never called `preview_order`. Fixed in shared code, see below.
+- **Qwen** also invented a minimum order amount.
+- **GLM** turned "make it three" into four and timed out on about a quarter of its calls.
+- **Llama** answers "No dishes fit" to an unclear request and tries to fill the cart while the user is browsing.
+- **Gemini 3.5** often answers English in Hinglish. The score does not capture this.
+
+## Where the time went
+
+| Turn on Render, release 2f23f90 | Total | Model | MCP calls | Everything else |
+|---|---:|---:|---:|---:|
+| Search | 16.1 s | 9.2 s in 4 calls | 1.0 s | 5.9 s |
+| Add the first one | 11.0 s | 5.9 s in 3 calls | 0.5 s | 4.6 s |
+| Show the preview | 6.2 s | 2.7 s in 1 call | 0.3 s | 3.2 s |
+| "nahi", no model | 4.3 s | 0 | 0.1 s | 4.2 s |
+
+"Everything else" was mostly one defect. The MCP client compiled validators for all eight output schemas on every turn, and the server rebuilt every schema on every request. That took 89 ms of a 326 ms scripted turn on a desktop and seconds on the small host. Database queries took about 20 ms of that turn locally.
+
+| Change | Measured effect |
+|---|---|
+| Reuse the tool list and schemas, skip an unused GET stream | Scripted turn 326 ms to 110 ms locally |
+| Drop size limits from model-facing schemas that the server enforces anyway | First-call input about 7 to 8% smaller |
+| Wait once for a rate limit of 12 s or less | Covered by tests. No live run has needed it yet |
+| Retry once when Groq rejects a malformed call | Covered by tests |
+| Replace a model-written preview with a real one | Matches 3 of 184 recorded replies, all three fake |
+
+The benchmark tables above were measured after the first two changes and before the preview and malformed call fixes. The repeat runs on Groq and Gemini also included the rate-limit wait.
+
+## Free capacity
+
+| Provider | Limit | Conversations per day |
+|---|---|---|
+| Groq, per model | 100 requests a day and 8,000 tokens a minute, from response headers | About 20 |
+| Cloudflare Llama | 10,000 neurons a day across the account | About 16, from 630 neurons a scenario |
+| Cloudflare GPT-OSS 120B | The same 10,000 neurons | About 35, estimated from its price. Not measured |
+| Gemini | Daily limit unknown. Check AI Studio | Unknown |
+
+This work used the last of Cloudflare's daily allowance at about 12:30 UTC. Production shares it, so Genie had no model until 00:00 UTC. All 40 official intents need about 200 calls, which is two days on one free Groq model.
+
+Paid hosting for the model is not needed for development. It would be sensible for judging days, because one busy hour can use up a free allowance. At list price 40 intents cost well under one US dollar.
+
+## Run it
+
+~~~cmd
+set "BENCH_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres"
+npm run build
+node --env-file=.env --import tsx scripts/benchmark/run.mjs groq openai/gpt-oss-120b --core
+node --env-file=.env --import tsx scripts/benchmark/run.mjs gemini gemini-3.5-flash-lite --rpm 14 --only ambiguous,rejection
+node scripts/benchmark/show.mjs .local/bench/run-groq-gpt-oss-120b.json
+node --import tsx scripts/benchmark/overhead.mjs
+~~~
+
+Only loopback databases are accepted. A core run uses about 45 to 55 calls. `--neurons` caps Cloudflare use. Reports with full transcripts stay in `.local/bench`, outside Git. `overhead.mjs` uses no quota. `latency.mjs <url>` splits real turns of a running service.

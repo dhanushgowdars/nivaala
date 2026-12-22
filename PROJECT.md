@@ -2,6 +2,19 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
+**P6b TESTED** from verified baseline `2f23f9015c5d71b54453c07beb87db61c3c5a60e`. Seven models ran through the real controller, MCP and PostgreSQL. See the [comparison](docs/BENCHMARK.md) and [release evidence](docs/CHANGELOG.md).
+
+- [x] P6b.1 Reproducible benchmark with 17 scenarios, graded from tool results, cart and orders.
+- [x] P6b.2 No policy violation by any model. GPT-OSS 120B on Groq is recommended as primary. Fallback stays off.
+- [x] P6b.3 Per-turn overhead found and fixed. Short rate limits, malformed calls and model-written previews are handled in code.
+- [x] P6b.4 98 passed, zero failures or skips on PostgreSQL 18 after a clean install.
+- [x] P6b.5 The local `GENIE_STATE_KEY` recovers a pending approval across a process restart. Missing and wrong keys ask for a new preview.
+- [ ] Developer decision: switch production to Groq by adding `GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b` and `AI_PROVIDER=groq` on Render.
+- [ ] Verify the Render `GENIE_STATE_KEY`: preview, restart the service within five minutes, then "yes" must place the order. It needs a model, and Cloudflare's daily allowance ran out during P6b.
+- [ ] Qualify `@cf/openai/gpt-oss-120b` with the core scenarios after the allowance resets at 00:00 UTC.
+
+Next is P6c. First acceptance test: after "Haan, lekin quantity badlo" Genie asks how many and changes nothing, on every candidate model.
+
 **P6a LIVE VERIFIED on Cloudflare** on implementation release `50abfe66f7dd6e85f117e63e890924d5d9bc2599` from verified baseline `da449ce0c111ec04276f47672272fec4d9e91cfe`. Genie completes real-model orders through the authenticated MCP client. See [evidence and limits](docs/CHANGELOG.md).
 
 - [x] P6a.1 Adapter handles text, several calls, tool results, quoted numbers, lists and objects, and Gemini signatures. Fallback stays off.
@@ -11,10 +24,8 @@
 - [x] P6a.5 97 passed, zero failures or skips on PostgreSQL 18. Both CI jobs passed.
 - [x] P6a.6 Migration 0004 applied to Neon. Existing row counts unchanged.
 - [x] P6a.7 Three real-model journeys, simultaneous approvals at INR 3,430 and the MCP smoke passed on Render.
-- [ ] Set `GENIE_STATE_KEY` on Render, so an approval survives a restart. Until then a restart asks for a new preview.
+- [x] `GENIE_STATE_KEY` set on Render by the developer. Behaviour check pending under P6b.
 - [ ] Gemini verified locally only. It timed out in several turns.
-
-Next is P6b. Run the same eight cases on Cloudflare, Gemini and optionally Groq. First acceptance test: "make it two" with nothing selected must produce one clarifying question. Llama currently answers "Nothing fits".
 
 **P5b LIVE VERIFIED** on implementation release `0078d6567f74c087dc7ff7d3b782ab943251a0a0` from verified baseline `20a084601c5f0e13a390d004f35549177b631200`. Follow-up hardening of MCP compatibility and search recall. P5 evidence below is unchanged. See [findings and limits](docs/CHANGELOG.md).
 

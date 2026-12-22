@@ -23,15 +23,18 @@ const descriptions: Record<string, string> = {
   track_order: 'Read the status of the order placed in this conversation.'
 };
 
+// Size limits the server enforces anyway. Every model call pays for them in tokens.
+function compact({ default: _, minLength, maxLength, maxItems, multipleOf, ...schema }: Record<string, any>) {
+  if (schema.maximum > 1000) delete schema.maximum;
+  return schema;
+}
+
 export function modelTools(published: Tool[]): ModelTool[] {
   return Object.entries(offered).map(([name, fields]) => {
     const tool = published.find(t => t.name === name);
     if (!tool) throw new Error('MCP tool missing: ' + name);
     const all = tool.inputSchema.properties as Record<string, any>;
-    const properties = Object.fromEntries(fields.map(field => {
-      const { default: _, ...schema } = all[field];
-      return [field, schema];
-    }));
+    const properties = Object.fromEntries(fields.map(field => [field, compact(all[field])]));
     const required = (tool.inputSchema.required ?? []).filter(field => fields.includes(field));
     return { type: 'function', function: { name, description: descriptions[name],
       parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } } };

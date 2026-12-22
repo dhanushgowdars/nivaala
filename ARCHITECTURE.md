@@ -91,6 +91,10 @@ Respond in the user's language. Test transliteration variants, negative replies,
 
 **Confirmation references.** Commerce keeps only a digest. The controller needs the original, so it is encrypted with a key held outside PostgreSQL and bound to conversation, owner and stage. Without `GENIE_STATE_KEY` a random process key is used and a restart asks for a new preview.
 
+**Turn cost.** The endpoint is the same process, so its tool list is fetched once and reused, and tool schemas are built once. Each turn still opens its own MCP client with its own short-lived bearer. The client no longer revalidates outputs, because the server validates every result before sending it.
+
+**Model mistakes.** Inference has no side effects, so one retry covers outages, malformed calls and rate limits of 12 seconds or less. Text that imitates a preview is replaced by a real `preview_order`. Provider choice is recorded in [BENCHMARK](docs/BENCHMARK.md).
+
 ### P8 · Distinctive experience
 
 Stream actual tools and readable replies. Reconnect order status via SSE. Derive usual meals only from delivered orders and revalidate. Use local time to rank eligible dishes. Keep Hinglish across errors, edits and confirmation.

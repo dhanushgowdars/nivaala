@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { isApproval, isRefusal } from './consent.js';
 import type { conversationStore, Run } from './conversations.js';
@@ -10,6 +11,8 @@ import type { Dish, Trace, TurnResult, Usage } from './types.js';
 
 const turnLimit = 45_000;
 const callLimit = 6;
+// Per-minute limits clear in seconds. Daily limits do not, so a longer wait is treated as an outage.
+const longestWait = 12;
 
 const rules = `You are Genie, the food ordering assistant of Twiggy. Help only with finding and ordering food here.
 Reply in the user's language, English or Hinglish (Hindi in Latin script). Keep replies under 80 words, plain text.
@@ -30,6 +33,10 @@ type Input = {
 export function takeTurn(input: Input): Promise<TurnResult> {
   return withCommerce(input.db, input.userId, input.endpoint, commerce => turn(input, commerce));
 }
+
+// Models copy earlier previews from the conversation. Only preview_order can really ask for approval.
+const imitatesPreview = (text: string) =>
+  /^\W*order preview\W*$|\breply "?(yes|haan)\b|nothing is ordered yet|\bapprove\b[^.?!]*\border\b/im.test(text);
 
 const rupees = (n: number) => '₹' + n;
 const listed = (cart: any) => cart.items.map((i: any) => `${i.quantity} × ${i.name} (${rupees(i.line_total)})`).join(', ');
@@ -275,7 +282,13 @@ async function turn({ userId, turnId, message, run, store, seals, env, send, mod
       for (const key of ['input', 'output'] as const) usage[key] = usage[key] === null || step[key] == null ? null : usage[key] + step[key];
       if (step.calls || step.text) break;
       usage.failures.push(step.status);
-      if (!/^(http_5|connection_error|timeout|empty)/.test(step.status) || Date.now() >= deadline) break;
+      const wait = step.status === 'http_429' ? Number(step.retry_after) : 0;
+      if (wait > 0 && wait <= longestWait && Date.now() + wait * 1000 < deadline - 5000) await sleep(wait * 1000);
+      else if (!/^(http_5|connection_error|timeout|empty|bad_generation)/.test(step.status) || Date.now() >= deadline) break;
+    }
+    if (step.text && imitatesPreview(step.text)) {
+      const { result, problem } = await preview();
+      return result ?? done(`Nothing has been ordered. ${problem}. ${describe(cart)}`);
     }
     if (step.text) {
       const claims = !order && !state.order && /\border\b[^.!?]{0,30}\b(is|has been|was|ho gaya|successfully)\b[^.!?]{0,20}\b(placed|confirmed|place)\b/i.test(step.text)
