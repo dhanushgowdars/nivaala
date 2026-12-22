@@ -2,6 +2,20 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
+**P6a LIVE VERIFIED on Cloudflare** on implementation release `50abfe66f7dd6e85f117e63e890924d5d9bc2599` from verified baseline `da449ce0c111ec04276f47672272fec4d9e91cfe`. Genie completes real-model orders through the authenticated MCP client. See [evidence and limits](docs/CHANGELOG.md).
+
+- [x] P6a.1 Adapter handles text, several calls, tool results, quoted numbers, lists and objects, and Gemini signatures. Fallback stays off.
+- [x] P6a.2 `POST /api/chat` acts on the signed-in user's own cart through a two-minute server-side bearer.
+- [x] P6a.3 Consent, two-stage approval, stated limits and recovery are enforced in code.
+- [x] P6a.4 Confirmation references are encrypted at rest. Commerce still verifies digests.
+- [x] P6a.5 97 passed, zero failures or skips on PostgreSQL 18. Both CI jobs passed.
+- [x] P6a.6 Migration 0004 applied to Neon. Existing row counts unchanged.
+- [x] P6a.7 Three real-model journeys, simultaneous approvals at INR 3,430 and the MCP smoke passed on Render.
+- [ ] Set `GENIE_STATE_KEY` on Render, so an approval survives a restart. Until then a restart asks for a new preview.
+- [ ] Gemini verified locally only. It timed out in several turns.
+
+Next is P6b. Run the same eight cases on Cloudflare, Gemini and optionally Groq. First acceptance test: "make it two" with nothing selected must produce one clarifying question. Llama currently answers "Nothing fits".
+
 **P5b LIVE VERIFIED** on implementation release `0078d6567f74c087dc7ff7d3b782ab943251a0a0` from verified baseline `20a084601c5f0e13a390d004f35549177b631200`. Follow-up hardening of MCP compatibility and search recall. P5 evidence below is unchanged. See [findings and limits](docs/CHANGELOG.md).
 
 - [x] P5b.1 `add_to_cart` publishes one flat object schema. The strict operation rules still run on the server.
@@ -26,9 +40,7 @@
 - [x] P5.11 Official Inspector 2.20.0 verified local and deployed Streamable HTTP, negotiated 2025-11-25 and exercised all eight tools.
 - [x] P5.12 Both implementation CI jobs passed. Render served the implementation SHA and passed SDK smoke, including staged checkout and retry recovery. Evidence is recorded in CHANGELOG.
 
-Next in P6, connect the controller to the authenticated SDK client and keep approval references server-side. First acceptance test creates a preview from a persistent cart, verifies zero orders before a separate affirmative turn, then verifies exactly one order through MCP. Conversational policy and official agent evaluation are pending.
-
-P3 independent review confirmed Actions and public probes only. Independent source and authenticated checks remain pending for P3 and P4. REST callers control consent. No conversational approval yet.
+P3 independent review confirmed Actions and public probes only. Independent source and authenticated checks remain pending for P3 and P4. REST callers control their own consent.
 
 ## Feature handoff
 

@@ -44,3 +44,7 @@ Codex implemented and reviewed profile locking, persistent cart edits, policy re
 ### 22 December 2026 P4
 
 Codex extracted shared locked basket validation, implemented staged checkout, retry recovery and timestamp simulation. Compiled HTTP tests exposed a raw timestamp returned as text. Explicit Date conversion fixed expiry. Verified typecheck, build, migration replay, 61 tests without skips, data audit and local REST D2114 (INR 272, 20 minutes) and D0076 x10 (INR 3430). Verified linked Neon metadata and history before applying 0003. Codex checked both Actions jobs, Render revision and two simulated production orders through cancellation and delivery. See CHANGELOG for evidence. No M6 or independent authenticated evidence claimed.
+
+### 22 December 2026 · P6a
+
+Claude Code (Claude Opus 5.6) planned and implemented the conversation API after the developer reviewed the plan. The developer required encrypted references, limits that survive model forgetfulness, and proof that simultaneous approvals cannot pass both stages. The first plan stored references in plaintext, which was rejected. Runtime inference used Cloudflare Llama 3.3 70B and Gemini 3.1 Flash-Lite with synthetic users. Real runs changed the design: four Llama weaknesses were fixed in shared code instead of per-model prompts. One design explanation: a lock alone does not stop a second yes from approving an unseen challenge, so each message names the reply it answers.
