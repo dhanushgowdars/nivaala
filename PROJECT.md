@@ -7,7 +7,8 @@
 - [x] TESTED server/db/schema.ts, db/migrations/0002_cart, server/commerce, server/routes, server/app.ts and tests/cart.test.mjs. Updated API, architecture, roadmap, README, AI usage and [history](docs/CHANGELOG.md).
 - [x] Offline npm ci, typecheck, build, disposable PostgreSQL 18 migration and replay, npm test 51 passed / 0 failed / 0 skipped including compiled HTTP. Official audit and local D2114 and D0076 checks passed.
 - [x] Linked Neon production migration verified with 8 public tables and 3 journal entries. No seed.
-- [ ] Verify Actions and Render exact release, then record public synthetic smoke evidence. Independent verification pending.
+- [x] LIVE VERIFIED implementation f4530f510b73c2f58e61c2389ec4bf5d8a2aeac8. Actions passed and Render matched the SHA. See [public cart checks](docs/CHANGELOG.md).
+- [ ] Independent verification pending. Reproduce the README cart check with a new evaluation identity and confirm a rejected edit leaves the same version.
 
 Risk: unversioned retries may duplicate adds. Re-read before retry. No checkout yet. After P3 verification, P4 starts with a locked preview snapshot. First test an eligible cart yielding an expiring owner-bound preview with current cart and profile revisions and no order.
 
