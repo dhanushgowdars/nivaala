@@ -1,0 +1,213 @@
+// Reads short, common messages without a model. Every word must be understood, so an unknown word
+// means the model reads the message instead. This never grants consent. See consent.ts for that.
+const counts: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12, couple: 2, dozen: 12,
+  ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, paach: 5, chhe: 6, che: 6, chhah: 6, saat: 7, aath: 8, aat: 8,
+  nau: 9, das: 10
+};
+const number = `(?:\\d{1,4}|${Object.keys(counts).join('|')})`;
+const wala = '(?: (?:one|wal[aeiy]\\w*|option|item|dish|number|choice))?';
+const ordinals: [RegExp, number | 'cheapest' | 'mildest' | 'spiciest' | 'fastest'][] = [
+  [new RegExp(` (?:cheapest|sabse sast[aei]\\w*)${wala} `), 'cheapest'],
+  [new RegExp(` (?:mildest|least spicy|sabse kam (?:teekh|tikh)\\w*)${wala} `), 'mildest'],
+  [new RegExp(` (?:spiciest|most spicy|sabse (?:zyada |jyada )?(?:teekh|tikh)\\w*)${wala} `), 'spiciest'],
+  [new RegExp(` (?:fastest|quickest|sabse jaldi)${wala} `), 'fastest'],
+  [new RegExp(` (?:first|1st|pehl[aei]\\w*|pahl[aei]\\w*)${wala} `), 1],
+  [new RegExp(` (?:second|2nd|doosr[aei]|dusr[aei])${wala} `), 2],
+  [new RegExp(` (?:third|3rd|teesr[aei]|tisr[aei])${wala} `), 3],
+  [new RegExp(` (?:fourth|4th|chauth[aei])${wala} `), 4],
+  [new RegExp(` (?:fifth|5th|paanchv\\w+|panchv\\w+)${wala} `), 5],
+  [new RegExp(` (?:last|aakhri|akhri)${wala} `), -1]
+];
+
+const hot = '(?:spicy|teekh\\w*|tikh\\w*|mirch\\w*)';
+const place = '(?:restaurants?|hotel|place|jagah|dukaan)';
+// Longer phrases first. Each match is taken out before single words are read.
+const phrases: [string, RegExp][] = [
+  ['skip', new RegExp(` (?:(?:skip|avoid|exclude|leave|not|no|not from) (?:that|this|the same|is|us) ${place}(?: again)?|(?:is|us|iss|uss|ye|wo|same) ${place}(?: (?:se|ka|ke|ki|ko|wala))* (?:nahi|nahin|mat|chhod\\w*|hata\\w*|skip)|(?:koi )?(?:aur|dusr[aei]|doosr[aei]|alag|different|another|other|some other) ${place}) `)],
+  ['clear', / (?:(?:clear|empty|reset) (?:my |the )?(?:whole )?(?:cart|basket)|(?:cart|basket) (?:ko )?(?:clear|empty|khali|saaf)|remove (?:everything|all)|sab (?:kuch )?hata\w*) /],
+  ['done', / (?:(?:aur )?kuch nahi|nothing (?:else|more)|thats (?:all|it)|bas(?: itna)?(?: hi)?|im done|i am done) /],
+  ['view', / (?:whats in (?:my |the )?(?:cart|basket)|(?:show|view|see|check|open)(?: me)? (?:my |the )?(?:cart|basket)|(?:my |mera )?(?:cart|basket) (?:dikha\w*|mein kya hai|me kya hai|dekh\w*)) /],
+  ['checkout', / (?:check ?out|(?:show|dikha\w*)(?: me)? (?:the |my )?(?:order )?preview|(?:order )?(?:ka )?preview(?: dikha\w*)?|proceed|place (?:the |my |this )?order|order (?:now|karna hai|kar ?do|karo|kar dijiye)) /],
+  ['milder', new RegExp(` (?:less ${hot}|not (?:so|too|that) ${hot}|milder|kam ${hot}) `)],
+  ['spicier', new RegExp(` (?:more ${hot}|spicier|hotter|(?:zyada|jyada|aur) ${hot}) `)],
+  ['cheaper', / (?:cheaper|less expensive|less costly|more affordable|lower price|(?:aur |thod[aei] |kuch )*sast[aei]\w*|kam (?:daam|price|paise|paiso)) /],
+  ['faster', / (?:faster|quicker|sooner|(?:aur |thod[aei] )*jaldi (?:wal\w+|aane wal\w+|aaye\w*)|aur jaldi) /],
+  ['previous', / (?:(?:go back to |back to )?(?:the )?(?:previous|pichh?l[aei]\w*|one before|earlier)|go back|wapas) /],
+  ['more', new RegExp(` (?:(?<n>${number}) (?:more|aur|extra|zyada)(?: (?:of|plates?|portions?))*|add another(?: (?:one|plate|portion))?|another (?:plate|portion)|ek aur) `)],
+  ['another', / (?:another|something else|anything else|something different|different|kuch (?:aur|alag|naya)|koi (?:aur|dusr\w+|doosr\w+)|aur (?:options?|dishes)|(?:more|other) (?:options?|dishes|choices)|show(?: me)? more|aur dikha\w*|next(?: one)?|not (?:this|that)(?: one)?|(?:ye|yeh|wo) nahi(?: chahiye)?) /]
+];
+
+const verbs: [string, RegExp][] = [
+  ['remove', /^(?:remove|delete|hata\w*|nikal\w*|drop)$/],
+  ['add', /^(?:add|daal\w*|dal|dalo|include|put|rakh\w*|lelo|lena|lunga|lungi|take|want|chahiye|chaiye|give|get|have|le)$/],
+  ['show', /^(?:show|dikha\w*|see|batao)$/],
+  ['order', /^(?:order|buy|book|mangwa\w*|manga\w*)$/],
+  ['change', /^(?:change|update|modify|edit|badal\w*|badl\w*|adjust|increase|decrease|reduce|badha\w*|ghata\w*|replace|swap|exchange)$/],
+  ['set', /^(?:make|set|kar|karo|kardo|karna|karke|bana\w*|keep)$/]
+];
+const pronoun = /^(?:it|this|that|these|those|isko|ise|isse|isse|usko|use|ye|yeh|wo|woh|iska|iski|iske|uska|uski|wahi|yahi|same)$/;
+const measure = /^(?:plates?|portions?|pieces?|servings?)$/;
+const quantityWord = /^(?:quantity|qty|matra)$/;
+const filler = new Set(['please', 'pls', 'plz', 'ji', 'bhai', 'bhaiya', 'yaar', 'the', 'a', 'an', 'ok', 'okay', 'theek', 'thik', 'to', 'toh', 'ab', 'abhi', 'now', 'mujhe', 'mere',
+  'me', 'my', 'mera', 'meri', 'for', 'in', 'from', 'mein', 'ko', 'se', 'ka', 'ke', 'ki', 'cart', 'basket', 'of', 'i', 'id', 'ill', 'will', 'would', 'like', 'lets',
+  'let', 'us', 'with', 'go', 'then', 'phir', 'fir', 'one', 'wala', 'wali', 'wale', 'something', 'anything', 'kuch', 'koi', 'thoda', 'thodi', 'and', 'aur', 'also', 'bhi',
+  'just', 'only', 'sirf', 'number', 'option', 'some', 'dish', 'do', 'de', 'yes', 'haan', 'han', 'yeah', 'lekin', 'but', 'par', 'magar', 'dijiye', 'dena', 'hai', 'hi', 'can', 'you', 'could']);
+// Words that ask for food without saying anything about it.
+const vague = new Set(['nice', 'good', 'tasty', 'yummy', 'delicious', 'accha', 'acha', 'achha', 'achcha', 'badhiya', 'badiya', 'mast', 'food', 'khana', 'hungry', 'bhook',
+  'bhookh', 'lagi', 'lag', 'rahi', 'eat', 'khane', 'khaana', 'suggest', 'recommend', 'suggestion', 'am', 'im', 'want', 'need', 'find', 'best', 'surprise', 'choose', 'decide',
+  'whatever', 'dinner', 'lunch', 'breakfast', 'snack', 'meal', 'today', 'aaj', 'raat', 'what', 'should', 'kya', 'khau', 'khaun', 'whats', 'there', 'tum', 'aap', 'jo', 'really']);
+
+export type Pick = number | 'cheapest' | 'mildest' | 'spiciest' | 'fastest';
+export type Change = 'milder' | 'spicier' | 'cheaper' | 'faster' | 'another' | 'skip';
+export type Reading = {
+  /** Every word was understood, so code may act without the model. */
+  whole: boolean,
+  verb?: string, pick?: Pick, pronoun: boolean, quantity?: number, more: boolean, quantityWord: boolean, measured: boolean,
+  change?: Change, previous: boolean, clear: boolean, view: boolean, done: boolean, checkout: boolean, vague: boolean
+};
+
+export const clean = (message: string) => message.normalize('NFKC').toLowerCase().replace(/['’]/g, '').split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(' ');
+// "do" is "two" and also the helper in "kar do" (please do it).
+const helper = / (kar|karke|de|daal|dal|hata|bana|dikha|badal|nikal|laga|rakh|la|bhej|mangwa|manga|badha|ghata|le|clear|empty|khali|add|remove|delete|change|order) do(?= )/g;
+
+export function read(message: string): Reading {
+  let text = ' ' + clean(message) + ' ';
+  const out: Reading = { whole: false, pronoun: false, more: false, quantityWord: false, measured: false, previous: false, clear: false, view: false, done: false, checkout: false, vague: false };
+  const tags = new Set<string>();
+  // "add do" and "remove do" are helpers too, except before a measure: "add do plate".
+  text = text.replace(helper, (all, verb, at) => /^ (?:plates?|portions?|pieces?|servings?|aur|more|kar) /.test(text.slice(at + all.length)) ? all : ' ' + verb);
+  // Superlatives go before phrases, so "sabse sasta" is not read as "cheaper". Plain ordinals go after them.
+  const choose = (list: typeof ordinals) => list.every(([pattern, pick]) => {
+    if (!pattern.test(text)) return true;
+    text = text.replace(pattern, ' ');
+    const first = out.pick === undefined;
+    out.pick = pick;
+    return first;
+  });
+  if (!choose(ordinals.filter(x => typeof x[1] === 'string'))) return out;
+  for (const [tag, pattern] of phrases) {
+    const match = pattern.exec(text);
+    if (!match) continue;
+    // "add 2 more" keeps its number.
+    if (tag === 'more') out.quantity = match.groups?.n ? value(match.groups.n) : 1;
+    tags.add(tag);
+    text = text.replace(pattern, tag === 'more' && /add another/.test(match[0]) ? ' add ' : ' ');
+  }
+  if (!choose(ordinals.filter(x => typeof x[1] === 'number'))) return out;
+  const found = new Set<string>();
+  const all = text.trim().split(' ').filter(Boolean);
+  let vagueWords = 0;
+  let unknown = 0;
+  let last = '';
+  all.forEach((word, i) => {
+    const before = last;
+    last = word;
+    const amount = value(word);
+    // "that one" is a pronoun, not a quantity.
+    if (amount !== undefined && !(word === 'one' && (pronoun.test(before) && i === all.length - 1 && !/^(?:make|kar)$/.test(all[i - 2] ?? '') || tags.size && (!found.size || !tags.has('more') && !found.has('set'))))) {
+      if (out.quantity !== undefined) unknown++;
+      out.quantity = amount;
+    } else if (pronoun.test(word)) out.pronoun = true;
+    else if (measure.test(word)) out.measured = true;
+    else if (quantityWord.test(word)) out.quantityWord = true;
+    else {
+      const verb = verbs.find(([, pattern]) => pattern.test(word));
+      if (verb) found.add(verb[0]);
+      if (vague.has(word)) vagueWords++;
+      if (!verb && !vague.has(word) && !filler.has(word)) unknown++;
+    }
+  });
+  // A real verb wins over the helper: "add karo" is add.
+  out.verb = ['remove', 'order', 'add', 'change', 'set', 'show'].find(v => found.has(v));
+  out.previous = tags.has('previous');
+  for (const tag of ['clear', 'view', 'done', 'checkout'] as const) out[tag] = tags.has(tag);
+  const changes = (['skip', 'milder', 'spicier', 'cheaper', 'faster', 'another'] as const).filter(tag => tags.has(tag));
+  out.change = changes[0];
+  out.more = tags.has('more');
+  // "ek aur dikhao" asks to see another dish, not to add one.
+  if (out.more && found.has('show')) { out.more = false; out.quantity = undefined; out.change ??= 'another'; }
+  const act = tags.size || out.pick !== undefined || out.quantity !== undefined || out.pronoun || out.quantityWord || found.has('remove') || found.has('change');
+  const opened = /^ ?(?:something|anything|kuch|koi)\b/.test(' ' + clean(message)) || vagueWords > 0;
+  out.vague = !unknown && !act && opened && !/\b(?:cart|basket)\b/.test(clean(message));
+  // Without an act, only a vague request or a lone "order" was understood. A lone "ok" or "hi" was not.
+  // "The first one?" asks about a dish, and "order for two" is about people. Neither names a change to make.
+  const unsure = /\?\s*$/.test(message) && !/^(?:can|could|will|would) you /.test(clean(message)) && !changes.length && !out.view && !out.vague
+    || new RegExp(` for ${number} `).test(` ${clean(message)} `);
+  out.whole = !unknown && !unsure && (changes.length < 2 || changes[0] === 'skip') && (!!act && !vagueWords || out.vague || found.has('order') && !vagueWords);
+  return out;
+}
+
+function value(word: string) {
+  const n = /^\d{1,4}$/.test(word) ? Number(word) : Object.hasOwn(counts, word) ? counts[word] : undefined;
+  return n || undefined;
+}
+
+/** A change to the quantity that names no number, such as "Haan, lekin quantity badlo". */
+export function missesQuantity(message: string) {
+  const text = clean(message);
+  const words = text.replace(helper, ' $1').split(' ');
+  return words.some(w => quantityWord.test(w)) && words.some(w => /^(?:change|update|modify|edit|adjust|badal\w*|badl\w*|increase|decrease|reduce|badha\w*|ghata\w*|kam|zyada|jyada|less|more|different|alag)$/.test(w))
+    && !namesNumber(message);
+}
+
+/** A number that can be a quantity. Prices and minutes do not count. */
+export function namesNumber(message: string) {
+  const text = (' ' + clean(message) + ' ').replace(helper, ' $1')
+    // "For two" says how many people eat, not how many plates.
+    .replace(new RegExp(` for ${number}(?: (?:people|persons?|of us))? | ${number} (?:people|persons?|log|logo|logon)(?: (?:ke|k) liye)? `, 'g'), ' ')
+    .replace(/ (?:under|below|within|upto|up to|max|budget|rs|inr) \d+ /g, ' ').replace(/ \d+ (?:min\w*|km|rs|rupees?|tak|se kam|ke andar|ke neeche) /g, ' ');
+  return / (?:double|dugna|both|dono|half|pair) /.test(text) || text.split(' ').some(w => value(w) !== undefined);
+}
+
+const ordering = / (?:order|buy|book|check ?out|preview|proceed|purchase|mangwa\w*|manga(?:o|na|ni|do)|bill|payment) /;
+/** The user wants to check out, not only to change the cart. */
+export function wantsOrder(message: string) {
+  const text = ' ' + clean(message) + ' ';
+  if (/ (?:dont|do not|not|mat|nahi|nahin|without|never) (?:\w+ )?(?:order|buy|book|check ?out)| (?:order|buy|book|check ?out|mangwa\w*) (?:\w+ )?(?:mat|nahi|nahin|na) /.test(text)) return false;
+  // "Where is my order" is about an order, not a request for one.
+  return ordering.test(text.replace(/ (?:my|mera|mere|the|last|previous|pichl[aei]) order(?: (?:ka|ki|ke|kahan|status|where|is|was))? /g, ' ')) || / (?:my|the|this|mera) order (?:now|kar\w*|please) $| place (?:my|the|this) order /.test(text);
+}
+
+const joined = / (?:and|aur|then|phir|fir|plus|also|instead|saath|or|ya|but|lekin|replace|swap|except|hata ke|remove|swap) /;
+/** One request only, so nothing is lost when code answers after the first tool result. */
+export const single = (message: string) => !joined.test((' ' + clean(message) + ' ').replace(/ (?:and|aur|then|phir) (?:then )?(?:place |please )?(?:order|check ?out|preview|buy)(?: (?:it|karo|kar ?do|this|that|now|please))* $/, ' '))
+  && !/[,;&+]\s*\S+.*\b(?:add|remove|order|show|make)\b/i.test(message);
+
+/** A question that needs an answer in words, not only a list. */
+export const wantsAnswer = (message: string) => / (?:why|how|which|compare|comparison|difference|better|best|healthy|healthier|healthiest|explain|tell|versus|vs|kyun|kyu|kaise|kaunsa|kaunsi|konsa|konsi|behtar|enough|is it|does it|recommend\w*) /.test(' ' + clean(message) + ' ');
+
+const words = / (?:hai|hain|hoon|karo|kardo|kar|karna|dikha\w*|mujhe|nahi|nahin|haan|chahiye|chaiye|wal[aei]|pehl[aei]\w*|dusr[aei]|doosr[aei]|teekh\w*|tikh\w*|kuch|koi|aur|mein|isko|usko|kya|kaun\w*|kahan|kitn\w*|lekin|mat|bhi|sast[aei]|jaldi|hata\w*|daal\w*|dalo|badl\w*|badal\w*|acch?a|bhook\w*|khana|mera|meri|thod[aei]|zyada|sirf|abhi|bas|teen|chaar|paanch|yeh?|woh?|se kam|ke andar|manga\w*|mangwa\w*|moongfali|batao|theek|ji|ek|ruko|chhod\w*) /g;
+const english = / (?:the|is|are|my|please|show|find|add|make|what|where|want|give|remove|order|cancel|something|with|without|under|for|cheaper|another|how|can|less|more|first|second|it|and|quantity) /g;
+/** Undefined when the message fits either language, such as "2" or "ok". The conversation then keeps its language. */
+export function language(message: string): 'en' | 'hi' | undefined {
+  if (/\p{Script=Devanagari}/u.test(message)) return 'hi';
+  // Doubled spaces let neighbouring words both match.
+  const text = ' ' + clean(message).replaceAll(' ', '  ') + ' ';
+  const hi = text.match(words)?.length ?? 0;
+  const en = text.match(english)?.length ?? 0;
+  return hi && hi * 2 >= en ? 'hi' : en ? 'en' : undefined;
+}
+
+export type OrderRequest = 'cancel' | 'cancel_question' | 'track' | undefined;
+const cancels = / (?:cancel\w*|cancle\w*|radd) /;
+/** What the user wants done with an order that already exists. */
+export function aboutOrder(message: string): OrderRequest {
+  const text = ' ' + clean(message) + ' ';
+  if (cancels.test(text)) {
+    if (/ (?:dont|do not|not|mat|nahi|nahin|never|without) (?:\w+ )?cancel\w* | cancel\w* (?:mat|nahi|nahin|na) /.test(text)) return undefined;
+    if (/ (?:can i|could i|how (?:do|can|to)|is it possible|kya (?:main|mai|mein)|if i|policy|sakt[aei]|charges?|fees?) /.test(text)) return 'cancel_question';
+    return 'cancel';
+  }
+  if (/ (?:track\w*|order (?:ka )?status|status of|(?:wheres?|kahan|kidhar|kaha)(?: is| hai| tak)?(?: my| the| mera| mere)? (?:order|food|khana)|(?:my|mera|the) (?:order|food|khana) (?:where|kahan|kidhar|kaha|kab)|when will (?:my|the|it) (?:order |food )?(?:arrive|reach|come|be here)|(?:order|khana) kab (?:aayega|aaega|ayega|tak)) /.test(text)) return 'track';
+  return undefined;
+}
+
+const share = / (?:each|per (?:dish|plate|item|person|piece|portion)|apiece|har (?:ek|dish|plate|item)|ek (?:dish|plate|item) (?:ka|ke|ki)|(?:one|single) (?:dish|plate|item)|per head|dish) /;
+const whole = / (?:total|altogether|in all|overall|whole|entire|full order|for the order|pura|poora|pure|poore|sab (?:mila\w*|ka)|kul|everything|sabka) /;
+/** Whether a spending limit covers one dish or the whole order. Undefined when the user did not say.
+ * "Order something under 300" does not say. As an answer to our question, "the order" does. */
+export function limitScope(message: string, answer = false): 'dish' | 'order' | undefined {
+  const text = ' ' + clean(message) + ' ';
+  return whole.test(text) || answer && / (?:order|full) /.test(text) ? 'order' : share.test(text) ? 'dish' : undefined;
+}

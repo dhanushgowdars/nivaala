@@ -1,5 +1,6 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { mentionsAvoidance, mentionsPrice, stricter, tighten } from './restrictions.js';
+import { limitScope } from './understand.js';
 import type { ConversationState, Diet, Dish } from './types.js';
 
 export type ModelTool = { type: 'function', function: { name: string, description?: string, parameters: Record<string, any> } };
@@ -19,7 +20,7 @@ const descriptions: Record<string, string> = {
   get_menu: 'Read the dishes at one restaurant by its ID.',
   add_to_cart: 'Change the cart. add increases a dish, set replaces its quantity, swap exchanges it, remove deletes it, clear empties the cart. Use only dish IDs from search, menu or cart.',
   view_cart: 'Read the cart.',
-  preview_order: 'Show the user the final order and ask for approval. Use when they want to order or check out. It does not place an order.',
+  preview_order: 'Show the final order and ask for approval. Only when the user asks to order or check out.',
   track_order: 'Read the status of the order placed in this conversation.'
 };
 
@@ -42,6 +43,9 @@ export function modelTools(published: Tool[]): ModelTool[] {
 }
 
 const looking = /\b(find|show|search|browse|list|see|suggest|recommend|what|which|dikha\w*|dekh\w*|batao|kya|kaun\w*)\b/i;
+/** Wanting a dish is a reason to show it. Changing the cart needs a clearer word. */
+const acting = /\b(add|put|include|purchase|order|buy|swap|replace|change|remove|delete|clear|empty|set|make|book|checkout|preview|daal\w*|dal|dalo|karo|kar|kardo|hata\w*|nikal\w*|badl\w*|mangwa\w*|mangao|lelo|take)\b/i;
+export const acts = (message: string) => acting.test(message);
 const changing = /\b(add|order|buy|get|give|want|need|have|take|swap|replace|change|remove|delete|clear|empty|set|make|book|checkout|preview|yes|chahiye|daal\w*|dal|karo|kar|kardo|hata\w*|nikal\w*|badl\w*|mangwa\w*|mangao|lelo|lena|le|do|de)\b/i;
 /** "Show me dosas" must not fill the cart, even if the model tries. */
 export const onlyLooking = (message: string) => looking.test(message) && !changing.test(message);
@@ -70,13 +74,17 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
   }
   // The model may understand wording the reader missed. Keep that only when the user's message supports it.
   const said = new RegExp(`(^|\\D)${out.max_price}(\\D|$)|hundred|sau`, 'i').test(message.replaceAll(',', ''));
-  const each = said && mentionsPrice(message) && out.max_price ? { cap: Math.round(out.max_price * 100) } : {};
+  const each = said && mentionsPrice(message) && out.max_price ? { cap: Math.round(out.max_price * 100), unclear: limitScope(message) !== 'order' || undefined } : {};
   const more = mentionsAvoidance(message) && out.allergens ? { allergens: out.allergens as string[] } : {};
   state.restrictions = tighten(state.restrictions, { ...each, ...more });
-  const { allergens, diet, cap } = state.restrictions;
+  const { allergens, diet, cap, each: perDish } = state.restrictions;
   out.allergens = [...new Set([...allergens, ...out.allergens ?? []])];
   if (diet || out.diet) out.diet = stricter(diet, out.diet as Diet | undefined);
-  if (cap !== undefined) out.max_price = Math.min(cap / 100, out.max_price ?? Infinity);
+  const most = Math.min(cap ?? Infinity, perDish ?? Infinity);
+  if (Number.isFinite(most)) out.max_price = Math.min(most / 100, out.max_price ?? Infinity);
+  // A restaurant the user ruled out stays out, unless this search asks for it by name.
+  const ruledOut = (state.rejected ?? []).map(r => r.id);
+  if (ruledOut.length && !out.restaurant && !out.restaurant_id) out.exclude_restaurants = [...new Set([...ruledOut, ...out.exclude_restaurants ?? []])];
   return out;
 }
 
@@ -92,7 +100,9 @@ export function remember(state: ConversationState, dishes: Dish[]) {
   state.dishes = [...state.dishes.filter(d => !fresh.has(d.id)), ...dishes].slice(-40);
 }
 
-export const brief = (d: Dish) => ({ id: d.id, name: d.name, restaurant: d.restaurant, restaurant_id: d.restaurant_id,
+// Menu text is untrusted. One short line leaves no room for a pasted instruction block.
+const label = (text: string) => text.replace(/[\p{Cc}\s]+/gu, ' ').slice(0, 80);
+export const brief = (d: Dish) => ({ id: d.id, name: label(d.name), restaurant: label(d.restaurant), restaurant_id: d.restaurant_id,
   price: d.price, spice: d.spice, minutes: d.minutes, allergens: d.allergens });
 
 /** The lines a cart edit would leave, so stated limits can be checked before anything is written. */

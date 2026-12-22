@@ -6,6 +6,10 @@ export type Restrictions = {
   diet?: Diet;
   /** Inclusive basket ceiling in paise. */
   cap?: number;
+  /** The user gave an amount without saying whether it is for one dish or the order. It limits the order until they do. */
+  unclear?: boolean;
+  /** Inclusive ceiling for one dish in paise. */
+  each?: number;
   /** Allergens the user named that the catalogue does not record. */
   untracked: string[];
 };
@@ -15,7 +19,28 @@ export type Dish = {
   spice: number, veg_type: string, jain_friendly: boolean, allergens: string[], minutes?: number
 };
 
-export type ConversationState = { restrictions: Restrictions, dishes: Dish[], order?: string };
+export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear', dish_id?: string, quantity?: number, replacement_dish_id?: string };
+
+/** What Genie last asked. It applies to the next message only. It can never stand for approval of an order. */
+export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
+  { kind: 'quantity' | 'change' | 'more' | 'previous', dish_id: string } |
+  { kind: 'which', ids: string[], edit: Edit, order?: boolean } |
+  { kind: 'scope' | 'replace', edit: Edit, order?: boolean } |
+  { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] };
+
+// Fields after dishes are optional because older conversations do not have them.
+export type ConversationState = {
+  restrictions: Restrictions, dishes: Dish[], order?: string,
+  orders?: string[], language?: 'en' | 'hi', asked?: Asked,
+  /** The last list the user saw, in that order, and every dish shown for the same search. */
+  shown?: string[], seen?: string[],
+  /** The last turn ended with a list, or with a placed order. */
+  listed?: boolean, bought?: boolean,
+  query?: { name: string, args: Record<string, any>, subject: string },
+  /** The dish "it" refers to, the one it replaced, and the dish a new pick would replace. */
+  focus?: string, replaced?: string, swap?: string,
+  rejected?: { id: string, name: string }[]
+};
 
 export type PendingApproval = { sealed: string, stage: number, version: number, expires: string, placing?: boolean };
 
@@ -27,7 +52,14 @@ export type Usage = {
   arguments: { raw_valid: number, normalized: number, rejected: number }, failures: string[]
 };
 
+export type TurnEvent = { type: 'thinking' } | { type: 'tool', tool: string, state: 'started' | 'done', label: string, ok?: boolean, code?: string, ms?: number };
+
 export type TurnResult = {
+  /** What the reply is, so a client can choose how to show it without reading the text. */
+  kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer',
+  language: 'en' | 'hi',
+  /** Dishes the reply lists, in the same order. */
+  options?: Dish[],
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage

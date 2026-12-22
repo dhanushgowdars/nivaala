@@ -1,0 +1,189 @@
+import type { Dish } from './types.js';
+
+// Every reply that code writes, in the user's language. Prices, times, items and status come from tool results only.
+export type Language = 'en' | 'hi';
+export const rupees = (n: number) => '₹' + n;
+export const spoken = (list: string[], join: string) => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' ' + join + ' ' + list.at(-1);
+// A menu name is data. Keeping it to one short line stops it from posing as a message.
+const short = (text: string) => text.replace(/[\p{Cc}\s]+/gu, ' ').slice(0, 60);
+const names = (list: string[]) => list.map(x => x.replaceAll('_', ' '));
+const lines = (cart: any) => cart.items.map((i: any) => `${i.quantity} × ${i.name} (${rupees(i.line_total)})`).join(', ');
+const stages: Record<string, [string, string]> = {
+  PLACED: ['The restaurant has not accepted it yet.', 'Restaurant ne abhi accept nahi kiya hai.'],
+  ACCEPTED: ['The restaurant accepted it.', 'Restaurant ne accept kar liya hai.'],
+  PREPARING: ['Your food is being prepared.', 'Khana ban raha hai.'],
+  OUT_FOR_DELIVERY: ['It is out for delivery.', 'Khana delivery ke liye nikal chuka hai.'],
+  DELIVERED: ['It was delivered.', 'Deliver ho gaya hai.'],
+  CANCELLED: ['It is cancelled.', 'Yeh cancel ho chuka hai.']
+};
+
+type Limit = { limit: string, source: string, values: string[] };
+
+export function replies(lang: Language) {
+  const t = (en: string, hi: string) => lang === 'hi' ? hi : en;
+  const and = t('and', 'aur');
+  const or = t('or', 'ya');
+  const cart = (c: any) => c.items.length ? t(`Your cart has ${lines(c)}. Total ${rupees(c.total)}.`, `Aapke cart mein ${lines(c)} hai. Total ${rupees(c.total)}.`)
+    : t('Your cart is empty.', 'Aapka cart khali hai.');
+  const option = (d: Dish, i: number) => `${i + 1}. ${short(d.name)}, ${short(d.restaurant)}: ${rupees(d.price)}, spice ${d.spice}/5` +
+    (d.minutes === undefined ? '' : t(`, about ${d.minutes} minutes`, `, lagbhag ${d.minutes} minute`));
+  const reason = ({ limit, source, values }: Limit) => {
+    const v = names(values).join(', ');
+    const saved = source === 'profile';
+    switch (limit) {
+      case 'closed': return t('the restaurants that sell it are closed now', 'jo restaurant yeh bechte hain woh abhi band hain');
+      case 'allergen': return saved ? t(`it lists ${v}, which your saved profile avoids`, `usmein ${v} hai, jo aapki saved profile mein mana hai`)
+        : t(`it lists ${v}, which you asked to avoid`, `usmein ${v} hai, jo aapne mana kiya hai`);
+      case 'diet': return saved ? t(`it does not fit your saved ${v} diet`, `woh aapki saved ${v} diet ke hisaab se nahi hai`)
+        : t(`it is not ${v}`, `woh ${v} nahi hai`);
+      case 'budget': return t(`it costs more than your saved budget of ₹${v}`, `woh aapke saved budget ₹${v} se mehenga hai`);
+      case 'max_price': return t(`nothing matching costs ₹${v} or less`, `₹${v} tak mein koi match nahi hai`);
+      case 'max_eta_minutes': return t(`nothing matching arrives within ${v} minutes`, `${v} minute mein koi match nahi pahunchega`);
+      case 'spice': return t('nothing matching has that spice level', 'us spice level mein kuch nahi hai');
+      case 'rating': return t('nothing matching has that rating', 'us rating mein kuch nahi hai');
+      default: return t('the only matches are ones you ruled out', 'jo match hain unhe aapne mana kiya hai');
+    }
+  };
+  return {
+    lang, t, cart, option,
+    options: (dishes: Dish[], lead = t('Here is what I found:', 'Yeh mila:')) => [lead, ...dishes.map(option)].join('\n'),
+    which: (dishes: number) => dishes === 1 ? t('Shall I add it?', 'Add kar doon?') : t('Which one would you like?', 'Kaunsa chahiye?'),
+    /** What was applied to a list, so the user can see why these dishes fit. */
+    checked(q: Record<string, any>, extra: { diet?: string, allergens: string[] }) {
+      const avoid = names([...new Set([...extra.allergens, ...q.allergens ?? []])]);
+      const parts = [extra.diet && extra.diet !== 'nonveg' && extra.diet, avoid.length && t(`no ${spoken(avoid, or)} listed`, `${spoken(avoid, or)} listed nahi`),
+        q.max_price && t(`up to ${rupees(q.max_price)} each`, `har dish ${rupees(q.max_price)} tak`),
+        q.max_eta_minutes && t(`within ${q.max_eta_minutes} minutes`, `${q.max_eta_minutes} minute ke andar`)].filter(Boolean);
+      return parts.length ? t('Checked: ', 'Check kiya: ') + parts.join(', ') + '.' : '';
+    },
+    refused(subject: string, { reason: why, limits }: { reason: string, limits: Limit[] }, city: string) {
+      const what = subject ? `“${subject}”` : t('that', 'woh');
+      if (why === 'other_city') return t(`I can only order in ${city}, the city in your profile.`, `Main sirf ${city} mein order kar sakta hoon, jo aapki profile mein hai.`);
+      if (why === 'not_listed') return t(`I could not find ${what} on any menu in ${city}.`, `${city} ke kisi menu mein ${what} nahi mila.`);
+      return t(`I can't offer ${what}: `, `${what} nahi de sakta: `) + spoken(limits.map(reason), limits.length > 1 ? and : '') + '.';
+    },
+    instead: (similar: boolean) => similar ? t('These are close and fit your limits:', 'Yeh milte-julte hain aur aapki limits mein hain:')
+      : t('Different food, but these fit your limits:', 'Khana alag hai, par yeh aapki limits mein hain:'),
+    nearest: (d: Dish, conflict: string) => conflict === 'max_price' ? t(`The closest is ${d.name} at ${rupees(d.price)}, which is over that limit. I have not added it.`, `Sabse paas ${d.name} hai, ${rupees(d.price)}, jo limit se upar hai. Maine add nahi kiya.`)
+      : t(`The closest is ${d.name}, about ${d.minutes} minutes. I have not added it.`, `Sabse paas ${d.name} hai, lagbhag ${d.minutes} minute. Maine add nahi kiya.`),
+    nothingNew(kind: string, base?: Dish) {
+      const than = base ? base.name : '';
+      const text: Record<string, [string, string]> = {
+        cheaper: [`I found nothing cheaper than ${than} (${base && rupees(base.price)}) that fits your limits.`, `${than} (${base && rupees(base.price)}) se sasta kuch nahi mila jo aapki limits mein ho.`],
+        milder: [`I found nothing milder than ${than} (spice ${base?.spice}/5) that fits your limits.`, `${than} (spice ${base?.spice}/5) se kam teekha kuch nahi mila.`],
+        spicier: [`I found nothing spicier than ${than} (spice ${base?.spice}/5) that fits your limits.`, `${than} (spice ${base?.spice}/5) se zyada teekha kuch nahi mila.`],
+        faster: [`I found nothing faster than ${than} (about ${base?.minutes} minutes) that fits your limits.`, `${than} (lagbhag ${base?.minutes} minute) se jaldi kuch nahi mila.`],
+        another: ['You have seen everything that fits that search.', 'Is search mein jo fit tha woh sab dekh liya.'],
+        skip: ['No other restaurant has a match for that search.', 'Kisi aur restaurant mein is search ka match nahi hai.']
+      };
+      return t(...text[kind]!) + ' ' + t('Tell me what else you would like.', 'Batao aur kya chahiye.');
+    },
+    swapHint: (name: string) => t(`Pick one and I will swap it for ${name}.`, `Ek chuno, main ${name} ki jagah daal doonga.`),
+    skipped: (restaurant: string) => t(`Okay, I will leave out ${restaurant}.`, `Theek hai, ${restaurant} nahi dikhaunga.`),
+    changed(before: any, after: any) {
+      const was = new Map<string, any>(before.items.map((i: any) => [i.dish_id, i]));
+      const now = new Map<string, any>(after.items.map((i: any) => [i.dish_id, i]));
+      const notes = [...after.items.filter((i: any) => was.get(i.dish_id)?.quantity !== i.quantity).map((i: any) => was.has(i.dish_id)
+        ? t(`${i.name} is now ${i.quantity}.`, `${i.name} ab ${i.quantity} hai.`) : t(`Added ${i.quantity} × ${i.name} from ${i.restaurant_name}.`, `${i.quantity} × ${i.name} add kiya, ${i.restaurant_name} se.`)),
+        ...before.items.filter((i: any) => !now.has(i.dish_id)).map((i: any) => t(`Removed ${i.name}.`, `${i.name} hata diya.`))];
+      return [...notes, cart(after)].join(' ');
+    },
+    ready: t('Say "order" when you want the preview, or tell me what to change.', 'Preview ke liye "order" bolo, ya batao kya badalna hai.'),
+    problem(code: string, data: { cart: any, proposal?: any, dish?: Dish | any, quantity?: number, details?: string }) {
+      const { dish, proposal, quantity } = data;
+      const same = t('Nothing changed.', 'Kuch nahi badla.');
+      switch (code) {
+        case 'budget_exceeded': {
+          const price = dish?.price ?? dish?.unit_price;
+          const others = proposal ? proposal.total - (quantity ?? 1) * (price ?? 0) : 0;
+          const fits = proposal && price ? Math.floor((proposal.budget - others) / price + 1e-9) : 0;
+          return t(`That would cost ${rupees(proposal?.total)}, which is ${rupees(proposal?.excess)} over your ${rupees(proposal?.budget)} limit.`,
+            `Yeh ${rupees(proposal?.total)} hoga, aapki ${rupees(proposal?.budget)} limit se ${rupees(proposal?.excess)} zyada.`) + ' ' + same +
+            (fits > 0 && quantity && fits < quantity ? ' ' + t(`Up to ${fits} would fit.`, `${fits} tak aa sakta hai.`) : '');
+        }
+        case 'restaurant_conflict': return t(`One order can only come from one restaurant, and your cart has ${data.cart.items[0]?.restaurant_name}.`,
+          `Ek order ek hi restaurant se ho sakta hai, aur cart mein ${data.cart.items[0]?.restaurant_name} ka khana hai.`) + ' ' + same;
+        case 'closed': return t('That restaurant is closed now.', 'Woh restaurant abhi band hai.') + ' ' + same;
+        case 'quantity_limit': case 'invalid_input': return t('I can set 1 to 99 of a dish.', 'Ek dish 1 se 99 tak ho sakti hai.') + ' ' + same;
+        case 'stale_version': return t('Your cart changed somewhere else, so I left it alone.', 'Aapka cart kahin aur se badla hai, isliye maine kuch nahi kiya.') + ' ' + cart(data.cart);
+        case 'diet': return t('That dish does not fit your saved diet.', 'Woh dish aapki saved diet mein nahi aati.') + ' ' + same;
+        case 'allergen': return t('That dish lists something your saved profile avoids.', 'Us dish mein aisi cheez hai jo aapki profile mein mana hai.') + ' ' + same;
+        case 'stated_limit': return `${data.details}. ${same}`;
+        case 'uncertain': return t('I got no answer for that change, so I checked your cart.', 'Us badlaav ka jawab nahi mila, isliye maine cart check kiya.') + ' ' + cart(data.cart);
+        default: return t('I could not make that change.', 'Main woh badlaav nahi kar paya.') + ' ' + same;
+      }
+    },
+    violation: { avoid: (name: string, list: string[]) => t(`${name} lists ${names(list).join(', ')}, which you asked to avoid`, `${name} mein ${names(list).join(', ')} hai, jo aapne mana kiya hai`),
+      diet: (name: string, diet: string) => t(`${name} is not ${diet}`, `${name} ${diet} nahi hai`),
+      cap: (total: number, cap: number) => t(`the total ${rupees(total)} is over your ${rupees(cap)} limit`, `total ${rupees(total)} aapki ${rupees(cap)} limit se zyada hai`),
+      each: (name: string, price: number, cap: number) => t(`${name} at ${rupees(price)} is over your ${rupees(cap)} limit for a dish`, `${name} ${rupees(price)} ka hai, aapki ek dish ki ${rupees(cap)} limit se zyada`) },
+    ask: {
+      quantity: (name?: string) => name ? t(`How many ${name} would you like?`, `${name} kitne chahiye?`) : t('How many would you like, and of which dish?', 'Kaunsi dish, aur kitni chahiye?'),
+      which: (list: string[]) => t('Which dish do you mean?', 'Kaunsi dish?') + '\n' + list.map((name, i) => `${i + 1}. ${name}`).join('\n'),
+      nothing: t('There is nothing to change yet. Which dish would you like, and how many?', 'Abhi cart mein kuch nahi hai. Kaunsi dish chahiye, aur kitni?'),
+      noList: t('I have not shown you any dishes yet. What would you like to eat?', 'Maine abhi koi dish nahi dikhayi. Kya khana hai?'),
+      range: (n: number) => t(`I showed ${n} ${n === 1 ? 'dish' : 'dishes'}. Which number would you like?`, `Maine ${n} dish dikhayi hain. Kaunsa number chahiye?`),
+      craving: t('What are you in the mood for? For example a dish or cuisine, spicy or mild, or a price limit.', 'Kya khane ka mann hai? Jaise koi dish ya cuisine, teekha ya halka, ya kitne tak.'),
+      change: (name: string) => t(`What should I change about ${name}: how many, or a different dish?`, `${name} mein kya badlun: kitni, ya koi aur dish?`),
+      more: (name: string) => t(`Do you want one more ${name}, or a different dish?`, `Ek aur ${name} chahiye, ya koi alag dish?`),
+      scope: (cap: number) => t(`Is ${rupees(cap)} the limit for one dish or for the whole order?`, `${rupees(cap)} ek dish ki limit hai ya poore order ki?`),
+      replace: (dish: string) => t(`Shall I empty the cart and add ${dish} instead?`, `Cart khali karke ${dish} daal doon?`),
+      restaurant: (list: string[]) => t('Which restaurant should I leave out?', 'Kaunsa restaurant hata doon?') + '\n' + list.map((name, i) => `${i + 1}. ${name}`).join('\n'),
+      previous: (dish: string) => t(`Do you mean ${dish}? Shall I add it?`, `${dish} ki baat kar rahe ho? Add kar doon?`),
+      cancel: (list: string[]) => list.length === 1 ? t(`Do you want to cancel your order of ${list[0]}?`, `${list[0]} wala order cancel karna hai?`)
+        : t('Which order should I cancel?', 'Kaunsa order cancel karun?') + '\n' + list.map((x, i) => `${i + 1}. ${x}`).join('\n')
+    },
+    order(o: any) { return `${lines(o)}. Total ${rupees(o.total)}.`; },
+    placed: (o: any) => t(`Your simulated order is placed. ${lines(o)}. Total ${rupees(o.total)}. Status ${o.status}. Estimated delivery ${o.eta.minutes} minutes. Ask me to track it any time.`,
+      `Aapka simulated order place ho gaya. ${lines(o)}. Total ${rupees(o.total)}. Status ${o.status}. Delivery lagbhag ${o.eta.minutes} minute. Track karne ke liye kabhi bhi pucho.`),
+    status(o: any) {
+      return t(`Your order from ${o.restaurant.name} is ${o.status}. `, `${o.restaurant.name} ka order ${o.status} hai. `) + t(...stages[o.status]!) + ` Total ${rupees(o.total)}.` +
+        (o.can_cancel ? ' ' + t('You can still cancel it.', 'Abhi cancel ho sakta hai.') : '');
+    },
+    cancelled: (o: any) => t(`Your order from ${o.restaurant.name} for ${rupees(o.total)} is cancelled.`, `${o.restaurant.name} ka ${rupees(o.total)} wala order cancel ho gaya.`),
+    tooLate: (o: any) => t(`I could not cancel it because preparation has started. Status ${o.status}.`, `Cancel nahi ho paya kyunki khana banna shuru ho gaya hai. Status ${o.status}.`),
+    noOrder: t('There is no order in this conversation. If you have an order ID, send it to me.', 'Is baatcheet mein koi order nahi hai. Order ID ho toh bhej do.'),
+    unknownOrder: t('I could not find that order in your account.', 'Aapke account mein woh order nahi mila.'),
+    cancelRule: t('An order can be cancelled until preparation starts, about 35 seconds after it is placed.', 'Order banna shuru hone tak cancel ho sakta hai, yaani place hone ke lagbhag 35 second tak.'),
+    previewCancelled: t('The earlier preview is cancelled, so nothing was ordered.', 'Pehla preview cancel ho gaya, kuch order nahi hua.'),
+    nothingOrdered: t('Okay, nothing was ordered.', 'Theek hai, kuch order nahi hua.'),
+    unavailable: (busy: boolean) => (busy ? t('The assistant is busy right now.', 'Assistant abhi busy hai.') : t('The assistant is unavailable right now.', 'Assistant abhi available nahi hai.')) + ' ' +
+      t('Nothing was ordered.', 'Kuch order nahi hua.'),
+    dailyLimit: t('The assistant has reached its limit for today.', 'Assistant ki aaj ki limit poori ho gayi.'),
+    stillWorks: t('You can still change quantities, say "order" to check out, or browse the menu.', 'Aap ab bhi quantity badal sakte ho, "order" bolkar checkout kar sakte ho, ya menu dekh sakte ho.'),
+    limitSet: (cap: number, dish: boolean) => dish ? t(`Okay, up to ${rupees(cap)} for each dish.`, `Theek hai, har dish ${rupees(cap)} tak.`)
+      : t(`Okay, up to ${rupees(cap)} for the whole order.`, `Theek hai, poora order ${rupees(cap)} tak.`),
+    whatElse: t('What else would you like?', 'Aur kya chahiye?'),
+    okay: t('Okay.', 'Theek hai.'),
+    interrupted: t('I was interrupted while handling that message and will not repeat it.', 'Us message ke beech mein rukawat aa gayi, main use dohraunga nahi.'),
+    whatNext: t('What would you like to change?', 'Kya badalna hai?'),
+    notPlaced: t('I did not place the order.', 'Maine order place nahi kiya.'),
+    unsure: t('I could not confirm whether the order went through. Send any message and I will check before doing anything else.', 'Pakka nahi hai ki order gaya ya nahi. Koi bhi message bhejo, main pehle check karunga.'),
+    again: { unverified: t('I could not verify the earlier preview, so nothing was ordered from it.', 'Pehla preview verify nahi ho paya, isliye usse kuch order nahi hua.'),
+      cart: t('Your cart changed after the preview. Please check it again.', 'Preview ke baad aapka cart badal gaya. Phir se dekh lo.'),
+      expired: t('That preview expired, so nothing was ordered.', 'Woh preview expire ho gaya, isliye kuch order nahi hua.'),
+      profile: t('Your profile changed after the preview, so nothing was ordered.', 'Preview ke baad aapki profile badal gayi, isliye kuch order nahi hua.'),
+      invalid: t('That preview is no longer valid, so nothing was ordered.', 'Woh preview ab valid nahi hai, isliye kuch order nahi hua.'),
+      check: t('Please check it again before I place it.', 'Place karne se pehle phir se dekh lo.') },
+    earlier: { done: (o: any) => t(`Your earlier order did go through. Total ${rupees(o.total)}, status ${o.status}.`, `Aapka pehla order ho gaya tha. Total ${rupees(o.total)}, status ${o.status}.`),
+      unknown: t('I could not confirm the result of your earlier order.', 'Pehle order ka result confirm nahi ho paya.'),
+      not: t('Your earlier order was not placed.', 'Aapka pehla order place nahi hua tha.') },
+    needsChange: (list: string[]) => t(`Your cart needs a change before checkout: ${list.join('. ')}.`, `Checkout se pehle cart mein badlaav chahiye: ${list.join('. ')}.`),
+    noneOrdered: t('Nothing has been ordered yet.', 'Abhi tak kuch order nahi hua hai.'),
+    noneChanged: t('Nothing in your cart changed.', 'Cart mein kuch nahi badla.'),
+    stopped: t('I stopped before finishing that. Nothing was ordered.', 'Main woh poora nahi kar paya. Kuch order nahi hua.'),
+    simpler: t('Could you say it more simply?', 'Thoda simple karke bata sakte ho?'),
+    preview(p: any, stage: number, reason: string, allergens: string[], untracked: string[]) {
+      return [reason,
+        stage === 2 ? t(`This order is above ₹2,000, so I need a second approval for ${rupees(p.total)}.`, `Yeh order ₹2,000 se zyada hai, isliye ${rupees(p.total)} ke liye doosri baar haan chahiye.`) : 'Order preview',
+        ...p.items.map((i: any) => `${i.quantity} × ${i.name}: ${rupees(i.line_total)}`),
+        t(`From ${p.restaurant.name} to your address in ${p.destination.city}, about ${p.eta.minutes} minutes`, `${p.restaurant.name} se ${p.destination.city} mein aapke address tak, lagbhag ${p.eta.minutes} minute`),
+        `Total ${rupees(p.total)}`,
+        allergens.length && t(`None of these dishes list ${names(allergens).join(', ')}.`, `In dishes mein ${names(allergens).join(', ')} listed nahi hai.`),
+        untracked.length && t(`I cannot check for ${untracked.join(', ')}. The menu data does not record it.`, `${untracked.join(', ')} main check nahi kar sakta. Menu data mein yeh likha nahi hota.`),
+        t('Nothing is ordered yet. Reply "yes" or "haan" to place this order. Any other reply cancels this preview.', 'Abhi kuch order nahi hua hai. Order karne ke liye "haan" ya "yes" likho. Koi aur jawab dene par yeh preview cancel ho jayega.')
+      ].filter(Boolean).join('\n');
+    }
+  };
+}
+export type Replies = ReturnType<typeof replies>;

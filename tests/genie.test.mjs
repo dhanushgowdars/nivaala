@@ -136,7 +136,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
   const preview = use('preview_order');
   const ready = async (patch, dish = 'D8000', extra) => {
     const user = await person(patch);
-    const shown = await user.say('order that dish', menu, add(dish, extra), preview);
+    const shown = await user.say('order something from Test cart', menu, add(dish, extra));
     assert.equal(shown.awaiting_approval, true, shown.reply);
     assert.equal(await user.orders(), 0);
     return user;
@@ -148,25 +148,26 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     seen.length = 0;
     await user.request('cart/items', { dish_id: 'D8001' });
     sent = [];
-    const start = await user.say('add one more thing and order', use('view_cart'), find, menu, add('D8000'), preview);
+    const start = await user.say('add one more thing and order', use('view_cart'), find, menu, add('D8000'));
     assert.deepEqual(start.cart.items.map(i => i.dish_id), ['D8000', 'D8001']);
     assert.deepEqual((await user.cart()).items, start.cart.items);
     assert.deepEqual(start.approval.stage, 1);
     assert.match(start.reply, /Total ₹200[\s\S]*Nothing is ordered yet/);
     assert.equal(await user.orders(), 0);
     assert.deepEqual(start.trace.map(x => x.tool), ['view_cart', 'view_cart', 'search_restaurants', 'get_menu', 'add_to_cart', 'preview_order']);
-    assert.deepEqual(start.usage.arguments, { raw_valid: 5, normalized: 0, rejected: 0 });
+    assert.deepEqual(start.usage.arguments, { raw_valid: 4, normalized: 0, rejected: 0 });
     // Every traced action really went through MCP.
     assert.deepEqual(seen, start.trace.map(x => x.tool));
     // Limits the server checks itself are not repeated to the model on every call.
     assert.doesNotMatch(sent[0], /maxLength|multipleOf|maxItems|2147483647/);
     const done = await user.say('Haan ji!');
-    assert.match(done.reply, /order is placed/);
+    assert.match(done.reply, /order place ho gaya/);
     assert.equal(done.order.total, 200);
     assert.equal(done.usage.model_calls, 0);
     assert.equal(await user.orders(), 1);
     assert.equal((await user.cart()).items.length, 0);
-    const tracked = await user.say('where is my order', use('track_order'), { text: 'It is on the way.' });
+    const tracked = await user.say('where is my order');
+    assert.equal(tracked.usage.model_calls, 0);
     assert.equal(tracked.order.order_id, done.order.order_id);
     // Another signed-in user sees none of it.
     assert.equal((await other.request('chat/' + user.conversation)).status, 404);
@@ -195,7 +196,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
       { ...user.body('hi'), confirmation_id: '0'.repeat(64) }, { ...user.body('hi'), reply_to: crypto.randomUUID() }]) {
       assert.equal((await user.post(body)).status, 400);
     }
-    await user.say('order', menu, add('D8000'), preview);
+    await user.say('order from Test cart', menu, add('D8000'));
     const [{ pending }] = await rows(sql`select pending from conversations where id = ${user.conversation}`);
     const [{ digest }] = await rows(sql`select digest from approvals a join conversations c on c.user_id = a.user_id where c.id = ${user.conversation}`);
     assert.doesNotMatch(JSON.stringify(pending), /[a-f0-9]{64}/);
@@ -210,7 +211,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
   await t.test('the model cannot place, invent dishes, send bad types or repeat an add', async () => {
     const user = await person();
     seen.length = 0;
-    const result = await user.say('just buy it', use('place_order', { confirmation_id: '0'.repeat(64) }), add('D8000'), menu,
+    const result = await user.say('please purchase two for my friend and me', use('place_order', { confirmation_id: '0'.repeat(64) }), add('D8000'), menu,
       { calls: [['add_to_cart', { dish_id: 'D8000', quantity: '2' }], ['add_to_cart', { dish_id: 'D8000', quantity: 2 }]] },
       add('D8000', { quantity: 'two' }), body => {
         const results = body.messages.filter(m => m.role === 'tool').map(m => JSON.parse(m.content).code);
@@ -221,37 +222,25 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     assert.match(result.reply, /Nothing has been ordered yet/);
     assert.deepEqual(result.usage.arguments, { raw_valid: 3, normalized: 1, rejected: 2 });
     assert.equal((await user.cart()).items[0].quantity, 2);
-    // Without a preview, yes is only a message for the model.
-    await user.say('yes', { text: 'What would you like?' });
+    // Without a preview, yes only opens one.
+    assert.equal((await user.say('yes')).approval.stage, 1);
     assert.equal(await user.orders(), 0);
   });
 
   await t.test('stated limits hold after the model forgets them, on search, edits, preview and existing carts', async () => {
     const user = await person({ city: 'Chennai', budget: 2000 });
-    const first = await user.say('spicy biryani dikhao', use('search_restaurants', { dish: 'spicy biryani' }), body => {
-      const { dishes } = JSON.parse(body.messages.at(-1).content);
-      assert.deepEqual(dishes.map(d => d.name), ['Paneer Biryani']);
-      return { text: 'Paneer Biryani' };
-    });
+    const first = await user.say('spicy biryani dikhao', use('search_restaurants', { dish: 'spicy biryani' }));
+    assert.deepEqual(first.options.map(d => d.name), ['Paneer Biryani']);
     assert.deepEqual(first.trace[1].args, { dish: 'biryani', min_spice: 3, allergens: [], limit: 5 });
     // Biryani Express sells desserts. A biryani search must not show them.
-    await user.say('biryani', use('search_restaurants', { restaurant: 'biryani' }), body => {
-      assert.doesNotMatch(body.messages.at(-1).content, /Gulab/);
-      return { text: 'Paneer Biryani' };
-    });
-    await user.say('Biryani Express mein kya hai', use('search_restaurants', { restaurant: 'biryani express' }), body => {
-      assert.match(body.messages.at(-1).content, /Gulab/);
-      return { text: 'Gulab Jamun' };
-    });
-    await user.say('veg dum biryani add karo', use('get_menu', { restaurant_id: 'R811' }), add('D8102'), { text: 'Added' });
-    const warned = await user.say('moongfali nahi chahiye, 180 se kam', preview, body => {
-      assert.match(JSON.parse(body.messages.at(-1).content).error, /peanut/);
-      return { text: 'Peanut wala hai' };
-    });
-    assert.match(warned.reply, /needs a change before checkout[\s\S]*peanut/);
+    assert.doesNotMatch((await user.say('biryani', use('search_restaurants', { restaurant: 'biryani' }))).reply, /Gulab/);
+    assert.match((await user.say('Biryani Express mein kya hai', use('search_restaurants', { restaurant: 'biryani express' }))).reply, /Gulab/);
+    await user.say('veg dum biryani add karo', use('get_menu', { restaurant_id: 'R811' }), add('D8102'));
+    const warned = await user.say('moongfali nahi chahiye, 180 se kam, checkout', preview, { text: 'Peanut wala hai' });
+    assert.match(warned.reply, /cart mein badlaav[\s\S]*peanut/);
     assert.equal(warned.awaiting_approval, false);
     // The model forgets every limit. Code does not.
-    const later = await user.say('kuch aur', use('search_restaurants', { dish: 'biryani' }),
+    const later = await user.say('do ki jagah ek biryani dhoondo aur badal do', use('search_restaurants', { dish: 'biryani' }),
       add('D8101', { operation: 'swap', dish_id: 'D8102', replacement_dish_id: 'D8101' }), add('D8102', { operation: 'set', quantity: 1 }), body => {
         const codes = body.messages.filter(m => m.role === 'tool').map(m => JSON.parse(m.content).code);
         assert.deepEqual(codes.slice(1), ['stated_limit', 'stated_limit']);
@@ -260,16 +249,16 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     assert.deepEqual(later.trace[1].args.allergens, ['peanut']);
     assert.equal(later.trace[1].args.max_price, 179.99);
     assert.equal(later.cart.items[0].dish_id, 'D8102');
-    await user.say('remove it', add('D8102', { operation: 'remove' }), { text: 'Done' });
+    await user.say('remove it');
     assert.equal((await user.cart()).items.length, 0);
     const jain = await person();
-    await jain.say('add it', menu, add('D8000'), { text: 'Added' });
-    const refused = await jain.say('I eat only jain food', preview, { text: 'Not jain' });
+    await jain.say('add something from Test cart', menu, add('D8000'));
+    const refused = await jain.say('I eat only jain food', { text: 'Not jain' });
     assert.match(refused.reply, /not jain/);
     // A dish edited in through another client is still checked before any approval is offered.
     await jain.request('cart/items', { operation: 'clear' });
     await jain.request('cart/items', { dish_id: 'D8001' });
-    assert.equal((await jain.say('order', preview)).awaiting_approval, true);
+    assert.equal((await jain.say('order')).awaiting_approval, true);
     await jain.request('cart/items', { dish_id: 'D8000' });
     assert.match((await jain.say('yes')).reply, /did not place the order[\s\S]*not jain/);
     assert.equal(await jain.orders(), 0);
@@ -277,15 +266,16 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
 
   await t.test('anything but a plain yes cancels the preview and orders nothing', async () => {
     for (const [message, script, reply] of [
-      ['Haan, lekin quantity badlo', [{ text: 'Kitne chahiye?' }], /preview is cancelled[\s\S]*Kitne/],
-      ['kitna time lagega?', [{ text: '20 minutes' }], /cancelled/],
-      ['nahi', [], /nothing was ordered/], ['yes to everything', [503, 503], /unavailable[\s\S]*Your cart has/]]) {
+      ['Haan, lekin quantity badlo', [], /preview cancel ho gaya[\s\S]*Dish kitne chahiye/],
+      ['kitna time lagega?', [{ text: 'Bas thoda sa' }], /cancel ho gaya/],
+      ['nahi', [], /kuch order nahi hua/], ['yes to everything', [503, 503], /unavailable[\s\S]*Your cart has/]]) {
       const user = await ready();
       assert.match((await user.say(message, ...script)).reply, reply);
       const [{ pending }] = await rows(sql`select pending from conversations where id = ${user.conversation}`);
       assert.equal(pending, null);
       // A later yes has nothing to approve. A fresh preview is needed first.
-      await user.say('yes', preview);
+      if (message.includes('quantity')) assert.equal((await user.say('2')).cart.items[0].quantity, 2);
+      assert.equal((await user.say('yes')).awaiting_approval, true, message);
       assert.equal(await user.orders(), 0);
       await user.say('yes');
       assert.equal(await user.orders(), 1);
@@ -332,17 +322,17 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     await user.say('yes');
     assert.equal(await user.orders(), 1);
     // With an empty cart there is nothing to approve, whatever the model says.
-    const empty = await user.say('preview', { text: 'Here is your order. Please approve to place your order.' });
+    const empty = await user.say('preview my lovely food', { text: 'Here is your order. Please approve to place your order.' });
     assert.equal(empty.awaiting_approval, false);
-    assert.match(empty.reply, /Nothing has been ordered. The cart is empty/);
+    assert.match(empty.reply, /Nothing has been ordered yet\. The cart is empty/);
     // Offering a preview is not the same as imitating one.
     assert.match((await user.say('hi', { text: 'Would you like to see the order preview?' })).reply, /Would you like/);
   });
 
   await t.test('duplicate turns replay, including a first message sent twice at once', async () => {
     const user = await person();
-    steps = [menu, add('D8000'), { text: 'Added' }];
-    const body = user.body('add it');
+    steps = [menu, add('D8000')];
+    const body = user.body('add from Test cart');
     const both = await Promise.all([user.post(body), user.post(body)]);
     const won = both.find(r => r.status === 200);
     assert.ok(both.every(r => r.status === 200 || r.body.code === 'busy'), JSON.stringify(both));
@@ -361,7 +351,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     const edited = await ready();
     await edited.request('cart/items', { dish_id: 'D8000' });
     const web = await person({}, true);
-    await web.say('order', menu, add('D8000'), preview);
+    await web.say('order from Test cart', menu, add('D8000'));
     await web.request('profile', { budget: 3000 }, 'PATCH');
     const superseded = await ready();
     await superseded.request('orders/preview', {});
@@ -410,7 +400,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
       // A lost cart edit is read back, not repeated.
       const editor = await person();
       drop = { name: 'add_to_cart', times: 1 };
-      const result = await editor.say('add', menu, add('D8000'), { text: 'Added' });
+      const result = await editor.say('add from Test cart', menu, add('D8000'));
       assert.equal(result.cart.items[0].quantity, 1);
       assert.equal(result.trace.filter(x => x.tool === 'add_to_cart').length, 1);
     } finally { drop = null; }
@@ -420,8 +410,8 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     const crash = id => db.execute(sql`update turns set result = null where id = ${id}`);
     const busy = (id, when, last) => db.execute(sql`update conversations set lease = gen_random_uuid(), lease_until = now() + ${when}::interval, last_turn = ${last} where id = ${id}`);
     const user = await person();
-    const body = user.body('add it');
-    steps = [menu, add('D8000'), { text: 'Added' }];
+    const body = user.body('add from Test cart');
+    steps = [menu, add('D8000')];
     const made = (await user.post(body)).body;
     // Rewind to a process that died after writing the cart but before saving the reply.
     await crash(body.turn_id);
@@ -460,7 +450,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     const slow = await person();
     let release;
     steps = [menu, async () => { await new Promise(resolve => { release = resolve; }); return add('D8000'); }];
-    const running = slow.post(slow.body('add it'));
+    const running = slow.post(slow.body('add from Test cart'));
     while (!release) await new Promise(resolve => setTimeout(resolve, 5));
     await db.execute(sql`update conversations set lease = gen_random_uuid() where lease is not null and lease_until > now()`);
     release();
@@ -471,24 +461,24 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
   await t.test('provider failures, tool limits and the daily ceiling end safely', async () => {
     const user = await person();
     assert.match((await user.say('hi', 503, { text: 'Hello' })).reply, /Hello/);
-    assert.match((await user.say('hi', 429)).reply, /unavailable/);
+    assert.match((await user.say('hi', 429)).reply, /busy/);
     assert.match((await user.say('hi', 401)).reply, /unavailable/);
     assert.match((await user.say('hi', { badCall: true }, { text: 'Hello' })).reply, /Hello/);
     // A short rate limit is waited out once. A daily limit, or a second refusal, ends the turn.
     const waited = await user.say('hi', { wait: '0.05' }, { text: 'Hello' });
     assert.match(waited.reply, /Hello/);
     assert.deepEqual(waited.usage.failures, ['http_429']);
-    assert.match((await user.say('hi', { wait: '900' })).reply, /unavailable/);
-    assert.match((await user.say('hi', { wait: '0.05' }, { wait: '0.05' })).reply, /unavailable/);
-    const partial = await user.say('add', menu, add('D8000'), 503, 503);
+    assert.match((await user.say('hi', { wait: '900' })).reply, /busy/);
+    assert.match((await user.say('hi', { wait: '0.05' }, { wait: '0.05' })).reply, /busy/);
+    const partial = await user.say('add from Test cart and tell me why', menu, add('D8000'), 503, 503);
     assert.match(partial.reply, /unavailable[\s\S]*1 × Dish/);
     assert.deepEqual(partial.usage.failures, ['http_503', 'http_503']);
-    const repeated = await user.say('show dishes', menu, menu, body => {
+    const repeated = await user.say('which dish is best', menu, menu, body => {
       assert.equal(body.tool_choice, 'none');
       return menu;
     });
     assert.match(repeated.reply, /what I found[\s\S]*1\. Dish, Test cart/);
-    const ignored = await user.say('show dishes', menu, { text: 'Nothing found.' });
+    const ignored = await user.say('which dish is best', menu, { text: 'Nothing found.' });
     assert.match(ignored.reply, /^Here is what I found[\s\S]*Which one/);
     assert.doesNotMatch(ignored.reply, /Nothing found/);
     const browsing = await user.say('show me dosas', add('D8000'), body => {
@@ -498,8 +488,14 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     assert.deepEqual(browsing.cart.items, partial.cart.items);
     const looped = await user.say('loop', ...Array(7).fill(use('view_cart')));
     assert.match(looped.reply, /stopped before finishing/);
-    base = await serve({ ...env, AI_DAILY_CALLS: '1' });
+    const { rows: [{ total }] } = await db.execute(sql`select sum(model_calls)::int total from turns where created_at > now() - interval '24 hours'`);
+    base = await serve({ ...env, AI_DAILY_CALLS: String(total + 1) });
+    // The limit also stops a turn midway, and counts every attempt.
+    assert.match((await user.say('hi', 503)).reply, /limit for today[\s\S]*checkout|limit for today[\s\S]*check out/);
     assert.match((await user.say('hi')).reply, /limit for today/);
+    // Checkout and simple edits keep working without a model.
+    assert.equal((await user.say('make it two')).cart.items[0].quantity, 2);
+    assert.equal((await user.say('checkout')).awaiting_approval, true);
     // Ordering still needs no model once a preview exists.
     assert.equal(await user.orders(), 0);
     let status;

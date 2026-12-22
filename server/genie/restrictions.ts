@@ -1,4 +1,6 @@
 import { compatible } from '../commerce/search.js';
+import { replies, type Replies } from './replies.js';
+import { limitScope } from './understand.js';
 import type { Diet, Restrictions } from './types.js';
 
 // Reads limits straight from the user's words, so they hold even when the model omits them.
@@ -69,8 +71,6 @@ function statedDiet(text: string): Diet | undefined {
 
 function statedCap(text: string) {
   const money = text.replace(/\b\d+\s*(min|mins|minutes?|minat|km|kms|star|stars|people|log|persons?)\b/g, ' ');
-  // "300 each" limits a dish, not the basket.
-  if (/\b(each|per|har ek|apiece)\b/.test(money)) return;
   const amount = '(?:₹|rs\\.?|inr)?\\s*((?:\\d{1,3}(?:,\\d{2,3})+|\\d{2,7})(?:\\.\\d{1,2})?)(?:\\s*(?:/-|rs\\.?|rupees?|rupaye|rupay|inr))?';
   const limits: number[] = [];
   const read = (pattern: string, below: boolean) => {
@@ -90,16 +90,32 @@ export const none = (): Restrictions => ({ allergens: [], untracked: [] });
 export function tighten(old: Restrictions, more: Partial<Restrictions>): Restrictions {
   const diet = stricter(old.diet, more.diet);
   const cap = Math.min(old.cap ?? Infinity, more.cap ?? Infinity);
+  const each = Math.min(old.each ?? Infinity, more.each ?? Infinity);
+  // The newest statement about the active limit decides whether its scope is still open.
+  const unclear = more.cap !== undefined && (more.cap <= (old.cap ?? Infinity) || !more.unclear) ? more.unclear : old.unclear;
   return { allergens: [...new Set([...old.allergens, ...more.allergens ?? []])],
     untracked: [...new Set([...old.untracked, ...more.untracked ?? []])],
-    ...(diet ? { diet } : {}), ...(Number.isFinite(cap) ? { cap } : {}) };
+    ...(diet ? { diet } : {}), ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(each) ? { each } : {}),
+    ...(unclear && Number.isFinite(cap) ? { unclear } : {}) };
 }
 
 export function stated(message: string): Partial<Restrictions> {
   const text = message.normalize('NFKC').toLowerCase().replace(/['’]/g, '')
     // "No, egg fried rice" answers a question. It does not exclude egg.
     .replace(/^\s*(no|nahi|nahin)\s*[,.!]/, ' ');
-  return { allergens: statedAllergens(text), diet: statedDiet(text), cap: statedCap(text), untracked: untrackedAllergens(text) };
+  const amount = statedCap(text);
+  const scope = limitScope(message);
+  // "300 each" limits a dish. Without such words the amount limits the basket until the user says otherwise.
+  return { allergens: statedAllergens(text), diet: statedDiet(text), untracked: untrackedAllergens(text),
+    ...(scope === 'dish' ? { cap: undefined, each: amount } : { cap: amount, unclear: scope !== 'order' || undefined }) };
+}
+
+/** A limit the user explicitly raised, such as "increase my limit to 600". Repeating a higher number is not enough. */
+export function raised(message: string): number | undefined {
+  const text = message.normalize('NFKC').toLowerCase();
+  if (!/\b(raise|increase|change|update|extend|badha\w*|badla\w*|badal\w*)\b/.test(text) || !/\b(budget|limit)\b/.test(text)) return;
+  const amounts = [...text.replaceAll(',', '').matchAll(/\d{2,7}(?:\.\d{1,2})?/g)].map(m => Number(m[0]));
+  return amounts.length ? Math.round(amounts.at(-1)! * 100) : undefined;
 }
 
 /** Whether the user's own words back a restriction the model proposed but the reader above missed. */
@@ -109,16 +125,17 @@ export const mentionsPrice = (message: string) =>
   /\b(under|below|less|max\w*|budget|kam|tak|andar|within|upto|up to|limit|hundred|sau|rs|rupees?|rupaye)\b|₹/i.test(message) &&
   !/\b(each|per|apiece)\b/i.test(message);
 
-type Line = { name: string, veg_type: string, jain_friendly: boolean, allergens: string[] };
+type Line = { name: string, veg_type: string, jain_friendly: boolean, allergens: string[], unit_price?: number };
 /** Checks a basket with the shared commerce rule. Returns plain reasons, or nothing when it fits. */
-export function violations(items: Line[], total: number, limits: Restrictions) {
+export function violations(items: Line[], total: number, limits: Restrictions, say: Replies['violation'] = replies('en').violation) {
   const reasons = items.flatMap(item => {
     const held = limits.allergens.filter(a => item.allergens.includes(a) || (a === 'egg' && item.veg_type === 'egg'));
     const line = item as Parameters<typeof compatible>[0];
-    if (held.length) return [`${item.name} lists ${held.join(', ').replaceAll('_', ' ')}, which you asked to avoid`];
-    return compatible(line, limits.diet ?? 'nonveg', limits.allergens) ? [] : [`${item.name} is not ${limits.diet}`];
+    if (held.length) return [say.avoid(item.name, held)];
+    if (!compatible(line, limits.diet ?? 'nonveg', limits.allergens)) return [say.diet(item.name, limits.diet ?? 'veg')];
+    return limits.each !== undefined && Math.round((item.unit_price ?? 0) * 100) > limits.each ? [say.each(item.name, item.unit_price!, limits.each / 100)] : [];
   });
   if (limits.cap !== undefined && Math.round(total * 100) > limits.cap)
-    reasons.push(`the total ₹${total} is over your ₹${limits.cap / 100} limit`);
+    reasons.push(say.cap(total, limits.cap / 100));
   return reasons;
 }

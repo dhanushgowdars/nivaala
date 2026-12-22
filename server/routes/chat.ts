@@ -20,6 +20,29 @@ const problems = {
   stale_reply: [409, 'Read the latest reply before answering']
 } as const;
 
+/** Server-sent events for one turn. The turn runs to the end even if the browser leaves, and a retry replays it. */
+function eventStream(res: express.Response) {
+  res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'private, no-store, no-transform', 'X-Accel-Buffering': 'no' });
+  res.flushHeaders();
+  const write = (text: string) => { if (!res.destroyed && !res.writableEnded) res.write(text); };
+  const send = (name: string, data: unknown) => write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+  // Proxies close silent connections. Comments keep this one open while the model thinks.
+  const beat = setInterval(() => write(': waiting\n\n'), 10_000);
+  res.on('error', () => {});
+  res.on('close', () => clearInterval(beat));
+  const end = () => { clearInterval(beat); if (!res.destroyed) res.end(); };
+  return {
+    event: ({ type, ...data }: { type: string } & Record<string, unknown>) => send(type, data),
+    /** Text is sent only after it was checked and saved, so nothing shown is ever taken back. */
+    finish(body: { reply: string } & Record<string, unknown>) {
+      for (const text of body.reply.split(/(?<=\n)/)) send('reply', { text });
+      send('done', body);
+      end();
+    },
+    fail(problem: Record<string, unknown>) { send('failed', problem); end(); }
+  };
+}
+
 type Options = { env?: NodeJS.ProcessEnv, send?: typeof fetch };
 export function chatRoutes(db?: NodePgDatabase, { env = process.env, send }: Options = {}) {
   const router = express.Router();
@@ -55,24 +78,35 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send }: Opt
     const store = conversationStore(db!, userId);
     const started = await store.begin(input.data, isApproval(input.data.message));
     const { turn_id, message } = input.data;
-    if (started.kind === 'replay') return void res.json({ conversation_id: started.id, turn_id, ...started.result });
+    // The same endpoint streams when asked to. Refusals before the turn starts stay plain JSON with their status.
+    const wanted = req.accepts(['json', 'text/event-stream']) === 'text/event-stream' && ['replay', 'run'].includes(started.kind);
+    const stream = wanted ? eventStream(res) : undefined;
+    const finish = (body: { reply: string } & Record<string, unknown>) => stream ? stream.finish(body) : void res.json(body);
+    if (started.kind === 'replay') return finish({ conversation_id: started.id, turn_id, ...started.result });
     if (started.kind !== 'run') {
       const [status, error] = problems[started.kind];
       return fail(status, started.kind, error, 'last_turn' in started ? { last_turn: started.last_turn } : {});
     }
     const { run } = started;
+    stream?.event({ type: 'turn', conversation_id: run.id, turn_id });
     try {
       const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, run, store, seals, env, send,
-        endpoint: `http://127.0.0.1:${req.socket.localPort}/mcp`,
-        modelAllowed: await store.modelCallsToday() < ceiling });
+        endpoint: `http://127.0.0.1:${req.socket.localPort}/mcp`, spend: () => store.spend(turn_id, ceiling),
+        emit: stream?.event });
       await store.finish(run, turn_id, result);
-      res.json({ conversation_id: run.id, turn_id, ...result });
+      finish({ conversation_id: run.id, turn_id, ...result });
     } catch (error) {
       // The journal decides whether a retry repeats work. Log the kind of failure only.
       console.error('Chat turn failed:', error instanceof Error ? error.name : 'unknown');
       await store.release(run).catch(() => {});
-      fail(503, 'interrupted', 'The message was not completed. Retry with the same turn_id', { conversation_id: run.id });
+      const text = 'The message was not completed. Retry with the same turn_id';
+      if (stream) stream.fail({ code: 'interrupted', error: text, conversation_id: run.id });
+      else fail(503, 'interrupted', text, { conversation_id: run.id });
     }
+  });
+
+  router.get('/', signedIn, async (_req, res) => {
+    res.json({ conversations: await conversationStore(db!, res.locals.user).list() });
   });
 
   router.get('/:id', signedIn, async (req, res) => {

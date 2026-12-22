@@ -81,7 +81,7 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
         const kept = await tx.update(conversations).set({ state: run.state, pending: run.pending, lastTurn: turnId,
           lease: null, leaseUntil: null, updatedAt: sql`now()` }).where(held(run)).returning({ id: conversations.id });
         if (!kept.length) throw lost();
-        await tx.update(turns).set({ result, modelCalls: result.usage.model_calls })
+        await tx.update(turns).set({ result })
           .where(and(eq(turns.userId, userId), eq(turns.id, turnId)));
       });
     },
@@ -97,12 +97,29 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
       const items = (await recent(db, id, 50)).reverse();
       return { conversation_id: id, last_turn: row.lastTurn, busy: row.busy,
         awaiting_approval: !!row.pending && Date.parse(row.pending.expires) > Date.now(),
-        turns: items.map(t => ({ turn_id: t.id, message: t.message, reply: t.result!.reply })) };
+        turns: items.map(({ id, message, createdAt, result }) => {
+          const { reply, kind, language, options, approval, order } = result!;
+          return { turn_id: id, message, reply, at: createdAt, kind, language, options, approval, order };
+        }) };
     },
-    async modelCallsToday() {
-      const [row] = await db.select({ total: sql<number>`coalesce(sum(${turns.modelCalls}), 0)::int` }).from(turns)
-        .where(sql`${turns.createdAt} >= date_trunc('day', now())`);
-      return row!.total;
+    /** Reserves one model call before it is made, so retries, crashes and other processes on this database all count.
+     * The window rolls over 24 hours, which holds for providers that refill gradually and for those that reset daily. */
+    async spend(turnId: string, ceiling: number) {
+      return db.transaction(async tx => {
+        await tx.execute(sql`select pg_advisory_xact_lock(730100)`);
+        const [used] = await tx.select({ total: sql<number>`coalesce(sum(${turns.modelCalls}), 0)::int` }).from(turns)
+          .where(sql`${turns.createdAt} > now() - interval '24 hours'`);
+        if (used!.total >= ceiling) return false;
+        await tx.update(turns).set({ modelCalls: sql`${turns.modelCalls} + 1` }).where(and(eq(turns.userId, userId), eq(turns.id, turnId)));
+        return true;
+      });
+    },
+    /** Newest first, so a reloaded browser can offer recent conversations. */
+    async list() {
+      const first = sql<string>`(select t.message from turns t where t.conversation_id = conversations.id order by t.created_at limit 1)`;
+      const rows = await db.select({ id: conversations.id, title: first, updated: conversations.updatedAt }).from(conversations)
+        .where(eq(conversations.userId, userId)).orderBy(desc(conversations.updatedAt)).limit(20);
+      return rows.map(r => ({ conversation_id: r.id, title: (r.title ?? '').slice(0, 80), updated_at: r.updated }));
     }
   };
 }
