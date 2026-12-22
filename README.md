@@ -142,3 +142,9 @@ npm start
 ~~~
 
 See [API](docs/API.md) for signup and evaluation examples. Use same-origin HTTPS in production and set NODE_ENV=production. Render also enables secure cookies automatically. Proxy /api through Vite during local development. Apply reviewed migrations separately before deployment. Migration 0000_auth was applied to linked Neon production on 22 December.
+
+## Phase 2 production verification · 22 December 2026
+
+After the a8ac8e2 push, Render returned 200 for /health and /ready. Paginated discovery matched all 111 open IDs and excluded all nine closed restaurants. R013 returned a closed menu with zero items. R085 returned 25 dishes. D2114 matched a Bengaluru vegetarian Mysore search excluding peanut, with spice 4, minimum restaurant rating 3, INR 300 cap and 20-minute limit. Its estimate used 12 minutes of preparation and 8 minutes of travel over 2.372 km.
+
+Pune searches excluding peanut and soy matched the official data counts for Jain (88), vegetarian (205), eggetarian (225) and nonveg (275). All five ranking modes returned the same 209 eligible Bengaluru vegetarian dishes excluding peanut up to INR 300. For subsequent deployments compare the X-Release-Commit response header on /health with the full Git SHA.

@@ -16,8 +16,17 @@ async function listen(t, application) {
 }
 
 test('GET /health reports liveness as JSON', async t => {
+  const previous = process.env.RENDER_GIT_COMMIT;
+  t.after(() => {
+    if (previous === undefined) delete process.env.RENDER_GIT_COMMIT;
+    else process.env.RENDER_GIT_COMMIT = previous;
+  });
+  process.env.RENDER_GIT_COMMIT = 'a'.repeat(40);
   const base = await listen(t, app);
   const response = await fetch(`${base}/health`);
+  assert.equal(response.headers.get('x-release-commit'), 'a'.repeat(40));
+  process.env.RENDER_GIT_COMMIT = 'invalid';
+  assert.equal((await fetch(`${base}/health`)).headers.get('x-release-commit'), null);
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /^application\/json/);
   assert.deepEqual(await response.json(), { status: 'ok' });
