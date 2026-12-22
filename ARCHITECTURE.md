@@ -29,7 +29,11 @@ The primary provider comes from AI_PROVIDER. An eligible inference request can s
 
 ## Required public interface
 
-POST /api/eval/token creates an isolated user from diet, allergens, city and budget and returns a token. Serve authenticated Streamable HTTP at /mcp with exactly search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order and cancel_order. Expose typed input and output. Preserve dataset IDs and verify via an external MCP client.
+POST /api/eval/token creates an isolated user from diet, allergens, city and budget and returns a token. Express mounts authenticated Streamable HTTP at /mcp alongside REST. The version-pinned official SDK handles initialization, JSON-RPC, tool discovery and transport. Each authenticated POST gets a fresh server and transport closed with the response. PostgreSQL owns the cart, approval and lifecycle state across requests and connections.
+
+The adapter calls `accounts(db).bearer` on every request and passes only the resulting owner ID into tool closures. Search and menu load the current profile. Cart and order calls use the same row-locked services as REST. The SDK's explicit registration handlers publish strict Zod JSON Schema, including operation-specific cart input branches and checkout output branches. Tools return matching structured JSON and serialized text. Expected refusals carry a stable code and applicable cart or order state. Unexpected failures return a generic tool error.
+
+Streamable HTTP uses the SDK v1 initialization handshake and JSON response mode. GET streaming and DELETE session termination return HTTP 405. The public origin is allowed when supplied. The challenge bearer uses the existing application credential flow. P6 must keep credentials and confirmation references out of model-facing prompts, traces and logs, and must collect user approval before sending each applicable placement call.
 ### P2 · Catalogue
 
 Preserve the organiser IDs. Validate and seed 120 restaurants and 3,000 dishes. Filter by city, cuisine, veg, spice, allergens, price, rating and ETA. Require the same dish to satisfy all requested filters. Keep descriptions out of model inputs. Use is_open as authoritative for the static simulator and explicitly document the handling of open_hours.
@@ -78,7 +82,7 @@ Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs u
 |---|---|
 | server/auth and server/routes | Account identity, browser sessions, HTTP validation and error mapping |
 | server/commerce, server/policies and server/orders | Query, policy, transactions, simulator and events |
-| server/mcp | Official SDK tools and authenticated client transport |
+| server/mcp | Official SDK transport, request authentication, commerce adapters and result schemas |
 | server/genie | Existing provider and normalization modules, future controller and conversation state |
 | db/migrations and db/seed | Schema lifecycle, catalogue upserts and version tracking |
 | web/src | React components, features, hooks, services and styles |
@@ -86,7 +90,7 @@ Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs u
 
 ## Implemented identity boundary
 
-server/routes/accounts.ts validates HTTP requests. server/auth/service.ts owns transactions, credential checks and owner-scoped profile operations. Signup and evaluation each atomically create a UUID user, profile and credential. Evaluation users have null email and password hash. The browser authenticates only with its cookie. Future MCP handlers can call accounts(db).bearer(authorization) to resolve an unexpired evaluation identity. Never pass credentials into model context.
+server/routes/accounts.ts validates HTTP requests. server/auth/service.ts owns transactions, credential checks and owner-scoped profile operations. Signup and evaluation each atomically create a UUID user, profile and credential. Evaluation users have null email and password hash. The browser authenticates with its cookie. MCP uses accounts(db).bearer(authorization) to resolve an unexpired evaluation identity. Never pass credentials into model context.
 
 Node crypto scrypt-v1 uses a random 32-byte salt and N=32768, r=8, p=3. Password checks use timingSafeEqual. Independent 32-byte random session and evaluation secrets are indexed by SHA-256 digest with user and expiry indexes. Logout deletes the session. Profile patches atomically increment revision. Same-origin JSON mutations require a custom header and no cross-origin permissions. The public evaluation route ignores cookies. Keep CORS closed.
 

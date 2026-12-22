@@ -2,16 +2,22 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P4 LIVE VERIFIED REST subset** from c2380b46b69b1facfcfd10ac21be9a3dd0e4321d. See [release evidence](docs/CHANGELOG.md).
+**P5 TESTED locally** from verified baseline `bc3dc5940e77f50456ee69a2fdb8f9c20a5c5652`. See [release evidence](docs/CHANGELOG.md).
 
-- [x] P4.1 schema and 0003_orders, replay on disposable PostgreSQL 18 and linked Neon production migration (11 tables, 4 journal entries).
-- [x] P4.2 preview, P4.3 expiring approvals, P4.4 second challenge.
-- [x] P4.5 atomic placement, P4.6 retry recovery, P4.7 final cart policy.
-- [x] P4.8 persistent simulator, P4.9 tracking, P4.10 cancellation.
-- [x] P4.11 offline ci install, typecheck, build, 61 passed / 0 failed / 0 skipped including PostgreSQL and compiled HTTP. Audit and supplemental D2114 and D0076 passed.
-- [x] P4.12 implementation 4166ce8 passed both Actions jobs, matched Render and passed synthetic checkout through delivery. See CHANGELOG.
+- [x] P5.1 Official SDK 1.32.3, Node 24, Zod 4 and Express compatibility.
+- [x] P5.2 Stateless Streamable HTTP at `/mcp`, including initialization and notifications.
+- [x] P5.3 Evaluation bearer authentication on every request and owner isolation.
+- [x] P5.4 Strict inputs and structured output schemas for eight tools.
+- [x] P5.5 Catalogue search, menu, bounded pagination and safe projections.
+- [x] P5.6 Shared persistent cart and policy-preserving edits.
+- [x] P5.7 Preview, explicit staged placement and duplicate recovery.
+- [x] P5.8 Owner-scoped tracking and cancellation.
+- [x] P5.9 Sanitized transport and business errors.
+- [x] P5.10 Official SDK client over compiled HTTP and disposable PostgreSQL. 67 passed, zero failures or skips.
+- [ ] P5.11 Record matching deployed release and official remote Inspector checks.
+- [ ] P5.12 Complete CI, Render, production smoke and verification handoff.
 
-Next after independent review, P5 register the eight typed tools over Streamable HTTP. First check that an anonymous client is denied and a fresh evaluation bearer can list exactly eight tools.
+Next verify the pushed implementation SHA in Actions and Render, then run the official Inspector and synthetic smoke against the deployed endpoint.
 
 P3 independent review confirmed Actions and public probes only. Independent source and authenticated checks remain pending for P3 and P4. REST callers control consent. No conversational approval yet.
 
@@ -42,6 +48,7 @@ A Markdown file cannot force every assistant to load it. Use this prompt every t
 2. Define one observable outcome. Inspect existing tests, add a failing example for a bug, make the smallest useful change and run focused plus regression checks. Do not mark mocks as live. Record unresolved assumptions explicitly.
 3. Update only affected documents. Replace the current checkpoint above, leaving this workflow intact. Keep the previous verified base SHA, task, changed paths, checks and first unfinished action together. Git history stores earlier checkpoints.
 4. The developer grants standing authorization for routine milestone staging, commits, pushes to `origin/main` and CI verification within Nivaala. Review changed paths and contents, run the relevant checks, stage intended files by name and inspect the staged snapshot for credentials, private environment files, datasets, dependencies and build output. Preserve unrelated changes. Create a conventional commit and push normally. Never force push, rewrite history, delete branches or discard existing work.
+   Before every commit, run `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`. Confirm both match Dhanush R S and the verified email configured for GitHub account `dhanushgowdars`. If either differs, stop before committing and report the mismatch. Preserve the configured identity.
 5. On interruption, mark partial work and failing tests. Save a recoverable local work-in-progress commit on a development branch before moving machines, and transfer it securely. Do not call a partial feature complete.
 6. Monitor GitHub Actions for the exact pushed SHA until completion when accessible. Diagnose failures, verify the fix locally and push a corrective commit. Before handoff, compare local HEAD with remote main and check the working tree. Report the final SHA, CI conclusion or access blocker, local checks, any unrelated changes and the next pending milestone.
 

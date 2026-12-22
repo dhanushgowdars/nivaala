@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Persistent personal carts and comparative spice filters are implemented. Simulated checkout and tracking are available. MCP, chat and official evaluation are pending.
+A food-ordering assistant for India AI Open. The backend supports accounts, profiles, evaluation access and health probes and includes a server-side model adapter, read-only tool-selection probes, offline tests and a dataset audit. The health endpoint is deployed. Catalogue discovery and recommendations are available. Persistent personal carts and comparative spice filters are implemented. Simulated checkout and tracking are available. The authenticated MCP interface is implemented. Genie conversation, browser workspace and official agent evaluation are later phases.
 
 ## Quick start
 
@@ -80,7 +80,7 @@ The official archive audit found 120 restaurants across six cities, 111 open, 3,
 | Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
 | Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
 | Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Paired run below. |
-| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. Remote MCP, conversational UI, Hinglish ordering and tracking UI pending |
+| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. MCP implemented. Conversational UI, Hinglish ordering and tracking UI pending |
 | M6 | Official evaluation has not run. Target all 40, minimum 25 end to end. |
 
 ### Paired probe results · 21 December 2026
@@ -158,3 +158,9 @@ With a locally seeded official catalogue, follow [evaluation access](docs/API.md
 ## Simulated checkout
 
 Follow the disposable PostgreSQL instructions above with migration 0003_orders. Run npm run typecheck, npm run build and npm test. Check zero skips. tests/cart.test.mjs runs tests/orders.mjs serially against compiled HTTP and tests/orders.test.mjs checks the simulator clock. For a seeded local demo add D2114 as a Bengaluru veg evaluation user with INR 600, POST {} to /api/orders/preview, review INR 272 and explicitly POST the returned confirmation_id to /api/orders. Track and cancel as described in [API](docs/API.md). Use Hyderabad D0076 quantity 10 with INR 4000 to exercise two approvals. Both cases passed locally and on Render at 4166ce8. See [release evidence](docs/CHANGELOG.md). These are supplemental REST checks only.
+
+## Streamable HTTP MCP
+
+Connect to [Nivaala's MCP endpoint](https://nivaala-ojmd.onrender.com/mcp). First send a JSON POST to `/api/eval/token` with `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}`. Set the returned token as the bearer for each MCP request.
+
+The eight tools cover search, menus, cart edits and reads, preview, placement, tracking and cancellation. The SDK client test exercises compiled Express with PostgreSQL. Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>` for a synthetic check. It places and cancels two simulated orders. See the [API and Inspector setup](docs/API.md#mandatory-mcp-interface) and [release evidence](docs/CHANGELOG.md).

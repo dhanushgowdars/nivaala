@@ -2,6 +2,9 @@
 
 ## 22 December 2026
 
+- The initial 13 commits used a mistyped repository-local email. The developer corrected the Git identity on 22 December 2026. Original commit SHAs, timestamps and CI evidence remain in history.
+- P5 TESTED against compiled Express and disposable PostgreSQL 18. Official MCP SDK 1.32.3 serves eight authenticated tools with strict schemas, shared commerce policy and staged checkout. 67 tests passed with zero failures or skips. The seeded SDK smoke passed D2114 at INR 272, D0076 × 10 at INR 3,430, and safe menu projections at all eight dataset injection fixtures. Production npm audit reported zero advisories. Deployment and official Inspector evidence are tracked separately.
+
 - P4 LIVE VERIFIED REST subset on 4166ce8a701a32c27edd3b9ab40e071fe8429be5. [Actions](https://github.com/dhanushgowdars/nivaala/actions/runs/50995252699) passed both jobs (40 passed plus 3 database skips offline, 61 passed without skips on PostgreSQL). Render health matched that revision and readiness returned 200. Fresh evaluation identities verified R085 menu, low budget and stale rejection, D2114 INR 272 with 20 minute ETA, owner isolation, early cancellation and retry. Hyderabad D0076 x10 INR 3430 required another approval, retained the cart until final placement and recovered the same order on retry. Observed all five milestones through delivery and rechecked terminal cancellation. Public checks infer no premature purchase from responses and cart state. Local database tests count orders directly.
 - P4 TESTED. Migration 0003_orders adds replaceable approvals, orders and immutable item snapshots. Profile locking and unique checkout keys prevent repeat purchases. Persisted timestamps reconstruct history without timers. PostgreSQL 18 replay and 61/61 tests passed including rollback, races and late cancellation. Neon migrated from 8 to 11 tables, no seed. MCP, consent UI and independent review pending.
 

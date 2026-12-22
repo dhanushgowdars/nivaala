@@ -4,7 +4,7 @@
 
 **P1b** GET /ready runs SELECT 1. It returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"unavailable"}` if unconfigured or unreachable.
 
-Accounts and evaluation access are implemented. Catalogue reads are implemented. Personal cart edits are implemented. Simulated orders are implemented. MCP is planned. Freeze the required path, transport, names, profile and token shape. Reconcile proposed routes, tool arguments and response fields with organizer clarifications and actual SDK schemas before publishing client examples.
+Accounts, evaluation access, catalogue, cart, orders and the MCP interface are implemented.
 
 ## Browser accounts
 
@@ -22,7 +22,7 @@ Errors use an error string with 400 invalid input, 401 invalid credentials or se
 
 ## Mandatory evaluation access
 
-Public JSON POST requires no cookie or custom header. Success returns 200. Use Authorization with Bearer and the returned token for future MCP access. Tokens expire after 24 hours. The reference coordinates (latitude, longitude) are Bengaluru (12.9716, 77.5946), Mumbai (19.076, 72.8777), Delhi (28.6139, 77.209), Hyderabad (17.385, 78.4867), Chennai (13.0827, 80.2707) and Pune (18.5204, 73.8567).
+Public JSON POST requires no cookie or custom header. Success returns 200. Use Authorization with Bearer and the returned token for MCP access. Tokens expire after 24 hours. The reference coordinates (latitude, longitude) are Bengaluru (12.9716, 77.5946), Mumbai (19.076, 72.8777), Delhi (28.6139, 77.209), Hyderabad (17.385, 78.4867), Chennai (13.0827, 80.2707) and Pune (18.5204, 73.8567).
 
 `POST /api/eval/token` accepts JSON. Each call creates a new isolated evaluation user even with the same body.
 
@@ -38,22 +38,24 @@ Use veg, jain, eggetarian or nonveg. Support Bengaluru, Mumbai, Delhi, Hyderabad
 
 ## Mandatory MCP interface
 
-Connect a real client to the HTTPS /mcp endpoint using Streamable HTTP and Authorization bearer authentication. For Inspector run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP and enter the deployed URL and a fresh token privately. Confirm tools/list and typed structured outputs, then run the flow below. Remove credentials from evidence.
+Connect to the [public MCP endpoint](https://nivaala-ojmd.onrender.com/mcp) over Streamable HTTP. Send `Authorization: Bearer <fresh-token>`, `Content-Type: application/json` and `Accept: application/json, text/event-stream` on POST. The official SDK 1.32.3 uses initialization and JSON responses, with HTTP 202 for accepted notifications. The newest supported revision is `2025-11-25`. The tests also negotiate `2025-03-26`. No session identifier is issued. Authenticated GET and DELETE return 405. Invalid credentials return 401 with a Bearer challenge. An invalid Origin returns 403. The POST JSON limit is 64 KiB. Obtain the challenge-specific credential from the evaluation endpoint above.
 
-| Tool | Proposed arguments | Required outcome |
+| Tool | Arguments | Structured result |
 |---|---|---|
-| search_restaurants | query, cuisine, city, diet, veg, exclusions, spice, max_price, min_rating, max_eta_minutes, limit | Eligible restaurant and matching dish IDs with price, rating, spice, listed allergens and ETA |
-| get_menu | restaurant_id, optional filters | Availability and typed dishes scoped to restaurant and profile |
-| add_to_cart | dish_id and quantity for default add, optional operation add/set/remove/swap/clear, replacement_dish_id for swap | Atomic updated cart or reason with old cart preserved |
-| view_cart | Empty object | Items, restaurant, quantities, total, remaining budget, version |
-| preview_order | Current authenticated cart | Items, total, destination summary, ETA, confirmation_id, expires_at, high-value indicator |
-| place_order | confirmation_id | Created order or explicit second approval challenge above ₹2,000 |
-| track_order | order_id | Owner-scoped status, history, estimated delivery |
-| cancel_order | order_id | Cancelled snapshot or specific state conflict |
+| search_restaurants | Catalogue filters below, plus optional query and veg | status, total, offset, limit, items with restaurant, dish and match evidence, plus non-actionable alternatives |
+| get_menu | restaurant_id and optional search filters | Same page shape with restaurant summary and availability. A closed menu has no actionable items |
+| add_to_cart | Cart edit fields below with operation add and quantity 1 by default | cart, or code and error with unchanged cart and optional rejected proposal |
+| view_cart | {} | cart with line prices, restaurant IDs and names, version, totals, limits and conflicts |
+| preview_order | {} | code preview, preview snapshot, confirmation_id, expires_at and stage 1 |
+| place_order | confirmation_id, 64 lowercase hexadecimal characters | order and optional replayed, or additional_confirmation_required with a new reference, preview, expiry and stage 2 |
+| track_order | order_id, UUID | order snapshot with status, history, ETA, timestamps and can_cancel |
+| cancel_order | order_id, UUID | order with CANCELLED status, or cancellation_unavailable with current order |
 
-Use Zod to derive typed input and output schemas. Default add quantity to one, require positive integers for add/set, reject unknown fields and make operation-specific inputs explicit. Enforce one restaurant. Preserve identifiers such as R001 and D0001. Interpret “under” strictly and “up to” inclusively in production. Compare the complete basket with all active caps. The early probes extract thresholds only. Clarify budget changes instead of assuming consent. Never override diet or allergy for a budget exception.
+The tool list publishes the JSON Schemas. Filter defaults are `mode=best_match`, `offset=0`, `limit=10` with a maximum of 50, and empty exclusion lists. `query` matches a substring of dish, restaurant or cuisine. `veg: true` requires vegetarian eligibility. `veg: false` leaves the stored diet binding in force. Amounts are INR and ETA is in minutes. Results carry matching JSON in `structuredContent` and the text block. No match and additional confirmation are normal outcomes. Tool errors set `isError: true` and return `{code,error}` plus applicable owner-scoped state. Unexpected tool failures return `unavailable`.
 
-For the REST high-value flow, consume the first valid ID only to issue a new short-lived second-stage ID. Return a clear additional_confirmation_required outcome without an order. Place only after a second explicit approval using the new ID. Document the final shape and test it with an external client. Recheck ownership, expiry, versions, current availability, price, constraints and spend within the same transaction. A stale ID needs a fresh preview.
+Above ₹2,000 the first placement issues a second-stage reference and preserves the basket. The client must obtain separate approval before submitting that reference. Retrying a successful final reference returns the existing order with `replayed: true`. An expired or stale reference requires a fresh preview. References expire after five minutes and must stay out of logs and model context. Reconcile the cart before retrying an uncertain additive edit.
+
+Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>` against a seeded deployment. It creates synthetic identities and places and cancels two simulated orders. Use `http://127.0.0.1:3000` for a seeded local service. To reproduce with the official Inspector, use Node 24.22.1 or newer on the Node 24 line and run `npx @modelcontextprotocol/inspector@2.20.0`. Open the private loopback UI, choose Streamable HTTP, set the endpoint URL and enter a fresh evaluation bearer in the Authorization header. List tools and follow the acceptance sequence below. Keep credentials and confirmation references out of shared evidence.
 
 ## Web routes
 

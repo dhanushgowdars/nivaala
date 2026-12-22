@@ -40,13 +40,15 @@ export function compatible(d: Dish, diet: Diet, exclusions: string[]) {
 export const available = (r: Place) => r.is_open === true;
 
 function classify(rows: Row[], q: Filters, profile?: Profile) {
-  const diets = [...new Set([profile?.diet ?? 'nonveg', ...(q.diet ? [q.diet] : [])])];
+  const diets = [...new Set<Diet>([profile?.diet ?? 'nonveg', ...(q.diet ? [q.diet] : []),
+    ...(q.veg ? ['veg'] as const : [])])];
   const excluded = [...new Set([...(profile?.allergens ?? []), ...q.allergens])];
   const cap = Math.min(profile ? paise(profile.budget) : Infinity,
     q.max_price == null ? Infinity : paise(q.max_price));
   return rows.flatMap(({ restaurant: r, dish: d }) => {
     const cuisine = r.cuisine.toLowerCase();
     const name = d.name.toLowerCase();
+    if (q.query && ![name, r.name.toLowerCase(), cuisine].some(value => value.includes(q.query!))) return [];
     if (!available(r) || !Number.isFinite(r.lat) || !Number.isFinite(r.lng) || r.id !== d.restaurant_id || (profile && profile.city !== r.city) ||
         (q.city && q.city !== r.city) || q.exclude_restaurants.includes(r.id) ||
         q.exclude_dishes.includes(d.id) || !name.includes(q.dish ?? '') ||

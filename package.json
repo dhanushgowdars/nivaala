@@ -21,6 +21,7 @@
     "check:neon": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-neon.mjs"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@neon/env": "^2.1.30",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",

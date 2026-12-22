@@ -166,4 +166,6 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
   });
   const {checkoutTests}=await import('./orders.mjs');
   await checkoutTests(t,db,request,'http://127.0.0.1:'+server.address().port);
+  const {mcpTests}=await import('./mcp.mjs');
+  await mcpTests(t,db,request,'http://127.0.0.1:'+server.address().port);
 });

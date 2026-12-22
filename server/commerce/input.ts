@@ -50,4 +50,8 @@ export const filters = z.strictObject({
   limit: number.pipe(z.int().positive().max(50)).default(10)
 }).refine(q => (q.min_spice ?? 0) <= (q.spice ?? q.max_spice ?? 5) &&
   (q.spice ?? 0) <= (q.max_spice ?? 5));
-export type Filters = z.infer<typeof filters>;
+export const discoveryFilters = filters.safeExtend({
+  query: term.optional(),
+  veg: z.boolean().optional()
+});
+export type Filters = z.infer<typeof discoveryFilters>;
