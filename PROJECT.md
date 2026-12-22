@@ -9,6 +9,10 @@
 - Released catalogue a8ac8e21f388bd5f89355e9d4293782a5b967990 to main. [Actions](https://github.com/dhanushgowdars/nivaala/actions/runs/50981689772) passed both jobs including 43/43 PostgreSQL tests. Render HTTP checks passed after rollout. All 111 open IDs matched, R013 had no actionable dishes and D2114 returned INR 272 and 20 minutes. See README for filter checks.
 - Release follow-up adds X-Release-Commit on /health for exact Render revision checks. Compare with remote main after each rollout. Next pending milestone is P3 cart policy, including aggregate budgets and atomic failed swaps.
 
+## Feature handoff
+
+Read the [feature checklist](docs/ROADMAP.md#feature-checklist) alongside the current phase. For every affected row, verify the existing code before editing. Update status and add a test name or release check when handing off. Keep unresolved rows visible with the next phase or an explicit deferral reason. A working API alone does not complete a chat or browser feature.
+
 ## Start a session
 
 Paste the following into any coding assistant with repository access.

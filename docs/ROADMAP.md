@@ -79,3 +79,26 @@ Support English and Hinglish only. Politely explain the supported languages for 
 4. Consider simplified shared-link group orders only after all mandatory functionality is complete and time permits.
 
 Contextual rankers may reorder only the exact items from commerce eligibility. Keep alternatives separate and revalidate selections against availability, diet, allergens and spending limits. Weather, speech and group ordering remain future work.
+
+## Feature checklist
+
+Baseline c17fd5f. Keep this table current in the same commit as feature work. The P2 catalogue release covers backend capabilities only. For each row record the latest verified layer and evidence. Mark live only after a deployed check. At P9 review pending rows and document what shipped or was deferred in README. Never count a plan as shipped.
+
+| Feature | Verified at P2 | Next phase and acceptance check |
+|---|---|---|
+| F1 Explainable recommendations | Backend evidence in commerce/search.ts and catalogue tests | P7–P8 show “Why this fits” from actual fields. For D2114 at the Bengaluru reference point with ₹300, verify ₹272, ₹28 left and 12 + 8 = 20 min. Say “no peanuts listed” only when supported. |
+| F2 Five ranking modes | Backend modes in docs/API.md and catalogue tests | P6–P7 expose best match, fastest, lowest price, highest rated and best value. Change sort without changing eligibility. Verify the same IDs across all pages, including ties. |
+| F3 No-result recovery | Backend offers non-actionable single-limit price or ETA alternatives | P6–P8 explain conflicts, ask one question and rerun with consent. Test an impossible price plus ETA together. Preserve profile caps, diet and allergies. Never claim an alternative exists without evidence. |
+| F4 Conversational alternatives | Backend exclusions by dish, restaurant and name. Exact spice only | P3 support comparative spice for swaps and preserve the original on failure. P6–P8 resolve “another”, “cheaper”, “faster”, “less spicy” and “skip that restaurant” against prior IDs. Assert no repeats or silent cart edits. |
+| F5 Meal combinations | Deferred idea, no combination engine | P8 only if time remains. For a two-person request verify a single restaurant and aggregate budget. Avoid unsupported serving claims. |
+| Agent boundaries | Planned | P6 test unrelated requests, secret recipe requests and unsupported languages mid-order. Redirect, preserve the cart and require fresh explicit consent for checkout. |
+| G1 Streaming and trace | Planned | P6–P7 stream replies and show actual redacted tool actions. Verify against MCP calls. |
+| G2 Preference memory | Planned if stable | P8 derive a usual meal from delivered orders and recheck current restrictions. |
+| G3 Live tracking | Planned | P8 verify SSE reconnect displays current status without placing another order. |
+| Bonus · Hinglish | Provider probes only | P6–P9 demonstrate search, edits, refusal, preview and explicit confirmation in Hinglish. English and Hinglish only. |
+| Bonus · Time of day | Planned | P8 compare morning and evening IST using a fixed clock. Reorder only eligible meals. |
+| Bonus · Weather | Planned if time permits | P8 cache Open-Meteo by city, use city reference coordinates and attribute the source. Verify rain and timeout fallback to time ranking without blocking checkout. |
+| Bonus · Voice | Planned if time permits | P8 test speech in and out, text fallback and explicit confirmation. |
+| Bonus · Group link | Conditional after mandatory flow | P8 decision, ship only if time permits. Verify two signed-in participants, expiring link, isolated contributions, dietary checks, one restaurant, host-only checkout and stale preview rejection after edits. |
+
+Before closing P9, report official intent results separately from these feature checks. Keep optional cuts explicit and preserve mandatory M1–M6.
