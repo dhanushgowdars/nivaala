@@ -14,6 +14,7 @@ test('a benchmark stops while production still has quota', async () => {
   assert.match(blocked(await remaining(provider, answer(undefined, 429)), 40), /refusing/);
   assert.equal(blocked(await remaining(provider, answer(undefined)), 40), '', 'providers without the header use the ledger');
   assert.equal(sent, 4);
+  assert.match(blocked(await remaining(provider, async () => { throw new DOMException('slow', 'TimeoutError'); }), 40), /did not answer/);
 });
 
 test('daily use adds up across runs and starts again at 00:00 UTC', () => {

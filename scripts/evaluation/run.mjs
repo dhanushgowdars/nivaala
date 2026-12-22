@@ -8,7 +8,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { openStage, provider as boundary, revision } from '../benchmark/harness.mjs';
-import { blocked, ledger, remaining } from '../benchmark/quota.mjs';
+import { blocked, decline, ledger, remaining } from '../benchmark/quota.mjs';
 import { evaluate } from './evaluate.mjs';
 import { load, select, supplemental } from './intents.mjs';
 import { markdown } from './report.mjs';
@@ -45,7 +45,7 @@ if (!values.scripted && intents.some(x => !run.finished(x.id))) {
   const limits = await remaining(chosen);
   const reason = guard(limits);
   console.log('Quota:', JSON.stringify(limits));
-  if (reason) { console.error('Not started: ' + reason); process.exit(3); }
+  if (reason) await decline(reason);
 }
 const watched = boundary({ rpm, guard, ...(values.scripted ? { send: script } : {}), onCall(call) {
   if (call.status !== 'not_sent') calls++;

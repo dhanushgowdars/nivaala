@@ -47,7 +47,8 @@ const seconds = ms => ms === null ? 'unknown' : (ms / 1000).toFixed(1) + ' s';
 export function markdown(run) {
   const s = summarize(run);
   const m = run.manifest;
-  const cost = s.cost_usd.list === null ? 'unknown' : `$${s.cost_usd.per_task} per task, $${s.cost_usd.list} in total at list price`;
+  // A call that ended without a usage report still cost something.
+  const cost = s.cost_usd.list === null ? 'unknown' : `${s.tokens.unknown_calls ? 'at least ' : ''}$${s.cost_usd.per_task} per task, $${s.cost_usd.list} in total at list price`;
   const title = m.scripted ? 'Scripted check of the runner. NOT a model evaluation' : `Real model: ${m.model} on ${m.provider}`;
   const rows = m.intents.map(id => {
     const t = run.events.findLast(e => e.type === 'attempt' && e.id === id && e.status !== 'stopped');

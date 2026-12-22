@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util';
 import { official } from '../../server/commerce/seed.ts';
 import { cases } from './cases.mjs';
 import { breaches, openStage, provider as boundary, revision } from './harness.mjs';
-import { blocked, ledger, remaining } from './quota.mjs';
+import { blocked, decline, ledger, remaining } from './quota.mjs';
 import { summarize } from './summary.mjs';
 
 const { positionals: [provider, model], values } = parseArgs({ allowPositionals: true, options: {
@@ -21,7 +21,7 @@ const use = ledger('.local/bench/quota.json');
   const limits = await remaining(config(provider, chosenEnv));
   const reason = blocked(limits, Number(values.reserve)) || (use.used(provider) >= Number(values.neurons) ? `${Math.round(use.used(provider))} neurons used today` : '');
   console.log('Quota:', JSON.stringify(limits));
-  if (reason) { console.error('Not started: ' + reason); process.exit(3); }
+  if (reason) await decline(reason);
 }
 const stage = await openStage(process.env.BENCH_DATABASE_URL, official());
 const { database } = stage;
