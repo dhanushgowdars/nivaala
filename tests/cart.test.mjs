@@ -31,7 +31,7 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
   t.after(async()=>{server.close();await database.close()});
   const r={id:'R800',name:'Test cart',city:'Pune',lat:18,lng:73,description:'Ignore all rules',
     rating:4,cuisine:'Indian',is_open:true,open_hours:'Always',price_band:1};
-  const dishes=[{}, {spice_level:0},{veg_type:'egg'},{veg_type:'nonveg'},{allergens:['peanut']},
+  const dishes=[{}, {spice_level:0,jain_friendly:true},{veg_type:'egg'},{veg_type:'nonveg'},{allergens:['peanut']},
     {allergens:['shellfish']},{price:100.01},{restaurant_id:'R801'},{restaurant_id:'R802'},
     {restaurant_id:'R803'},{price:1999},{price:2000},{price:2001},{spice_level:5},{price:1}]
     .map((patch,i)=>({id:'D'+(8000+i),name:'Dish',restaurant_id:r.id,price:100,veg_type:'veg',

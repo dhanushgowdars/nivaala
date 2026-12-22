@@ -2,6 +2,8 @@
 
 On 22 December 2026, Codex integrated the official MCP SDK 1.32.3 with the existing Express and PostgreSQL services. It selected the v1 initialization handshake for external client compatibility and used explicit SDK tool registration handlers so operation-specific schemas and refusal results remain visible. Verification used the official SDK client and a disposable PostgreSQL database. See CHANGELOG for separate Inspector, deployment and production evidence.
 
+The Inspector CLI ran under temporary Node 24.24.0 because Inspector 2.20.0 requires a later Node 24 patch than the installed 24.19.0. Codex corrected an expanded revocation test to assert the SDK error's numeric code, then reran the full PostgreSQL suite. GitHub author attribution was checked using commit metadata after push.
+
 Record meaningful contributions with an actual date, tool, accepted and rejected suggestions, checks, unresolved limits and a commit reference when available. Keep the README summary accurate. Never include secrets or personal prompts.
 
 | Date | Assistance | Decision and verification |

@@ -2,7 +2,7 @@
 
 ## Current checkpoint · 22 December 2026 IST
 
-**P5 TESTED locally** from verified baseline `bc3dc5940e77f50456ee69a2fdb8f9c20a5c5652`. See [release evidence](docs/CHANGELOG.md).
+**P5 LIVE VERIFIED** on implementation release `6a93fbc62eeb2715d5d342f4e9f12a8eae39253b` from verified baseline `bc3dc5940e77f50456ee69a2fdb8f9c20a5c5652`. See [release evidence](docs/CHANGELOG.md).
 
 - [x] P5.1 Official SDK 1.32.3, Node 24, Zod 4 and Express compatibility.
 - [x] P5.2 Stateless Streamable HTTP at `/mcp`, including initialization and notifications.
@@ -13,11 +13,11 @@
 - [x] P5.7 Preview, explicit staged placement and duplicate recovery.
 - [x] P5.8 Owner-scoped tracking and cancellation.
 - [x] P5.9 Sanitized transport and business errors.
-- [x] P5.10 Official SDK client over compiled HTTP and disposable PostgreSQL. 67 passed, zero failures or skips.
-- [ ] P5.11 Record matching deployed release and official remote Inspector checks.
-- [ ] P5.12 Complete CI, Render, production smoke and verification handoff.
+- [x] P5.10 Official SDK client over compiled HTTP and disposable PostgreSQL. 68 passed, zero failures or skips.
+- [x] P5.11 Official Inspector 2.20.0 verified local and deployed Streamable HTTP, negotiated 2025-11-25 and exercised all eight tools.
+- [x] P5.12 Both implementation CI jobs passed. Render served the implementation SHA and passed SDK smoke, including staged checkout and retry recovery. Evidence is recorded in CHANGELOG.
 
-Next verify the pushed implementation SHA in Actions and Render, then run the official Inspector and synthetic smoke against the deployed endpoint.
+Next in P6, connect the controller to the authenticated SDK client and keep approval references server-side. First acceptance test creates a preview from a persistent cart, verifies zero orders before a separate affirmative turn, then verifies exactly one order through MCP. Conversational policy and official agent evaluation are pending.
 
 P3 independent review confirmed Actions and public probes only. Independent source and authenticated checks remain pending for P3 and P4. REST callers control consent. No conversational approval yet.
 

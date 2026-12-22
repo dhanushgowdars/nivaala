@@ -10,7 +10,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P2 | 22 morning | Seed twice without duplicates. Compare menu and ETA with known fixtures. Verify all six cities, all diets and closed restaurants. |
 | P3 | 22 afternoon | [LIVE VERIFIED REST subset](CHANGELOG.md) on f4530f5. TESTED REST and PostgreSQL in tests/cart.test.mjs. Add, set, remove, swap and clear. Test negative quantities, aggregate budgets, dietary conflicts and an atomic failed swap. |
 | P4 | 22 evening | LIVE VERIFIED REST subset on 4166ce8. TESTED checkout and simulator in tests/orders.mjs and tests/orders.test.mjs. See CHANGELOG for release status. |
-| P5 | 23 morning | TESTED eight typed Streamable HTTP tools using a fresh REST bearer and the official SDK client. Remote Inspector and release evidence are tracked in CHANGELOG. |
+| P5 | 23 morning | LIVE VERIFIED eight typed Streamable HTTP tools, including an official remote Inspector order flow and SDK staged checkout. See CHANGELOG. |
 | P6 | 23 afternoon | Controller uses the authenticated MCP client. Start six official cases and one genuine end-to-end browser order. Record actual failures immediately. |
 | P7 | 23–24 | React workspace, signup, preference edits, live cart, explicit preview, streaming, trace and responsive states. Verify English and Hinglish edits and refusals. |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
@@ -26,7 +26,7 @@ Protect M1–M6, deployment and interview preparation. Hinglish is the first bon
 
 PLANNED means pending, PARTIALLY IMPLEMENTED identifies incomplete layers, IMPLEMENTED awaits checks, TESTED requires passing checks in the stated environment, LIVE VERIFIED requires a deployed demonstration and DEFERRED records a deliberate cut. Track blockers in PROJECT.md. See [release evidence](CHANGELOG.md).
 
-M1 accounts TESTED in accounts.test.mjs. M2 catalogue, cart and simulated lifecycle are TESTED through REST and the official MCP SDK client. M3 typed Streamable HTTP is TESTED on compiled Express with PostgreSQL. M5 direct MCP policy enforcement is TESTED in tests/mcp.mjs, including owner isolation, spending and confirmation refusals. The complete guardrail flow remains PARTIALLY IMPLEMENTED pending P6 conversational consent and P9 evaluation. M4 and M6 still require P6 and P9 evidence. Engineering remains PARTIALLY IMPLEMENTED with CI and hosting, final rehearsal P10. F1-F5 are product choices. G1-G3 are enhancements. The bonus plan below carries no scoring guarantee.
+M1 accounts TESTED in accounts.test.mjs. M2 catalogue, cart and simulated lifecycle are TESTED through REST and MCP, with representative MCP journeys LIVE VERIFIED. M3 typed Streamable HTTP is LIVE VERIFIED with the official Inspector and SDK. M5 direct MCP policy enforcement is TESTED in tests/mcp.mjs, with live budget, stale approval and ownership refusals. The complete guardrail flow remains PARTIALLY IMPLEMENTED pending P6 conversational consent and P9 evaluation. M4 and M6 still require P6 and P9 evidence. Engineering remains PARTIALLY IMPLEMENTED with CI and hosting, final rehearsal P10. F1-F5 are product choices. G1-G3 are enhancements. The bonus plan below carries no scoring guarantee.
 
 
 | Area | Points | Judge-facing evidence |

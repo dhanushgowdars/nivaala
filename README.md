@@ -164,3 +164,5 @@ Follow the disposable PostgreSQL instructions above with migration 0003_orders. 
 Connect to [Nivaala's MCP endpoint](https://nivaala-ojmd.onrender.com/mcp). First send a JSON POST to `/api/eval/token` with `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}`. Set the returned token as the bearer for each MCP request.
 
 The eight tools cover search, menus, cart edits and reads, preview, placement, tracking and cancellation. The SDK client test exercises compiled Express with PostgreSQL. Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>` for a synthetic check. It places and cancels two simulated orders. See the [API and Inspector setup](docs/API.md#mandatory-mcp-interface) and [release evidence](docs/CHANGELOG.md).
+
+Official Inspector 2.20.0 negotiated protocol 2025-11-25 at the public URL and verified discovery, a budget refusal and a complete simulated checkout through cancellation. A separate live SDK check completed staged approval and duplicate recovery. [Sanitized verification record](docs/CHANGELOG.md).
