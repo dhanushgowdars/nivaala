@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
+import { limitService, sameLimits, type OrderLimits } from '../commerce/limits.js';
 import { words } from '../commerce/text.js';
 import { orderService } from '../orders/service.js';
 import { acknowledges, isApproval, isRefusal } from './consent.js';
@@ -40,8 +41,34 @@ type Input = {
   spend: (provider: string, ceiling: number) => Promise<boolean>, emit?: (event: TurnEvent) => void
 };
 
-export function takeTurn(input: Input): Promise<TurnResult> {
-  return withCommerce(input.db, input.userId, input.endpoint, input.requestId, commerce => turn(input, commerce));
+/** Keeps the conversation and the user's current order on the same limits, so the site, MCP and Genie enforce one set. */
+async function shareLimits({ db, userId, run: { state } }: Input) {
+  const service = limitService(db, userId);
+  let stored = await service.read();
+  const mine = (): OrderLimits => { const { allergens, diet, cap, each } = state.restrictions; return { allergens, diet, cap, each }; };
+  const adopt = (next: OrderLimits) => {
+    stored = next;
+    const { untracked, unclear, cap } = state.restrictions;
+    state.restrictions = { ...next, untracked, ...(unclear && next.cap !== undefined && next.cap === cap ? { unclear } : {}) };
+  };
+  // After the first turn the stored limits decide, so one the user removed on the site does not come back.
+  if (state.shared) adopt(stored);
+  else { if (!sameLimits(mine(), stored)) adopt(await service.tighten(mine())); state.shared = true; }
+  return {
+    async save() { if (!sameLimits(mine(), stored)) adopt(await service.tighten(mine())); },
+    /** The user raised a limit or said what it is for. */
+    async replace() { const { cap = null, each = null } = mine(); adopt(await service.change({ cap, each })); },
+    /** Placing an order already cleared the spending limits in the same transaction. */
+    async reload() { adopt(await service.read()); }
+  };
+}
+type Limits = Awaited<ReturnType<typeof shareLimits>>;
+
+export async function takeTurn(input: Input): Promise<TurnResult> {
+  const limits = await shareLimits(input);
+  const result = await withCommerce(input.db, input.userId, input.endpoint, input.requestId, commerce => turn(input, commerce, limits));
+  await limits.save();
+  return result;
 }
 
 const activity: Record<string, [string, string]> = {
@@ -59,7 +86,7 @@ const agrees = (message: string) => isApproval(message) || /^(?:ok|okay|sure|ji|
 type Outcome = { ok: boolean, code?: string, error?: string, data?: any, dish?: any, quantity?: number, edit: Edit };
 type Failure = { subject: string, explanation: any, suggestions: Dish[], near: { conflict: string, dish: Dish }[], query: Record<string, any>, name: string };
 
-async function turn({ db, userId, turnId, message, run, store, seals, models, resting, send, spend, emit }: Input, commerce: Commerce): Promise<TurnResult> {
+async function turn({ db, userId, turnId, message, run, store, seals, models, resting, send, spend, emit }: Input, commerce: Commerce, limits: Limits): Promise<TurnResult> {
   const deadline = Date.now() + turnLimit;
   const { state } = run;
   const lang = state.language = language(message) ?? state.language ?? 'en';
@@ -80,7 +107,12 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   delete state.bought;
   const known = () => state.orders ?? (state.order ? [state.order] : []);
 
+  /** The tools read the stored limits, so anything just said is stored first. */
   async function call(name: string, args: Record<string, unknown> = {}) {
+    await limits.save();
+    return commerceCall(name, args);
+  }
+  async function commerceCall(name: string, args: Record<string, unknown> = {}) {
     const start = Date.now();
     const label = activity[name]?.[lang === 'hi' ? 1 : 0] ?? name;
     emit?.({ type: 'tool', tool: name, state: 'started', label });
@@ -172,6 +204,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     if (!result) return done('unavailable', say.unsure);
     if (result.data.order) {
       placed(result.data);
+      await limits.reload();
       cart = (await call('view_cart').catch(() => undefined))?.data.cart ?? cart;
       return done('order', say.placed(order));
     }
@@ -205,6 +238,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const result = cart.version !== pending.version && reference ? await submit(reference) : undefined;
     if (result?.data.order) {
       placed(result.data);
+      await limits.reload();
       notices.push(say.earlier.done(order));
     } else if (cart.version !== pending.version && !result) notices.push(say.earlier.unknown);
     else notices.push(say.earlier.not);
@@ -342,14 +376,16 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   async function relimit() {
     const { cap } = state.restrictions;
     const wanted = Math.min(saved.budget, (cap ?? Infinity) / 100);
-    if (!cart.items.length || cart.budget >= wanted) return true;
+    if (!cart.items.length || cart.budget >= wanted) { await limits.replace(); return true; }
     await store.record(run, turnId, 'add_to_cart');
     try {
-      const { data } = await call('add_to_cart', { operation: 'set_limit', expected_version: cart.version,
+      const { data } = await commerceCall('add_to_cart', { operation: 'set_limit', expected_version: cart.version,
         ...(cap !== undefined ? { cap: { mode: 'up_to', amount: cap / 100 } } : {}) });
       if (data.cart) cart = data.cart;
-    } catch { cart = (await call('view_cart')).data.cart; }
-    return cart.budget >= wanted;
+    } catch { cart = (await commerceCall('view_cart')).data.cart; }
+    if (cart.budget < wanted) return false;
+    await limits.replace();
+    return true;
   }
 
   async function search(name: string, query: Record<string, any>, subject = '') {
@@ -666,7 +702,9 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     if (verb === 'order' || reading.checkout || (verb === 'add' && (pronoun || quantity))) {
       ordering ||= reading.checkout;
       // "Order it" after a list is about the list. A plain "order" checks out the cart.
-      const fromList = listed && shown.length > 0 && (pronoun || quantity || !cart.items.length);
+      // If one of those dishes is already in the cart, it was chosen with the button beside it.
+      const taken = !quantity && shown.some(d => line(d.id));
+      const fromList = listed && shown.length > 0 && !taken && (pronoun || quantity || !cart.items.length);
       if (fromList && shown.length === 1) return addListed(shown[0]!.id, quantity);
       if (fromList) return question({ kind: 'which', ids: state.shown!, edit: { operation: 'add', quantity: quantity ?? 1 }, order: ordering }, say.ask.which(shown.map(d => `${d.name}, ${d.restaurant}`)));
       if (!quantity && cart.items.length) return ordering ? checkout() : question({ kind: 'more', dish_id: (line(state.focus) ?? cart.items[0]).dish_id }, say.ask.more((line(state.focus) ?? cart.items[0]).name));

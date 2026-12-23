@@ -109,7 +109,8 @@ export function neutral(messages: any[], system: any) {
 export const fromMatch = ({ dish, restaurant, evidence }: any): Dish => ({
   id: dish.id, name: dish.name, restaurant_id: restaurant.id, restaurant: restaurant.name, price: dish.price,
   spice: dish.spice_level, veg_type: dish.veg_type, jain_friendly: dish.jain_friendly, allergens: dish.allergens,
-  minutes: evidence.eta.minutes
+  minutes: evidence.eta.minutes, prep: evidence.eta.prep_minutes, travel: evidence.eta.travel_minutes,
+  rating: dish.rating, cuisine: restaurant.cuisine, restaurant_rating: restaurant.rating
 });
 
 /** The newest dishes win. Only these may be added, so an invented ID never reaches the cart. */

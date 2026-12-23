@@ -1,9 +1,9 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, getTableColumns, isNull, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { z } from 'zod';
-import { evaluationTokens, profiles, sessions, users } from '../db/schema.js';
-import { locate, origins, type evaluation, type signup, type login, type patch } from './input.js';
+import { accessTokens, evaluationTokens, profiles, sessions, users } from '../db/schema.js';
+import { locate, origins, type evaluation, type guestProfile, type signup, type login, type patch } from './input.js';
 
 export const lifetime = 24 * 60 * 60 * 1000;
 const random = () => randomBytes(32).toString('base64url');
@@ -39,13 +39,24 @@ export function accounts(db: NodePgDatabase) {
   }
 
   return {
-    async register({ email, password, profile }: z.infer<typeof signup>) {
+    /** With a guest, the guest becomes the account and keeps the cart, chats and orders. */
+    async register({ email, password, profile }: z.infer<typeof signup>, guest?: string) {
       const { budget, latitude, longitude, ...details } = profile;
       const point = locate(profile.city, latitude, longitude);
       if (!point) return 'outside_city' as const;
       const salt = random();
       const passwordHash = 'scrypt-v1:' + salt + ':' + (await derive(password, salt)).toString('hex');
       return db.transaction(async tx => {
+        if (guest) {
+          const [taken] = await tx.select({ id: users.id }).from(users).where(eq(users.email, email));
+          if (taken) return;
+          const [user] = await tx.update(users).set({ email, passwordHash }).where(and(eq(users.id, guest), isNull(users.email))).returning({ id: users.id, email: users.email });
+          if (!user) return;
+          await tx.update(profiles).set({ ...details, ...point, budgetPaise: Math.round(budget * 100), revision: sql`${profiles.revision} + 1` }).where(eq(profiles.userId, user.id));
+          // The guest's own session ends, so a copied guest cookie never opens the new account.
+          await tx.delete(sessions).where(eq(sessions.userId, user.id));
+          return { user, token: await issue(tx, sessions, user.id) };
+        }
         const [user] = await tx.insert(users).values({ email, passwordHash })
           .onConflictDoNothing({ target: users.email }).returning({ id: users.id, email: users.email });
         if (!user) return;
@@ -63,7 +74,42 @@ export function accounts(db: NodePgDatabase) {
     },
 
     session: (token?: string) => resolve(sessions, token),
-    bearer: (authorization?: string) => resolve(evaluationTokens, /^Bearer ([\w-]{43})$/i.exec(authorization ?? '')?.[1]),
+    async bearer(authorization?: string) {
+      const token = /^Bearer ([\w-]{43})$/i.exec(authorization ?? '')?.[1];
+      return await resolve(evaluationTokens, token)
+        // The same three columns are read from either table. Only the table's name and extra columns differ.
+        ?? await resolve(accessTokens as unknown as typeof sessions, token);
+    },
+    /** An isolated visitor: a real owner with a profile and a session, but no email or password. */
+    async guest({ budget, ...data }: z.infer<typeof guestProfile>) {
+      const [latitude, longitude] = origins[data.city];
+      return db.transaction(async tx => {
+        const [user] = await tx.insert(users).values({}).returning({ id: users.id, email: users.email });
+        await tx.insert(profiles).values({ ...data, latitude, longitude, userId: user.id, budgetPaise: Math.round(budget * 100) });
+        return { user, token: await issue(tx, sessions, user.id) };
+      });
+    },
+    keys: {
+      async list(userId: string) {
+        const { digest: _, userId: __, ...shown } = getTableColumns(accessTokens);
+        return db.select(shown).from(accessTokens).where(and(eq(accessTokens.userId, userId), gt(accessTokens.expiresAt, sql`now()`))).orderBy(desc(accessTokens.createdAt));
+      },
+      /** The key itself is returned once and never stored. */
+      async create(userId: string, label: string) {
+        const token = random();
+        return db.transaction(async tx => {
+          await tx.select({ id: profiles.userId }).from(profiles).where(eq(profiles.userId, userId)).for('update');
+          const [{ held }] = await tx.select({ held: count() }).from(accessTokens).where(and(eq(accessTokens.userId, userId), gt(accessTokens.expiresAt, sql`now()`)));
+          if (held >= 5) return;
+          const [row] = await tx.insert(accessTokens).values({ userId, label, digest: digest(token), expiresAt: new Date(Date.now() + 30 * lifetime) })
+            .returning({ id: accessTokens.id, label: accessTokens.label, createdAt: accessTokens.createdAt, expiresAt: accessTokens.expiresAt });
+          return { ...row, token };
+        });
+      },
+      async revoke(userId: string, id: string) {
+        return (await db.delete(accessTokens).where(and(eq(accessTokens.userId, userId), eq(accessTokens.id, id))).returning({ id: accessTokens.id })).length > 0;
+      }
+    },
     // A short-lived MCP bearer for a user the server has already authenticated. Never send it to a client.
     async delegate(userId: string) {
       const token = await issue(db, evaluationTokens, userId, 2 * 60 * 1000);

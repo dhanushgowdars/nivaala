@@ -16,7 +16,9 @@ export type Restrictions = {
 
 export type Dish = {
   id: string, name: string, restaurant_id: string, restaurant: string, price: number,
-  spice: number, veg_type: string, jain_friendly: boolean, allergens: string[], minutes?: number
+  spice: number, veg_type: string, jain_friendly: boolean, allergens: string[], minutes?: number,
+  /** For display. Older conversations do not have them. */
+  prep?: number, travel?: number, rating?: number, cuisine?: string, restaurant_rating?: number
 };
 
 export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear' | 'set_limit', dish_id?: string, quantity?: number, replacement_dish_id?: string };
@@ -31,6 +33,8 @@ export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
 
 // Fields after dishes are optional because older conversations do not have them.
 export type ConversationState = {
+  /** Limits are shared with the cart since P7. Older conversations bring theirs along once. */
+  shared?: boolean,
   restrictions: Restrictions, dishes: Dish[], order?: string,
   orders?: string[], language?: 'en' | 'hi', asked?: Asked,
   /** The last list the user saw, in that order, and every dish shown for the same search. */

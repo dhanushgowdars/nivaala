@@ -4,6 +4,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { carts, cartItems, profiles, dishes, restaurants } from '../db/schema.js';
 import { evaluation } from '../auth/input.js';
 import { dishId, paise, restaurantId } from './input.js';
+import { presentLimits, readLimits, sameLimits, stricter, writeLimits, type OrderLimits } from './limits.js';
 import { available, compatible } from './search.js';
 
 const quantity = z.int().min(1).max(99);
@@ -39,8 +40,11 @@ type Product = { dish:typeof dishes.$inferSelect, restaurant:Omit<typeof restaur
 type Lines = Map<string,number>;
 
 export function assess(lines:Lines, products:Map<string,Product>, profile:typeof profiles.$inferSelect,
-                       cap:number|null, version:number) {
-  const limit = Math.min(profile.budgetPaise, cap ?? Infinity);
+                       cap:number|null, version:number, limits:OrderLimits) {
+  const limit = Math.min(profile.budgetPaise, cap ?? Infinity, limits.cap ?? Infinity);
+  const diet = stricter(profile.diet,limits.diet)!;
+  const avoided = [...profile.allergens,...limits.allergens];
+  const stated = presentLimits(limits);
   let total = 0;
   const conflicts:string[] = [];
   const places = new Set<string>();
@@ -50,8 +54,9 @@ export function assess(lines:Lines, products:Map<string,Product>, profile:typeof
     const issues:string[] = [];
     if (!available(r)) issues.push('closed');
     if (profile.city !== r.city) issues.push('wrong_city');
-    if (!compatible(d,profile.diet,[])) issues.push('diet');
-    if (!compatible(d,'nonveg',profile.allergens)) issues.push('allergen');
+    if (!compatible(d,diet,[])) issues.push('diet');
+    if (!compatible(d,'nonveg',avoided)) issues.push('allergen');
+    if (limits.each!==undefined && d.price_paise>limits.each) issues.push('dish_limit');
     if (!Number.isInteger(quantity) || quantity<1 || quantity>99) issues.push('quantity_limit');
     conflicts.push(...issues);
     const cost = quantity*d.price_paise;
@@ -64,7 +69,7 @@ export function assess(lines:Lines, products:Map<string,Product>, profile:typeof
   if (total>limit) conflicts.push('budget_exceeded');
   return {items, version, total:total/100, budget:limit/100, remaining:(limit-total)/100,
     excess:Math.max(0,total-limit)/100, valid:!conflicts.length, conflicts:[...new Set(conflicts)],
-    additional_approval_required:total>200000};
+    additional_approval_required:total>200000, ...(stated?{order_limits:stated}:{})};
 }
 
 export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
@@ -82,22 +87,24 @@ export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
     const products = new Map((await tx.select({dish:dishes,restaurant}).from(dishes)
       .innerJoin(restaurants,eq(dishes.restaurant_id,restaurants.id))
       .where(inArray(dishes.id,ids)).orderBy(dishes.id).for('share')).map(p=>[p.dish.id,p]));
-    const current = assess(lines,products,profile,previous,version);
-    return {current,profile,products,lines,previous,version};
+    const limits = await readLimits(tx,userId);
+    const current = assess(lines,products,profile,previous,version,limits);
+    return {current,profile,products,lines,previous,version,limits};
 }
 
 export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
   return db.transaction(async tx=>{
-    const {current,profile,products,lines,previous,version} = await lockedBasket(tx,userId,edit);
+    const {current,profile,products,lines,previous,version,limits} = await lockedBasket(tx,userId,edit);
     const reject = (code:string,error:string,proposal?:typeof current)=>({cart:current,code,error,proposal});
     if (!edit) return {cart:current};
     if (edit.expected_version!=null && edit.expected_version!==version)
       return reject('stale_version','Refresh cart before editing');
     const next = new Map(lines);
     let cap = previous;
+    let held = limits;
     const stated = 'cap' in edit && edit.cap ? paise(edit.cap.amount)-(edit.cap.mode==='under'?1:0) : null;
     // One transaction, so a changed limit never needs the lines to be removed and added again.
-    if (edit.operation==='set_limit') cap = stated;
+    if (edit.operation==='set_limit') { cap = stated; held = {...limits,cap:stated ?? undefined}; }
     else if (stated!==null) cap = Math.min(previous ?? Infinity,stated);
     if (edit.operation==='clear') next.clear();
     else if (edit.operation==='set_limit') { /* lines stay as they are */ }
@@ -122,12 +129,13 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
       }
     }
     if (!next.size) cap = null;
-    const proposal = assess(next,products,profile,cap,version);
+    const proposal = assess(next,products,profile,cap,version,held);
     if (!proposal.valid && edit.operation!=='remove' && edit.operation!=='clear')
       return reject(proposal.conflicts[0]!, 'Cart unchanged. Resolve listed conflicts before editing',proposal);
-    if (cap===previous && lines.size===next.size && [...next].every(([id,n])=>lines.get(id)===n))
+    if (cap===previous && sameLimits(held,limits) && lines.size===next.size && [...next].every(([id,n])=>lines.get(id)===n))
       return {cart:current};
 
+    if (!sameLimits(held,limits)) await writeLimits(tx,userId,held);
     const updatedAt = new Date();
     const change = {version:version+1,cap,updatedAt};
     await tx.insert(carts).values({userId,...change}).onConflictDoUpdate({target:carts.userId,set:change});

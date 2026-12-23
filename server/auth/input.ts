@@ -58,4 +58,7 @@ export const login = z.strictObject({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   password: z.string().min(12).max(256)
 });
+/** What a visitor tells us before the first search. Nothing is assumed for them. */
+export const guestProfile = evaluation;
+export const keyLabel = z.strictObject({ label: z.string().trim().min(1).max(40).regex(/^[^\x00-\x1f]+$/) });
 export const signup = login.extend({ profile });

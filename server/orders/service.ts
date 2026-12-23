@@ -1,7 +1,7 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {and,count,desc,eq,inArray,sql} from 'drizzle-orm';
 import type {NodePgDatabase as DB} from 'drizzle-orm/node-postgres';
-import {approvals,carts,cartItems,orders,orderItems} from '../db/schema.js';
+import {approvals,carts,cartItems,orderLimits,orders,orderItems} from '../db/schema.js';
 import {lockedBasket, type assess} from '../commerce/cart.js';
 import {estimate} from '../commerce/search.js';
 
@@ -56,7 +56,7 @@ async function reconcile(tx:DB,userId:string,id:string,cancel=false) {
 export function orderService(db:DB,userId:string) {
   function checkout(reference?:string) {
     return db.transaction(async tx=>{
-      const {current,profile,products,version,previous} = await lockedBasket(tx,userId);
+      const {current,profile,products,version,previous,limits} = await lockedBasket(tx,userId);
       const revision = profile.revision;
       const digest = reference===undefined ? null : hash(reference);
       let stage = 1;
@@ -81,7 +81,7 @@ export function orderService(db:DB,userId:string) {
       });
       const summary = {restaurant:{id:r.id,name:r.name},destination:{city:profile.city,source:eta.origin},eta};
       const preview = {...current,...summary,profile_revision:revision};
-      const binding = (step:number)=>hash(JSON.stringify([step,preview,profile,previous]));
+      const binding = (step:number)=>hash(JSON.stringify([step,preview,profile,previous,limits]));
       const now = await clock(tx);
       if(pending && now>=pending.expires) return conflict('expired_confirmation');
       if(pending && (pending.binding!==binding(stage) || (stage===2 && !current.additional_approval_required)))
@@ -105,6 +105,8 @@ export function orderService(db:DB,userId:string) {
       })));
       await tx.delete(cartItems).where(eq(cartItems.userId,userId));
       await tx.update(carts).set({version:version+1,cap:null,updatedAt:now}).where(eq(carts.userId,userId));
+      // A spending limit belongs to one order. A stated diet or allergy stays until the person removes it.
+      await tx.update(orderLimits).set({cap:null,each:null,updatedAt:now}).where(eq(orderLimits.userId,userId));
       return reconcile(tx,userId,order!.id);
     });
   }

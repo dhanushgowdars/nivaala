@@ -2,7 +2,8 @@ import { and, eq } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { dishes, restaurants } from '../db/schema.js';
 import { locate, origins } from '../auth/input.js';
-import { paise, type Filters } from './input.js';
+import { discoveryFilters, paise, type Filters } from './input.js';
+import { limitSearch, type OrderLimits } from './limits.js';
 import { describes, includesWords, sameWords, taste, words } from './text.js';
 
 type Restaurant = typeof restaurants.$inferSelect;
@@ -242,22 +243,27 @@ export function explain(rows: Row[], q: Filters, profile?: Profile) {
   return { explanation, suggestions };
 }
 
+/** "Masala Dosa (Large)" is a version of "Masala Dosa". */
+export const foodName = (name: string) => name.replace(/ \(.*$/,'');
+export const foodSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
 const place = { id: restaurants.id, name: restaurants.name, city: restaurants.city,
   cuisine: restaurants.cuisine, rating: restaurants.rating, is_open: restaurants.is_open,
   lat: restaurants.lat, lng: restaurants.lng };
 
-export function catalogue(db: NodePgDatabase, profile?: Profile) {
+export function catalogue(db: NodePgDatabase, profile?: Profile, limits?: OrderLimits) {
   async function details(id: string) {
     const [row] = await db.select(place).from(restaurants).where(and(eq(restaurants.id,id),
       profile && eq(restaurants.city,profile.city)));
     return row;
   }
-  async function search(given: Filters, distinct = false, id?: string, who = profile) {
-    const city = who?.city ?? given.city;
-    const read = (open?: boolean) => db.select({ restaurant: place, dish: dishes }).from(restaurants)
-      .innerJoin(dishes,eq(restaurants.id,dishes.restaurant_id))
-      .where(and(open ? eq(restaurants.is_open,true) : undefined,city && eq(restaurants.city,city),
-        id ? eq(restaurants.id,id) : undefined));
+  const reader = (city?: Restaurant['city'], id?: string) => (open?: boolean) => db.select({ restaurant: place, dish: dishes }).from(restaurants)
+    .innerJoin(dishes,eq(restaurants.id,dishes.restaurant_id))
+    .where(and(open ? eq(restaurants.is_open,true) : undefined,city && eq(restaurants.city,city),
+      id ? eq(restaurants.id,id) : undefined));
+  async function search(asked: Filters, distinct = false, id?: string, who = profile) {
+    const given = limitSearch(asked,limits);
+    const read = reader(who?.city ?? given.city,id);
     const open = await read(true);
     const q = heat(open,given);
     const found = recommend(open,q,who,distinct);
@@ -266,6 +272,41 @@ export function catalogue(db: NodePgDatabase, profile?: Profile) {
   }
   return { details, searchDishes: (q: Filters) => search(q),
     search_restaurants: (q: Filters) => search(q,true),
+    /** One entry per food name, because the same names appear in every size and kitchen. */
+    async foods(asked: Filters) {
+      const given = limitSearch(asked,limits);
+      const read = reader(profile?.city ?? given.city);
+      const open = await read(true);
+      const q = heat(open,given);
+      const groups = new Map<string,Item[]>();
+      for (const item of rank(eligible(open,q,profile).items,q.mode)) {
+        const name = foodName(item.dish.name);
+        groups.set(name,[...groups.get(name) ?? [],item]);
+      }
+      const foods = [...groups].map(([name,items]) => ({ name, slug: foodSlug(name), versions: items.length,
+        kitchens: new Set(items.map(i => i.restaurant.id)).size, from: Math.min(...items.map(i => i.dish.price)),
+        fastest: Math.min(...items.map(i => i.evidence.eta.minutes)), best: items[0]! }));
+      return { total: foods.length, foods, ...(foods.length ? {} : explain(await read(),q,profile)) };
+    },
+    /** Every version of one food that can be ordered now, and what to have instead of the chosen one. */
+    async food(slug: string, chosen?: string) {
+      const read = reader(profile?.city);
+      const rows = await read();
+      const same = rows.filter(row => foodSlug(foodName(row.dish.name)) === slug);
+      if (!same.length) return;
+      const q = limitSearch(discoveryFilters.parse({}),limits);
+      const items = rank(eligible(same,q,profile).items,'best_match');
+      const { allergens, veg_type, jain_friendly } = same[0]!.dish;
+      const about = { name: foodName(same[0]!.dish.name), slug, allergens, veg_type, jain_friendly };
+      const pick = items.find(i => i.dish.id === chosen) ?? items[0];
+      if (!pick) return { ...about, items, ...explain(rows,{ ...q, dish: about.name.toLowerCase() },profile) };
+      // The same kitchen or cuisine first, so an alternative is still the kind of food the person chose.
+      const others = rank(eligible(rows,q,profile).items,'best_match').filter(i => i.dish.id !== pick.dish.id && i.restaurant.cuisine === pick.restaurant.cuisine);
+      const find = (better: (i: Item) => boolean) => others.find(i => better(i) && i.dish.rating >= 3.5) ?? others.find(better);
+      return { ...about, items, chosen: pick.dish.id, instead: {
+        cheaper: find(i => i.dish.price < pick.dish.price), milder: find(i => i.dish.spice_level < pick.dish.spice_level),
+        faster: find(i => i.evidence.eta.minutes < pick.evidence.eta.minutes) } };
+    },
     async get_menu(id: string, q: Filters) {
       const [restaurant] = await db.select(place).from(restaurants).where(eq(restaurants.id,id));
       if (!restaurant) return;

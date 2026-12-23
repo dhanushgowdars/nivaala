@@ -44,6 +44,26 @@ function credentials(name: 'sessions' | 'evaluation_tokens') {
 }
 
 export const sessions = credentials('sessions');
+
+/** Keys a person creates for their own MCP client. Only the digest is stored. */
+export const accessTokens = pgTable('access_tokens', {
+  id: uuid().defaultRandom().primaryKey(),
+  digest: text().notNull().unique(),
+  userId: owner(),
+  label: text().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+}, t => [index().on(t.userId), check('access_token_label', sql`length(trim(${t.label})) between 1 and 40`)]);
+
+/** Limits for the current order, on top of the profile. See server/commerce/limits.ts. */
+export const orderLimits = pgTable('order_limits', {
+  userId: owner().primaryKey(),
+  allergens: text().array().notNull(),
+  diet: diet(),
+  cap: integer('cap_paise'),
+  each: integer('each_paise'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+}, t => [check('order_limit_amounts', sql`${t.cap} >= 0 and ${t.each} >= 0`)]);
 export const evaluationTokens = credentials('evaluation_tokens');
 
 

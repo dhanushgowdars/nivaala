@@ -260,7 +260,9 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     await jain.request('cart/items', { operation: 'clear' });
     await jain.request('cart/items', { dish_id: 'D8001' });
     assert.equal((await jain.say('order')).awaiting_approval, true);
-    await jain.request('cart/items', { dish_id: 'D8000' });
+    // Other clients now refuse it too, because the limit is stored for the order and not only in the chat.
+    assert.equal((await jain.request('cart/items', { dish_id: 'D8000' })).body.code, 'diet');
+    await rows(sql`insert into cart_items (user_id, dish_id, quantity) select user_id, 'D8000', 1 from conversations where id = ${jain.conversation}`);
     assert.match((await jain.say('yes')).reply, /did not place the order[\s\S]*not jain/);
     assert.equal(await jain.orders(), 0);
   });

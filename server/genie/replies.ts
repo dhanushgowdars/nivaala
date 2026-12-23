@@ -185,7 +185,8 @@ export function replies(lang: Language) {
       return [reason,
         stage === 2 ? t(`This order is above ₹2,000, so I need a second approval for ${rupees(p.total)}.`, `Yeh order ₹2,000 se zyada hai, isliye ${rupees(p.total)} ke liye doosri baar haan chahiye.`) : 'Order preview',
         ...p.items.map((i: any) => `${i.quantity} × ${i.name}: ${rupees(i.line_total)}`),
-        t(`From ${p.restaurant.name} to your address in ${p.destination.city}, about ${p.eta.minutes} minutes`, `${p.restaurant.name} se ${p.destination.city} mein aapke address tak, lagbhag ${p.eta.minutes} minute`),
+        p.destination.source === 'profile' ? t(`From ${p.restaurant.name} to your address in ${p.destination.city}, about ${p.eta.minutes} minutes`, `${p.restaurant.name} se ${p.destination.city} mein aapke address tak, lagbhag ${p.eta.minutes} minute`)
+          : t(`From ${p.restaurant.name} to ${p.destination.city}, about ${p.eta.minutes} minutes from the city centre`, `${p.restaurant.name} se ${p.destination.city} tak, sheher ke centre se lagbhag ${p.eta.minutes} minute`),
         `Total ${rupees(p.total)}`,
         allergens.length && t(`None of these dishes list ${names(allergens).join(', ')}.`, `In dishes mein ${names(allergens).join(', ')} listed nahi hai.`),
         untracked.length && t(`I cannot check for ${untracked.join(', ')}. The menu data does not record it.`, `${untracked.join(', ')} main check nahi kar sakta. Menu data mein yeh likha nahi hota.`),

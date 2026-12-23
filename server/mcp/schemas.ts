@@ -52,7 +52,10 @@ const line = z.strictObject({
 });
 const basket = z.strictObject({
   items: z.array(line), version: count, total: amount, budget: amount, remaining: amount,
-  excess: amount, valid: flag, conflicts: z.array(text), additional_approval_required: flag
+  excess: amount, valid: flag, conflicts: z.array(text), additional_approval_required: flag,
+  // Limits the person stated for this order, on top of the saved profile. Absent when there are none.
+  order_limits: z.strictObject({ allergens: z.array(text), diet: evaluation.shape.diet.optional(),
+    max_total: amount.optional(), max_dish_price: amount.optional() }).optional()
 });
 export const cartResult = z.strictObject({ cart: basket });
 const summary = {

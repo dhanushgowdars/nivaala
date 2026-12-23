@@ -2,7 +2,9 @@ import express, { type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts, lifetime } from '../auth/service.js';
-import { evaluationRequest, login, patch, signup } from '../auth/input.js';
+import { limitChange, limitService, presentLimits } from '../commerce/limits.js';
+import { paise } from '../commerce/input.js';
+import { evaluationRequest, guestProfile, keyLabel, login, patch, signup } from '../auth/input.js';
 
 function throttle(): RequestHandler {
   const attempts = new Map<string, number>();
@@ -35,18 +37,20 @@ export function accountRoutes(db?: NodePgDatabase) {
   const name = secure ? '__Host-nivaala' : 'nivaala';
   const cookie = { httpOnly: true, secure, sameSite: 'lax' as const, path: '/' };
 
+  const sessionToken = (req: express.Request) => req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='))?.slice(name.length + 1);
+
   router.use((req, res, next) => {
-    if (!['/eval/token', '/auth/signup', '/auth/login', '/auth/logout', '/auth/me', '/profile'].includes(req.path)) {
+    if (!['/eval/token', '/auth/signup', '/auth/login', '/auth/logout', '/auth/me', '/auth/guest', '/profile', '/limits', '/keys'].includes(req.path) && !/^\/keys\/[^/]+$/.test(req.path)) {
       next('router');
       return;
     }
     res.set('Cache-Control', 'no-store');
-    if (['POST', 'PATCH'].includes(req.method)) {
+    if (['POST', 'PATCH', 'DELETE'].includes(req.method)) {
       if (req.path !== '/eval/token' && req.get('X-Nivaala') !== '1') {
         res.status(403).json({ error: 'Missing request header' });
         return;
       }
-      if (!req.is('application/json')) {
+      if (req.method !== 'DELETE' && !req.is('application/json')) {
         res.status(415).json({ error: 'Expected JSON' });
         return;
       }
@@ -76,7 +80,9 @@ export function accountRoutes(db?: NodePgDatabase) {
   const outside = (res: express.Response) => { res.status(400).json({ error: 'Location is outside the selected city' }); };
   const limit = throttle();
   router.post('/auth/signup', limit, validate(signup, async (data, res) => {
-    const result = await service!.register(data);
+    // Signing up while visiting keeps what the visitor already did.
+    const visitor = await service!.session(sessionToken(res.req));
+    const result = await service!.register(data, visitor && !visitor.email ? visitor.id : undefined);
     if (result === 'outside_city') return outside(res);
     if (!result) {
       res.status(409).json({ error: 'Email already registered' });
@@ -93,8 +99,17 @@ export function accountRoutes(db?: NodePgDatabase) {
     res.cookie(name, result.token, { ...cookie, maxAge: lifetime }).json(result.user);
   }));
 
+  let visitors = 0;
+  setInterval(() => { visitors = 0; }, 60_000).unref();
+  router.post('/auth/guest', validate(guestProfile, async (data, res) => {
+    if (visitors >= 60) { res.status(429).json({ error: 'Try again later' }); return; }
+    visitors++;
+    const { user, token } = await service!.guest(data);
+    res.cookie(name, token, { ...cookie, maxAge: lifetime }).status(201).json(user);
+  }));
+
   const authenticated: RequestHandler = async (req, res, next) => {
-    const token = req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='))?.slice(name.length + 1);
+    const token = sessionToken(req);
     const user = await service!.session(token);
     if (!user) {
       res.status(401).json({ error: 'Authentication required' });
@@ -117,5 +132,30 @@ export function accountRoutes(db?: NodePgDatabase) {
     if (result === 'outside_city') return outside(res);
     res.json(result);
   }));
+  // Only the signed-in browser may loosen a stated diet or allergy. MCP clients can replace the stated spending limit
+  // through set_limit, as before, and never above the profile budget.
+  const shown = async (id: string) => {
+    const saved = await service!.read(id);
+    return { saved: { city: saved.city, diet: saved.diet, allergens: saved.allergens, budget: saved.budget },
+      order: presentLimits(await limitService(db!, id).read()) ?? { allergens: [] } };
+  };
+  router.get('/limits', authenticated, async (_, res) => { res.json(await shown(res.locals.user.id)); });
+  router.patch('/limits', authenticated, validate(limitChange, async (data, res) => {
+    const money = (value?: number | null) => value == null ? value : paise(value);
+    await limitService(db!, res.locals.user.id).change({ allergens: data.allergens, diet: data.diet, cap: money(data.max_total), each: money(data.max_dish_price) });
+    res.json(await shown(res.locals.user.id));
+  }));
+
+  router.get('/keys', authenticated, async (_, res) => { res.json({ keys: await service!.keys.list(res.locals.user.id) }); });
+  router.post('/keys', authenticated, validate(keyLabel, async ({ label }, res) => {
+    const key = await service!.keys.create(res.locals.user.id, label);
+    if (key) res.status(201).json(key);
+    else res.status(409).json({ error: 'You already have five keys. Remove one first' });
+  }));
+  router.delete('/keys/:id', authenticated, async (req, res) => {
+    const id = z.uuid().safeParse(req.params.id);
+    if (id.success && await service!.keys.revoke(res.locals.user.id, id.data)) res.sendStatus(204);
+    else res.status(404).json({ error: 'Key not found' });
+  });
   return router;
 }

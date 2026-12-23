@@ -155,7 +155,8 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
     assert.deepEqual([free.budget,free.items.length],[500,1]);
     assert.equal((await a({operation:'set_limit'})).cart.version,free.version,'no change, no new version');
     await a({operation:'clear'});
-    assert.equal((await a({operation:'set_limit',cap:{mode:'up_to',amount:50}})).cart.budget,500,'an empty cart keeps no limit');
+    assert.equal((await a({operation:'set_limit',cap:{mode:'up_to',amount:50}})).cart.budget,50,'a limit stated before the first dish is kept');
+    assert.equal((await a(add,409)).code,'budget_exceeded');
   });
   await t.test('stored caps, paise, dietary and approval boundaries',async()=>{
     const a=await client();

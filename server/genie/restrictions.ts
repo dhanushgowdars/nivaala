@@ -1,3 +1,4 @@
+import { stricter } from '../commerce/limits.js';
 import { compatible } from '../commerce/search.js';
 import { replies, type Replies } from './replies.js';
 import { limitScope } from './understand.js';
@@ -56,9 +57,7 @@ function untrackedAllergens(text: string) {
     .filter(word => /^[a-z]{3,}$/.test(word) && !listed(word) && !ignored.test(word)).slice(0, 3);
 }
 
-const strictness: Diet[] = ['nonveg', 'eggetarian', 'veg', 'jain'];
-export const stricter = (...diets: (Diet | undefined)[]) => diets.reduce<Diet | undefined>((a, b) =>
-  !b ? a : !a || strictness.indexOf(b) > strictness.indexOf(a) ? b : a, undefined);
+export { stricter };
 
 function statedDiet(text: string): Diet | undefined {
   const words = text.replace(/\b(non[ -]?veg(etarian)?|not (a )?(pure )?(veg|vegetarian|jain))\b/g, ' ');
