@@ -71,6 +71,8 @@ export type TurnResult = {
   language: 'en' | 'hi',
   /** Dishes the reply lists, in the same order. */
   options?: Dish[],
+  /** On a question, what it is about, so a client can offer the answers as buttons. */
+  asks?: string,
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage

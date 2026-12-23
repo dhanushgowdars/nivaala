@@ -1,19 +1,22 @@
 import { expect, test } from '@playwright/test';
-import { ask, call, visit } from './helpers.ts';
+import { ask, call, openOrder, visit } from './helpers.ts';
 
 test('a new visitor starts with nothing made up', async ({ page }) => {
   await page.goto('/orders');
   await expect(page).toHaveURL(/welcome\?next=%2Forders/);
   await page.getByRole('link', { name: 'Try as a guest' }).click();
   await expect(page.locator('input[name=diet]:checked, input[name=allergens]:checked')).toHaveCount(0);
-  await expect(page.getByLabel(/most I would spend/)).toHaveValue('');
+  // The one value filled in is said out loud and can be changed before anything else happens.
+  await expect(page.locator('.cap summary')).toContainText('₹500');
+  await page.locator('.cap summary').click();
+  await expect(page.getByLabel('Most for one order')).toHaveValue('500');
   await expect(page.getByLabel('City')).toHaveValue('');
   await visit(page);
   await expect(page.getByText('Your usual')).toHaveCount(0);
   await expect(page.locator('.limits')).toHaveCount(0);
   await page.goto('/genie');
   await expect(page.getByRole('heading', { name: 'Tell me what you feel like eating' })).toBeVisible();
-  await expect(page.getByText('Nothing here yet')).toBeVisible();
+  await expect(page.locator('.rail')).toHaveCount(0);
   await expect(page.getByText('Your conversations will be listed here.')).toBeVisible();
   await page.goto('/orders');
   await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible();
@@ -28,14 +31,14 @@ test('from a spoken-style request to a tracked order, approved in the conversati
   const lead = page.locator('.lead');
   await expect(lead.getByText('Why this fits')).toBeVisible();
   await lead.getByText('Why this fits').click();
-  await expect(lead.getByText(/within your ₹300/)).toBeVisible();
+  await expect(lead.locator('.why').getByText(/within your ₹300/)).toBeVisible();
   await expect(page.locator('.limits')).toContainText('Up to ₹300 in total');
   // What Genie did is the server's own record of its tool calls.
   await page.getByText(/What Genie did/).click();
   await expect(page.locator('.trace code').filter({ hasText: 'search_restaurants' })).toContainText('"min_spice":3');
   await lead.getByRole('button', { name: /^Add/ }).click();
   await expect(page.locator('.rail .lines li')).toHaveCount(1);
-  await expect(page.locator('.rail .budget')).toContainText('Your limit for this order, ₹300');
+  await expect(page.locator('.rail .budget')).toContainText('Your limit for this order: up to ₹300');
   await ask(page, 'order it');
   await expect(page.locator('.bill')).toContainText('This check is good for');
   // The person must see what they approve without looking for it.
@@ -46,7 +49,8 @@ test('from a spoken-style request to a tracked order, approved in the conversati
   expect((await call(page, 'orders')).body.total).toBe(0);
   await page.locator('.bill').getByRole('button', { name: /^Place order for/ }).click();
   await expect(page.locator('.oc')).toContainText('Your order is placed');
-  await expect(page.locator('.rail')).toContainText('Nothing here yet');
+  await expect(page.locator('.rail')).toHaveCount(0);
+  await expect(page.locator('.ob b')).toHaveCount(0);
   await page.getByRole('link', { name: 'Open order' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your order is placed');
   await page.getByRole('button', { name: 'Cancel this order' }).click();
@@ -58,6 +62,7 @@ test('ordering by hand, live tracking and order again', async ({ page }) => {
   await page.goto('/dish/masala-dosa');
   await expect(page.getByRole('heading', { name: 'Choose from 2 kitchens' })).toBeVisible();
   await page.locator('.kv').filter({ hasText: 'Udupi Corner' }).getByRole('button', { name: 'Add Masala Dosa, ₹120' }).click();
+  await openOrder(page);
   await page.locator('.rail').getByRole('button', { name: 'One more Masala Dosa' }).click();
   await expect(page.locator('.rail .sum')).toContainText('₹240');
   await page.locator('.rail').getByRole('link', { name: 'Check the order' }).click();
@@ -75,6 +80,7 @@ test('no peanuts, said in chat, holds on every page and stops an open check', as
   await visit(page);
   await page.goto('/dish/bhel-puri');
   await page.locator('.di').getByRole('button', { name: /^Add/ }).click();
+  await openOrder(page);
   await expect(page.locator('.rail .lines li')).toHaveCount(1);
   await page.goto('/checkout');
   await expect(page.getByRole('button', { name: /^Place order/ })).toBeVisible();
@@ -115,10 +121,14 @@ test('another kitchen, a full budget and undo leave the order as it was', async 
   await visit(page, { budget: 300 });
   await page.goto('/dish/idli-sambar');
   await page.locator('.di').getByRole('button', { name: /^Add/ }).click();
+  await openOrder(page);
   await expect(page.locator('.rail .lines li')).toHaveCount(1);
   await page.goto('/dish/vada-pav');
   await page.locator('.di').getByRole('button', { name: /^Add/ }).click();
-  await expect(page.getByRole('dialog')).toContainText('one order can only come from one kitchen');
+  await expect(page.getByRole('dialog')).toContainText(/one kitchen/i);
+  // What would be lost is listed, and nothing has changed yet.
+  await expect(page.getByRole('dialog').locator('.kept')).toContainText('Idli Sambar');
+  expect((await call(page, 'cart')).body.cart.items.map((i: { name: string }) => i.name)).toEqual(['Idli Sambar']);
   await page.getByRole('button', { name: 'Keep my order' }).click();
   await expect(page.locator('.rail .lines')).toContainText('Idli Sambar');
   await page.locator('.di').getByRole('button', { name: /^Add/ }).click();
@@ -225,7 +235,7 @@ test('filters, search and an impossible request explain themselves', async ({ pa
   await page.goto('/explore');
   await expect(page.locator('.card').first()).toBeVisible();
   const all = await page.locator('.card').count();
-  await page.locator('.ex aside').getByRole('button', { name: 'Up to ₹150' }).click();
+  await page.getByLabel('Price', { exact: true }).selectOption('150');
   await expect(page).toHaveURL(/max_price=150/);
   await expect.poll(() => page.locator('.card').count()).toBeLessThan(all);
   await page.getByRole('searchbox').fill('dosa');

@@ -3,6 +3,9 @@ import type { Dish } from './types.js';
 // Every reply that code writes, in the user's language. Prices, times, items and status come from tool results only.
 export type Language = 'en' | 'hi';
 export const rupees = (n: number) => '₹' + n;
+/** "Under ₹300" is stored as 299.99, the most that is still under it. People are shown the amount they said. */
+const strict = (n: number) => Math.round(n * 100) % 100 === 99;
+export const saidAs = (n: number) => strict(n) ? Math.round(n) : n;
 export const spoken = (list: string[], join: string) => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' ' + join + ' ' + list.at(-1);
 // A menu name is data. Keeping it to one short line stops it from posing as a message.
 const short = (text: string) => text.replace(/[\p{Cc}\s]+/gu, ' ').slice(0, 60);
@@ -23,6 +26,7 @@ export function replies(lang: Language) {
   const t = (en: string, hi: string) => lang === 'hi' ? hi : en;
   const and = t('and', 'aur');
   const or = t('or', 'ya');
+  const most = (n: number) => t(`${strict(n) ? 'under' : 'up to'} ${rupees(saidAs(n))}`, `${rupees(saidAs(n))} ${strict(n) ? 'se kam' : 'tak'}`);
   const cart = (c: any) => c.items.length ? t(`Your cart has ${lines(c)}. Total ${rupees(c.total)}.`, `Aapke cart mein ${lines(c)} hai. Total ${rupees(c.total)}.`)
     : t('Your cart is empty.', 'Aapka cart khali hai.');
   const option = (d: Dish, i: number) => `${i + 1}. ${short(d.name)}, ${short(d.restaurant)}: ${rupees(d.price)}, spice ${d.spice}/5` +
@@ -36,8 +40,8 @@ export function replies(lang: Language) {
         : t(`it lists ${v}, which you asked to avoid`, `usmein ${v} hai, jo aapne mana kiya hai`);
       case 'diet': return saved ? t(`it does not fit your saved ${v} diet`, `woh aapki saved ${v} diet ke hisaab se nahi hai`)
         : t(`it is not ${v}`, `woh ${v} nahi hai`);
-      case 'budget': return t(`it costs more than your saved budget of ₹${v}`, `woh aapke saved budget ₹${v} se mehenga hai`);
-      case 'max_price': return t(`nothing matching costs ₹${v} or less`, `₹${v} tak mein koi match nahi hai`);
+      case 'budget': return t(`it costs more than your saved budget of ₹${saidAs(+v)}`, `woh aapke saved budget ₹${saidAs(+v)} se mehenga hai`);
+      case 'max_price': return strict(+v) ? t(`nothing matching costs under ₹${saidAs(+v)}`, `₹${saidAs(+v)} se kam mein koi match nahi hai`) : t(`nothing matching costs ₹${v} or less`, `₹${v} tak mein koi match nahi hai`);
       case 'max_eta_minutes': return t(`nothing matching arrives within ${v} minutes`, `${v} minute mein koi match nahi pahunchega`);
       case 'spice': return t('nothing matching has that spice level', 'us spice level mein kuch nahi hai');
       case 'rating': return t('nothing matching has that rating', 'us rating mein kuch nahi hai');
@@ -52,7 +56,7 @@ export function replies(lang: Language) {
     checked(q: Record<string, any>, extra: { diet?: string, allergens: string[] }) {
       const avoid = names([...new Set([...extra.allergens, ...q.allergens ?? []])]);
       const parts = [extra.diet && extra.diet !== 'nonveg' && extra.diet, avoid.length && t(`no ${spoken(avoid, or)} listed`, `${spoken(avoid, or)} listed nahi`),
-        q.max_price && t(`up to ${rupees(q.max_price)} each`, `har dish ${rupees(q.max_price)} tak`),
+        q.max_price && t(`${most(q.max_price)} each`, `har dish ${most(q.max_price)}`),
         q.max_eta_minutes && t(`within ${q.max_eta_minutes} minutes`, `${q.max_eta_minutes} minute ke andar`)].filter(Boolean);
       return parts.length ? t('Checked: ', 'Check kiya: ') + parts.join(', ') + '.' : '';
     },
@@ -99,8 +103,10 @@ export function replies(lang: Language) {
           const price = dish?.price ?? dish?.unit_price;
           const others = proposal ? proposal.total - (quantity ?? 1) * (price ?? 0) : 0;
           const fits = proposal && price ? Math.floor((proposal.budget - others) / price + 1e-9) : 0;
-          return t(`That would cost ${rupees(proposal?.total)}, which is ${rupees(proposal?.excess)} over your ${rupees(proposal?.budget)} limit.`,
-            `Yeh ${rupees(proposal?.total)} hoga, aapki ${rupees(proposal?.budget)} limit se ${rupees(proposal?.excess)} zyada.`) + ' ' + same +
+          const limit = proposal && saidAs(proposal.budget), over = proposal && +(proposal.total - limit).toFixed(2);
+          return (over === 0 ? t(`That would cost ${rupees(proposal.total)}, and your limit is under ${rupees(limit)}.`, `Yeh ${rupees(proposal.total)} hoga, aur aapki limit ${rupees(limit)} se kam hai.`)
+            : t(`That would cost ${rupees(proposal?.total)}, which is ${rupees(over)} over your ${rupees(limit)} limit.`,
+              `Yeh ${rupees(proposal?.total)} hoga, aapki ${rupees(limit)} limit se ${rupees(over)} zyada.`)) + ' ' + same +
             (fits > 0 && quantity && fits < quantity ? ' ' + t(`Up to ${fits} would fit.`, `${fits} tak aa sakta hai.`) : '');
         }
         case 'restaurant_conflict': return t(`One order can only come from one restaurant, and your cart has ${data.cart.items[0]?.restaurant_name}.`,
@@ -110,15 +116,17 @@ export function replies(lang: Language) {
         case 'stale_version': return t('Your cart changed somewhere else, so I left it alone.', 'Aapka cart kahin aur se badla hai, isliye maine kuch nahi kiya.') + ' ' + cart(data.cart);
         case 'diet': return t('That dish does not fit your saved diet.', 'Woh dish aapki saved diet mein nahi aati.') + ' ' + same;
         case 'allergen': return t('That dish lists something your saved profile avoids.', 'Us dish mein aisi cheez hai jo aapki profile mein mana hai.') + ' ' + same;
-        case 'stated_limit': return `${data.details}. ${same}`;
+        case 'stated_limit': return `${(data.details ?? '').replace(/^./, c => c.toUpperCase())}. ${same}`;
         case 'uncertain': return t('I got no answer for that change, so I checked your cart.', 'Us badlaav ka jawab nahi mila, isliye maine cart check kiya.') + ' ' + cart(data.cart);
         default: return t('I could not make that change.', 'Main woh badlaav nahi kar paya.') + ' ' + same;
       }
     },
     violation: { avoid: (name: string, list: string[]) => t(`${name} lists ${names(list).join(', ')}, which you asked to avoid`, `${name} mein ${names(list).join(', ')} hai, jo aapne mana kiya hai`),
       diet: (name: string, diet: string) => t(`${name} is not ${diet}`, `${name} ${diet} nahi hai`),
-      cap: (total: number, cap: number) => t(`the total ${rupees(total)} is over your ${rupees(cap)} limit`, `total ${rupees(total)} aapki ${rupees(cap)} limit se zyada hai`),
-      each: (name: string, price: number, cap: number) => t(`${name} at ${rupees(price)} is over your ${rupees(cap)} limit for a dish`, `${name} ${rupees(price)} ka hai, aapki ek dish ki ${rupees(cap)} limit se zyada`) },
+      cap: (total: number, cap: number) => total === saidAs(cap) ? t(`the total ${rupees(total)} is not under ${rupees(total)}`, `total ${rupees(total)} hai, ${rupees(total)} se kam nahi`)
+        : t(`the total ${rupees(total)} is over your ${rupees(saidAs(cap))} limit`, `total ${rupees(total)} aapki ${rupees(saidAs(cap))} limit se zyada hai`),
+      each: (name: string, price: number, cap: number) => price === saidAs(cap) ? t(`${name} costs ${rupees(price)}, which is not under ${rupees(price)}`, `${name} ${rupees(price)} ka hai, ${rupees(price)} se kam nahi`)
+        : t(`${name} at ${rupees(price)} is over your ${rupees(saidAs(cap))} limit for a dish`, `${name} ${rupees(price)} ka hai, aapki ek dish ki ${rupees(saidAs(cap))} limit se zyada`) },
     ask: {
       quantity: (name?: string) => name ? t(`How many ${name} would you like?`, `${name} kitne chahiye?`) : t('How many would you like, and of which dish?', 'Kaunsi dish, aur kitni chahiye?'),
       which: (list: string[]) => t('Which dish do you mean?', 'Kaunsi dish?') + '\n' + list.map((name, i) => `${i + 1}. ${name}`).join('\n'),
@@ -129,7 +137,7 @@ export function replies(lang: Language) {
       change: (name: string) => t(`What should I change about ${name}: how many, or a different dish?`, `${name} mein kya badlun: kitni, ya koi aur dish?`),
       portions: (name: string, people: number) => t(`For ${people} people, how many ${name} should I add?`, `${people} logon ke liye ${name} kitni plate daalun?`),
       more: (name: string) => t(`Do you want one more ${name}, or a different dish?`, `Ek aur ${name} chahiye, ya koi alag dish?`),
-      scope: (cap: number) => t(`Is ${rupees(cap)} the limit for one dish or for the whole order?`, `${rupees(cap)} ek dish ki limit hai ya poore order ki?`),
+      scope: (cap: number) => t(`Is ${strict(cap) ? 'under ' : ''}${rupees(saidAs(cap))} the limit for one dish or for the whole order?`, `${rupees(saidAs(cap))}${strict(cap) ? ' se kam' : ''} ek dish ki limit hai ya poore order ki?`),
       replace: (dish: string) => t(`Shall I empty the cart and add ${dish} instead?`, `Cart khali karke ${dish} daal doon?`),
       restaurant: (list: string[]) => t('Which restaurant should I leave out?', 'Kaunsa restaurant hata doon?') + '\n' + list.map((name, i) => `${i + 1}. ${name}`).join('\n'),
       previous: (dish: string) => t(`Do you mean ${dish}? Shall I add it?`, `${dish} ki baat kar rahe ho? Add kar doon?`),
@@ -154,10 +162,10 @@ export function replies(lang: Language) {
       t('Nothing was ordered.', 'Kuch order nahi hua.'),
     dailyLimit: t('The assistant has reached its limit for today.', 'Assistant ki aaj ki limit poori ho gayi.'),
     stillWorks: t('You can still change quantities, say "order" to check out, or browse the menu.', 'Aap ab bhi quantity badal sakte ho, "order" bolkar checkout kar sakte ho, ya menu dekh sakte ho.'),
-    limitSet: (cap: number, dish: boolean) => dish ? t(`Okay, up to ${rupees(cap)} for each dish.`, `Theek hai, har dish ${rupees(cap)} tak.`)
-      : t(`Okay, up to ${rupees(cap)} for the whole order.`, `Theek hai, poora order ${rupees(cap)} tak.`),
-    profileBudget: (budget: number) => t(`Your profile budget is ${rupees(budget)}, and only you can change it, in your profile. Nothing changed.`,
-      `Aapki profile ka budget ${rupees(budget)} hai, aur ise sirf aap apni profile mein badal sakte ho. Kuch nahi badla.`),
+    limitSet: (cap: number, dish: boolean) => dish ? t(`Okay, ${most(cap)} for each dish.`, `Theek hai, har dish ${most(cap)}.`)
+      : t(`Okay, ${most(cap)} for the whole order.`, `Theek hai, poora order ${most(cap)}.`),
+    profileBudget: (budget: number) => t(`Your profile budget is ${rupees(saidAs(budget))}, and only you can change it, in your profile. Nothing changed.`,
+      `Aapki profile ka budget ${rupees(saidAs(budget))} hai, aur ise sirf aap apni profile mein badal sakte ho. Kuch nahi badla.`),
     limitKept: t('I could not change the limit, so it stays as it was.', 'Limit nahi badal paya, isliye pehle wali hi hai.'),
     whatElse: t('What else would you like?', 'Aur kya chahiye?'),
     okay: t('Okay.', 'Theek hai.'),

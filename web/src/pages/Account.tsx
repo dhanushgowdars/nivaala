@@ -2,16 +2,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, type AccessKey, type User } from '../api.ts';
+import { Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
-import { LimitFields, PlaceDialog, readLimits } from '../parts.tsx';
+import { LimitFields, PlaceDialog, readLimits } from '../limits.tsx';
 import { become, useProfile, useRefresh, useUser } from '../state.tsx';
-import { Icon, Loading, Logo, Photo, useTitle, useUi } from '../ui.tsx';
+import { Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
 import { CITIES, day } from '../words.ts';
 
 const CityField = ({ value }: { value?: string }) => <label className="fl">City<select name="city" required defaultValue={value ?? ''}><option value="" disabled>Choose your city</option>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>;
 const Welcome = ({ children }: { children: ReactNode }) => <div className="wel"><div className="wp"><Link className="brand" to="/welcome"><Logo /><span>nivaala</span></Link>
   <div className="pitch"><p className="q">“Kuch teekha, 300 tak”</p><p>Say it like that. Genie finds the food, shows why it fits, and waits for your yes.</p></div>
-  <div className="mosaic" aria-hidden="true">{['Hyderabadi Chicken Biryani', 'Masala Dosa', 'Rogan Josh'].map((n, i) => <span className={'pic m' + i} key={n}><Photo name={n} sizes={i ? '280px' : '460px'} eager /></span>)}</div></div><main id="main" tabIndex={-1}>{children}</main></div>;
+  <div className="street few" aria-hidden="true">{['Biryani', 'South Indian', 'Desserts', 'Chinese'].map(c => <Window key={c} cuisine={c} />)}</div></div><main id="main" tabIndex={-1}>{children}</main></div>;
 
 function useEnter() {
   const go = useNavigate();
@@ -57,7 +58,7 @@ export function Guest() {
   const { data: user } = useUser();
   if (user) return <Navigate to="/" replace />;
   return <Welcome><h1>A few things before you eat</h1><p className="lede">Nivaala hides everything that does not fit. You can change these at any time.</p>
-    <form className="form" onSubmit={enter('auth/guest', f => ({ city: f.get('city'), ...readLimits(f) }), { 429: 'Many people are starting right now. Try again in a minute.' })}><CityField /><LimitFields />{error}<button className="btn go wide" disabled={busy}>Show me food</button></form>
+    <form className="form" onSubmit={enter('auth/guest', f => ({ city: f.get('city'), ...readLimits(f) }), { 429: 'Many people are starting right now. Try again in a minute.' })}><CityField /><LimitFields start />{error}<button className="btn go wide" disabled={busy}>Show me food</button></form>
     <p><Link className="link" to={'/welcome' + next}>Back to sign in</Link></p></Welcome>;
 }
 export function SignUp() {
@@ -69,7 +70,7 @@ export function SignUp() {
   if (isPending || (user && !profile)) return <Welcome><Loading /></Welcome>;
   return <Welcome><h1>Create your account</h1><p className="lede">{user ? 'Your order, conversations and limits from this visit are kept.' : 'Your food limits and orders are saved for next time.'}</p>
     <form className="form" onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { city: f.get('city'), address: f.get('address'), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
-      <Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} />{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
+      <Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} start />{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
     {!user && <p>Already have an account? <Link className="link" to={'/welcome' + next}>Sign in</Link></p>}</Welcome>;
 }
 

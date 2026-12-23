@@ -54,10 +54,12 @@ export function DietMark({ type }: { type: 'veg' | 'egg' | 'nonveg' }) {
     {veg ? <circle cx="8" cy="8" r="3.6" fill={color} /> : <path d="M8 4 12 11.500H4Z" fill={color} />}</svg>;
 }
 export const Rating = ({ of, what = 'Rated' }: { of?: number, what?: string }) => of === undefined ? null :
-  <span className="rate"><Icon name="star" size={15} /><span className="sr">{what} </span>{of.toFixed(1)}</span>;
+  <span className="rate"><Icon name="star" size={16} /><span className="sr">{what} </span>{of.toFixed(1)}</span>;
 export const Heat = ({ level }: { level: number }) => <span className="heat" role="img" aria-label={`Spice ${level} of 5`}>{[1, 2, 3, 4, 5].map(i => <svg key={i} className={i <= level ? 'on' : ''} width="15" height="15" viewBox="2 2 19 20"><path d="M17 3.500c-.4 1.500 0 2.200.8 3 1.900 2 1.900 6.700-1.300 10-3 3.100-8 4.300-13 3.400 4.400-.9 7-3.200 8.400-6.700 1-2.700.9-5.500 3-6.800.6-1.300.6-2.200 1.200-3.200Z" /></svg>)}</span>;
 
 const missing = new Set<string>();
+/** Where the food is in the few photos that lose it in a square or a wide crop. */
+const focus: Record<string, string> = { 'aloo-paratha': '30% 60%', 'masala-dosa': '50% 75%', 'gulab-jamun': '35% 50%', 'medu-vada': '25% 60%', 'fish-fry': '55% 30%', 'pav-bhaji': '50% 70%' };
 /** A photo of the food by name. It shows the dish in general, which the footer says. */
 export function Photo({ name, sizes = '280px', eager, alt = '' }: { name: string, sizes?: string, eager?: boolean, alt?: string }) {
   const file = slug(name);
@@ -65,7 +67,7 @@ export function Photo({ name, sizes = '280px', eager, alt = '' }: { name: string
   useEffect(() => setNone(missing.has(file)), [file]);
   if (none) return <span className="nophoto" aria-hidden="true">{name.slice(0, 1)}</span>;
   const tone = tones[file];
-  return <img style={tone ? { backgroundColor: '#' + tone } : undefined} src={`/food/${file}-480.webp`} srcSet={`/food/${file}-480.webp 480w, /food/${file}-960.webp 960w`} sizes={sizes} width="960" height="720"
+  return <img style={{ backgroundColor: tone && '#' + tone, objectPosition: focus[file] }} src={`/food/${file}-480.webp`} srcSet={`/food/${file}-480.webp 480w, /food/${file}-960.webp 960w`} sizes={sizes} width="960" height="720"
     alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => { missing.add(file); setNone(true); }} />;
 }
 

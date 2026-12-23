@@ -1,0 +1,96 @@
+import type { Dish, Limits } from './api.ts';
+import { allergen, DIETS, inr, listed, version, whole, within } from './words.ts';
+
+/* Everything here is arithmetic on facts the server sent. Nothing is estimated, and a sentence is only written for a real difference. */
+
+const facts: [string, (d: Dish) => number | undefined][] = [['Lowest price', d => -d.price], ['Fastest', d => d.minutes === undefined ? undefined : -d.minutes], ['Highest rated', d => d.rating]];
+/** Which of these is cheapest, fastest or best rated. Nothing is marked when they are all equal. */
+export function wins(dishes: Dish[]) {
+  const out = new Map<string, string[]>();
+  for (const [label, read] of facts) {
+    const known = dishes.map(read).filter(v => v !== undefined), best = Math.max(...known);
+    if (new Set(known).size > 1) for (const d of dishes) if (read(d) === best) out.set(d.id, [...out.get(d.id) ?? [], label]);
+  }
+  return out;
+}
+
+/** The same marks for a list of versions, where a mark shared by several would only repeat itself. */
+export function best(dishes: Dish[]) {
+  const all = [...wins(dishes)], held = (label: string) => all.filter(([, l]) => l.includes(label)).length;
+  return new Map(all.map(([id, labels]) => [id, labels.filter(l => held(l) === 1)]));
+}
+
+const join = (parts: string[]) => parts.length < 2 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts.at(-1);
+/** What `to` gives and costs compared with `from`. */
+export function differences(from: Dish, to: Dish) {
+  const price = +(from.price - to.price).toFixed(2), time = from.minutes === undefined || to.minutes === undefined ? 0 : from.minutes - to.minutes;
+  const rated = from.rating === undefined || to.rating === undefined ? 0 : +(to.rating - from.rating).toFixed(1);
+  const minutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
+  return {
+    price, time, rated,
+    gains: [price > 0 && `save ${inr(price)}`, time > 0 && `receive your order ${minutes(time)} sooner`, rated > 0 && `get a dish rated ${rated.toFixed(1)} higher`].filter((x): x is string => !!x),
+    costs: [price < 0 && `pay ${inr(-price)} more`, time < 0 && `wait ${minutes(-time)} longer`, rated < 0 && `get a dish rated ${(-rated).toFixed(1)} lower`].filter((x): x is string => !!x)
+  };
+}
+export const sentence = (parts: string[]) => { const text = join(parts); return text.slice(0, 1).toUpperCase() + text.slice(1); };
+
+/** The most useful comparison in a group: the dish that wins most, against the strongest of the others. */
+export function tradeoff(dishes: Dish[]) {
+  const won = wins(dishes);
+  if (dishes.length < 2 || !won.size) return;
+  const count = (d: Dish) => won.get(d.id)?.length ?? 0;
+  const [pick, ...rest] = [...dishes].sort((a, b) => count(b) - count(a) || a.price - b.price || (a.minutes ?? 0) - (b.minutes ?? 0));
+  const rival = rest.sort((a, b) => count(b) - count(a) || (b.rating ?? 0) - (a.rating ?? 0) || a.price - b.price)[0]!;
+  const { gains, costs } = differences(rival, pick!);
+  return gains.length ? { pick: pick!, rival, gains, costs } : undefined;
+}
+
+/** Other versions worth a look from this one. A version that wins in several ways is one choice, not several. */
+export function better(from: Dish, all: Dish[]) {
+  // Ties go to the version already on the page, so it is never offered against itself on equal terms.
+  const list = [from, ...all.filter(d => d.id !== from.id)], top = (of: (d: Dish) => number) => list.reduce((a, b) => of(b) > of(a) ? b : a);
+  const found = [top(d => -d.price), top(d => -(d.minutes ?? Infinity)), top(d => d.rating ?? 0)].filter(d => d.id !== from.id);
+  return [...new Set(found)].map(to => ({ to, ...differences(from, to) })).filter(x => x.gains.length);
+}
+
+/** What a search looked for, read from the tool call itself. */
+export type Asked = { cuisine?: string, min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number };
+export type Reason = { icon: 'rupee' | 'clock' | 'check' | 'chilli' | 'star', short: string, what: string, why: string };
+/** Why a dish fits what was asked for. Conditions nobody set are left out, so the card's own facts are not repeated. */
+export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: Dish[] = []): Reason[] {
+  const order = limits?.order;
+  const most = Math.min(order?.max_dish_price ?? Infinity, order?.max_total ?? Infinity, asked.max_price ?? Infinity);
+  const avoided = [...new Set([...limits?.saved.allergens ?? [], ...order?.allergens ?? []])];
+  const none = avoided.map(allergen).join(' or ');
+  const diet = order?.diet ?? limits?.saved.diet;
+  const spare = +(whole(most) - dish.price).toFixed(2);
+  const trip = dish.prep === undefined ? '' : `${dish.prep} to cook and ${dish.travel} to travel`;
+  const out: Reason[] = [];
+  if (Number.isFinite(most) && spare >= 0) out.push({ icon: 'rupee', short: `${inr(spare)} below your\u00a0${inr(whole(most))}`, what: `${inr(dish.price)}, ${within(most)}`, why: `${inr(spare)} below the amount you gave` });
+  if (asked.max_eta_minutes && dish.minutes !== undefined && dish.minutes <= asked.max_eta_minutes) out.push({ icon: 'clock', short: `here within your ${asked.max_eta_minutes}\u00a0minutes`, what: `${dish.minutes} minutes, within your ${asked.max_eta_minutes}`, why: trip });
+  if (asked.min_spice !== undefined && dish.spice >= asked.min_spice) out.push({ icon: 'chilli', short: `spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.min_spice} or more` });
+  else if (asked.max_spice !== undefined && dish.spice <= asked.max_spice) out.push({ icon: 'chilli', short: `mild, spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.max_spice} or less` });
+  if (asked.min_rating && dish.rating !== undefined && dish.rating >= asked.min_rating) out.push({ icon: 'star', short: `rated ${dish.rating.toFixed(1)}`, what: `Rated ${dish.rating.toFixed(1)}`, why: `You asked for ${asked.min_rating} or more` });
+  if (avoided.length) out.push({ icon: 'check', short: `no ${none} listed`, what: `No ${none} listed`, why: dish.allergens.length ? `The kitchen lists ${listed(dish.allergens)}` : 'The kitchen lists no allergens' });
+  if (diet && diet !== 'nonveg') out.push({ icon: 'check', short: DIETS[diet].toLowerCase(), what: DIETS[diet], why: order?.diet ? 'You asked for this order' : 'From your profile' });
+  if (group.length > 1) {
+    const words: Record<string, [Reason['icon'], string]> = { 'Lowest price': ['rupee', 'cheapest'], Fastest: ['clock', 'fastest'], 'Highest rated': ['star', 'best rated'] };
+    const all = wins(group), tied = (label: string) => group.filter(d => all.get(d.id)?.includes(label)).length > 1 ? 'joint ' : '';
+    for (const label of all.get(dish.id) ?? []) { const [icon, word] = words[label]!; out.push({ icon, short: `${tied(label)}${word} of these ${group.length}`, what: `The ${tied(label)}${word} of these ${group.length}`, why: icon === 'clock' ? trip : '' }); }
+  }
+  return out;
+}
+
+/** The first line above a list, from the listed facts only. */
+export function opening(dishes: Dish[], hi: boolean) {
+  const [first] = dishes;
+  if (!first) return '';
+  const time = (d: Dish) => d.minutes === undefined ? '' : hi ? `, lagbhag ${d.minutes} minute` : `, about ${d.minutes} minutes`;
+  const lead = hi ? `${first.name} sabse sahi match hai: ${inr(first.price)}${time(first)}.` : `${first.name} is the closest match at ${inr(first.price)}${time(first)}.`;
+  const won = wins(dishes), other = (label: string) => won.get(first.id)?.includes(label) ? undefined : dishes.find(d => won.get(d.id)?.includes(label));
+  const cheap = other('Lowest price'), quick = other('Fastest');
+  if (cheap && cheap === quick) return lead + (hi ? ` ${cheap.name} sabse sasta hai aur sabse jaldi aayega.` : ` ${cheap.name} is cheaper and faster.`);
+  const more = [cheap && (hi ? `${cheap.name} sabse sasta hai, ${inr(cheap.price)}` : `${cheap.name} is the cheapest at ${inr(cheap.price)}`), quick && (hi ? `${quick.name} sabse jaldi aayega, ${quick.minutes} minute mein` : `${quick.name} is the fastest at ${quick.minutes} minutes`)].filter(Boolean);
+  return more.length ? `${lead} ${more.join(hi ? ', aur ' : ', and ')}.` : lead;
+}
+export const label = (d: Pick<Dish, 'name'>) => version(d.name) ?? 'Standard';

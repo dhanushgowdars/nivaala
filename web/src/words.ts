@@ -7,6 +7,13 @@ export const CUISINES = ['Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Ind
 export const SORTS: Record<string, string> = { best_match: 'Best match', fastest: 'Fastest', lowest_price: 'Lowest price', highest_rated: 'Highest rated', best_value: 'Best value' };
 
 export const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: Number.isInteger(n) ? 0 : 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
+/** Limits are inclusive. "Under ₹300" is stored as ₹299.99, which allows exactly the same totals, so it is shown in the words the person used. */
+export const strict = (cap: number) => Math.round(cap * 100) % 100 === 99;
+export const whole = (cap: number) => strict(cap) ? +(cap + .01).toFixed(2) : cap;
+export const upTo = (cap: number) => `${strict(cap) ? 'Under' : 'Up to'} ${inr(whole(cap))}`;
+export const within = (cap: number) => `${strict(cap) ? 'under' : 'within'} your ${inr(whole(cap))}`;
+/** What can still be spent. A strict limit itself cannot be reached, so what is left is "under" an amount. */
+export const room = (cap: number, total: number) => `${strict(cap) ? 'under ' : ''}${inr(+(whole(cap) - total).toFixed(2))} left`;
 export const allergen = (a: string) => ALLERGENS[a] ?? a.replaceAll('_', ' ');
 export const listed = (all: string[]) => all.map(allergen).join(', ');
 export const capital = (text: string) => text.slice(0, 1).toUpperCase() + text.slice(1);
@@ -14,7 +21,8 @@ export const plural = (n: number, one: string, many = one + 's') => `${n} ${n ==
 
 /** "Masala Dosa (Large)" is the Large version of Masala Dosa. The server groups names the same way. */
 export const foodName = (name: string) => name.replace(/ \(.*$/, '');
-export const version = (name: string) => / \((.*)\)$/.exec(name)?.[1];
+/** "Prawn Curry (Coastal) (Special)" is the "Coastal, Special" version. */
+export const version = (name: string) => [...name.matchAll(/\(([^()]*)\)/g)].map(m => m[1]).join(', ') || undefined;
 export const slug = (name: string) => foodName(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const dishLink = (d: Pick<Dish, 'id' | 'name'>) => `/dish/${slug(d.name)}?d=${d.id}`;
 

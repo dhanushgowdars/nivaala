@@ -2,19 +2,23 @@
 :root{
   --pea:#06474a;      /* peacock: the hero, chosen states and the footer */
   --pea2:#0d5e61;
-  --paper:#f6faf9;    /* the page itself, so white surfaces stand on something */
-  --mist:#eaf3f1;     /* quiet panels */
+  --ledge:#3f8b88;
+  --ivory:#fbf6e9;    /* the page */
+  --mint:#d9ede6;     /* comparison and anything Genie says about a choice */
+  --mist:#eef5f1;     /* quiet panels on white */
+  --sun:#f6c453;      /* light in the windows, and nothing that can be pressed */
   --ink:#122b2d;
-  --soft:#4d6466;
-  --line:#c9dbd8;
+  --soft:#475f61;
+  --line:#dcdfd0;
   --field:#6f8887;    /* control outlines, 3:1 on white */
   --rani:#bd1657;     /* actions only */
   --rani-d:#950f43;
   --tint:#fcebf1;     /* limits said for this order, and problems */
   --good:#0a7a3b;
-  --radius:8px;
-  --lift:0 1px 2px #062b2d14,0 8px 22px #062b2d14; /* only what reacts to a pointer or floats */
-  --ease:cubic-bezier(.2,.8,.2,1);
+  --radius:12px;
+  --lift:0 1px 2px #2b2a1414,0 6px 18px #2b2a1412;
+  --float:0 2px 6px #062b2d26,0 12px 34px #062b2d2e;
+  --ease:cubic-bezier(.23,1,.32,1);
   --sans:'Albert Sans',system-ui,sans-serif;
   --serif:Yrsa,Georgia,serif;
 }

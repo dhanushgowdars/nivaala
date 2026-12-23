@@ -273,10 +273,10 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     await user.say('200 se kam mein dosa dikhao', dosas);
     await user.say('pehla wala add karo');
     const held = await user.say('do kar do');
-    assert.match(held.reply, /Kuch nahi badla[\s\S]*₹199.99 ek dish ki limit hai ya poore order ki/);
+    assert.match(held.reply, /Kuch nahi badla[\s\S]*₹200 se kam ek dish ki limit hai ya poore order ki/);
     assert.deepEqual(await user.cart(), [['D7001', 1]]);
     const freed = await user.say('ek dish ki');
-    assert.match(freed.reply, /har dish ₹199.99 tak/);
+    assert.match(freed.reply, /har dish ₹200 se kam/);
     assert.deepEqual(await user.cart(), [['D7001', 2]]);
     assert.equal((await user.get('cart')).cart.budget, 1000);
     // The limit still holds for every dish, and the saved budget still holds for the order.

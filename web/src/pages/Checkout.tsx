@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api, ApiError, offline, type Order, type Preview } from '../api.ts';
-import { asDish, Bill, Conflicts, OrderDialog, PlaceDialog, Stepper } from '../parts.tsx';
+import { Stepper } from '../food.tsx';
+import { PlaceDialog } from '../limits.tsx';
+import { asDish, Bill, Conflicts, OrderDialog } from '../order.tsx';
 import { useCart, useLimits, useProfile, useRefresh } from '../state.tsx';
 import { Icon, Loading, Photo, useTitle, useUi } from '../ui.tsx';
-import { allergen, DIETS, inr, listed, problem } from '../words.ts';
+import { allergen, DIETS, inr, listed, problem, room, upTo } from '../words.ts';
 import { Countdown } from './Genie.tsx';
 
 /** The server prices and checks the order, then gives a reference that only fits exactly this order, profile and limits. */
@@ -61,7 +63,7 @@ export function Checkout() {
       <button className="link" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Add an address'}</button></section>
     <section><h2>Checked against your limits</h2><ul className="why">{diet !== 'nonveg' && <li><Icon name="check" size={18} /><b>{DIETS[diet]}</b><span>{limits.order.diet ? 'You asked for this order' : 'From your profile'}</span></li>}
       {avoided.map(a => <li key={a}><Icon name="check" size={18} /><b>No {allergen(a)} listed</b><span>{limits.saved.allergens.includes(a) ? 'From your profile' : 'You asked for this order'}</span></li>)}
-      <li><Icon name="check" size={18} /><b>Within {inr(p.budget)}</b><span>{inr(p.remaining)} left</span></li></ul></section></div>
+      <li><Icon name="check" size={18} /><b>{upTo(p.budget)}</b><span>{room(p.budget, p.total)}</span></li></ul></section></div>
     <aside className="rcpt" aria-label="Receipt"><h2>{p.restaurant.name}</h2><Bill items={p.items} /><p className="sum"><span>Total</span><b>{inr(p.total)}</b></p><p className="soft">No delivery fee or tax is added.</p>{problemNote}
       <button className="btn go wide" disabled={busy || isFetching} onClick={approve}>{p.additional_approval_required ? `Approve ${inr(p.total)}` : `Place order for ${inr(p.total)}`}</button>
       {p.additional_approval_required && <p className="soft small">Above ₹2,000 we ask once more before ordering.</p>}<Countdown until={check.expires_at} onEnd={() => setExpired(true)} /></aside></div></>;

@@ -444,7 +444,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
       const raise = await open();
       drop = { name: 'add_to_cart', times: 1, before: true };
       assert.match((await raise.say('raise my limit to 300')).reply, /could not change/);
-      assert.match((await raise.say('make it two')).reply, /149.99/, 'the old limit still holds');
+      assert.match((await raise.say('make it two')).reply, /₹150 limit|under ₹150/, 'the old limit still holds');
       await raise.say('raise my limit to 300');
       await raise.say('make it two');
       assert.deepEqual((await shape(raise)).slice(0, 2), [[2], 300]);

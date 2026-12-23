@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { api, ApiError, type Order, type Status } from '../api.ts';
-import { Bill } from '../parts.tsx';
+import { Bill } from '../order.tsx';
 import { useOrdering, useOrders } from '../state.tsx';
 import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi, type IconName } from '../ui.tsx';
 import { day, inr } from '../words.ts';

@@ -44,7 +44,7 @@ test('dialogs are accessible, trap focus and give it back', async ({ page }) => 
   await visit(page, { avoid: ['Dairy'] });
   await call(page, 'cart/items', { dish_id: 'D9004' });
   await page.goto('/explore');
-  for (const [name, title] of [['Filters', 'Filters'], ['Change', 'Your food limits'], [/^Your order/, 'Your order'], [/^Pune/, 'Where should we deliver?']] as const) {
+  for (const [name, title] of [['Change', 'Your food limits'], [/^Your order/, 'Your order'], [/^Pune/, 'Where should we deliver?']] as const) {
     const opener = page.getByRole('button', { name, exact: typeof name === 'string' }).first();
     await opener.click();
     await expect(page.getByRole('dialog', { name: title })).toBeVisible();
@@ -87,6 +87,8 @@ test('an order can be placed with the keyboard alone', async ({ page }) => {
   await expect(page.locator('#main')).toBeFocused();
   await expect(page.locator('.di')).toBeVisible();
   await reach(/^Add Idli/);
+  await page.locator('.dock').waitFor();
+  await reach(/View order/);
   await expect(page.locator('.rail .lines li')).toHaveCount(1);
   await reach(/^Check the order$/, 'link');
   await expect(page.locator('.rcpt')).toBeVisible();

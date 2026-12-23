@@ -111,7 +111,7 @@ GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting
 
 ### Reply kinds and streaming (P6c)
 
-`kind` tells a client how to show a reply without reading its text: `options`, `question`, `refusal`, `cart`, `preview`, `order`, `cancelled`, `unavailable` or `answer`. `options` holds the listed dishes in the order shown, so "the first one" and a tapped card mean the same dish. `language` is `en` or `hi`.
+`kind` tells a client how to show a reply without reading its text: `options`, `question`, `refusal`, `cart`, `preview`, `order`, `cancelled`, `unavailable` or `answer`. `options` holds the listed dishes in the order shown, so "the first one" and a tapped card mean the same dish. `language` is `en` or `hi`. On a question, `asks` names the subject, such as `scope` (one dish or the whole order) or `replace` (another kitchen), so a client can offer the answers as buttons.
 
 Send `Accept: text/event-stream` to the same POST for events:
 

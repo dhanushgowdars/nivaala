@@ -1,8 +1,9 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { api, ApiError, offline, type Cart, type Dish, type Edit, type Limits, type Order, type Profile, type User } from './api.ts';
+import { OtherKitchen, OverLimit } from './refused.tsx';
+import { useUi } from './ui.tsx';
 import { foodName, problem } from './words.ts';
-import { Dialog, useUi } from './ui.tsx';
 
 export const client = new QueryClient({ defaultOptions: { queries: {
   staleTime: 20_000, retry: (count, error) => offline(error) && count < 2, refetchOnWindowFocus: true
@@ -72,14 +73,18 @@ export function useOrdering() {
         ui.say(done, before.length ? () => void once(async () => { await fill(before).catch(explain); }) : undefined);
       } catch (error) { explain(error, 'One of these dishes'); }
     });
-    const add = (dish: Pick<Dish, 'id' | 'name' | 'restaurant'>) => once(async () => {
+    const add = (dish: Pick<Dish, 'id' | 'name' | 'restaurant' | 'price'>): Promise<void> => once(async () => {
       try { await edit({ operation: 'add', dish_id: dish.id, quantity: 1 }); } catch (error) {
-        if (!(error instanceof ApiError) || error.code !== 'restaurant_conflict') return explain(error, foodName(dish.name));
-        const from = error.body.cart?.items[0]?.restaurant_name;
-        ui.show(<Dialog title="Start a new order?" onClose={ui.close}>
-          <p>Your order is from {from}. {foodName(dish.name)} comes from {dish.restaurant}, and one order can only come from one kitchen.</p>
-          <div className="two"><button className="btn go" onClick={() => { ui.close(); void replace([{ dish_id: dish.id, quantity: 1 }], 'Started a new order.'); }}>Start new order</button>
-            <button className="btn line" onClick={ui.close}>Keep my order</button></div></Dialog>);
+        const cart = error instanceof ApiError ? error.body.cart : undefined;
+        if (!(error instanceof ApiError) || !cart?.items.length || !['restaurant_conflict', 'budget_exceeded'].includes(error.code ?? '')) return explain(error, foodName(dish.name));
+        q.setQueryData(['cart'], { cart });
+        ui.show(error.code === 'restaurant_conflict'
+          ? <OtherKitchen dish={dish} cart={cart} close={ui.close} add={d => void add(d)} start={() => { ui.close(); void replace([{ dish_id: dish.id, quantity: 1 }], 'Started a new order.'); }} />
+          : <OverLimit dish={dish} cart={cart} close={ui.close} swap={from => void swap(from, dish)} raise={async () => {
+              ui.close();
+              try { await api('limits', { max_total: null }, 'PATCH'); await refresh('limits', 'cart', 'food'); } catch { return ui.warn('The limit was not changed. Try again.'); }
+              void add(dish);
+            }} />);
       }
     });
     const set = (dish_id: string, quantity: number, name: string) => once(async () => {
@@ -89,7 +94,7 @@ export function useOrdering() {
         if (!quantity) ui.say(`${foodName(name)} removed.`, () => void once(async () => { await edit({ operation: 'add', dish_id, quantity: before }).catch(e => explain(e, foodName(name))); }));
       } catch (error) { explain(error, foodName(name)); }
     });
-    const swap = (from: string, to: Dish) => once(async () => {
+    const swap = (from: string, to: Pick<Dish, 'id' | 'name'>) => once(async () => {
       try { await edit({ operation: 'swap', dish_id: from, replacement_dish_id: to.id }); ui.close(); ui.say(`Replaced with ${to.name}.`); }
       catch (error) { explain(error, foodName(to.name)); }
     });

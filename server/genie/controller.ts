@@ -9,7 +9,7 @@ import type { conversationStore, Run } from './conversations.js';
 import { baseName, grounded, honest, imitatesPreview, mentioned } from './grounding.js';
 import { withCommerce, type Commerce } from './mcp.js';
 import { converse, type config } from './provider.mjs';
-import { replies } from './replies.js';
+import { replies, saidAs } from './replies.js';
 import { raised, stated, tighten, violations } from './restrictions.js';
 import type { Sealer } from './seal.js';
 import { acts, afterEdit, brief, elsewhere, neutral, withoutContact, fromMatch, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
@@ -137,7 +137,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   const done = (kind: TurnResult['kind'], reply: string): TurnResult => ({ kind, language: lang,
     reply: [...notices, reply].filter(Boolean).join('\n\n'), awaiting_approval: !!approval,
     ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), cart, ...(order ? { order } : {}), trace, usage });
-  const question = (next: Asked, text: string) => { state.asked = next; return done('question', text); };
+  const question = (next: Asked, text: string) => { state.asked = next; return { ...done('question', text), asks: next.kind }; };
   const broken = () => violations(cart.items, cart.total, state.restrictions, say.violation);
   const avoided = () => [...new Set([...saved.allergens, ...state.restrictions.allergens])];
 
@@ -847,7 +847,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const said = [...run.history.map(h => h.message), message].flatMap(numbers);
     const lines = [...cart.items, ...order?.items ?? []];
     return { dishes: [...state.dishes, ...lines.map((i: any) => ({ ...i, id: i.dish_id, price: i.unit_price, restaurant: i.restaurant_name, spice: i.spice_level }))],
-      amounts: [cart.total, cart.budget, cart.remaining, saved.budget, order?.total, ...lines.map((i: any) => i.line_total), cap && cap / 100, each && each / 100, state.query?.args.max_price, ...said].filter(n => n !== undefined),
+      amounts: [cart.total, cart.budget, cart.remaining, saved.budget, order?.total, ...lines.map((i: any) => i.line_total), cap && cap / 100, each && each / 100, state.query?.args.max_price, ...said].filter(n => n !== undefined).flatMap(n => [n, saidAs(n)]),
       minutes: [order?.eta.minutes, ...said].filter(n => n !== undefined), edited, placed: known().length > 0, cancelled };
   };
   /** Text from the model, after its facts are checked against what the tools returned. */

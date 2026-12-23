@@ -7,9 +7,16 @@ export async function visit(page: Page, { diet = 'Everything', budget = 800, avo
   await page.getByLabel('City').selectOption('Pune');
   await page.getByLabel(diet, { exact: true }).check();
   for (const a of avoid) await page.getByLabel(a, { exact: true }).check();
-  await page.getByLabel(/most I would spend/).fill(String(budget));
+  await page.locator('.cap summary').click();
+  await page.getByLabel('Most for one order').fill(String(budget));
   await page.getByRole('button', { name: 'Show me food' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('taste like?');
+}
+/** The order takes no space until someone opens it. On Genie's own page it is there as soon as it holds food. */
+export async function openOrder(page: Page) {
+  await expect(page.locator('.ob b')).toBeVisible();
+  if (await page.locator('.rail .lines').count() === 0) await page.locator('.ob').click();
+  await expect(page.locator('.rail .lines')).toBeVisible();
 }
 export async function ask(page: Page, words: string) {
   if (!page.url().endsWith('/genie')) await page.goto('/genie');

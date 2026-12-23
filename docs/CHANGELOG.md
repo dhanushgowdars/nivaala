@@ -2,6 +2,13 @@
 
 ## 23 December 2026
 
+- P7.1B TESTED on this computer from `72a474c`, branch `p7-web`. Not deployed. 155 server tests and 50 browser tests passed (153 and 38 before), zero failures or skips. Scripted model, no quota used. No migration. See [DESIGN](DESIGN.md).
+- P7.1B, ₹500.01 explained. The limit was a number field with a step of 0.01. One arrow key or one turn of the mouse wheel over it saved 500.01. Reproduced in Chrome. It is now a text field, with a test. Profiles saved that way keep their value until the person edits them.
+- P7.1B, "₹299.99" explained. "Under ₹300" was stored correctly but shown as stored. It now reads "Under ₹300" on the site and in Genie's replies, in English and Hinglish. The stored value and the check are unchanged.
+- P7.1B, other defects fixed: cards were cut off in Genie's side panel, comparison rows did not line up, "A different dish" could offer the same dish, a rating in a scrolling row widened the phone page.
+- P7.1B, slow phone (1.6 Mbit/s, 150 ms, processor 4× slower, median of 3), measured the same way for both versions: home's largest element 2.7 s before and 1.9 s after, Explore 3.9 s and 2.7 s, layout shift on home 0.111 and 0.004. The earlier 5.5 s figure used other settings and cannot be compared.
+- P7.1B, tests changed on purpose: the order panel is opened before it is read, filters are lists instead of a side column, "₹75 less" became "Save ₹75", an empty limit became a stated ₹500, and three server assertions expect "₹200 se kam" or "₹150" instead of 199.99 and 149.99. The checks of stored values are unchanged.
+
 - P7 refinement TESTED on this computer, branch `p7-web`. 153 server tests and 38 browser tests passed (21 before), zero failures or skips. Scripted model, no backend or database change. See [DESIGN](DESIGN.md#genie).
 - P7 refinement, defects found and fixed: the blank area in the first Genie answer was a photo box with no size or colour while the photo loaded; the moving microphone bars were decoration and now follow measured sound or are absent; an approval stayed on screen after the order changed, although the server already refused it; sign-in fields were narrower than their buttons; the order sheet crashed on phones in an early build of this change and the dialog test caught it.
 - P7 refinement, tests changed on purpose: the message box is now a text area, the password field shares its label with a "Show password" button, and "Why this fits" is opened before its lines are read.

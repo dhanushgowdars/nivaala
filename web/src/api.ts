@@ -33,7 +33,7 @@ export type AccessKey = { id: string, label: string, createdAt: string, expiresA
 
 export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number };
 export type Reply = {
-  reply: string, kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer', language: 'en' | 'hi',
+  reply: string, kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer', asks?: string, language: 'en' | 'hi',
   options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
 };
 export type Conversation = { conversation_id: string, title: string, updated_at: string };

@@ -98,8 +98,8 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
       return { conversation_id: id, last_turn: row.lastTurn, busy: row.busy,
         awaiting_approval: !!row.pending && Date.parse(row.pending.expires) > Date.now(),
         turns: items.map(({ id, message, createdAt, result }) => {
-          const { reply, kind, language, options, approval, order } = result!;
-          return { turn_id: id, message, reply, at: createdAt, kind, language, options, approval, order };
+          const { reply, kind, asks, language, options, approval, order } = result!;
+          return { turn_id: id, message, reply, at: createdAt, kind, asks, language, options, approval, order };
         }) };
     },
     /** Reserves one model call before it is made, so retries, crashes and other processes on this database all count.
