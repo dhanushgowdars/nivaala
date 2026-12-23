@@ -2,7 +2,7 @@ import express from 'express';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
 import { identity } from './catalogue.js';
-import { cart, mutation } from '../commerce/cart.js';
+import { cart, siteMutation } from '../commerce/cart.js';
 
 export function cartRoutes(db?:NodePgDatabase) {
   const router = express.Router();
@@ -17,7 +17,7 @@ export function cartRoutes(db?:NodePgDatabase) {
       if (req.get('authorization')==null && req.get('X-Nivaala')!=='1')
         return fail(403,'missing_header','Missing request header');
       if (!req.is('application/json')) return fail(415,'media_type','Expected JSON');
-      const input = mutation.safeParse(req.body);
+      const input = siteMutation.safeParse(req.body);
       if (!input.success) return fail(400,'invalid_input','Invalid cart edit');
       const result = await cart(db,user.id,input.data);
       res.status('error' in result?409:200).json(result);

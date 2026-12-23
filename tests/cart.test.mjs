@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {sql} from 'drizzle-orm';
-import {mutation} from '../server/commerce/cart.ts';
+import {mutation,siteMutation} from '../server/commerce/cart.ts';
 import {filters} from '../server/commerce/input.ts';
 import {seed} from '../server/commerce/seed.ts';
 
@@ -17,6 +17,14 @@ test('strict cart operations and spice bounds',()=>{
     assert.ok(!mutation.safeParse(edit).success);
   for (const q of [{min_spice:4,max_spice:3},{spice:0,min_spice:1},{spice:5,max_spice:4},
     {min_spice:-1},{max_spice:6},{min_spice:1.2}]) assert.ok(!filters.safeParse(q).success);
+});
+
+test('replace belongs to the site alone and is strict',()=>{
+  const edit={operation:'replace',lines:[{dish_id:'D8000',quantity:1}]};
+  assert.ok(siteMutation.safeParse(edit).success);
+  assert.ok(!mutation.safeParse(edit).success,'MCP and Genie never exchange a whole cart');
+  for (const lines of [[],[{dish_id:'D8000'}],[{dish_id:'D8000',quantity:0}],[{dish_id:'D8000',quantity:1,price:1}],
+    [{dish_id:'D8000',quantity:1},{dish_id:'D8000',quantity:2}]]) assert.ok(!siteMutation.safeParse({...edit,lines}).success);
 });
 
 const url=process.env.TEST_DATABASE_URL;
@@ -53,6 +61,26 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
     const {token}=await request({}, {...profile,...p},'eval/token');
     return (body,status)=>request({authorization:'Bearer '+token},body,undefined,status);
   }
+  await t.test('replacing the whole cart is one change or none, and keeps every rule',async()=>{
+    const call=await client({budget:1000});
+    const lines=(...ids)=>({operation:'replace',lines:ids.map(id=>({dish_id:id,quantity:1}))});
+    const held=async()=>(await call()).cart.items.map(i=>[i.dish_id,i.quantity]);
+    await call({...add,quantity:2});
+    const before=(await call()).cart.version;
+    // Another kitchen, in one step and one version.
+    const done=(await call(lines('D8007'))).cart;
+    assert.deepEqual(done.items.map(i=>i.dish_id),['D8007']);
+    assert.equal(done.version,before+1);
+    // Peanut, shellfish, egg, meat, a closed kitchen, another city, over the budget, mixed kitchens and unknown dishes.
+    for(const [edit,code] of [[lines('D8004'),'allergen'],[lines('D8005'),'allergen'],[lines('D8002'),'diet'],[lines('D8003'),'diet'],
+      [lines('D8008'),'closed'],[lines('D8009'),'wrong_city'],[lines('D8010'),'budget_exceeded'],[lines('D8000','D8007'),'restaurant_conflict'],
+      [lines('D8000','D8999'),'unknown_dish'],[{...lines('D8000'),expected_version:before},'stale_version']]){
+      const refused=await call(edit,409);
+      assert.equal(refused.code,code);
+      assert.deepEqual(await held(),[['D8007',1]],code);
+    }
+    assert.equal((await call()).cart.version,before+1);
+  });
   await t.test('inclusive comparative spice on discovery and menu',async()=>{
     for(const path of ['restaurants/R800/menu','dishes','restaurants']){
       const result=await request({},undefined,path+'?restaurant=Test%20cart&min_spice=0&max_spice=0');

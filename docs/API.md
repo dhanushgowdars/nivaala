@@ -183,6 +183,9 @@ GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. 
 | swap | dish_id (existing), replacement_dish_id (absent from basket) | less_spicy boolean, cap |
 | clear | none | none |
 | set_limit | none | cap |
+| replace (site only, not in MCP) | lines, 1 to 50 of {dish_id, quantity} with unique dish IDs | none |
+
+Replace exchanges the whole cart in one transaction, for "Replace order and add" and for undo. Every rule is checked on the new cart first. A refusal of any line keeps the old cart as it was. It touches no placed order, and it raises the version, so an open preview becomes invalid.
 
 All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
 

@@ -22,7 +22,11 @@ export const mutation = z.union([
   z.strictObject({...revision, operation:z.literal('clear')}),
   z.strictObject({...revision, operation:z.literal('set_limit'), cap:spending.optional()})
 ]);
-export type Edit = z.infer<typeof mutation>;
+/** Only for the site's own route: the whole cart is exchanged in one transaction, or stays exactly as it was. */
+export const siteMutation = z.union([mutation,
+  z.strictObject({...revision, operation:z.literal('replace'), lines:z.array(z.strictObject({dish_id:dishId,quantity})).min(1).max(50)
+    .refine(all => new Set(all.map(l=>l.dish_id)).size===all.length)})]);
+export type Edit = z.infer<typeof siteMutation>;
 // Published to MCP clients, because some model APIs reject unions at the root of a tool schema.
 // mutation above still decides which fields each operation accepts.
 export const editFields = z.strictObject({
@@ -82,7 +86,8 @@ export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
     const rows = await tx.select().from(cartItems).where(eq(cartItems.userId,userId));
     const lines:Lines = new Map(rows.map(row=>[row.dishId,row.quantity]));
     const ids = [...lines.keys()];
-    if (edit && edit.operation!=='clear' && edit.operation!=='set_limit') ids.push(edit.operation==='swap'?edit.replacement_dish_id:edit.dish_id);
+    if (edit?.operation==='replace') ids.push(...edit.lines.map(l=>l.dish_id));
+    else if (edit && edit.operation!=='clear' && edit.operation!=='set_limit') ids.push(edit.operation==='swap'?edit.replacement_dish_id:edit.dish_id);
     const {description,...restaurant} = getTableColumns(restaurants);
     const products = new Map((await tx.select({dish:dishes,restaurant}).from(dishes)
       .innerJoin(restaurants,eq(dishes.restaurant_id,restaurants.id))
@@ -107,6 +112,11 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
     if (edit.operation==='set_limit') { cap = stated; held = {...limits,cap:stated ?? undefined}; }
     else if (stated!==null) cap = Math.min(previous ?? Infinity,stated);
     if (edit.operation==='clear') next.clear();
+    else if (edit.operation==='replace') {
+      if (edit.lines.some(l=>!products.has(l.dish_id))) return reject('unknown_dish','Choose a listed dish');
+      next.clear();
+      for (const l of edit.lines) next.set(l.dish_id,l.quantity);
+    }
     else if (edit.operation==='set_limit') { /* lines stay as they are */ }
     else {
       const id = edit.dish_id;
