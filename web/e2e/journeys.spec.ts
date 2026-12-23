@@ -21,13 +21,14 @@ test('a new visitor starts with nothing made up', async ({ page }) => {
 
 test('from a spoken-style request to a tracked order, approved in the conversation', async ({ page }) => {
   await visit(page);
-  await page.locator('.hero input').fill('I want something spicy within ₹300');
-  await page.locator('.hero input').press('Enter');
+  await page.locator('.hero textarea').fill('I want something spicy within ₹300');
+  await page.locator('.hero textarea').press('Enter');
   await expect(page).toHaveURL(/genie/);
   await expect(page.locator('.doing')).toContainText(/Searching|Reading|Checking/);
   const lead = page.locator('.lead');
   await expect(lead.getByText('Why this fits')).toBeVisible();
-  await expect(lead).toContainText('within your ₹300');
+  await lead.getByText('Why this fits').click();
+  await expect(lead.getByText(/within your ₹300/)).toBeVisible();
   await expect(page.locator('.limits')).toContainText('Up to ₹300 in total');
   // What Genie did is the server's own record of its tool calls.
   await page.getByText(/What Genie did/).click();
@@ -39,6 +40,9 @@ test('from a spoken-style request to a tracked order, approved in the conversati
   await expect(page.locator('.bill')).toContainText('This check is good for');
   // The person must see what they approve without looking for it.
   await expect(page.locator('.bill').getByRole('button', { name: /^Place order for/ })).toBeInViewport({ ratio: 1 });
+  // While Genie waits for an answer, the order beside it does not offer a second way to pay.
+  await expect(page.locator('.rail')).toContainText('Waiting for your answer');
+  await expect(page.locator('.rail').getByRole('link', { name: 'Check the order' })).toHaveCount(0);
   expect((await call(page, 'orders')).body.total).toBe(0);
   await page.locator('.bill').getByRole('button', { name: /^Place order for/ }).click();
   await expect(page.locator('.oc')).toContainText('Your order is placed');
@@ -174,10 +178,10 @@ test('signing up from a visit keeps it, and signing in brings it back', async ({
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/welcome/);
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill('not the password');
+  await page.getByLabel('Password', { exact: true }).fill('not the password');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('alert')).toContainText('do not match');
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('.dock')).toContainText('₹90');
   await expect(page.locator('.limits')).toContainText('No gluten');
@@ -208,6 +212,8 @@ test('spoken words are read back before they are sent', async ({ page }) => {
   await page.goto('/genie');
   await page.getByRole('button', { name: 'Speak instead' }).click();
   await expect(page.locator('#heard')).toHaveText('kuch meetha 150 tak');
+  // This browser offers no microphone level here, so no moving bars are shown.
+  await expect(page.locator('.wave.live')).toHaveCount(0);
   await expect(page.locator('.turn')).toHaveCount(0);
   await page.getByRole('button', { name: 'Send to Genie' }).click();
   await expect(page.locator('.me')).toContainText('kuch meetha 150 tak');

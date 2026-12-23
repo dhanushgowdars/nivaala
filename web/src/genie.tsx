@@ -93,6 +93,8 @@ export function GenieProvider({ children }: { children: ReactNode }) {
             if (name === 'turn') { talk.current.id = data.conversation_id; }
             if (name === 'tool') change(turn, t => ({ ...t, steps: data.state === 'started' ? [...t.steps, { tool: data.tool, label: data.label, done: false }]
               : t.steps.map((s, i) => i === t.steps.findLastIndex(s => s.tool === data.tool && !s.done) ? { ...s, done: true, ok: data.ok, ms: data.ms } : s) }));
+            // Limits said in this message are saved by now. Reading them here has them ready when the answer appears.
+            if (name === 'tool' && data.state !== 'started') void refresh('limits');
             if (name === 'reply') change(turn, t => ({ ...t, text: t.text + data.text }));
             if (name === 'failed') return fail('Genie stopped before finishing.');
             if (name === 'done') {

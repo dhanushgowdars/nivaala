@@ -40,7 +40,7 @@ export function Checkout() {
     } catch (e) {
       // The same reference can be sent again safely. If the order did go through, the server returns that order.
       if (offline(e)) setNote('We could not confirm this with the server. Try again. It will not order twice.');
-      else { setNote(''); setExpired(true); ui.say(problem((e as ApiError).code ?? '')); void refresh('cart', 'limits', 'profile'); }
+      else { setNote(''); setExpired(true); ui.warn(problem((e as ApiError).code ?? '')); void refresh('cart', 'limits', 'profile'); }
     } finally { setBusy(false); }
   };
 
@@ -57,7 +57,7 @@ export function Checkout() {
   return <><h1>Check your order</h1><p className="lede">Nothing is placed until you press the button.</p><div className="co"><div>
     <section><h2>Dishes from {p.restaurant.name}</h2><ul className="lines">{p.items.map(l => <li key={l.dish_id}><Photo name={l.name} sizes="58px" /><div><b>{l.name}</b><span className="soft">{l.allergens.length ? 'Lists ' + listed(l.allergens) : 'No allergens listed'}</span></div>
       <span className="lp">{inr(l.line_total)}</span><Stepper dish={asDish(l)} small /></li>)}</ul></section>
-    <section><h2>Delivery</h2><p>{profile.address ? `${profile.address}, ` : ''}{p.destination.city}</p><p className="soft">About {p.eta.minutes} minutes{p.eta.origin === 'city_reference' ? ', measured from the city centre' : ''}.</p>
+    <section><h2>Delivery</h2><p className="when"><Icon name="pin" size={22} /><span><b>{profile.address ?? p.destination.city}</b>{profile.address ? p.destination.city : 'No street address yet. Add one if you want it on the order page.'}</span></p><p className="when"><Icon name="scooter" size={22} /><span><b>About {p.eta.minutes} minutes</b>{p.eta.prep_minutes} to cook and {p.eta.travel_minutes} to travel{p.eta.origin === 'city_reference' ? ', measured from the city centre because your exact location is not saved' : ''}.</span></p>
       <button className="link" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Add an address'}</button></section>
     <section><h2>Checked against your limits</h2><ul className="why">{diet !== 'nonveg' && <li><Icon name="check" size={18} /><b>{DIETS[diet]}</b><span>{limits.order.diet ? 'You asked for this order' : 'From your profile'}</span></li>}
       {avoided.map(a => <li key={a}><Icon name="check" size={18} /><b>No {allergen(a)} listed</b><span>{limits.saved.allergens.includes(a) ? 'From your profile' : 'You asked for this order'}</span></li>)}

@@ -49,8 +49,8 @@ export function useOrdering() {
     };
     const explain = (error: unknown, name?: string) => {
       if (error instanceof ApiError && error.body.cart) q.setQueryData(['cart'], { cart: error.body.cart });
-      if (offline(error)) { void refresh('cart'); ui.say('We could not reach the server, so check your order before trying again.'); }
-      else ui.say(`${problem((error as ApiError).code ?? '', name)}${name ? ' Your order is unchanged.' : ''}`);
+      if (offline(error)) { void refresh('cart'); ui.warn('We could not reach the server, so check your order before trying again.'); }
+      else ui.warn(`${problem((error as ApiError).code ?? '', name)}${name ? ' Your order is unchanged.' : ''}`);
     };
     const once = async (work: () => Promise<void>) => {
       if (running.current) return;

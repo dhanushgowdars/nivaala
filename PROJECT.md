@@ -8,7 +8,8 @@
 - [x] P7.2 Guest visits, access keys, dish comparison, live order events, security headers.
 - [x] P7.3 All 15 pages, wired to real data. A new visitor starts empty.
 - [x] P7.4 153 server tests and 21 browser tests passed, zero failures or skips, on PostgreSQL 18 and Chrome.
-- [ ] Developer reviews the screens.
+- [x] P7.5 Refinement ("Phase 7.1"): Genie, approval, tracking, home, comparison, sign in, motion. 153 server tests and 38 browser tests passed, zero failures or skips.
+- [ ] Developer reviews the refined screens.
 - [ ] Before a deploy, each with approval: migration 0006 on Neon, Render's build command, push to `main`.
 - [ ] Browser order with the production model. Real phone and microphone.
 - [ ] P8: group link, weather, meal combinations, time of day inside Genie.

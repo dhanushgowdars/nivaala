@@ -4,11 +4,14 @@ import { Link, useLocation, useParams } from 'react-router';
 import { api, ApiError, type Order, type Status } from '../api.ts';
 import { Bill } from '../parts.tsx';
 import { useOrdering, useOrders } from '../state.tsx';
-import { Failed, Icon, Loading, Photo, useTitle, useUi } from '../ui.tsx';
+import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi, type IconName } from '../ui.tsx';
 import { day, inr } from '../words.ts';
 import { useAskAnd } from './Genie.tsx';
 
-const steps: [Status, string][] = [['PLACED', 'Placed'], ['ACCEPTED', 'Accepted'], ['PREPARING', 'Cooking'], ['OUT_FOR_DELIVERY', 'On the way'], ['DELIVERED', 'Delivered']];
+const steps: [Status, string, IconName][] = [['PLACED', 'Placed', 'list'], ['ACCEPTED', 'Accepted', 'store'], ['PREPARING', 'Cooking', 'pot'], ['OUT_FOR_DELIVERY', 'On the way', 'scooter'], ['DELIVERED', 'Delivered', 'home']];
+/** The logo's arch with a tick that draws itself once, when an order has just gone through. */
+const Tick = () => <svg className="tick" width="60" height="67" viewBox="0 0 34 38" aria-hidden="true"><path d="M2 37V15.500C2 12 3.700 10.300 6.300 9.700 6.500 7 8.500 5.200 11.500 5 12.500 3 14.500 2.200 17 1c2.500 1.200 4.500 2 5.500 4 3 .2 5 2 5.200 4.700 2.600.6 4.300 2.300 4.300 5.800V37Z" fill="var(--good)" /><path className="draw" pathLength="1" d="m10 23 5 5 9.500-11" fill="none" stroke="#fff" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const clock = (at: string) => new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const titles: Record<Status, string> = { PLACED: 'Your order is placed', ACCEPTED: 'The kitchen has your order', PREPARING: 'Being cooked now', OUT_FOR_DELIVERY: 'On the way to you', DELIVERED: 'Delivered', CANCELLED: 'Order cancelled' };
 const ended = (s?: Status) => s === 'DELIVERED' || s === 'CANCELLED';
 const at = (o: Order) => steps.findIndex(([s]) => s === o.status);
@@ -42,7 +45,7 @@ function Cancel({ order }: { order: Order }) {
   return <button className="btn line" disabled={busy} onClick={async () => {
     setBusy(true);
     try { const done = await api<{ order: Order }>(`orders/${order.order_id}/cancel`, {}); q.setQueryData(['order', order.order_id], done.order); ui.say('Cancelled. Nothing will be delivered.'); }
-    catch (error) { if (error instanceof ApiError && error.body.order) q.setQueryData(['order', order.order_id], error.body.order); ui.say(error instanceof ApiError && error.code === 'cancellation_unavailable' ? 'Cooking has started, so it can no longer be cancelled.' : 'We could not cancel it. Try again.'); }
+    catch (error) { if (error instanceof ApiError && error.body.order) q.setQueryData(['order', order.order_id], error.body.order); ui.warn(error instanceof ApiError && error.code === 'cancellation_unavailable' ? 'Cooking has started, so it can no longer be cancelled.' : 'We could not cancel it. Try again.'); }
     finally { setBusy(false); void q.invalidateQueries({ queryKey: ['orders'] }); }
   }}>Cancel this order</button>;
 }
@@ -51,7 +54,7 @@ const Bar = ({ order }: { order: Order }) => order.status === 'CANCELLED' ? null
 export function OrderStrip({ id }: { id: string }) {
   const { data: o } = useOrder(id);
   if (!o) return <Loading what="Reading the order" />;
-  return <div className="oc"><b role="status">{titles[o.status]}</b><span className="soft">{o.restaurant.name}, {inr(o.total)}</span><Bar order={o} /><Link className="link" to={'/orders/' + id}>Open order</Link></div>;
+  return <div className="oc">{o.status !== 'CANCELLED' && <Tick />}<div><b role="status">{titles[o.status]}</b><span className="soft">{o.restaurant.name}, {inr(o.total)}</span></div><Bar order={o} /><Link className="link" to={'/orders/' + id}>Open order</Link></div>;
 }
 
 export function Track() {
@@ -63,18 +66,19 @@ export function Track() {
   useTitle(o ? titles[o.status] : 'Order');
   if (error instanceof ApiError && error.status < 500) return <div className="mid"><h1>Order not found</h1><p>It may belong to another account.</p><Link className="btn line" to="/orders">See your orders</Link></div>;
   if (error && !o) return <Failed retry={refetch} />;
-  if (!o) return <Loading what="Reading your order" />;
+  if (!o) return <Skeleton of="rows" n={3} what="Reading your order" />;
   const now = at(o), done = o.status === 'DELIVERED';
   return <><Link className="link back" to="/orders"><Icon name="left" size={18} /> All orders</Link>
-    <div className={'tr' + (celebrate ? ' cel' : '')}><div className="pic"><Photo name={o.items[0]!.name} sizes="360px" eager /></div><div><h1>{titles[o.status]}</h1><p className="sr" role="status">{titles[o.status]}</p><p className="lede">{o.restaurant.name}, {inr(o.total)}</p>
-      {o.status === 'CANCELLED' ? <div className="alert"><b>This order was cancelled.</b><p>Nothing will be delivered.</p></div> : <><ol className="steps">{steps.map(([s, name], i) => {
+    <div className={'tr' + (celebrate ? ' cel' : '')}><div className="pic"><Photo name={o.items[0]!.name} sizes="360px" eager /></div><div>{celebrate && now === 0 && <Tick />}<h1>{titles[o.status]}</h1><p className="sr" role="status">{titles[o.status]}</p><p className="lede"><Link to={'/restaurant/' + o.restaurant.id}>{o.restaurant.name}</Link>, {inr(o.total)}</p>
+      {o.status === 'CANCELLED' ? <div className="alert"><b>This order was cancelled.</b><p>Nothing will be delivered.</p></div> : <><ol className="steps">{steps.map(([s, name, icon], i) => {
         const when = o.history.find(h => h.status === s)?.at;
-        return <li key={s} className={i < now || done ? 'done' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><span>{(i < now || done) && <Icon name="check" size={18} />}</span><b>{name}</b>
+        return <li key={s} className={i < now || done ? 'done' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><span><Icon name={icon} size={20} /></span><b>{name}</b>
           <small>{when && new Date(when).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</small></li>;
       })}</ol>{o.can_cancel ? <p className="canc"><Cancel order={o} /><span className="soft">Possible until cooking starts.</span></p> : !done && <p className="soft">Cooking has started, so this order can no longer be cancelled.</p>}
         {!done && <p className="soft">Delivery is simulated in this project. The {o.eta.minutes}-minute trip plays out in about 90 seconds.</p>}</>}
+      <dl className="facts2"><div><dt>Placed</dt><dd>{day(o.placed_at)}, {clock(o.placed_at)}</dd></div><div><dt>Delivering to</dt><dd>{o.destination.city}</dd></div><div><dt>Estimate when ordered</dt><dd>{o.eta.minutes} min: {o.eta.prep_minutes} to cook, {o.eta.travel_minutes} to travel</dd></div>{o.cancelled_at && <div><dt>Cancelled</dt><dd>{clock(o.cancelled_at)}</dd></div>}</dl>
       <h2>What you ordered</h2><Bill items={o.items} /><p className="sum"><span>Total</span><b>{inr(o.total)}</b></p>
-      <div className="two"><button className="btn line" onClick={() => again(o)}>Order again</button><button className="btn line" onClick={() => ask('Where is my order?')}>Ask Genie about it</button></div></div></div></>;
+      <div className="two"><button className="btn line" onClick={() => again(o)}><Icon name="repeat" size={18} />Order again</button>{!done && o.status !== 'CANCELLED' && <button className="btn line" onClick={() => ask('Where is my order?')}>Ask Genie about it</button>}</div></div></div></>;
 }
 
 /** Puts the same dishes in the cart at today's prices. The server checks them again, and nothing is ordered until it is approved. */
@@ -87,12 +91,12 @@ export function Orders() {
   const { data, error, refetch } = useOrders();
   const again = useAgain();
   if (error) return <Failed retry={refetch} />;
-  if (!data) return <Loading what="Reading your orders" />;
+  if (!data) return <Skeleton of="rows" n={4} what="Reading your orders" />;
   const open = data.orders.filter(o => !ended(o.status)), past = data.orders.filter(o => ended(o.status));
-  if (!data.orders.length) return <div className="mid"><h1>No orders yet</h1><p>Orders you place appear here, with live tracking and one tap to order again.</p><div className="two"><Link className="btn go" to="/genie">Ask Genie for food</Link><Link className="btn line" to="/explore">Browse dishes</Link></div></div>;
-  return <><h1>Your orders</h1>{open.map(o => <OpenOrder key={o.order_id} id={o.order_id} />)}
-    <div className="hist">{past.map(o => <article key={o.order_id}><Photo name={o.items[0]!.name} sizes="84px" /><div><h2><Link to={'/orders/' + o.order_id}>{o.items.map(l => `${l.quantity} × ${l.name}`).join(', ')}</Link></h2>
-      <p className="soft">{o.restaurant.name}, {o.destination.city}. {day(o.placed_at)}, {o.status === 'DELIVERED' ? 'delivered' : 'cancelled'}</p></div><b>{inr(o.total)}</b><button className="btn line" onClick={() => again(o)}>Order again</button></article>)}</div></>;
+  if (!data.orders.length) return <div className="mid start"><Art of="receipt" /><h1>No orders yet</h1><p>Orders you place appear here, with live tracking and one tap to order again.</p><div className="two"><Link className="btn go" to="/genie">Ask Genie for food</Link><Link className="btn line" to="/explore">Browse dishes</Link></div></div>;
+  return <><h1>Your orders</h1>{open.length > 0 && <h2 className="oh">On the way</h2>}{open.map(o => <OpenOrder key={o.order_id} id={o.order_id} />)}
+    {past.length > 0 && <h2 className="oh">Earlier</h2>}<div className="hist">{past.map(o => <article key={o.order_id}><Photo name={o.items[0]!.name} sizes="84px" /><div><h2><Link to={'/orders/' + o.order_id}>{o.items.map(l => `${l.quantity} × ${l.name}`).join(', ')}</Link></h2>
+      <p className="soft">{o.restaurant.name}, {o.destination.city}. {day(o.placed_at)}</p><p className={o.status === 'DELIVERED' ? 'yes' : 'no'}><Icon name={o.status === 'DELIVERED' ? 'check' : 'x'} size={16} />{o.status === 'DELIVERED' ? 'Delivered' : 'Cancelled'}</p></div><b>{inr(o.total)}</b><button className="btn line" onClick={() => again(o)}>Order again</button></article>)}</div></>;
 }
 function OpenOrder({ id }: { id: string }) {
   const { data: o } = useOrder(id);

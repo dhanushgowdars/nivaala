@@ -2,6 +2,10 @@
 
 ## 23 December 2026
 
+- P7 refinement TESTED on this computer, branch `p7-web`. 153 server tests and 38 browser tests passed (21 before), zero failures or skips. Scripted model, no backend or database change. See [DESIGN](DESIGN.md#genie).
+- P7 refinement, defects found and fixed: the blank area in the first Genie answer was a photo box with no size or colour while the photo loaded; the moving microphone bars were decoration and now follow measured sound or are absent; an approval stayed on screen after the order changed, although the server already refused it; sign-in fields were narrower than their buttons; the order sheet crashed on phones in an early build of this change and the dialog test caught it.
+- P7 refinement, tests changed on purpose: the message box is now a text area, the password field shares its label with a "Show password" button, and "Why this fits" is opened before its lines are read.
+
 - P7 TESTED on this computer from `b216713`, branch `p7-web`. Not deployed. 153 server tests and 21 browser tests passed, zero failures or skips, on PostgreSQL 18 and Chrome. The model was scripted, so these results say nothing about GPT-OSS 120B.
 - P7 safety fix. "No peanuts" said to Genie did not reach browsing or checkout. Limits now belong to the user and apply on every path. Migration 0006 adds `order_limits` and `access_tokens`. Applied to disposable databases only.
 - P7 design. The developer reviewed both prototypes and chose A, with plain rectangular photos and natural conversation first. See [DESIGN](DESIGN.md).

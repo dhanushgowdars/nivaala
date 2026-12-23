@@ -18,6 +18,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P6d | 22 evening | Evaluation runner for all 40 intents, atomic limit changes and corrected grading. TESTED in evaluation.test.mjs. Real run on Gemini 3.5 Flash-Lite 38/40. Run on GPT-OSS 120B pending quota. The browser order moves to P7. See [EVALUATION](EVALUATION.md). |
 | P6e | 23 | Backend readiness after an independent audit: findings N1 to N14, see below. LIVE VERIFIED on 5878c54. No new user feature from P7 or P8. |
 | P7 | 23–24 | Browser app on Prototype A's design, one set of limits on every path, guest visits, access keys. TESTED on this computer on branch `p7-web`. Not deployed. See [DESIGN](DESIGN.md) and CHANGELOG. |
+| P7 refinement | 23 | "Phase 7.1" in the developer's request: surfaces, Genie's identity, approval and tracking, motion, phone layout. No backend change. TESTED on this computer. Not deployed. See [DESIGN](DESIGN.md#genie). |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
 | P10 | 25 | Fresh checkout, deployment after idle, mobile tests, docs, backup and rollback commit. Freeze the tested revision by 8 PM. |
@@ -183,25 +184,25 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | M4 Agent | Mandatory, P6, P7 | API LIVE VERIFIED. Conversation page TESTED | Clarifies once, edits, orders only after consent | Production model in the browser |
 | M5 Guardrails | Mandatory, P3–P7 | TESTED on REST, MCP and Genie. A limit said in chat now also holds in browsing, cart, preview and approval | No path shows, adds or orders what breaks a limit | Deploy, 15 extra scenarios (P9) |
 | M6 Evaluation | Mandatory, P6d, P9 | PARTIALLY IMPLEMENTED. 38/40 on Gemini, not the production model | 40 intents on GPT-OSS 120B, published as measured | About 50–60 Groq calls, developer's approval |
-| Pages 1–15 | Scoring, P7 | TESTED, see [DESIGN](DESIGN.md#pages) | Each has an obvious way in and fits 320 to 1440px | Real phones, Safari, Firefox |
+| Pages 1–15 | Scoring, P7 | TESTED, see [DESIGN](DESIGN.md#pages) | Each has an obvious way in and fits 320 to 1920px | Real phones, Safari, Firefox |
 | Manual ordering without AI | Scoring, P7 | TESTED in outage.spec.ts | An order is placed while the model is down | — |
 | Recovery | Scoring, P7 | TESTED: lost connection resumes the same message, reload restores the chat, an old check cannot be placed | No duplicate message or order | Idle host (P10) |
-| Accessibility | Scoring, P7 | TESTED: axe A and AA, keyboard order, focus return, 200% zoom | No automated violations | Screen reader |
+| Accessibility | Scoring, P7 | TESTED: axe A and AA, keyboard order, focus return, focus never under a sticky bar, 200% zoom, reduced motion | No automated violations | Screen reader |
 | F1 Why this fits | Signature, P7 | TESTED in the browser. Price, time, spice and listed allergens from real fields | Every line is a stored fact | — |
 | F2 Five sorts | Scoring, P7 | TESTED in catalogue tests, all five in the page | Sorting never changes eligibility | Browser test for each sort |
 | F3 No-result recovery | Scoring, P6c, P7 | TESTED in search and conversation tests. Empty page explains itself | Reason plus a safe suggestion, never a relaxed allergy | — |
 | Search recall | Scoring, P5b | LIVE VERIFIED on 0078d65 | Plurals, order and filler words still match | — |
 | F4 Alternatives and trade-offs | Signature, P6c, P7 | TESTED in chat. Cheaper, milder and faster on dish pages and Replace in the cart TESTED through the API | Never repeats, never edits silently | Browser test for Replace |
-| Same-dish comparison | Signature, P7 | TESTED | Prices, times and ratings side by side per kitchen | — |
+| Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen | — |
 | F5 Meal combinations | Optional, P8 | DEFERRED | One kitchen, total within limits, no serving claims | Decide after deploy |
 | Agent boundaries | Scoring, P6 | TESTED in conversation, genie and consent tests | Off-topic, secrets and injected text redirected | Injection kitchens on the real model (P9) |
-| G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records | — |
+| G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | — |
 | G2 Your usual | Signature, P7 | IMPLEMENTED from delivered orders only. "Order again" TESTED | Absent for new users, rechecked before adding | Browser test with several delivered orders |
 | G3 Live tracking | Signature, P7 | TESTED: status pushed over SSE, reconnects | Changes appear without a reload | Behind Render's proxy |
 | Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |
 | Budget remaining | Signature, P7 | TESTED | Live, and shown once | — |
 | Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. Refusals TESTED | Whole order in Hinglish, in the browser | Real model in the browser (P9) |
-| Voice | Bonus, P7 | PARTIALLY IMPLEMENTED. Browser speech input with read-back TESTED with a stand-in recogniser. Spoken replies IMPLEMENTED | Words are read back and sent only when the person presses Send | Real microphone and phone |
+| Voice | Bonus, P7 | PARTIALLY IMPLEMENTED. Browser speech input with read-back TESTED with a stand-in recogniser, level bars TESTED with a real audio signal. Spoken replies IMPLEMENTED | Words are read back and sent only when the person presses Send | Real microphone and phone |
 | Time of day | Bonus, P7, P8 | PARTIALLY IMPLEMENTED. Home greets and orders its rows by meal time | Order changes, eligibility does not | Fixed-clock test, use inside Genie |
 | Weather | Bonus, P8 | PLANNED | Open-Meteo by city, cached, falls back to time of day | All |
 | Group ordering by link | Bonus, P8 | PLANNED | Two people, expiring link, everyone's allergies apply, host checks out | All |

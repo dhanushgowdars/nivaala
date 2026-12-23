@@ -13,8 +13,8 @@ export async function visit(page: Page, { diet = 'Everything', budget = 800, avo
 }
 export async function ask(page: Page, words: string) {
   if (!page.url().endsWith('/genie')) await page.goto('/genie');
-  await page.locator('.cbar input').fill(words);
-  await page.locator('.cbar input').press('Enter');
+  await page.locator('.cbar textarea').fill(words);
+  await page.locator('.cbar textarea').press('Enter');
   await expect(page.locator('.turn').last().locator('.me')).toContainText(words);
   await expect(page.locator('.doing')).toHaveCount(0, { timeout: 20_000 });
 }

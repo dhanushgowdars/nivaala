@@ -27,6 +27,10 @@ Record meaningful contributions with an actual date, tool, accepted and rejected
 
 Claude Code (Claude Opus 5.6) made two working prototypes and then built the browser app. The developer reviewed both and overruled its first plan: Prototype A instead of B, plain photos instead of arch shapes, and conversation instead of a fill-in sentence. The developer also asked for the safety gap between chat and checkout to be closed on the server. Checked by automated server and browser tests and by reading screenshots. The tests found faults in Claude's own code, listed in the changelog. No production model calls were used.
 
+### 23 December 2026 · P7 refinement
+
+The developer wrote the request and approved the visual direction. Claude Code (Claude Opus 5.6) made the changes, looked at screenshots at eight widths and corrected what they showed, such as a repeated button on desktop and a header that overlapped at 320px. It left out suggestions that would slow reading, listed in [DESIGN](DESIGN.md#motion). The model behind Genie was scripted throughout, so no production quota was used. No image was generated.
+
 ### 22 December 2026 · P5b hardening
 
 Claude Code (Claude Opus 5.6) independently reviewed the project, then implemented P5b with the developer's approval. Kept the existing cart union as the authority and added a flat published schema. Chose fallback word matching over stemming or embeddings so existing results stay identical. The review had suggested the root `anyOf` could block outside models. Both configured providers accepted it, so the changelog limits that claim to Anthropic's documentation. One new test wrongly expected "food" to match nothing. It already matches Seafood literally, so the test was corrected and the behaviour kept. The developer declined a budget override, paid hosting and keep-alive for now.

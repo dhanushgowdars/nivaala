@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { ask, call, fits, healthy, visit } from './helpers.ts';
 
 const pages = ['/', '/explore', '/explore?show=kitchens', '/explore?query=pizza', '/dish/masala-dosa', '/restaurant/R901', '/genie', '/checkout', '/orders', '/profile', '/connect'];
-for (const [width, height, note] of [[320, 640, ''], [390, 844, ''], [768, 1024, ''], [1024, 768, ''], [1440, 900, ''], [640, 450, ' as 1280 at 200% zoom']] as const) {
+for (const [width, height, note] of [[320, 640, ''], [375, 667, ''], [390, 844, ''], [430, 932, ''], [768, 1024, ''], [1024, 768, ''], [1280, 800, ''], [1440, 900, ''], [1920, 1080, ''], [640, 450, ' as 1280 at 200% zoom']] as const) {
   test(`every page fits and is accessible at ${width} px${note}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
