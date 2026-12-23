@@ -182,6 +182,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | M1 Accounts | Mandatory, P1, P7 | API LIVE VERIFIED. Sign up, sign in and guest TESTED in the browser | Two users never see each other's data. A guest starts empty and keeps the cart on signup | Deploy, demo logins (P10) |
 | M2 Commerce | Mandatory, P2–P4, P7 | API LIVE VERIFIED. Cart, checkout and tracking TESTED in the browser | One kitchen per order, closed kitchens refused, lifecycle to delivered | Deploy |
 | M3 MCP | Mandatory, P5 | LIVE VERIFIED, eight tools. Shared limits TESTED in limits.test.mjs | External client orders end to end | Recheck after deploy |
+| Dataset integrity | Mandatory, P2, P7.1B | TESTED by `npm run audit:catalogue`, 28 of 28, files to page. Setup is in the script | All records and fields arrive unchanged, every listed allergen is enforced on every path | Repeat after any reseed |
 | M4 Agent | Mandatory, P6, P7 | API LIVE VERIFIED. Conversation page TESTED | Clarifies once, edits, orders only after consent | Production model in the browser |
 | M5 Guardrails | Mandatory, P3–P7 | TESTED on REST, MCP and Genie. A limit said in chat now also holds in browsing, cart, preview and approval | No path shows, adds or orders what breaks a limit | Deploy, 15 extra scenarios (P9) |
 | M6 Evaluation | Mandatory, P6d, P9 | PARTIALLY IMPLEMENTED. 38/40 on Gemini, not the production model | 40 intents on GPT-OSS 120B, published as measured | About 50–60 Groq calls, developer's approval |

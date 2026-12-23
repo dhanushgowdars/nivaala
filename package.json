@@ -17,6 +17,7 @@
     "smoke:genie": "node scripts/smoke-genie.mjs",
     "probe": "node --env-file-if-exists=.env scripts/probe.mjs",
     "audit:data": "node scripts/audit-data.mjs",
+    "audit:catalogue": "node scripts/audit-catalogue.mjs",
     "status": "node scripts/status.mjs",
     "db:seed": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/seed.mjs",
     "db:generate": "drizzle-kit generate",
