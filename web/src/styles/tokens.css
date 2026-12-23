@@ -17,8 +17,24 @@
   --good:#0a7a3b;
   --radius:12px;
   --lift:0 1px 2px #2b2a1414,0 6px 18px #2b2a1412;
+  --rise:0 4px 8px #2b2a1414,0 18px 38px #2b2a1424;
   --float:0 2px 6px #062b2d26,0 12px 34px #062b2d2e;
-  --ease:cubic-bezier(.23,1,.32,1);
+  /* Motion. The old single curve did most of its movement in the first third, so 200 ms looked like 60. These spread it out. */
+  --out:cubic-bezier(.4,.15,.25,1);      /* arriving, and answering a pointer */
+  --glide:cubic-bezier(.55,.05,.2,1);   /* going from one place to another */
+  --spring:linear(0,0.005,0.03,0.085,0.17,0.278,0.402,0.53,0.654,0.764,0.857,0.929,0.98,1.013,1.032,1.038,1.037,1.031,1.024,1.017,1.01,1.005,1.002,1,1);    /* one small overshoot, then still */
+  --press:.14s;
+  --hover:.3s;
+  --zoom:.45s;
+  --art:.48s;
+  --tab:.36s;
+  --swap:.4s;
+  --open:.36s;
+  --shut:.24s;
+  --drawer:.42s;
+  --done:.46s;
+  --state:.4s;
+  --track:.7s;
   --sans:'Albert Sans',system-ui,sans-serif;
   --serif:Yrsa,Georgia,serif;
 }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { best, better, opening, reasons, tradeoff, wins } from '../web/src/logic.ts';
+import { best, better, deltas, opening, reasons, tradeoff, unlike, wins } from '../web/src/logic.ts';
+import { choose, prompts } from '../web/src/prompts.ts';
+import { fitting, pick } from '../web/src/speech.ts';
 import { room, strict, upTo, version, within } from '../web/src/words.ts';
 
 const dish = (id, price, minutes, rating, more = {}) => ({ id, name: `Dosa ${id}`, price, minutes, rating, restaurant: 'Kitchen ' + id, restaurant_id: 'R' + id, spice: 2, allergens: [], veg_type: 'veg', ...more });
@@ -25,4 +27,40 @@ test('marks, trade-offs and reasons state only true differences', () => {
   assert.match(opening([c, b], false), /Dosa 2 is cheaper and faster/);
   assert.deepEqual(reasons(a, undefined, undefined, undefined), [], 'no request and no limits, so nothing is claimed');
   assert.equal(version('Fish (Coastal) (Special)'), 'Coastal, Special');
+});
+
+test('trade-off labels say which way they go, and twins are told apart by facts', () => {
+  assert.deepEqual(deltas({ price: 44, time: -18, rated: 0 }).map(d => [d.text, d.good]), [['₹44 less', true], ['18 min later', false]]);
+  assert.deepEqual(deltas({ price: 0, time: 0, rated: 0 }), []);
+  const twin = (id, more) => dish(id, 151, 34, 4.9, { name: 'Dosa (Combo)', restaurant_id: 'R1', ...more });
+  const said = unlike([twin('1', {}), twin('2', { price: 100, minutes: 44, rating: 4.1 }), dish('3', 10, 10, 5)]);
+  assert.match(said.get('1'), /quicker and better rated Combo/);
+  assert.match(said.get('2'), /cheaper Combo/);
+  assert.equal(said.has('3'), false);
+  assert.match(unlike([twin('1', {}), twin('2', {})]).get('1'), /same details/);
+});
+const food = (name, from, fastest, best) => ({ name, slug: name.toLowerCase().replaceAll(' ', '-'), from, fastest, versions: 2, kitchens: 2, best: dish(name, from, fastest, 4.5, { name, ...best }) });
+test('ideas for Genie fit the hour, the limits and what is on sale, and change only when asked', () => {
+  const foods = [food('Gulab Jamun', 100, 30, { cuisine: 'Desserts', spice: 0 }), food('Idli Sambar', 90, 20, { cuisine: 'South Indian', spice: 1 }), food('Kadai Paneer', 280, 40, { cuisine: 'North Indian', spice: 3 })];
+  const limits = { saved: { diet: 'veg', allergens: [], budget: 180, city: 'Pune' }, order: { allergens: [] } };
+  const at = (hour, more = {}) => prompts({ hour, foods, limits, ...more }), text = list => list.map(p => p.text).join('\n');
+  assert.match(text(at(9)), /breakfast/);
+  assert.doesNotMatch(text(at(21)), /breakfast/);
+  assert.doesNotMatch(text(at(13)), /₹300|₹200|200 tak/, 'nothing above a ₹180 budget is suggested');
+  assert.doesNotMatch(text(at(21)), /[Bb]iryani/, 'nothing that is not on sale');
+  assert.match(text(at(13, { cart: { items: [{ name: 'Idli Sambar', restaurant_name: 'Udupi Corner', line_total: 90, spice_level: 1 }], remaining: 90 } })), /from Udupi Corner/);
+  assert.match(text(at(13, { last: 'Idli Sambar' })), /Idli Sambar again/);
+  assert.deepEqual(choose(at(13), 3, 4), choose(at(13), 3, 4));
+  assert.notDeepEqual(choose(at(13), 3, 0), choose(at(13), 3, 1));
+  for (let turn = 0; turn < 12; turn++) assert.equal(new Set(choose(at(13), 3, turn).map(p => p.text)).size, 3);
+});
+test('the voice is chosen by name, remembered where it exists, and never left to chance', () => {
+  const v = (name, lang) => ({ name, lang }), windows = [v('Microsoft David', 'en-US'), v('Microsoft Ravi', 'en-IN'), v('Microsoft Heera', 'en-IN'), v('Microsoft Zira', 'en-US')];
+  assert.equal(pick(windows, 'en').name, 'Microsoft Heera');
+  assert.equal(pick(windows, 'hi').name, 'Microsoft Heera', 'an Indian voice when there is no Hindi one');
+  assert.equal(pick([...windows, v('Google हिन्दी', 'hi-IN')], 'hi').name, 'Google हिन्दी');
+  assert.equal(pick(windows, 'en', 'Microsoft Ravi').name, 'Microsoft Ravi');
+  assert.equal(pick(windows, 'en', 'A voice on another device').name, 'Microsoft Heera');
+  assert.equal(pick([v('Anna', 'de-DE')], 'en'), undefined);
+  assert.deepEqual(fitting([v('Anna', 'de-DE'), ...windows]).slice(0, 2).map(x => x.name), ['Microsoft Heera', 'Microsoft Ravi']);
 });

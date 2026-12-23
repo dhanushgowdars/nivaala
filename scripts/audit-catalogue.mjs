@@ -134,7 +134,7 @@ await each(cities, async city => {
   for (const r of source.restaurants.filter(r => r.city === city)) {
     await page.goto(`${base}/restaurant/${r.id}`);
     await page.locator('.rh h1').waitFor();
-    const got = await page.evaluate(() => ({ head: document.querySelector('.rh').textContent, body: document.body.textContent, dishes: [...document.querySelectorAll('.mg')].flatMap(m => [...m.querySelectorAll('li')].map(l => ({ id: new URL(l.querySelector('.cv a').href).searchParams.get('d'), food: m.querySelector('h2 a').textContent, allergens: m.querySelector('.lists').textContent, price: l.querySelector('.facts b').textContent, rating: l.querySelector('.rate').textContent, minutes: l.querySelector('.mins').textContent, spice: l.querySelectorAll('.heat .on').length }))) }));
+    const got = await page.evaluate(() => ({ head: document.querySelector('.rh').textContent, body: document.body.textContent, dishes: [...document.querySelectorAll('.mg')].flatMap(m => [...m.querySelectorAll('li')].map(l => ({ id: new URL(l.querySelector('.cv a').href).searchParams.get('d'), food: m.querySelector('h2 a').textContent, allergens: m.querySelector('.lists').textContent, price: l.querySelector('.vpr').textContent, rating: l.querySelector('.rate').textContent, minutes: l.querySelector('.mins').textContent, spice: l.querySelectorAll('.heat .on').length }))) }));
     if (!got.head.includes(r.name) || !got.head.includes(r.cuisine) || !got.head.includes(r.is_open ? 'Open now' : 'Closed now') || !got.head.includes(r.rating.toFixed(1))) pageProblems.push(r.id + ' heading');
     if (got.body.includes(r.description)) pageProblems.push(r.id + ' shows its description');
     for (const d of got.dishes) drawn.set(d.id, d);

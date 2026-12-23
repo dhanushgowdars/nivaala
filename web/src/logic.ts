@@ -34,15 +34,40 @@ export function differences(from: Dish, to: Dish) {
 }
 export const sentence = (parts: string[]) => { const text = join(parts); return text.slice(0, 1).toUpperCase() + text.slice(1); };
 
-/** The most useful comparison in a group: the dish that wins most, against the strongest of the others. */
-export function tradeoff(dishes: Dish[]) {
+/** The most useful comparison in a group: the dish that wins most, against the strongest of the others, or against one already recommended. */
+export function tradeoff(dishes: Dish[], against?: Dish) {
   const won = wins(dishes);
   if (dishes.length < 2 || !won.size) return;
   const count = (d: Dish) => won.get(d.id)?.length ?? 0;
   const [pick, ...rest] = [...dishes].sort((a, b) => count(b) - count(a) || a.price - b.price || (a.minutes ?? 0) - (b.minutes ?? 0));
-  const rival = rest.sort((a, b) => count(b) - count(a) || (b.rating ?? 0) - (a.rating ?? 0) || a.price - b.price)[0]!;
-  const { gains, costs } = differences(rival, pick!);
-  return gains.length ? { pick: pick!, rival, gains, costs } : undefined;
+  const rival = against && against !== pick ? against : rest.sort((a, b) => count(b) - count(a) || (b.rating ?? 0) - (a.rating ?? 0) || a.price - b.price)[0]!;
+  const all = differences(rival, pick!);
+  return all.gains.length ? { pick: pick!, rival, ...all } : undefined;
+}
+
+/** The same differences as short labels, each saying which way it goes. */
+export type Delta = { icon: 'rupee' | 'clock' | 'star', text: string, good: boolean };
+export function deltas({ price, time, rated }: { price: number, time: number, rated: number }): Delta[] {
+  const out: Delta[] = [];
+  if (price) out.push({ icon: 'rupee', text: `${inr(Math.abs(price))} ${price > 0 ? 'less' : 'more'}`, good: price > 0 });
+  if (time) out.push({ icon: 'clock', text: `${Math.abs(time)} min ${time > 0 ? 'sooner' : 'later'}`, good: time > 0 });
+  if (rated) out.push({ icon: 'star', text: `Dish rated ${Math.abs(rated).toFixed(1)} ${rated > 0 ? 'higher' : 'lower'}`, good: rated > 0 });
+  return out.sort((a, b) => Number(b.good) - Number(a.good));
+}
+
+/** One kitchen may list the same version name twice. They are separate dishes, so each says what sets it apart. */
+export function unlike(dishes: Dish[]) {
+  const out = new Map<string, string>();
+  for (const d of dishes) {
+    const twins = dishes.filter(x => x.id !== d.id && x.restaurant_id === d.restaurant_id && x.name === d.name);
+    if (!twins.length) continue;
+    const least = (read: (x: Dish) => number | undefined) => { const mine = read(d); return mine !== undefined && twins.every(t => { const theirs = read(t); return theirs !== undefined && mine < theirs; }); };
+    const words = [least(x => x.price) && 'cheaper', least(x => x.minutes) && 'quicker', least(x => x.rating === undefined ? undefined : -x.rating) && 'better rated', least(x => x.spice) && 'milder', least(x => -x.spice) && 'spicier'].filter((x): x is string => !!x);
+    if (!words.length) words.push(...[least(x => -x.price) && 'dearer', least(x => x.minutes === undefined ? undefined : -x.minutes) && 'slower', least(x => x.rating) && 'lower rated'].filter((x): x is string => !!x));
+    const same = twins.every(t => t.price === d.price && t.minutes === d.minutes && t.rating === d.rating && t.spice === d.spice);
+    out.set(d.id, words.length ? `The ${join(words)} ${label(d)}` : same ? `Listed twice with the same details` : `Another ${label(d)}`);
+  }
+  return out;
 }
 
 /** Other versions worth a look from this one. A version that wins in several ways is one choice, not several. */
@@ -57,7 +82,7 @@ export function better(from: Dish, all: Dish[]) {
 export type Asked = { cuisine?: string, min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number };
 export type Reason = { icon: 'rupee' | 'clock' | 'check' | 'chilli' | 'star', short: string, what: string, why: string };
 /** Why a dish fits what was asked for. Conditions nobody set are left out, so the card's own facts are not repeated. */
-export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: Dish[] = []): Reason[] {
+export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: Dish[] = [], before?: Dish): Reason[] {
   const order = limits?.order;
   const most = Math.min(order?.max_dish_price ?? Infinity, order?.max_total ?? Infinity, asked.max_price ?? Infinity);
   const avoided = [...new Set([...limits?.saved.allergens ?? [], ...order?.allergens ?? []])];
@@ -66,8 +91,15 @@ export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: D
   const spare = +(whole(most) - dish.price).toFixed(2);
   const trip = dish.prep === undefined ? '' : `${dish.prep} to cook and ${dish.travel} to travel`;
   const out: Reason[] = [];
-  if (Number.isFinite(most) && spare >= 0) out.push({ icon: 'rupee', short: `${inr(spare)} below your\u00a0${inr(whole(most))}`, what: `${inr(dish.price)}, ${within(most)}`, why: `${inr(spare)} below the amount you gave` });
-  if (asked.max_eta_minutes && dish.minutes !== undefined && dish.minutes <= asked.max_eta_minutes) out.push({ icon: 'clock', short: `here within your ${asked.max_eta_minutes}\u00a0minutes`, what: `${dish.minutes} minutes, within your ${asked.max_eta_minutes}`, why: trip });
+  // After "cheaper", "milder" or "faster", what counts is the change from the dish before.
+  if (before && before.id !== dish.id) {
+    const { price, time } = differences(before, dish), than = `than ${before.name}`;
+    if (price > 0) out.push({ icon: 'rupee', short: `${inr(price)} less ${than}`, what: `${inr(price)} less ${than}`, why: `${inr(dish.price)} instead of ${inr(before.price)}` });
+    if (dish.spice < before.spice) out.push({ icon: 'chilli', short: `milder ${than}`, what: `Milder ${than}`, why: `Spice ${dish.spice} instead of ${before.spice}` });
+    if (time > 0) out.push({ icon: 'clock', short: `${time} min sooner ${than}`, what: `${time} min sooner ${than}`, why: `${dish.minutes} minutes instead of ${before.minutes}` });
+  }
+  if (Number.isFinite(most) && spare >= 0) out.push({ icon: 'rupee', short: spare ? `${inr(spare)} within your\u00a0${inr(whole(most))}` : `exactly your\u00a0${inr(whole(most))}`, what: `${inr(dish.price)}, ${within(most)}`, why: `${inr(spare)} below the amount you gave` });
+  if (asked.max_eta_minutes && dish.minutes !== undefined && dish.minutes <= asked.max_eta_minutes) out.push({ icon: 'clock', short: dish.minutes < asked.max_eta_minutes ? `${asked.max_eta_minutes - dish.minutes}\u00a0min before your ${asked.max_eta_minutes}` : `in your ${asked.max_eta_minutes}\u00a0minutes`, what: `${dish.minutes} minutes, within your ${asked.max_eta_minutes}`, why: trip });
   if (asked.min_spice !== undefined && dish.spice >= asked.min_spice) out.push({ icon: 'chilli', short: `spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.min_spice} or more` });
   else if (asked.max_spice !== undefined && dish.spice <= asked.max_spice) out.push({ icon: 'chilli', short: `mild, spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.max_spice} or less` });
   if (asked.min_rating && dish.rating !== undefined && dish.rating >= asked.min_rating) out.push({ icon: 'star', short: `rated ${dish.rating.toFixed(1)}`, what: `Rated ${dish.rating.toFixed(1)}`, why: `You asked for ${asked.min_rating} or more` });

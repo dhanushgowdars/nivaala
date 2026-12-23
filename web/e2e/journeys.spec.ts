@@ -60,7 +60,7 @@ test('from a spoken-style request to a tracked order, approved in the conversati
 test('ordering by hand, live tracking and order again', async ({ page }) => {
   await visit(page);
   await page.goto('/dish/masala-dosa');
-  await expect(page.getByRole('heading', { name: 'Choose from 2 kitchens' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Masala Dosa from 2 kitchens' })).toBeVisible();
   await page.locator('.kv').filter({ hasText: 'Udupi Corner' }).getByRole('button', { name: 'Add Masala Dosa, ₹120' }).click();
   await openOrder(page);
   await page.locator('.rail').getByRole('button', { name: 'One more Masala Dosa' }).click();
@@ -132,7 +132,7 @@ test('another kitchen, a full budget and undo leave the order as it was', async 
   await page.getByRole('button', { name: 'Keep my order' }).click();
   await expect(page.locator('.rail .lines')).toContainText('Idli Sambar');
   await page.locator('.di').getByRole('button', { name: /^Add/ }).click();
-  await page.getByRole('button', { name: 'Start new order' }).click();
+  await page.getByRole('button', { name: 'Replace order and add' }).click();
   await expect(page.locator('.rail .lines')).toContainText('Vada Pav');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.rail .lines')).toContainText('Idli Sambar');

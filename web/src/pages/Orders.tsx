@@ -2,7 +2,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { api, ApiError, type Order, type Status } from '../api.ts';
+import { Scene, type Stage } from '../art.tsx';
 import { Bill } from '../order.tsx';
+import { By, Sign } from '../sign.tsx';
 import { useOrdering, useOrders } from '../state.tsx';
 import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi, type IconName } from '../ui.tsx';
 import { day, inr } from '../words.ts';
@@ -13,6 +15,8 @@ const steps: [Status, string, IconName][] = [['PLACED', 'Placed', 'list'], ['ACC
 const Tick = () => <svg className="tick" width="60" height="67" viewBox="0 0 34 38" aria-hidden="true"><path d="M2 37V15.500C2 12 3.700 10.300 6.300 9.700 6.500 7 8.500 5.200 11.500 5 12.500 3 14.500 2.200 17 1c2.500 1.200 4.500 2 5.500 4 3 .2 5 2 5.200 4.700 2.600.6 4.300 2.300 4.300 5.800V37Z" fill="var(--good)" /><path className="draw" pathLength="1" d="m10 23 5 5 9.500-11" fill="none" stroke="#fff" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const clock = (at: string) => new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const titles: Record<Status, string> = { PLACED: 'Your order is placed', ACCEPTED: 'The kitchen has your order', PREPARING: 'Being cooked now', OUT_FOR_DELIVERY: 'On the way to you', DELIVERED: 'Delivered', CANCELLED: 'Order cancelled' };
+const scenes: Record<Status, Stage> = { PLACED: 'paper', ACCEPTED: 'accept', PREPARING: 'cook', OUT_FOR_DELIVERY: 'ride', DELIVERED: 'home', CANCELLED: 'paper' };
+const next: Partial<Record<Status, string>> = { PLACED: 'Waiting for the kitchen to accept it.', ACCEPTED: 'Cooking starts next.', PREPARING: 'It leaves the kitchen when it is ready.', OUT_FOR_DELIVERY: 'Your door is the next stop.', DELIVERED: 'Enjoy your meal.' };
 const ended = (s?: Status) => s === 'DELIVERED' || s === 'CANCELLED';
 const at = (o: Order) => steps.findIndex(([s]) => s === o.status);
 
@@ -54,7 +58,7 @@ const Bar = ({ order }: { order: Order }) => order.status === 'CANCELLED' ? null
 export function OrderStrip({ id }: { id: string }) {
   const { data: o } = useOrder(id);
   if (!o) return <Loading what="Reading the order" />;
-  return <div className="oc">{o.status !== 'CANCELLED' && <Tick />}<div><b role="status">{titles[o.status]}</b><span className="soft">{o.restaurant.name}, {inr(o.total)}</span></div><Bar order={o} /><Link className="link" to={'/orders/' + id}>Open order</Link></div>;
+  return <div className="oc">{o.status !== 'CANCELLED' && <Tick />}<div><b role="status">{titles[o.status]}</b><By id={o.restaurant.id} name={o.restaurant.name} size={24}><span className="soft">{inr(o.total)}</span></By></div><Bar order={o} /><Link className="link" to={'/orders/' + id}>Open order</Link></div>;
 }
 
 export function Track() {
@@ -69,15 +73,15 @@ export function Track() {
   if (!o) return <Skeleton of="rows" n={3} what="Reading your order" />;
   const now = at(o), done = o.status === 'DELIVERED';
   return <><Link className="link back" to="/orders"><Icon name="left" size={18} /> All orders</Link>
-    <div className={'tr' + (celebrate ? ' cel' : '')}><div className="pic"><Photo name={o.items[0]!.name} sizes="360px" eager /></div><div>{celebrate && now === 0 && <Tick />}<h1>{titles[o.status]}</h1><p className="sr" role="status">{titles[o.status]}</p><p className="lede"><Link to={'/restaurant/' + o.restaurant.id}>{o.restaurant.name}</Link>, {inr(o.total)}</p>
-      {o.status === 'CANCELLED' ? <div className="alert"><b>This order was cancelled.</b><p>Nothing will be delivered.</p></div> : <><ol className="steps">{steps.map(([s, name, icon], i) => {
+    <div className={'tr' + (celebrate ? ' cel' : '')}><div className={'stage' + (o.status === 'CANCELLED' ? ' off' : '')}><Scene of={scenes[o.status]} /></div><div>{celebrate && now === 0 && <Tick />}<h1>{titles[o.status]}</h1><p className="sr" role="status">{titles[o.status]}</p>{next[o.status] && <p className="lede">{next[o.status]}</p>}
+      {o.status === 'CANCELLED' ? <div className="alert"><b>This order was cancelled.</b><p>Nothing will be delivered.</p></div> : <><ol className="steps" style={{ '--at': Math.max(now, 0) / (steps.length - 1) } as React.CSSProperties}>{steps.map(([s, name, icon], i) => {
         const when = o.history.find(h => h.status === s)?.at;
         return <li key={s} className={i < now || done ? 'done' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><span><Icon name={icon} size={20} /></span><b>{name}</b>
           <small>{when && new Date(when).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</small></li>;
       })}</ol>{o.can_cancel ? <p className="canc"><Cancel order={o} /><span className="soft">Possible until cooking starts.</span></p> : !done && <p className="soft">Cooking has started, so this order can no longer be cancelled.</p>}
         {!done && <p className="soft">Delivery is simulated in this project. The {o.eta.minutes}-minute trip plays out in about 90 seconds.</p>}</>}
       <dl className="facts2"><div><dt>Placed</dt><dd>{day(o.placed_at)}, {clock(o.placed_at)}</dd></div><div><dt>Delivering to</dt><dd>{o.destination.city}</dd></div><div><dt>Estimate when ordered</dt><dd>{o.eta.minutes} min: {o.eta.prep_minutes} to cook, {o.eta.travel_minutes} to travel</dd></div>{o.cancelled_at && <div><dt>Cancelled</dt><dd>{clock(o.cancelled_at)}</dd></div>}</dl>
-      <h2>What you ordered</h2><Bill items={o.items} /><p className="sum"><span>Total</span><b>{inr(o.total)}</b></p>
+      <section className="what"><div className="ofrom"><Sign id={o.restaurant.id} name={o.restaurant.name} size={52} /><div><h2><Link to={'/restaurant/' + o.restaurant.id}>{o.restaurant.name}</Link></h2><p className="soft small">What you ordered</p></div></div><Bill items={o.items} /><p className="sum"><span>Total</span><b>{inr(o.total)}</b></p></section>
       <div className="two"><button className="btn line" onClick={() => again(o)}><Icon name="repeat" size={18} />Order again</button>{!done && o.status !== 'CANCELLED' && <button className="btn line" onClick={() => ask('Where is my order?')}>Ask Genie about it</button>}</div></div></div></>;
 }
 
@@ -96,9 +100,9 @@ export function Orders() {
   if (!data.orders.length) return <div className="mid start"><Art of="receipt" /><h1>No orders yet</h1><p>Orders you place appear here, with live tracking and one tap to order again.</p><div className="two"><Link className="btn go" to="/genie">Ask Genie for food</Link><Link className="btn line" to="/explore">Browse dishes</Link></div></div>;
   return <><h1>Your orders</h1>{open.length > 0 && <h2 className="oh">On the way</h2>}{open.map(o => <OpenOrder key={o.order_id} id={o.order_id} />)}
     {past.length > 0 && <h2 className="oh">Earlier</h2>}<div className="hist">{past.map(o => <article key={o.order_id}><Photo name={o.items[0]!.name} sizes="84px" /><div><h2><Link to={'/orders/' + o.order_id}>{o.items.map(l => `${l.quantity} × ${l.name}`).join(', ')}</Link></h2>
-      <p className="soft">{o.restaurant.name}, {o.destination.city}. {day(o.placed_at)}</p><p className={o.status === 'DELIVERED' ? 'yes' : 'no'}><Icon name={o.status === 'DELIVERED' ? 'check' : 'x'} size={16} />{o.status === 'DELIVERED' ? 'Delivered' : 'Cancelled'}</p></div><b>{inr(o.total)}</b><button className="btn line" onClick={() => again(o)}>Order again</button></article>)}</div></>;
+      <By id={o.restaurant.id} name={o.restaurant.name}><span className="soft">{o.destination.city}, {day(o.placed_at).toLowerCase()}</span></By><p className={o.status === 'DELIVERED' ? 'yes' : 'no'}><Icon name={o.status === 'DELIVERED' ? 'check' : 'x'} size={16} />{o.status === 'DELIVERED' ? 'Delivered' : 'Cancelled'}</p></div><b>{inr(o.total)}</b><button className="btn line" onClick={() => again(o)}>Order again</button></article>)}</div></>;
 }
 function OpenOrder({ id }: { id: string }) {
   const { data: o } = useOrder(id);
-  return o ? <Link className="act" to={'/orders/' + id}><Photo name={o.items[0]!.name} sizes="160px" /><div><h2>{titles[o.status]}</h2><p>{o.restaurant.name}, {inr(o.total)}</p><Bar order={o} /></div></Link> : null;
+  return o ? <Link className="act" to={'/orders/' + id}><Scene of={scenes[o.status]} /><div><h2>{titles[o.status]}</h2><p className="by"><Sign id={o.restaurant.id} name={o.restaurant.name} size={32} />{o.restaurant.name}, {inr(o.total)}</p><Bar order={o} /></div></Link> : null;
 }

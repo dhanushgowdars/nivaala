@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { ask, call, fits, healthy, visit } from './helpers.ts';
 
 const pages = ['/', '/explore', '/explore?show=kitchens', '/explore?query=pizza', '/dish/masala-dosa', '/restaurant/R901', '/genie', '/checkout', '/orders', '/profile', '/connect'];
-for (const [width, height, note] of [[320, 640, ''], [375, 667, ''], [390, 844, ''], [430, 932, ''], [768, 1024, ''], [1024, 768, ''], [1280, 800, ''], [1440, 900, ''], [1920, 1080, ''], [640, 450, ' as 1280 at 200% zoom']] as const) {
+for (const [width, height, note] of [[320, 640, ''], [360, 740, ''], [375, 667, ''], [390, 844, ''], [430, 932, ''], [768, 1024, ''], [1024, 768, ''], [1280, 800, ''], [1440, 900, ''], [1920, 1080, ''], [640, 450, ' as 1280 at 200% zoom']] as const) {
   test(`every page fits and is accessible at ${width} px${note}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height });
@@ -69,7 +69,8 @@ test('on a phone the approval button is not covered', async ({ page }) => {
   await expect.poll(() => place.evaluate(b => { const r = b.getBoundingClientRect(); return [r.top + 4, r.bottom - 4].every(y => b.contains(document.elementFromPoint(r.left + r.width / 2, y))); })).toBe(true);
 });
 
-test('an order can be placed with the keyboard alone', async ({ page }) => {
+test('an order can be placed with the keyboard alone', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Tab does not reach links in WebKit unless a system setting is on. Check on a real Safari');
   await visit(page);
   await page.goto('/explore?query=idli');
   await expect(page.locator('.card')).toHaveCount(1);

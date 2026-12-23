@@ -1,6 +1,6 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { api, ApiError, offline, type Cart, type Dish, type Edit, type Limits, type Order, type Profile, type User } from './api.ts';
+import { api, ApiError, getFoods, offline, type Cart, type Dish, type Edit, type Limits, type Order, type Profile, type User } from './api.ts';
 import { OtherKitchen, OverLimit } from './refused.tsx';
 import { useUi } from './ui.tsx';
 import { foodName, problem } from './words.ts';
@@ -25,6 +25,8 @@ export const useLimits = mine<Limits>('limits', 'limits');
 export const useOrders = mine<{ orders: Order[], total: number }>('orders', 'orders?limit=50');
 const useCartQuery = mine<{ cart: Cart }>('cart', 'cart');
 export const useCart = () => useCartQuery().data?.cart;
+/** Everything that can be ordered now, within every limit. Shared by the pages that need it. */
+export const useFoods = () => { const { data: user } = useUser(); return useQuery({ queryKey: ['food', 'all', {}], queryFn: () => getFoods({}), enabled: !!user }).data?.foods; };
 
 /** After a change of limits, profile or city, everything that depends on them is read again. */
 export function useRefresh() {
@@ -60,12 +62,8 @@ export function useOrdering() {
       try { await work(); } finally { running.current = false; setBusy(false); }
     };
     const lines = (): Amount[] => (q.getQueryData<{ cart: Cart }>(['cart'])?.cart.items ?? []).map(({ dish_id, quantity }) => ({ dish_id, quantity }));
-    /** Replaces the whole order. If any dish is refused, the earlier order is put back. */
-    const fill = async (next: Amount[]) => {
-      const before = lines();
-      const write = async (all: Amount[]) => { await edit({ operation: 'clear' }); for (const line of all) await edit({ operation: 'add', ...line }); };
-      try { await write(next); return before; } catch (error) { await write(before).catch(() => {}); throw error; }
-    };
+    /** Replaces the whole order in one step on the server. If any dish is refused, or the connection fails, the earlier order is still there. */
+    const fill = async (next: Amount[]) => { const before = lines(); await edit({ operation: 'replace', lines: next }); return before; };
     const replace = (next: Amount[], done: string) => once(async () => {
       try {
         const before = await fill(next);
@@ -73,13 +71,13 @@ export function useOrdering() {
         ui.say(done, before.length ? () => void once(async () => { await fill(before).catch(explain); }) : undefined);
       } catch (error) { explain(error, 'One of these dishes'); }
     });
-    const add = (dish: Pick<Dish, 'id' | 'name' | 'restaurant' | 'price'>): Promise<void> => once(async () => {
+    const add = (dish: Pick<Dish, 'id' | 'name' | 'restaurant' | 'price'> & { restaurant_id?: string }): Promise<void> => once(async () => {
       try { await edit({ operation: 'add', dish_id: dish.id, quantity: 1 }); } catch (error) {
         const cart = error instanceof ApiError ? error.body.cart : undefined;
         if (!(error instanceof ApiError) || !cart?.items.length || !['restaurant_conflict', 'budget_exceeded'].includes(error.code ?? '')) return explain(error, foodName(dish.name));
         q.setQueryData(['cart'], { cart });
         ui.show(error.code === 'restaurant_conflict'
-          ? <OtherKitchen dish={dish} cart={cart} close={ui.close} add={d => void add(d)} start={() => { ui.close(); void replace([{ dish_id: dish.id, quantity: 1 }], 'Started a new order.'); }} />
+          ? <OtherKitchen dish={dish} cart={cart} close={ui.close} add={d => void add(d)} start={() => { ui.close(); void replace([{ dish_id: dish.id, quantity: 1 }], `Your order is now from ${dish.restaurant}.`); }} />
           : <OverLimit dish={dish} cart={cart} close={ui.close} swap={from => void swap(from, dish)} raise={async () => {
               ui.close();
               try { await api('limits', { max_total: null }, 'PATCH'); await refresh('limits', 'cart', 'food'); } catch { return ui.warn('The limit was not changed. Try again.'); }

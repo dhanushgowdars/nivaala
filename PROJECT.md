@@ -10,6 +10,7 @@
 - [x] P7.4 153 server tests and 21 browser tests passed, zero failures or skips, on PostgreSQL 18 and Chrome.
 - [x] P7.5 Refinement ("Phase 7.1"): Genie, approval, tracking, home, comparison, sign in, motion. 153 server tests and 38 browser tests passed, zero failures or skips.
 - [x] P7.6 Redesign ("Phase 7.1B"): kitchen windows, five-part home, new Explore, dish and kitchen pages, panels that open on request, limit wording, seven new photos. 155 server tests and 50 browser tests passed, zero failures or skips.
+- [x] P7.7 Final refinement ("Phase 7.1C"): motion, kitchen signs, version choice, comparison links, safe replacing, Genie ideas and voice, checkout and tracking. 160 server tests and 62 browser tests passed, zero failures or skips. Also run in Firefox and WebKit.
 - [ ] Developer reviews the redesign. Work stops here until then.
 - [ ] Before a deploy, each with approval: migration 0006 on Neon, Render's build command, push to `main`.
 - [ ] Browser order with the production model. Real phone and microphone.

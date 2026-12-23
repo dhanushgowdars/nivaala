@@ -173,7 +173,7 @@ test('home tabs work with arrow keys, and See all opens the same search', async 
   await visit(page);
   const tab = (name: string) => page.getByRole('tab', { name });
   await page.locator('.disc .card').first().waitFor();
-  await page.getByRole('tab', { selected: true }).focus();
+  await tab('For').or(tab('Good now')).first().focus();
   await page.keyboard.press('ArrowRight');
   await expect(tab('₹150 or less')).toBeFocused();
   await expect(tab('₹150 or less')).toHaveAttribute('aria-selected', 'true');

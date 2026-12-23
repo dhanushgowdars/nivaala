@@ -32,13 +32,22 @@ Values live in [tokens.css](../web/src/styles/tokens.css), everything else in [a
 
 Yrsa sets headings and dish names. Albert Sans sets everything else. Both are served from this site. Controls are at least 44px high on touch screens. Reduced motion is respected.
 
+## Kitchen signs
+
+The data has no logos, so every kitchen gets a drawn sign (`sign.tsx`): initials, the number in its name, one of 12 colour pairs and one of 5 awnings, always worked out from its ID. In the real data no two kitchens of a city share colours and awning. The same sign stands beside the name wherever a kitchen is named, and the kitchen's page shows it as a shop front. The footer says that Nivaala drew them and that they are not logos. A kitchen's rating always says "kitchen", a dish's rating does not.
+
 ## Surfaces and actions
 
 - A section has its own ground: peacock, ivory or mint. White cards lie on it with one soft shadow. A stronger shadow means that something floats.
 - The order and Genie take no space beside the food until someone opens them. The bag, the "View order" bar and "Ask Genie" open one panel, Esc closes it and focus goes back. Below 1181px the order is a sheet and Genie is a page.
 - Quick add appears on hover and on keyboard focus, and always on touch. A food with several versions opens a choice first. Pointing never adds.
+- Versions are grouped by kitchen, in the choice window and on the dish page. Versions with the same name say what sets them apart, from real fields only. Marks are few: best match, lowest price, fastest, highest rated.
+- The comparison on home keeps the chosen dish in the address, so its links open that dish and going back keeps it.
+- A cuisine with nothing to order has its shutter down, says why, and its page offers the cuisines that are cooking.
+- Checkout reads kitchen, dishes, checked limits, delivery, receipt. The check repeats the server's verdict for each limit, marks what was never set as not checked, and says that "not listed" is no promise.
+- What lifts under the pointer keeps its old edge as part of it, or it would jump up and down.
 - A price reads bold, time has a clock, a rating has a gold star, diet has the Indian square mark, in that order everywhere.
-- A refusal never ends the way. Another kitchen or a passed limit shows what would change, a way to replace, and "Keep my order". Nothing changes until one is pressed.
+- A refusal never ends the way. A passed limit shows what would change. Another kitchen shows both orders side by side, with "Keep my order" focused, so a repeated Enter keeps it. Replacing is one change on the server, or none, and can be undone. Placed orders are never touched.
 - One solid rani button per view. Peacock is the second level, an outline the third. While Genie waits for an approval, the order beside it points to that approval and offers no checkout of its own.
 - Icons are one 24px line set in `ui.tsx`. Spice is always five chillies with a text label for screen readers.
 
@@ -62,21 +71,37 @@ Only a limit that ends in 99 paise is shown as "under" the next rupee, which is 
 - "Why this fits" answers the request: the limit that was said, the spice, the time, what is not listed. It repeats nothing the card already shows, and says "joint" when two dishes are equal.
 - Listed allergens are always visible on what Genie offers.
 - When Genie asks one dish or whole order, or new kitchen or not, the answers are buttons (`asks` in the reply).
+- Starting ideas are built from the hour, open kitchens, limits, cart, last delivered order and dishes just seen (`prompts.ts`). No AI writes them. They change only when "Show other ideas" is pressed.
+- Spoken replies choose a voice by name, an Indian English woman's voice first where the device has one. The profile lets a person choose, hear and keep another. A voice missing on a device falls back and says so (`speech.ts`).
 - The opening sentence of a list uses the first dish's name, price and time. The page writes it, the model does not.
 - An approval disappears as soon as the order changes or its time ends.
 
 ## Motion
 
-CSS and browser APIs only, no motion library. Most changes take 150 to 250ms, tracking 500ms.
+CSS and browser APIs only, no motion library. Times and curves are tokens. The earlier single curve finished most of its movement in the first third, so 200 ms looked instant, and windows closed with no movement at all.
+
+| Token | Time | Use |
+|---|---|---|
+| press | 140 ms | Buttons |
+| hover | 300 ms | Card lift, colours |
+| zoom, art | 450, 480 ms | Food photo, kitchen window with depth |
+| tab, swap | 360, 400 ms | The one marker that glides, comparison cards |
+| open, shut | 360, 240 ms | Dialogs and notices |
+| drawer | 420 ms in, 240 ms out | Order and Genie beside the food, sheets on phones |
+| done, state | 460, 400 ms | Added to the order, totals and checkout |
+| track | 700 ms | Tracking line and drawings |
+
+`--out` answers a person, `--glide` moves something from place to place, `--spring` overshoots once by 4%. A closed window gives the page back at once, only its picture stays for 240 ms. Only transform and opacity move, except the marker's width and the small budget bar.
+
 
 | Moves | Because |
 |---|---|
 | Add becomes the counter, the number rolls, the bag count bumps, a new line tints | The order changed |
-| Tab underline, filter results dim then return | A choice was made |
+| One marker glides to the chosen tab, filter results dim then return | A choice was made |
 | Tool step, steam, answer cards | A real event arrived |
 | Receipt unrolls, tick draws, tracking line fills | Preview, confirmation and status from the server |
 | Microphone bars | Measured loudness. Without access, and on phones where speech recognition needs the microphone alone, there are no bars |
-| The food in a window lifts | The pointer is on that cuisine |
+| A window leans back and its food comes forward, steam rises once | The pointer is on that cuisine |
 
 Prices never count up or down. No reply waits for an animation. Reduced motion turns all of it off.
 
@@ -107,6 +132,6 @@ Plain verbs and sentence case. Say what happened and what to do next. "No peanut
 
 ## Checks
 
-`npm run test:e2e` checks every page for overflow, broken images and WCAG 2.2 A and AA rules (axe) at 320, 375, 390, 430, 768, 1024, 1280, 1440 and 1920px and at 1280px with 200% zoom, plus dialogs, focus return and ordering by keyboard. `refinement.spec.ts` checks that sticky bars never cover a focused action, layout shift on home below 0.1, equal field and button widths, reduced motion and that the microphone bars follow a real signal. `redesign.spec.ts` checks that nothing leaves Genie's panel at 1181 to 1920px, quick add by pointer, keyboard and touch, the version choice, how limits are shown, and that refusals change nothing. Automated rules find only part of accessibility problems. Not checked yet: screen readers, Safari, Firefox and real phones.
+`npm run test:e2e` checks every page for overflow, broken images and WCAG 2.2 A and AA rules (axe) at 320, 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920px and at 1280px with 200% zoom, plus dialogs, focus return and ordering by keyboard. `refinement.spec.ts` checks that sticky bars never cover a focused action, layout shift on home below 0.1, equal field and button widths, reduced motion and that the microphone bars follow a real signal. `redesign.spec.ts` checks that nothing leaves Genie's panel at 1181 to 1920px, quick add by pointer, keyboard and touch, the version choice, how limits are shown, and that refusals change nothing. `final.spec.ts` checks every comparison tab, signs, the version choice, replacing, the checked limits, Genie's ideas, voices and closing dialogs. `E2E_BROWSER=firefox` or `webkit` runs everything there. Automated rules find only part of accessibility problems. Not checked yet: screen readers, a real Safari and real phones.
 
 Photos and fonts are credited at `/credits.html`.

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { tones } from './tones.ts';
 import { slug } from './words.ts';
 
@@ -53,8 +53,36 @@ export function DietMark({ type }: { type: 'veg' | 'egg' | 'nonveg' }) {
     <rect x="1" y="1" width="14" height="14" rx="2" fill="#fff" stroke={color} strokeWidth="1.7" />
     {veg ? <circle cx="8" cy="8" r="3.6" fill={color} /> : <path d="M8 4 12 11.500H4Z" fill={color} />}</svg>;
 }
+/** A kitchen's rating always says so, because it stands near the ratings of dishes. */
 export const Rating = ({ of, what = 'Rated' }: { of?: number, what?: string }) => of === undefined ? null :
-  <span className="rate"><Icon name="star" size={16} /><span className="sr">{what} </span>{of.toFixed(1)}</span>;
+  <span className={'rate' + (what === 'Kitchen rated' ? ' kr' : '')}><Icon name="star" size={16} />{what === 'Kitchen rated' ? <>{of.toFixed(1)} <small>kitchen</small></> : <><span className="sr">{what} </span>{of.toFixed(1)}</>}</span>;
+/** A value that rolls when it changes, and stands still when the page opens. */
+export function Roll({ children }: { children: string | number }) {
+  const first = useRef(children), moved = useRef(false);
+  if (first.current !== children) moved.current = true;
+  return <span key={children} className={'num' + (moved.current ? ' roll' : '')}>{children}</span>;
+}
+/** Tells the style sheet where the chosen item is, so one marker can glide between items. */
+export function useMarker<T extends HTMLElement>(chosen: string) {
+  const root = useRef<T>(null);
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (!box) return;
+    const place = () => {
+      const on = box.querySelector<HTMLElement>(chosen);
+      box.classList.toggle('marked', !!on);
+      if (on) { for (const [k, v] of [['--x', on.offsetLeft], ['--y', on.offsetTop], ['--w', on.offsetWidth], ['--h', on.offsetHeight]] as const) box.style.setProperty(k, v + 'px'); requestAnimationFrame(() => box.classList.add('ready')); }
+    };
+    // The observer reports once at the start, after layout and before painting. Reading positions here would force a layout of its own.
+    const watch = new ResizeObserver(place);
+    watch.observe(box);
+    for (const item of box.children) watch.observe(item);
+    return () => watch.disconnect();
+  });
+  return root;
+}
+/** Brings the chosen item of a scrolling row into view, without moving the page. */
+export const reveal = (item: HTMLElement) => { const row = item.parentElement!; row.scrollTo({ left: item.offsetLeft - (row.clientWidth - item.offsetWidth) / 2, behavior: 'smooth' }); };
 export const Heat = ({ level }: { level: number }) => <span className="heat" role="img" aria-label={`Spice ${level} of 5`}>{[1, 2, 3, 4, 5].map(i => <svg key={i} className={i <= level ? 'on' : ''} width="15" height="15" viewBox="2 2 19 20"><path d="M17 3.500c-.4 1.500 0 2.200.8 3 1.900 2 1.900 6.700-1.300 10-3 3.100-8 4.300-13 3.400 4.400-.9 7-3.200 8.400-6.700 1-2.700.9-5.500 3-6.800.6-1.300.6-2.200 1.200-3.200Z" /></svg>)}</span>;
 
 const missing = new Set<string>();
@@ -74,13 +102,13 @@ export function Photo({ name, sizes = '280px', eager, alt = '' }: { name: string
 /** The page's name, for the tab and for screen readers after a move to another page. */
 export function useTitle(title: string) { useEffect(() => { document.title = title === 'Nivaala' ? title : `${title} | Nivaala`; }, [title]); }
 
-export function Dialog({ title, onClose, children, side }: { title: string, onClose: () => void, children: ReactNode, side?: boolean }) {
+export function Dialog({ title, onClose, children, side, wide, tools }: { title: string, onClose: () => void, children: ReactNode, side?: boolean, wide?: boolean, tools?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   // A layout effect, so the dialog closes while it is still on the page and focus returns to the button that opened it.
   useLayoutEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
-  return <dialog ref={ref} className={side ? 'side' : 'box'} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }}
+  return <dialog ref={ref} className={side ? 'side' : wide ? 'box big' : 'box'} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }}
     onClick={e => { if (e.target === ref.current) onClose(); }}>
-    <header className="dh"><h2>{title}</h2><button className="x" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
+    <header className="dh"><h2>{title}</h2><button className="x" onClick={onClose} aria-label="Close"><Icon name="x" /></button>{tools}</header>
     <div className="db">{children}</div></dialog>;
 }
 
@@ -90,21 +118,25 @@ const UiContext = createContext<Ui>(null!);
 export const useUi = () => useContext(UiContext);
 export function UiProvider({ children }: { children: ReactNode }) {
   const [note, setNote] = useState<Note | null>(null);
-  const [dialog, show] = useState<ReactNode>(null);
-  const timer = useRef(0);
+  const [open, setOpen] = useState(false);
+  const [dialog, setDialog] = useState<{ what: ReactNode, id: number } | null>(null);
+  const timer = useRef(0), leaving = useRef(0), count = useRef(0);
   const post = useCallback((next: Note) => {
     clearTimeout(timer.current);
     setNote(next);
-    timer.current = window.setTimeout(() => setNote(null), next.undo || next.bad ? 7000 : 5000);
+    setOpen(true);
+    timer.current = window.setTimeout(() => setOpen(false), next.undo || next.bad ? 7000 : 5000);
   }, []);
-  const close = useCallback(() => show(null), []);
+  const show = useCallback((what: ReactNode) => { clearTimeout(leaving.current); setDialog({ what, id: ++count.current }); }, []);
+  // Closed at once, so focus and the page are free. What is left on screen is only the picture leaving.
+  const close = useCallback(() => { for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close(); clearTimeout(leaving.current); leaving.current = window.setTimeout(() => setDialog(null), 280); }, []);
   const [ui] = useState<Ui>(() => ({ say: (text, undo) => post({ text, undo }), warn: text => post({ text, bad: true }), show, close }));
   const box = useRef<HTMLDivElement>(null);
   // Shown in the top layer, so a message is still visible over an open dialog.
-  useEffect(() => { box.current!.hidePopover(); if (note) box.current!.showPopover(); }, [note]);
+  useEffect(() => { box.current!.hidePopover(); if (open) box.current!.showPopover(); }, [note, open]);
   const toast = <div id="toast" ref={box} popover="manual" role="status" aria-live="polite" className={note?.bad ? 'bad' : ''}>{note && <><Icon name={note.bad ? 'alert' : 'check'} size={20} /><span>{note.text}</span>
-    {note.undo && <button onClick={() => { setNote(null); note.undo!(); }}>Undo</button>}</>}</div>;
-  return <UiContext.Provider value={ui}>{children}{dialog}{toast}</UiContext.Provider>;
+    {note.undo && <button onClick={() => { setOpen(false); note.undo!(); }}>Undo</button>}</>}</div>;
+  return <UiContext.Provider value={ui}>{children}{dialog && <Fragment key={dialog.id}>{dialog.what}</Fragment>}{toast}</UiContext.Provider>;
 }
 
 /** The shape of what is being read, so the page does not jump when it arrives. */

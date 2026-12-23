@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, type Past, type Reply } from './api.ts';
+import { hush, speak as say } from './speech.ts';
 import { useRefresh, useUser } from './state.tsx';
 
 export type Step = { tool: string, label: string, done: boolean, ok?: boolean, ms?: number };
@@ -40,7 +41,7 @@ export function GenieProvider({ children }: { children: ReactNode }) {
   // What the next message continues. Kept outside state so a quick second message reads the newest values.
   const talk = useRef<{ id?: string, last?: string | null, busy: boolean }>({ busy: false });
   const aloud = useRef(speak);
-  const setSpeak = useCallback((on: boolean) => { aloud.current = on; setSpeaking(on); store.set('nivaala.speak', on ? 'on' : 'off'); if (!on) window.speechSynthesis?.cancel(); }, []);
+  const setSpeak = useCallback((on: boolean) => { aloud.current = on; setSpeaking(on); store.set('nivaala.speak', on ? 'on' : 'off'); if (!on) hush(); }, []);
   const change = (turn: string, edit: (t: Turn) => Turn) => setTurns(all => all.map(t => t.id === turn ? edit(t) : t));
   const point = useCallback((next?: string, last?: string | null) => {
     Object.assign(talk.current, { id: next, last });
@@ -102,12 +103,7 @@ export function GenieProvider({ children }: { children: ReactNode }) {
               change(turn, t => ({ ...t, status: 'done', text: data.reply, result: data }));
               if (data.cart) q.setQueryData(['cart'], { cart: data.cart });
               void refresh('cart', 'limits', 'food', 'orders', 'chats');
-              if (aloud.current && window.speechSynthesis) {
-                const words = new SpeechSynthesisUtterance(data.reply.replace(/₹/g, ' rupees ').slice(0, 600));
-                words.lang = data.language === 'hi' ? 'hi-IN' : 'en-IN';
-                window.speechSynthesis.cancel();
-                window.speechSynthesis.speak(words);
-              }
+              if (aloud.current) void say(data.reply, data.language === 'hi' ? 'hi' : 'en');
               return;
             }
           }

@@ -1,15 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { Scene } from '../art.tsx';
 import { api, type Conversation, type Dish, type Reply } from '../api.ts';
 import { useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Versus, Why } from '../food.tsx';
 import { LimitsDialog, LimitsLine } from '../limits.tsx';
 import { opening, type Asked } from '../logic.ts';
 import { Bill, OrderDialog, useWaiting } from '../order.tsx';
-import { useCart } from '../state.tsx';
-import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, useTitle, useUi, type IconName } from '../ui.tsx';
-import { day, dishLink, inr, listed, plural, upTo } from '../words.ts';
+import { choose, prompts, seen } from '../prompts.ts';
+import { By, Sign } from '../sign.tsx';
+import { useCart, useFoods, useLimits, useOrders } from '../state.tsx';
+import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
+import { day, dishLink, foodName, inr, listed, plural, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
 import { canListen, VoiceDialog } from '../voice.tsx';
 
@@ -76,7 +79,7 @@ function Approval({ reply }: { reply: Reply }) {
   // Changing the order anywhere ends this check on the server, so the page stops offering it.
   if (!current || !left) return <div className="alert"><b>{left ? 'Your order changed, so this check no longer counts.' : 'This check has expired.'}</b><p>Nothing was ordered.</p>
     {!!cart?.items.length && <button className="btn line" disabled={working} onClick={() => ask('order it')}>Check the order again</button>}</div>;
-  return <section className="bill" aria-label="Order to approve"><h3>{stage === 2 ? 'One more yes' : cart?.items[0]?.restaurant_name}</h3>
+  return <section className="bill" aria-label="Order to approve">{stage === 2 ? <h3>One more yes</h3> : cart?.items[0] && <header><Sign id={cart.items[0].restaurant_id} name={cart.items[0].restaurant_name} size={48} /><h3>{cart.items[0].restaurant_name}</h3></header>}
     {stage === 2 && <p>This order is above ₹2,000, so it needs a second approval.</p>}{cart?.items.length ? <Bill items={cart.items} /> : null}<p className="sum"><span>Total</span><b>{inr(total)}</b></p>
     <button className={'btn wide ' + (stage === 2 ? 'deep' : 'go')} disabled={working} onClick={() => ask('yes')}>{stage === 2 ? 'Yes, place' : 'Place'} order for {inr(total)}</button>
     <button className="btn quiet wide" disabled={working} onClick={() => ask('not now')}>Not yet</button><Countdown until={expires_at} /></section>;
@@ -96,32 +99,33 @@ function Recover({ reply: r }: { reply: Reply }) {
   return <div className="next">{failed === 'budget_exceeded' && say('Find something cheaper', 'cheaper')}{!!cart?.items.length && <button onClick={() => ui.show(<OrderDialog chat />)}>Change my order</button>}<button onClick={() => ui.show(<LimitsDialog />)}>See my limits</button></div>;
 }
 /** A narrow panel gets one line per dish: small photo, facts, one reason and Add. */
-function Compact({ dish, asked, group, first }: { dish: Dish, asked?: Asked, group: Dish[], first?: boolean }) {
-  return <article className={'cp' + (first ? ' first' : '')}><Link to={dishLink(dish)} tabIndex={-1} aria-hidden="true"><Photo name={dish.name} sizes="72px" /></Link><div><h3><Link to={dishLink(dish)}>{dish.name}</Link></h3><p className="soft">{dish.restaurant}</p></div>
-    <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" /></p><Lists dish={dish} /><Stepper dish={dish} small />{first && <Why dish={dish} asked={asked} group={group} />}</article>;
+function Compact({ dish, asked, group, first, before }: { dish: Dish, asked?: Asked, group: Dish[], first?: boolean, before?: Dish }) {
+  return <article className={'cp' + (first ? ' first' : '')}><Link to={dishLink(dish)} tabIndex={-1} aria-hidden="true"><Photo name={dish.name} sizes="72px" /></Link><div><h3><Link to={dishLink(dish)}>{dish.name}</Link></h3><By id={dish.restaurant_id} name={dish.restaurant} size={24} /></div>
+    <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" /></p><Lists dish={dish} /><Stepper dish={dish} small />{first && <Why dish={dish} asked={asked} group={group} before={before} />}</article>;
 }
 
-function Answer({ turn, last, small }: { turn: Turn, last: boolean, small?: boolean }) {
+/** After "cheaper" and the like, the dish offered before is what the new one is measured against. */
+const change = /cheap|sast|kam daam|spic|teekh|mild|fast|quick|jaldi|soon/i;
+function Answer({ turn, last, small, previous }: { turn: Turn, last: boolean, small?: boolean, previous?: Dish }) {
   const { ask, working } = useGenie();
   const cart = useCart();
   const [compare, setCompare] = useState(false);
   const r = turn.result!;
   const [first, ...rest] = r.options ?? [];
-  const asked = askedFor(r), group = r.options ?? [];
+  const asked = askedFor(r), group = r.options ?? [], before = change.test(turn.message) ? previous : undefined;
   const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
   const text = first ? turn.text.split('\n').filter(line => !/^\s*(?:\d+[.)]|Checked:|Check kiya:)\s/.test(line)).join('\n').trim().replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : turn.text;
   return <>{text && <p className="say">{text}</p>}
-    {first && <>{small ? <div className="cps">{group.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} />)}</div>
+    {first && <>{small ? <div className="cps">{group.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
       : <><article className="lead"><Link className="ph" to={dishLink(first)} tabIndex={-1} aria-hidden="true"><Photo name={first.name} sizes="(max-width: 600px) 40vw, 300px" eager /></Link>
-        <div><h3><Link to={dishLink(first)}>{first.name}</Link></h3><p className="soft">{first.restaurant}{first.restaurant_rating !== undefined && `, kitchen rated ${first.restaurant_rating.toFixed(1)}`}</p>
+        <div><h3><Link to={dishLink(first)}>{first.name}</Link></h3><By id={first.restaurant_id} name={first.restaurant} size={32}><Rating of={first.restaurant_rating} what="Kitchen rated" /></By>
           <p className="facts"><DietMark type={first.veg_type} /><b>{inr(first.price)}</b><Minutes of={first.minutes} /><Rating of={first.rating} what="Dish rated" /><Heat level={first.spice} /></p><Lists dish={first} />
-          <Why dish={first} asked={asked} group={group} /><div className="la"><Stepper dish={first} /><Link className="link" to={dishLink(first)}>See the dish</Link></div></div></article>
+          <Why dish={first} asked={asked} group={group} before={before} /><div className="la"><Stepper dish={first} />{last && rest.length > 0 && <button className="btn line" aria-expanded={compare} onClick={() => setCompare(!compare)}>{compare ? 'Hide comparison' : `Compare ${Math.min(group.length, 4)}`}</button>}<Link className="link" to={dishLink(first)}>See the dish</Link></div></div></article>
+      {compare && <div className="swapin"><Versus dishes={group.slice(0, 4)} against={first} /></div>}
         {rest.length > 0 && <div className="rows">{rest.map(d => <DishRow key={d.id} dish={d} more={last && <Why dish={d} asked={asked} group={group} />}><Heat level={d.spice} /></DishRow>)}</div>}</>}
-      {compare && <Versus dishes={group.slice(0, 4)} />}
-      {last && <>{offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}
-        {rest.length > 0 && !small && <button className="link cmpb" aria-expanded={compare} onClick={() => setCompare(!compare)}>{compare ? 'Hide the comparison' : 'Compare these side by side'}</button>}</>}</>}
+      {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
     {last && <Approval reply={r} />}
     {r.order && <OrderStrip id={r.order.order_id} />}
     {last && r.kind === 'cart' && !!cart?.items.length && offer([['Order it', 'order it'], ['Make it two', 'make it two'], ['Something else', 'show me something else']])}
@@ -130,9 +134,23 @@ function Answer({ turn, last, small }: { turn: Turn, last: boolean, small?: bool
     <Trace trace={r.trace} /></>;
 }
 
-const starters: [IconName, string][] = [['chilli', 'Something spicy under ₹300, in 30 minutes'], ['rupee', 'Meetha kuch, 150 tak'], ['clock', 'What arrives fastest right now?'], ['check', 'No peanuts, vegetarian, for two people']];
+/** Ideas that would find something for this person now. They change when the person asks, and never while they are being read. */
+export function useStarters(count: number) {
+  const foods = useFoods(), { data: limits } = useLimits(), cart = useCart(), { data: past } = useOrders();
+  const [turn, setTurn] = useState(() => Math.floor(Math.random() * 12));
+  const [recent] = useState(seen), hour = new Date().getHours(), version = cart?.version;
+  const last = past?.orders.find(o => o.status === 'DELIVERED')?.items[0]?.name;
+  const known = !!foods && !!limits && !!cart && !!past;
+  const list = useMemo(() => known ? choose(prompts({ hour, foods, limits, cart, last: last && foodName(last), seen: recent }), count, turn) : [], [known, hour, version, turn, count, last]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { list, more: () => setTurn(turn + 1), turn };
+}
+function Starters({ count }: { count: number }) {
+  const { ask } = useGenie();
+  const { list, more, turn } = useStarters(count);
+  return <><div className="starters" key={turn}>{list.length ? list.map(s => <button key={s.text} onClick={() => ask(s.text)}><Icon name={s.icon} size={20} />{s.text}</button>) : Array.from({ length: count }, (_, i) => <i key={i} />)}</div><button className="tool again" onClick={more}><Icon name="repeat" size={18} />Show other ideas</button></>;
+}
 export function Thread({ small }: { small?: boolean }) {
-  const { turns, ask, again, loading } = useGenie();
+  const { turns, again, loading } = useGenie();
   const end = useRef<HTMLElement>(null);
   const newest = turns.at(-1);
   const asked = useRef('');
@@ -144,12 +162,12 @@ export function Thread({ small }: { small?: boolean }) {
     end.current?.scrollIntoView({ block: 'start' });
   }, [newest?.id, newest?.status]);
   if (loading) return <div className="thread"><Loading what="Opening the conversation" /></div>;
-  if (!turns.length) return <div className={'thread' + (small ? ' small' : '')}><div className="hello"><GenieMark size={small ? 40 : 60} /><h2>{small ? 'What do you feel like?' : 'Tell me what you feel like eating'}</h2>
-    <p className="soft">Say it your way, in English or Hinglish. Mention taste, price, time and anything to avoid, all at once.</p>
-    <div className="starters">{starters.map(([icon, s]) => <button key={s} onClick={() => ask(s)}><Icon name={icon} size={20} />{s}</button>)}</div></div></div>;
+  if (!turns.length) return <div className={'thread first' + (small ? ' small' : '')}><div className="hello">{small ? <GenieMark size={40} /> : <Scene of="cook" />}<h2>{small ? 'What do you feel like?' : 'Tell me what you feel like eating'}</h2>
+    <p className="soft">In English or Hinglish. Taste, price, time and anything to avoid can all go in one message. Nothing is ordered until you say yes.</p>
+    <Starters count={small ? 3 : 4} /></div></div>;
   return <div className={'thread' + (small ? ' small' : '')}>{turns.map((t, i) => <section className="turn" key={t.id} ref={i === turns.length - 1 ? end : undefined} aria-label={'Message ' + (i + 1)}>
     <p className="me"><span className="sr">You said: </span>{t.message}</p>
-    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? <Answer turn={t} last={i === turns.length - 1} small={small} /> : t.status === 'failed'
+    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? <Answer turn={t} last={i === turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /> : t.status === 'failed'
       ? <div className="alert" role="alert"><b>{t.error}</b><p>Browsing and ordering still work without Genie.</p><div className="two"><button className="btn line" onClick={() => again(t)}>Try again</button><Link className="btn line" to="/explore">Browse dishes</Link></div></div>
       : <><ol className="doing" role="status">{t.steps.map((s, j) => <li key={j} className={s.done ? s.ok === false ? 'ok no' : 'ok' : ''}><Icon name={s.done ? s.ok === false ? 'x' : 'check' : toolIcons[s.tool] ?? 'clock'} size={18} />{s.label}{s.ms !== undefined && <small>{s.ms} ms</small>}</li>)}
         {t.steps.every(s => s.done) && !t.text && <li><Icon name="chat" size={18} />{t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <p className="say">{t.text}</p>}</>}</div></div></section>)}</div>;
@@ -173,6 +191,6 @@ export function GeniePage() {
   return <><div className="gh"><h1>{turns.length > 0 && <GenieMark size={34} />}Genie</h1>
     <button className="tool only-s" onClick={() => ui.show(<Dialog title="Conversations" side onClose={ui.close}><Conversations onOpen={ui.close} /></Dialog>)}><Icon name="history" size={20} /><span>Conversations</span></button>
     {'speechSynthesis' in window && <button className="tool" aria-pressed={speak} onClick={() => setSpeak(!speak)}><Icon name={speak ? 'sound' : 'mute'} size={20} /><span>Read aloud</span></button>}</div>
-    {turns.length > 0 && <LimitsLine taste={tastes(turns)} />}<Thread /><div className="cbar">{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b>{plural(count, 'dish', 'dishes')}, {inr(cart!.total)}</b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
+    {turns.length > 0 && <LimitsLine taste={tastes(turns)} />}<Thread /><div className="cbar">{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
 }
 export const useAskAnd = () => { const { ask } = useGenie(); const go = useNavigate(); return (words: string) => { ask(words); void go('/genie'); }; };

@@ -5,6 +5,7 @@ import { api, ApiError, type AccessKey, type User } from '../api.ts';
 import { Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
 import { LimitFields, PlaceDialog, readLimits } from '../limits.tsx';
+import { fitting, pick, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
 import { become, useProfile, useRefresh, useUser } from '../state.tsx';
 import { Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
 import { CITIES, day } from '../words.ts';
@@ -78,7 +79,7 @@ export function ProfilePage() {
   useTitle('Profile');
   const { data: user } = useUser();
   const { data: profile } = useProfile();
-  const { speak, setSpeak } = useGenie();
+  const { speak: aloud, setSpeak } = useGenie();
   const { data: keys } = useKeys();
   const ui = useUi();
   const go = useNavigate();
@@ -94,7 +95,7 @@ export function ProfilePage() {
         try { await api('profile', readLimits(new FormData(e.currentTarget)), 'PATCH'); await refresh(); ui.say('Saved. Your limits now apply everywhere.'); } catch { ui.warn('That was not saved. Try again.'); } finally { setBusy(false); }
       }}><LimitFields from={profile} /><button className="btn go" disabled={busy}>Save food limits</button></form></section>
       <div><section><h2>Delivery</h2><p>{profile.address ? profile.address + ', ' : ''}{profile.city}</p><button className="link" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Change city or add an address'}</button></section>
-        <section><h2>Genie</h2>{'speechSynthesis' in window && <label className="tog"><input type="checkbox" checked={speak} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voice.</span></label>}<Link className="link" to="/genie">See conversations</Link></section>
+        <section><h2>Genie</h2>{'speechSynthesis' in window && <><label className="tog"><input type="checkbox" checked={aloud} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voices. One marked online is spoken by its maker’s service, which then gets the text.</span></label><VoiceChoice /></>}<Link className="link" to="/genie">See conversations</Link></section>
         <section><h2>Connected assistants</h2><p className="soft">{keys?.keys.length ? keys.keys.map(k => k.label).join(', ') : 'Order through another AI assistant, with the same limits.'}</p><Link className="link" to="/connect">{keys?.keys.length ? 'Manage access' : 'Connect an assistant'}</Link></section>
         <section><h2>Account</h2><button className="btn line" onClick={async () => {
           try { await api('auth/logout', {}); } catch (e) { if (!(e instanceof ApiError && e.status === 401)) return ui.warn('We could not sign you out. Try again.'); }
@@ -103,6 +104,17 @@ export function ProfilePage() {
         }}>{guest ? 'End guest visit' : 'Sign out'}</button></section></div></div></>;
 }
 
+const lang = (code: string) => /^hi/i.test(code) ? 'Hindi' : /^en[-_]in/i.test(code) ? 'Indian English' : 'English';
+/** The voices differ from device to device, so the list is what this browser offers, and a missing choice falls back and says so. */
+function VoiceChoice() {
+  const all = useVoices(), voices = fitting(all);
+  const [name, setName] = useState(() => savedVoice() ?? '');
+  if (!all.length) return <p className="soft small">This browser has not offered any voices yet.</p>;
+  const auto = pick(all, 'en'), lost = !!name && !all.some(v => v.name === name), now = pick(all, 'en', name);
+  return <div className="voc"><label className="fl">Voice<select value={lost ? '' : name} onChange={e => { setName(e.target.value); saveVoice(e.target.value); }}><option value="">Automatic{auto ? `: ${auto.name.replace(/ - .*/, '')}` : ''}</option>{voices.map(v => <option key={v.voiceURI} value={v.name}>{v.name.replace(/ - .*/, '')}, {lang(v.lang)}{v.localService === false && ', online'}</option>)}</select></label>
+    <button type="button" className="btn line" onClick={() => void speak(/^hi/i.test(now?.lang ?? '') ? 'नमस्ते, मैं जिनी हूँ। आज क्या खाना है?' : 'Namaste, this is Genie. Butter Chicken is ₹286, about 33 minutes away.', 'en', name)}><Icon name="sound" size={18} />Listen</button>
+    {lost && <p className="soft small">The voice you chose is not on this device, so {auto ? auto.name.replace(/ - .*/, '') : 'the browser’s own'} is used here.</p>}</div>;
+}
 const useKeys = () => useQuery({ queryKey: ['keys'], queryFn: () => api<{ keys: AccessKey[] }>('keys') });
 export function Connect() {
   useTitle('Connect an assistant');

@@ -19,6 +19,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P6e | 23 | Backend readiness after an independent audit: findings N1 to N14, see below. LIVE VERIFIED on 5878c54. No new user feature from P7 or P8. |
 | P7 | 23–24 | Browser app on Prototype A's design, one set of limits on every path, guest visits, access keys. TESTED on this computer on branch `p7-web`. Not deployed. See [DESIGN](DESIGN.md) and CHANGELOG. |
 | P7 refinement | 23 | "Phase 7.1" in the developer's request: surfaces, Genie's identity, approval and tracking, motion, phone layout. No backend change. TESTED on this computer. Not deployed. See [DESIGN](DESIGN.md#genie). |
+| P7.1C | 23 | Final refinement after the developer's second review: motion, kitchen signs, version choice, comparison links, replacing an order, Genie ideas and voice, checkout and tracking. TESTED on this computer: 160 server tests, 62 browser tests in Chrome, most of them in Firefox and WebKit too. One server addition: `replace` on the site's cart route. MCP unchanged. Not deployed. Waiting for the developer's review. |
 | P7.1B | 23 | Redesign after the developer's review: home, Explore, kitchens, dish, comparison, order and Genie panels, limit wording, seven photos. TESTED on this computer: 155 server and 50 browser tests. Small server change: wording of limits and `asks` in chat replies. Not deployed. Waiting for the developer's review. |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
@@ -146,6 +147,13 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Safe demo logins for judges | P7 signup screens | P10 |
 | Final deadline, 26 or 27 December | Submission portal | P11 |
 
+### Larger ideas, not built (P7.1C)
+
+- A photo of its own for each kitchen. Kitchens whose best dish is the same show the same photo today.
+- The kitchen list could return several dishes per kitchen, so cards differ more.
+- Split the site's code by page, to win back the 12 KB that P7.1C added.
+- Better voices from a paid service. Browser voices differ between devices.
+
 ## Phase 7 dependencies
 
 Checked on 23 December. The code for every row is on branch `p7-web`. The rows marked open need the developer.
@@ -186,7 +194,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | M4 Agent | Mandatory, P6, P7 | API LIVE VERIFIED. Conversation page TESTED | Clarifies once, edits, orders only after consent | Production model in the browser |
 | M5 Guardrails | Mandatory, P3–P7 | TESTED on REST, MCP and Genie. A limit said in chat now also holds in browsing, cart, preview and approval | No path shows, adds or orders what breaks a limit | Deploy, 15 extra scenarios (P9) |
 | M6 Evaluation | Mandatory, P6d, P9 | PARTIALLY IMPLEMENTED. 38/40 on Gemini, not the production model | 40 intents on GPT-OSS 120B, published as measured | About 50–60 Groq calls, developer's approval |
-| Pages 1–15 | Scoring, P7 | TESTED, see [DESIGN](DESIGN.md#pages) | Each has an obvious way in and fits 320 to 1920px | Real phones, Safari, Firefox |
+| Pages 1–15 | Scoring, P7 | TESTED, see [DESIGN](DESIGN.md#pages) | Each has an obvious way in and fits 320 to 1920px | Real phones, real Safari. Firefox and WebKit builds ran on Windows (P7.1C) |
 | Manual ordering without AI | Scoring, P7 | TESTED in outage.spec.ts | An order is placed while the model is down | — |
 | Recovery | Scoring, P7 | TESTED: lost connection resumes the same message, reload restores the chat, an old check cannot be placed | No duplicate message or order | Idle host (P10) |
 | Accessibility | Scoring, P7 | TESTED: axe A and AA, keyboard order, focus return, focus never under a sticky bar, 200% zoom, reduced motion | No automated violations | Screen reader |
@@ -195,7 +203,9 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | F3 No-result recovery | Scoring, P6c, P7 | TESTED in search and conversation tests. Empty page explains itself | Reason plus a safe suggestion, never a relaxed allergy | — |
 | Search recall | Scoring, P5b | LIVE VERIFIED on 0078d65 | Plurals, order and filler words still match | — |
 | F4 Alternatives and trade-offs | Signature, P6c, P7 | TESTED in chat. Cheaper, milder and faster on dish pages and Replace in the cart TESTED through the API | Never repeats, never edits silently | Browser test for Replace |
-| Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen. P7.1B: aligned cards, one row per fact, and a sentence such as "Save ₹44 and receive your order 18 minutes sooner" with its cost, tested in web-logic.test.mjs | Portion sizes are not in the data |
+| Kitchen signs | Signature, P7.1C | TESTED in final.spec.ts. Drawn from the kitchen ID, disclosed as not being logos | Same kitchen, same sign on every surface | — |
+| Replace an order | Scoring, P7.1C | TESTED in cart.test.mjs and final.spec.ts: one transaction, refused whole, undo, placed orders untouched, old check refused | Nothing is lost without a clear yes | — |
+| Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen. P7.1B: aligned cards, one row per fact, and the difference as marks such as "₹44 less", with its cost. P7.1C: links keep the chosen dish and going back keeps it, every tab tested in final.spec.ts | Portion sizes are not in the data |
 | F5 Meal combinations | Optional, P8 | DEFERRED | One kitchen, total within limits, no serving claims | Decide after deploy |
 | Agent boundaries | Scoring, P6 | TESTED in conversation, genie and consent tests | Off-topic, secrets and injected text redirected | Injection kitchens on the real model (P9) |
 | G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | — |
@@ -204,7 +214,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |
 | Budget remaining | Signature, P7 | TESTED | Live, and shown once | — |
 | Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. Refusals TESTED | Whole order in Hinglish, in the browser | Real model in the browser (P9) |
-| Voice | Bonus, P7 | PARTIALLY IMPLEMENTED. Browser speech input with read-back TESTED with a stand-in recogniser, level bars TESTED with a real audio signal. Spoken replies IMPLEMENTED | Words are read back and sent only when the person presses Send | Real microphone and phone |
+| Voice | Bonus, P7 | PARTIALLY IMPLEMENTED. Browser speech input with read-back TESTED with a stand-in recogniser, level bars TESTED with a real audio signal. Spoken replies: voice choice, memory, late lists and fallback TESTED with stand-in voices | Words are read back and sent only when the person presses Send | Real microphone and phone, how each voice sounds |
 | Time of day | Bonus, P7, P8 | PARTIALLY IMPLEMENTED. Home greets and orders its rows by meal time | Order changes, eligibility does not | Fixed-clock test, use inside Genie |
 | Weather | Bonus, P8 | PLANNED | Open-Meteo by city, cached, falls back to time of day | All |
 | Group ordering by link | Bonus, P8 | PLANNED | Two people, expiring link, everyone's allergies apply, host checks out | All |

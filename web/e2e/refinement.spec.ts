@@ -52,7 +52,8 @@ test('a limit said in chat is shown, removed in one press and put back', async (
   await expect(page.locator('.limits')).toContainText('Up to ₹300 in total');
 });
 
-test('the microphone bars follow real sound and the microphone is released', async ({ page }) => {
+test('the microphone bars follow real sound and the microphone is released', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'The WebKit build for Windows has no audio stream to stand in for a microphone');
   await page.addInitScript(() => {
     class Fake { onend?: () => void; start() {} abort() { this.onend?.(); } stop() {} }
     // A real audio stream from a tone, in place of a microphone.
@@ -78,6 +79,7 @@ test('sign in: fields and buttons share one width and the password can be shown'
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/welcome');
+    await expect(page.locator('main input').first()).toBeVisible();
     const widths = await page.locator('main .btn.wide, main input').evaluateAll(all => all.map(e => Math.round(e.getBoundingClientRect().width)));
     expect(widths.length).toBe(4);
     expect(new Set(widths).size, String(width)).toBe(1);
@@ -109,7 +111,7 @@ test('trade-offs between versions are the real differences', async ({ page }) =>
   await visit(page);
   await page.goto('/dish/masala-dosa?d=D9002');
   const trade = page.locator('.trade');
-  await expect(trade).toContainText('Save ₹75');
+  await expect(trade).toContainText('₹75 less');
   await expect(trade).toContainText(/Standard from Dosa Point\s*₹95/);
   await expect(page.getByText(/Portion sizes are not listed/)).toBeVisible();
   await expect(page.locator('.kv li').filter({ hasText: 'Lowest price' })).toContainText('₹95');

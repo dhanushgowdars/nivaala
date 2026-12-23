@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { GenieProvider, useGenie } from './genie.tsx';
 import { DishPage, Explore, Kitchen } from './pages/Browse.tsx';
 import { Composer, Conversations, GeniePage, Thread } from './pages/Genie.tsx';
@@ -8,7 +8,7 @@ import { Home } from './pages/Home.tsx';
 import { PlaceDialog } from './limits.tsx';
 import { OrderDialog, OrderPanel } from './order.tsx';
 import { client, useCart, useProfile, useUser } from './state.tsx';
-import { Failed, GenieMark, Icon, Loading, Logo, UiProvider, useUi } from './ui.tsx';
+import { Failed, GenieMark, Icon, Loading, Logo, Roll, UiProvider, useMarker, useUi } from './ui.tsx';
 import { inr, plural } from './words.ts';
 
 // Food and Genie come with the first download. The other pages follow once the first one is on screen, or when they are opened.
@@ -37,14 +37,19 @@ function Shell() {
   const { data: profile } = useProfile();
   const cart = useCart();
   const [panel, setPanel] = useState<Panel | null>(kept.get);
+  // A closed panel gives its space back at once. Its picture slides away over the page and takes no clicks.
+  const [gone, setGone] = useState<Panel | null>(null);
+  const nav = useMarker<HTMLElement>('[aria-current=page]');
+  const calm = useCalm();
   const opener = useRef<HTMLElement | null>(null), side = useRef<HTMLElement>(null);
   const name = pathname.split('/')[1] || 'home';
   const chat = name === 'genie', browse = ['explore', 'dish', 'restaurant'].includes(name);
   const count = cart?.items.reduce((n, l) => n + l.quantity, 0) ?? 0;
   const rail: Panel | null = chat ? count > 0 ? 'order' : null : browse ? panel : null;
   const { ask, turns } = useGenie();
-  const open = (next: Panel) => { opener.current = document.activeElement as HTMLElement; kept.set(next); setPanel(next); requestAnimationFrame(() => side.current?.focus({ preventScroll: true })); };
-  const shut = () => { kept.set(null); setPanel(null); requestAnimationFrame(() => { if (opener.current?.isConnected) opener.current.focus({ preventScroll: true }); else document.querySelector<HTMLElement>('.ob')?.focus({ preventScroll: true }); }); };
+  const shown = rail ?? (browse ? gone : null);
+  const open = (next: Panel) => { setGone(null); opener.current = document.activeElement as HTMLElement; kept.set(next); setPanel(next); requestAnimationFrame(() => side.current?.focus({ preventScroll: true })); };
+  const shut = () => { setGone(panel); setTimeout(() => setGone(null), 280); kept.set(null); setPanel(null); requestAnimationFrame(() => { if (opener.current?.isConnected) opener.current.focus({ preventScroll: true }); else document.querySelector<HTMLElement>('.ob')?.focus({ preventScroll: true }); }); };
   const showOrder = () => { if (browse && wideEnough()) { if (panel === 'order') shut(); else open('order'); } else if (chat && count > 0 && wideEnough()) side.current?.focus(); else ui.show(<OrderDialog chat={chat} />); };
   const words = new URLSearchParams(search).get('query') ?? '';
   const dock = count > 0 && !['checkout', 'profile', 'connect'].includes(name) && !chat;
@@ -54,23 +59,23 @@ function Shell() {
       <button className="loc" onClick={() => ui.show(<PlaceDialog />)}><Icon name="pin" size={20} /><span><b>{profile?.city}</b><small>{profile?.address ?? 'Add address'}</small></span><Icon name="down" size={16} /></button>
       <form className="find" role="search" key={words} onSubmit={e => { e.preventDefault(); const q = String(new FormData(e.currentTarget).get('q')).trim(); void go('/explore' + (q ? '?query=' + encodeURIComponent(q) : '')); }}>
         <Icon name="search" size={20} /><input name="q" type="search" aria-label="Search dishes and kitchens" maxLength={100} defaultValue={words} placeholder="Search dishes or kitchens" autoComplete="off" /></form>
-      <nav aria-label="Main">{pages.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}</nav>
+      <nav aria-label="Main" ref={nav}>{pages.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}</nav>
       <button className="ob" onClick={showOrder} aria-expanded={browse ? rail === 'order' : undefined} aria-label={`Your order, ${plural(count, 'dish', 'dishes')}`}><Icon name="bag" />{count > 0 && <b key={count}>{count}</b>}</button>
       <NavLink className="av" to="/profile" aria-label="Profile">{user?.email?.slice(0, 1).toUpperCase() ?? <Icon name="user" size={20} />}</NavLink></div></header>
     <div className={`${browse || chat ? 'cols' : 'full'} p-${name}${rail ? ' open' : ''}`}>{chat && <aside className="left" aria-label="Conversations"><Conversations /></aside>}<main id="main" tabIndex={-1}><Suspense fallback={<Loading what="Opening the page" />}><Outlet /></Suspense></main>
-      {rail && <aside className="rail" ref={side} tabIndex={-1} aria-label={rail === 'order' ? 'Your order' : 'Genie'} onKeyDown={e => { if (e.key === 'Escape' && !chat) shut(); }}><div className="ri"><header className="rt">{rail === 'genie' && <GenieMark size={26} />}<h2>{rail === 'order' ? 'Your order' : 'Genie'}</h2>
-        {rail === 'genie' && <Link className="link" to="/genie">Open full Genie</Link>}{!chat && <button className="x" onClick={shut} aria-label={rail === 'order' ? 'Close your order' : 'Close Genie'}><Icon name="x" /></button>}</header>
-        <div className="rb" tabIndex={0} role="region" aria-label={rail === 'order' ? 'Order details' : 'Conversation'}>{rail === 'order' ? <OrderPanel chat={chat} onAsk={chat ? undefined : words => { open('genie'); ask(words); }} /> : <Thread small />}</div>{rail === 'genie' && <Composer />}</div></aside>}</div>
+      {shown && <aside className={'rail' + (rail ? '' : ' gone')} inert={!rail} ref={side} tabIndex={-1} aria-label={shown === 'order' ? 'Your order' : 'Genie'} onKeyDown={e => { if (e.key === 'Escape' && !chat) shut(); }}><div className="ri"><header className="rt">{shown === 'genie' && <GenieMark size={26} />}<h2>{shown === 'order' ? 'Your order' : 'Genie'}</h2>
+        {shown === 'genie' && <Link className="link" to="/genie">Open full Genie</Link>}{!chat && <button className="x" onClick={shut} aria-label={shown === 'order' ? 'Close your order' : 'Close Genie'}><Icon name="x" /></button>}</header>
+        <div className="rb" tabIndex={0} role="region" aria-label={shown === 'order' ? 'Order details' : 'Conversation'}>{shown === 'order' ? <OrderPanel chat={chat} onAsk={chat ? undefined : words => { open('genie'); ask(words); }} /> : <Thread small />}</div>{shown === 'genie' && <Composer />}</div></aside>}</div>
     {!chat && name !== 'checkout' && <Footer />}
-    {(dock || browse) && <div className={'dockbar' + (rail ? ' beside' : '')}>{browse && rail !== 'genie' && <button className="askg" onClick={() => open('genie')}><GenieMark size={24} />{turns.length ? 'Back to Genie' : 'Ask Genie'}</button>}
-      {dock && rail !== 'order' && <button className="dock" onClick={showOrder}><span><Icon name="bag" size={20} /><b>{plural(count, 'dish', 'dishes')}, {inr(cart!.total)}</b></span><span>View order</span></button>}</div>}
+    {(dock || browse) && <div className={'dockbar' + (rail ? ' beside' : '') + (calm ? ' calm' : '')}>{browse && rail !== 'genie' && <button className="askg" onClick={() => open('genie')}><GenieMark size={24} /><span>{turns.length ? 'Back to Genie' : 'Ask Genie'}</span></button>}
+      {dock && rail !== 'order' && <button className="dock" onClick={showOrder}><span><Icon name="bag" size={20} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b></span><span>View order</span></button>}</div>}
     <nav className="tabbar" aria-label="Main, mobile">{pages.map(([to, label, icon]) => <NavLink key={to} to={to} end={to === '/'}>{icon === 'chat' ? <GenieMark size={22} /> : <Icon name={icon} size={24} />}{label}</NavLink>)}</nav></div>;
 }
 const Footer = () => <footer><div className="in"><div><Link className="brand" to="/"><Logo /><span>nivaala</span></Link><p>Say what you want, see why it fits, and approve every order yourself.</p></div>
   <div><h2>Eat</h2><Link to="/explore">All dishes</Link><Link to="/explore?show=kitchens">Kitchens</Link><Link to="/orders">Your orders</Link></div>
   <div><h2>Genie</h2><Link to="/genie">Start a conversation</Link><Link to="/connect">Use another AI assistant</Link></div>
   <div><h2>You</h2><Link to="/profile">Profile and food limits</Link><a href="/credits.html">Photo credits</a></div>
-  <p className="fine">Photos show the dish, not the exact plate from each kitchen. Allergens are as listed by the kitchen. Nivaala cannot check for traces. Orders and deliveries are simulated.</p></div></footer>;
+  <p className="fine">Photos show the dish, not the exact plate from each kitchen. Kitchen signs are drawn by Nivaala and are not their logos. Allergens are as listed by the kitchen. Nivaala cannot check for traces. Orders and deliveries are simulated.</p></div></footer>;
 
 /** Pages need an owner, so that limits, cart and orders are always someone's. A guest visit takes one short form. */
 function Members({ children }: { children: ReactNode }) {
@@ -81,11 +86,18 @@ function Members({ children }: { children: ReactNode }) {
   if (!user) return <Navigate to={'/welcome' + (pathname === '/' ? '' : '?next=' + encodeURIComponent(pathname + search))} replace />;
   return children;
 }
-/** A new page starts at the top, with focus on its content. */
+/** True while the person scrolls down to read, so the floating button can make itself small. */
+function useCalm() {
+  const [calm, set] = useState(false);
+  useEffect(() => { let last = scrollY; const read = () => { if (Math.abs(scrollY - last) < 12) return; set(scrollY > last && scrollY > 160); last = scrollY; }; addEventListener('scroll', read, { passive: true }); return () => removeEventListener('scroll', read); }, []);
+  return calm;
+}
+/** A new page starts at the top, with focus on its content. Going back returns to where the person was. */
 function Arrive() {
   const { pathname } = useLocation();
-  const first = useRef(true);
-  useEffect(() => { if (first.current) { first.current = false; return; } scrollTo(0, 0); document.getElementById('main')?.focus({ preventScroll: true }); }, [pathname]);
+  const first = useRef(true), how = useNavigationType(), back = useRef(how);
+  back.current = how;
+  useEffect(() => { if (first.current) { first.current = false; return; } if (back.current !== 'POP') scrollTo(0, 0); document.getElementById('main')?.focus({ preventScroll: true }); }, [pathname]);
   return null;
 }
 export const App = () => <QueryClientProvider client={client}><BrowserRouter><GenieProvider><UiProvider><Arrive /><Suspense fallback={<Loading what="Opening Nivaala" />}><Routes>
