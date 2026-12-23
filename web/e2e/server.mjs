@@ -1,0 +1,27 @@
+// Serves the compiled product for browser tests: real Express, MCP, PostgreSQL and streaming. Only the model is scripted,
+// at the provider's HTTP boundary, so these tests use no quota. Never use this file for a deployment.
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import express from 'express';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { send as search } from '../../scripts/evaluation/scripted.mjs';
+import { official, seed } from '../../server/commerce/seed.ts';
+import { catalogue } from './catalogue.mjs';
+
+const url = new URL(process.env.DATABASE_URL);
+if (url.hostname !== '127.0.0.1' || !/^\/nivaala_(e2e|dev)$/.test(url.pathname)) throw Error('Browser tests need a disposable local database called nivaala_e2e or nivaala_dev');
+const { database } = await import('../../dist/db/client.js');
+const { app } = await import('../../dist/app.js');
+const { chatRoutes } = await import('../../dist/routes/chat.js');
+await migrate(database.db, { migrationsFolder: 'db/migrations' });
+await seed(database.db, process.env.REAL_CATALOGUE && existsSync('data/twiggy_genie_v1') ? official() : catalogue);
+
+let up = true;
+const pause = Number(process.env.MODEL_DELAY ?? 250);
+const send = async (url, options) => { await new Promise(r => setTimeout(r, pause)); return up ? search(url, options) : new Response(null, { status: 503 }); };
+const env = { AI_PROVIDER: 'cloudflare', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), CLOUDFLARE_API_TOKEN: 'fixture', GENIE_STATE_KEY: randomBytes(32).toString('base64'), AI_DAILY_CALLS: '100000' };
+const web = express();
+web.post('/__test/model/:state', (req, res) => { up = req.params.state === 'up'; res.sendStatus(204); });
+web.use('/api/chat', chatRoutes(database.db, { env, send }));
+web.use(app);
+web.listen(Number(process.env.PORT ?? 3200), '127.0.0.1', () => console.log('ready'));

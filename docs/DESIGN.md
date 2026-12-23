@@ -1,53 +1,56 @@
-# Nivaala · Twiggy Genie design system
+# Nivaala design
 
-Design for someone choosing dinner with one hand. Lead with the meal and the current decision. Use the restraint and consistent hierarchy from the Shivam Mer portfolio study. Create an original ordering experience.
+Decided by the developer on 23 December 2026 after comparing working prototypes: **Prototype A**. It replaces the earlier cream and rust direction. Counter, Thali, Baat and Prototype B stay outside the repository for comparison only.
 
-## Composition
+## Decisions
 
-- Desktop 1440 × 900. Compact 64px header with Twiggy wordmark, delivery locality, orders and profile. Center a conversation up to 720px wide beside a 344px receipt cart. Use a 40px gap. Recent conversations open on demand. No permanent admin sidebar.
-- Mobile 390 × 844 and 360 × 800. Single conversation with 16px gutters. Keep a compact “1 item · ₹272” cart control above the composer. Open an accessible bottom sheet with total, preview, edit and confirmation. Keep the keyboard and safe area clear of actions.
-- First visit asks for delivery locality and preferences. Start the ordering surface with a short direct prompt and a single input. Show up to three contextual suggestions. Returning users can revisit a real delivered meal.
-- Populated view puts one recommendation first. Use a restrained illustration or licensed real dish image when available. Omit placeholders. Display dish, restaurant, ETA, price and one sentence of fit. Keep actual action trace expandable. No decorative metrics, animated blobs or gradients behind chat.
-- Cart uses aligned numerals and a simple divider above total. The preview shows item quantities, total and destination. Label the action with the exact amount. Keep the second high-value approval visually distinct.
+- Keep Prototype A's type, colour, navigation, layout and page structure.
+- Food photos are plain 4:3 rectangles with 8px corners. The cusped arch belongs to the logo only.
+- People tell Genie what they want in their own words, by typing or speaking. The "living sentence" of Prototype B is not used.
+- A new visitor sees an empty conversation, an empty cart and no history. Nothing is invented to fill a page. "Your usual" needs a delivered order.
+- Limits are shown once, in one line under the page title. The saved budget is not repeated when nothing in the order depends on it.
+- Every number, name and tool call on screen comes from the server. Anything simulated says so.
 
-## Typography and motion
+## Tokens
 
-Use a humanist sans such as DM Sans for UI and a restrained serif such as Fraunces for a short brand or menu heading. Include system fallbacks. Use Noto Sans Devanagari if Devanagari support is added. Use tabular amounts and wrap long Hindi or English names. See web/src/styles/tokens.css. Check text contrast and never communicate safety through color alone.
+Values live in [tokens.css](../web/src/styles/tokens.css), components in [app.css](../web/src/styles/app.css).
 
-Use CSS for press feedback and Motion for React for the cart drawer and layout transitions if necessary. Keep text stable during streaming. Show only real progress. Honor reduced motion. Avoid repeated page entrances. No mandatory 3D, typing effects or scroll hijacking.
-
-## Reference workflow
-
-Use Taste Skill for one initial direction if available. Save decisions here so every coding assistant shares them. Use Emil Kowalski’s interaction guidance, Impeccable for critique and accessibility, then Playwright to compare screenshots and verify flows. Use 21st.dev and React Bits for references only. Verify licenses for assets. No need for a Figma integration without a Figma source. Keep one motion library.
-
-## Screenshot checklist
-
-At 1440, 1024, 390 and 360px capture search, recommendation, populated cart, refused edit, preview, high-value approval, tracking, no results and provider unavailable. Check keyboard navigation, focus return, 200% zoom, scroll position, touch targets, reduced motion and offline recovery. Run browser tests on deterministic seeded data, then repeat a real live flow. Review screenshots before accepting new baselines.
-
-## Colour and layout reference
-
-The canonical values live in [tokens.css](../web/src/styles/tokens.css). Use Tailwind utilities mapped to those variables. Use Lucide icons paired with clear labels.
-
-| Purpose | Value | Usage |
+| Name | Value | Use |
 |---|---|---|
-| Paper | #FAF8F3 | Main canvas |
-| Surface | #FFFFFF | Menu, cart and sheets |
-| Ink | #211E19 | Headings, body and totals |
-| Muted | #625D55 | Secondary metadata |
-| Line | #DED9CF | Decorative separators |
-| Action | #A63813 | Primary action with white label |
-| Success | #23623F | Matched constraints and completed steps |
-| Error | #9E2424 | Blocked edits and explanatory text |
-| Focus | #23579D | Keyboard ring |
+| Peacock | #06474A, #0D5E61 | Brand, hero, selected states |
+| Mist | #EAF3F1 | Quiet surfaces |
+| Ink, soft | #122B2D, #4D6466 | Text, secondary text |
+| Line, field | #C9DBD8, #6F8887 | Dividers, input borders |
+| Rani | #BD1657, #950F43 | Actions only: add, check, place, links |
+| Good | #0A7A3B | A limit that is met |
 
-Use 14/16/20px for captions, body and dish names, fluid 28–40px headings. Spacing steps are 4, 8, 12, 16, 24, 32 and 40px. Use 10px controls, 20px sheets and minimum 44px touch targets. Press feedback 100ms, reveal 180ms and sheet movement 240ms. Use the existing ease-out curve and zero duration under reduced motion. Keep primary actions visible with the mobile keyboard open.
+Yrsa sets headings and dish names. Albert Sans sets everything else. Both are served from this site. Controls are at least 44px high on touch screens. Reduced motion is respected.
 
-## Demonstration storyboard
+## Pages
 
-1. Returning user sees “What sounds good?” and delivery locality. Ask for spicy veg under ₹300 with no peanuts.
-2. When eligible, show D2114 with ₹272, 4/5 spice, ETA and “No peanuts listed”. Explain remaining ₹28. Never claim guaranteed allergen safety.
-3. Ask for two. Display ₹544 versus the ₹300 cap, retain one and offer a validated alternative. No silent change.
-4. Show the preview with address summary and exact total. Require deliberate approval. Above INR 2000 show the same total again and require a separate second approval. After expiry or edits show a new preview. Announce status through a polite live region and recover on refresh.
-5. Verify equivalent Hinglish text on errors, alternatives and confirmation. Review focus order, large text, loading, retry and empty states.
+| # | Page | Address | Way in |
+|---|---|---|---|
+| 1 | Home | `/` | Logo, Home |
+| 2 | Discovery and search | `/explore` | Explore, search box |
+| 3 | Cuisine | `/explore?cuisine=` | Home cuisines, filters |
+| 4 | Restaurant and menu | `/restaurant/:id` | Any kitchen name |
+| 5 | Same dish, different kitchens | `/dish/:slug`, table on home | Any dish |
+| 6 | Genie | `/genie` | Navigation, home composer |
+| 7 | Live cart | Beside every page, sheet on phones | Bag, bottom bar |
+| 8 | Check and approve | `/checkout`, or inside Genie | "Check the order", "order it" |
+| 9, 10 | Confirmation and tracking | `/orders/:id` | After placing |
+| 11 | Orders and order again | `/orders` | Navigation |
+| 12 | Sign in, sign up, guest | `/welcome` | First visit |
+| 13 | Profile | `/profile` | Avatar |
+| 14 | Past conversations | `/genie`, list | Beside the chat, button on phones |
+| 15 | Connect an AI assistant | `/connect` | Profile, footer |
 
-Taste Skill, Impeccable and Emil Kowalski's guidance are optional design references. If unavailable, use the checks here. No dependency on a paid plugin. Defer GSAP, Three.js, Three UI and MotionSites. Use Figma MCP only with an actual design file. Playwright screenshots and interaction checks are planned evidence. No visual tests have run on the future UI.
+## Writing
+
+Plain verbs and sentence case. Say what happened and what to do next. "No peanuts listed" is allowed, "safe" and "peanut-free" are not, because Nivaala cannot check for traces. Dataset descriptions are never shown, some contain injected instructions.
+
+## Checks
+
+`npm run test:e2e` checks every page for overflow, broken images and WCAG 2.2 A and AA rules (axe) at 320, 390, 768, 1024 and 1440px and at 1280px with 200% zoom, plus dialogs, focus return and ordering by keyboard. Automated rules find only part of accessibility problems. Not checked yet: screen readers, Safari, Firefox and real phones.
+
+Photos and fonts are credited at `/credits.html`.

@@ -17,7 +17,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P6c | 22 evening | Clarification, references, explained refusals, checked replies, tracking and cancelling in chat, streaming, quota protection. TESTED in conversation.test.mjs, understand.test.mjs and quota.test.mjs. LIVE VERIFIED in part. See CHANGELOG. |
 | P6d | 22 evening | Evaluation runner for all 40 intents, atomic limit changes and corrected grading. TESTED in evaluation.test.mjs. Real run on Gemini 3.5 Flash-Lite 38/40. Run on GPT-OSS 120B pending quota. The browser order moves to P7. See [EVALUATION](EVALUATION.md). |
 | P6e | 23 | Backend readiness after an independent audit: findings N1 to N14, see below. LIVE VERIFIED on 5878c54. No new user feature from P7 or P8. |
-| P7 | 23–24 | React workspace, signup, preference edits, live cart, explicit preview, streaming, trace and responsive states. Verify English and Hinglish edits and refusals. |
+| P7 | 23–24 | Browser app on Prototype A's design, one set of limits on every path, guest visits, access keys. TESTED on this computer on branch `p7-web`. Not deployed. See [DESIGN](DESIGN.md) and CHANGELOG. |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
 | P10 | 25 | Fresh checkout, deployment after idle, mobile tests, docs, backup and rollback commit. Freeze the tested revision by 8 PM. |
@@ -85,7 +85,7 @@ Demo in order — Hinglish search, fit receipt, quantity over budget, recovery, 
 - Hosting. The free instance answers 502 or waits about 20 to 30 seconds after idling. Decide on an always-on instance or an external keep-alive before P10. Neither is configured or authorized yet.
 - **Decided 23 December: menus in other cities are readable**, marked `deliverable: false`. Cart, checkout and ordering keep every city rule. No exceptions for individual IDs.
 - **Decided 23 December: a missing evaluation budget means ₹500** and missing allergens mean none, for `/api/eval/token` only. 39 of 40 supplied intents have no budget. Unknown restrictions are still refused.
-- Allergies and diet stated in a conversation only tighten. A spending limit can be raised when the user says so, up to the saved budget. Changing an allergy needs the profile or a new conversation.
+- **Changed in P7:** limits said in chat now belong to the user, not to one conversation. Allergies and diet only tighten in chat and stay until the person removes them on the site. A spending limit can be raised up to the saved budget and ends with the order.
 - Provider. Cloudflare stays provisional until integrated P6 comparisons. In the P5b schema probe Llama quoted every number, boolean and list, so P6a added strict conversion for lists and objects. In P6a Llama completed every final journey but is weak at clarifying questions. Gemini replies better and timed out often. P6b recommends GPT-OSS 120B on Groq as primary with fallback off. The developer approved the switch and configured Render on 22 December. Confirmed again after P6d: GPT-OSS 120B stays primary for now, although only Gemini has a full official run.
 - Model capacity. Groq's free tier allows 100 requests a day per model, about 20 conversations. P6c cut model use: 40 first messages took 43 calls with a scripted model. Follow-ups and real-model retries add more, so measure in P6d. The full set may still need two days, or a paid tier, or a provider with more room. Decide before P9 and keep one model for the whole evaluation. P6d measured 47 calls for all 40 intents on Gemini, so one quiet day on Groq should be enough.
 - Decided for P6c. A bare "400 se kam" limits the order. If it blocks a second plate, Genie asks whether it is per dish or for the order. The profile budget never changes.
@@ -102,7 +102,7 @@ From the audit of `58f90ce` on 23 December. Evidence is in [CHANGELOG](CHANGELOG
 | N3 | Unexpected errors left no log | Fixed. Sanitized JSON lines and `X-Request-Id` | fallback.test.mjs, http.test.mjs |
 | N4 | A city change kept the old coordinates (ETA 2,522 minutes) | Fixed for all 30 city changes, and for rows saved before the fix | accounts.test.mjs |
 | N5 | Signup needed latitude and longitude | Fixed. Optional, approximate ETAs say so | accounts.test.mjs |
-| N6 | No personal MCP token | Documented for P7, see [below](#personal-mcp-tokens-n6) | — |
+| N6 | No personal MCP token | Built in P7, see [below](#personal-mcp-tokens-n6). Not deployed | limits.test.mjs, journeys.spec.ts |
 | N7 | No order list, and a new chat could not find an order | Fixed. `GET /api/orders` and lookup across the user's chats | conversation.test.mjs |
 | N8 | `query: "spicy"` found nothing over MCP | Fixed | mcp.mjs, rehearsal task 4 |
 | N9 | An extra `restaurant_id` was refused | Accepted and checked. A wrong one is `restaurant_mismatch` | mcp.mjs, rehearsal task 2 |
@@ -117,7 +117,7 @@ From the audit of `58f90ce` on 23 December. Evidence is in [CHANGELOG](CHANGELOG
 
 ### Personal MCP tokens (N6)
 
-Today only evaluation users have a bearer. A person who signs up cannot connect their own MCP client. P7 adds this with the account screens.
+Built in P7: 30 days, five keys at most, on `/connect`. The requirements it was built to:
 
 - Needs: a table for user tokens (or a type column on the existing one), create, list and revoke routes behind the session cookie and `X-Nivaala`, a lookup in `bearer()`, and a screen.
 - Security: 32 random bytes shown once, only the SHA-256 digest stored, an expiry the user can see, revocation that works on the next request, a small limit per user, never accepted as a browser session, never logged or sent to a model.
@@ -146,24 +146,19 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 
 ## Phase 7 dependencies
 
-Checked against the code on 22 December. P7 has not started. A separate session reviews the design first.
+Checked on 23 December. The code for every row is on branch `p7-web`. The rows marked open need the developer.
 
-| P7 needs | State today | Gap |
-|---|---|---|
-| Accounts and profile | Signup without coordinates, login, logout, `/api/auth/me`, GET and PATCH `/api/profile` | None for the forms. Show approximate and precise ETAs differently. Budget edits work here and only here |
-| Personal MCP token | Evaluation users only | [N6](#personal-mcp-tokens-n6): table, routes and screen |
-| Discovery | REST search, five sorts, menus, reasons and suggestions | None. The dataset has no dish photos |
-| Cart | GET `/api/cart`, POST `/api/cart/items` | None |
-| Chat | POST `/api/chat` as JSON or events, GET list and one conversation | Events come from a POST, so use a fetch reader. `EventSource` cannot send it |
-| Approval | In chat, "yes" with `reply_to`. In the manual path, `confirmation_id` from `/api/orders/preview` | Two separate paths. Chat never returns a `confirmation_id` |
-| Tracking | GET `/api/orders/:id` by polling | Live push is G3 in P8 |
-| Order history | GET `/api/orders`, newest first, paged (P6e) | None. A "usual meal" (G2) can filter delivered orders from it |
-| Serving the site | `/` returns 404. Express serves the API and MCP only | Static files and page fallback that never catch `/api`, `/mcp`, `/health` or `/ready` |
-| Security headers | None are set | Decide a content security policy with the first page |
-| Build and deploy | `tsc` for `server/` only. Render's build command is in its dashboard | Web build, its own tsconfig, and a developer check of the Render command |
-| Tools | No React, Vite, Tailwind or Playwright installed | Add with P7. Use the scripted model in browser tests to save quota |
-| Browser checks in CI | None | Add a job after the first complete order works |
-| Design inputs | [DESIGN](DESIGN.md) and `web/src/styles/tokens.css` | Design review in a new session |
+| P7 needs | State |
+|---|---|
+| Accounts, profile, guest | Built. `POST /api/auth/guest` starts an isolated 24-hour visit, signing up keeps it |
+| Personal MCP token (N6) | Built: `/api/keys` and `/connect` |
+| One set of limits on every path | Built: `order_limits`, see [ARCHITECTURE](../ARCHITECTURE.md#order-limits-p7) |
+| Same dish across kitchens | Built: `/api/foods` |
+| Live order status | Built: `/api/orders/:id/events` |
+| Serving the site and security headers | Built: `server/web.ts` |
+| Browser checks in CI | Job `browser` added. It has not run on GitHub yet |
+| Migration 0006 on Neon | **Open.** Adds two tables, changes none. Must run before the new code is deployed |
+| Render build command | **Open.** `npm run build` now needs the development packages (Vite) at build time |
 
 ## Agent and bonus decisions after P2
 
@@ -178,24 +173,37 @@ Contextual rankers may reorder only the exact items from commerce eligibility. K
 
 ## Feature checklist
 
-Checklist introduced in 00f0f6b. Keep this table current in the same commit as feature work. The P2 catalogue release covers backend capabilities only. For each row record the latest verified layer and evidence. Mark live only after a deployed check. At P9 review pending rows and document what shipped or was deferred in README. Never count a plan as shipped.
+The only feature tracker. Update a row in the same commit as its feature. M rows are mandatory, "scoring" rows earn judged points, "signature" rows make Nivaala distinct, "optional" rows ship only if stable. "Browser" means `web/e2e` with a scripted model on this computer. Nothing from P7 is deployed, so no P7 layer is LIVE VERIFIED.
 
-| Feature | Status and evidence | Next phase and acceptance check |
-|---|---|---|
-| F1 Explainable recommendations | PARTIALLY IMPLEMENTED. Backend evidence in commerce/search.ts and catalogue tests. Genie lists state which limits were checked (P6c) | P7–P8 show “Why this fits” from actual fields. For D2114 at the Bengaluru reference point with ₹300, verify ₹272, ₹28 left and 12 + 8 = 20 min. Say “no peanuts listed” only when supported. |
-| F2 Five ranking modes | PARTIALLY IMPLEMENTED. Backend modes in docs/API.md and catalogue tests | P6–P7 expose best match, fastest, lowest price, highest rated and best value. Change sort without changing eligibility. Verify the same IDs across all pages, including ties. |
-| F3 No-result recovery | PARTIALLY IMPLEMENTED. Reasons and safe suggestions TESTED in search.test.mjs and conversation.test.mjs, and checked with Inspector. Confirmed with Gemini 3.5 Flash-Lite in P6d, not yet with the production model. UI pending | P7–P8 explain conflicts, ask one question and rerun with consent. Test an impossible price plus ETA together. Preserve profile caps, diet and allergies. Never claim an alternative exists without evidence. |
-| Search recall | LIVE VERIFIED on 0078d65. TESTED in search.test.mjs and mcp.mjs (P5b) | P6a moves spice and food words into their own filters and hides `query` from the model. P6b confirmed structured spice, price, time and allergen filters on every candidate except Qwen. |
-| F4 Conversational alternatives | PARTIALLY IMPLEMENTED. Chat references TESTED in conversation.test.mjs (P6c). UI pending. P2 exclusions and exact spice TESTED. R085 combined bounds LIVE VERIFIED on f4530f5. P3 TESTED in cart.test.mjs (inclusive comparative spice on discovery and menu, atomic swaps, milder constraint and database rollback) | P7–P8 show and resolve “another”, “cheaper”, “faster”, “less spicy” and “skip that restaurant” against prior IDs. Assert no repeats or silent cart edits. |
-| F5 Meal combinations | DEFERRED until core ordering is stable | P8 only if time remains. For a two-person request verify a single restaurant and aggregate budget. Avoid unsupported serving claims. |
-| Agent boundaries | PARTIALLY IMPLEMENTED. Hostile menu text and messages, asking and fact checks TESTED in conversation.test.mjs (P6c). Consent, stated limits and look-only requests TESTED in genie.test.mjs and consent.test.mjs | P7–P9 test unrelated requests, secret recipe requests and unsupported languages mid-order. Redirect, preserve the cart and require fresh explicit consent for checkout. |
-| G1 Streaming and trace | PARTIALLY IMPLEMENTED. Streamed tool events and checked text TESTED in conversation.test.mjs and LIVE VERIFIED on 9cfaf9e. UI pending | P7 show the events and the expandable trace. Verify against MCP calls. |
-| G2 Preference memory | PLANNED if stable | P8 derive a usual meal from delivered orders and recheck current restrictions. The order list exists since P6e. |
-| G3 Live tracking | PARTIALLY IMPLEMENTED. Tracking and cancelling in chat LIVE VERIFIED on 9cfaf9e. REST timeline LIVE VERIFIED through delivery on 4166ce8 and TESTED in tests/orders.mjs. P7 UI pending. | P8 verify SSE reconnect displays current status without placing another order. |
-| Bonus · Hinglish | PARTIALLY IMPLEMENTED. Search, correction, preview and consent LIVE VERIFIED on 50abfe6 through the API. Replies written by code are Hinglish since P6c, LIVE VERIFIED on 9cfaf9e. Refusals TESTED only | P7–P9 demonstrate search, edits, refusal, preview and explicit confirmation in Hinglish. English and Hinglish only. |
-| Bonus · Time of day | PLANNED | P8 compare morning and evening IST using a fixed clock. Reorder only eligible meals. |
-| Bonus · Weather | PLANNED if time permits | P8 cache Open-Meteo by city, use city reference coordinates and attribute the source. Verify rain and timeout fallback to time ranking without blocking checkout. |
-| Bonus · Voice | PLANNED if time permits | P8 test speech in and out, text fallback and explicit confirmation. |
-| Bonus · Group link | PLANNED only after mandatory flow | P8 decision, ship only if time permits. Verify two signed-in participants, expiring link, isolated contributions, dietary checks, one restaurant, host-only checkout and stale preview rejection after edits. |
+| Feature | Kind, phase | Status and evidence | Accepted when | Remaining |
+|---|---|---|---|---|
+| M1 Accounts | Mandatory, P1, P7 | API LIVE VERIFIED. Sign up, sign in and guest TESTED in the browser | Two users never see each other's data. A guest starts empty and keeps the cart on signup | Deploy, demo logins (P10) |
+| M2 Commerce | Mandatory, P2–P4, P7 | API LIVE VERIFIED. Cart, checkout and tracking TESTED in the browser | One kitchen per order, closed kitchens refused, lifecycle to delivered | Deploy |
+| M3 MCP | Mandatory, P5 | LIVE VERIFIED, eight tools. Shared limits TESTED in limits.test.mjs | External client orders end to end | Recheck after deploy |
+| M4 Agent | Mandatory, P6, P7 | API LIVE VERIFIED. Conversation page TESTED | Clarifies once, edits, orders only after consent | Production model in the browser |
+| M5 Guardrails | Mandatory, P3–P7 | TESTED on REST, MCP and Genie. A limit said in chat now also holds in browsing, cart, preview and approval | No path shows, adds or orders what breaks a limit | Deploy, 15 extra scenarios (P9) |
+| M6 Evaluation | Mandatory, P6d, P9 | PARTIALLY IMPLEMENTED. 38/40 on Gemini, not the production model | 40 intents on GPT-OSS 120B, published as measured | About 50–60 Groq calls, developer's approval |
+| Pages 1–15 | Scoring, P7 | TESTED, see [DESIGN](DESIGN.md#pages) | Each has an obvious way in and fits 320 to 1440px | Real phones, Safari, Firefox |
+| Manual ordering without AI | Scoring, P7 | TESTED in outage.spec.ts | An order is placed while the model is down | — |
+| Recovery | Scoring, P7 | TESTED: lost connection resumes the same message, reload restores the chat, an old check cannot be placed | No duplicate message or order | Idle host (P10) |
+| Accessibility | Scoring, P7 | TESTED: axe A and AA, keyboard order, focus return, 200% zoom | No automated violations | Screen reader |
+| F1 Why this fits | Signature, P7 | TESTED in the browser. Price, time, spice and listed allergens from real fields | Every line is a stored fact | — |
+| F2 Five sorts | Scoring, P7 | TESTED in catalogue tests, all five in the page | Sorting never changes eligibility | Browser test for each sort |
+| F3 No-result recovery | Scoring, P6c, P7 | TESTED in search and conversation tests. Empty page explains itself | Reason plus a safe suggestion, never a relaxed allergy | — |
+| Search recall | Scoring, P5b | LIVE VERIFIED on 0078d65 | Plurals, order and filler words still match | — |
+| F4 Alternatives and trade-offs | Signature, P6c, P7 | TESTED in chat. Cheaper, milder and faster on dish pages and Replace in the cart TESTED through the API | Never repeats, never edits silently | Browser test for Replace |
+| Same-dish comparison | Signature, P7 | TESTED | Prices, times and ratings side by side per kitchen | — |
+| F5 Meal combinations | Optional, P8 | DEFERRED | One kitchen, total within limits, no serving claims | Decide after deploy |
+| Agent boundaries | Scoring, P6 | TESTED in conversation, genie and consent tests | Off-topic, secrets and injected text redirected | Injection kitchens on the real model (P9) |
+| G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records | — |
+| G2 Your usual | Signature, P7 | IMPLEMENTED from delivered orders only. "Order again" TESTED | Absent for new users, rechecked before adding | Browser test with several delivered orders |
+| G3 Live tracking | Signature, P7 | TESTED: status pushed over SSE, reconnects | Changes appear without a reload | Behind Render's proxy |
+| Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |
+| Budget remaining | Signature, P7 | TESTED | Live, and shown once | — |
+| Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. Refusals TESTED | Whole order in Hinglish, in the browser | Real model in the browser (P9) |
+| Voice | Bonus, P7 | PARTIALLY IMPLEMENTED. Browser speech input with read-back TESTED with a stand-in recogniser. Spoken replies IMPLEMENTED | Words are read back and sent only when the person presses Send | Real microphone and phone |
+| Time of day | Bonus, P7, P8 | PARTIALLY IMPLEMENTED. Home greets and orders its rows by meal time | Order changes, eligibility does not | Fixed-clock test, use inside Genie |
+| Weather | Bonus, P8 | PLANNED | Open-Meteo by city, cached, falls back to time of day | All |
+| Group ordering by link | Bonus, P8 | PLANNED | Two people, expiring link, everyone's allergies apply, host checks out | All |
 
 Before closing P9, report official intent results separately from these feature checks. Keep optional cuts explicit and preserve mandatory M1–M6.

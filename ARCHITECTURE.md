@@ -158,9 +158,27 @@ Stream actual tools and readable replies. Reconnect order status via SSE. Derive
 
 Signature interaction: a small “Why this fits” receipt attached to a real dish shows listed allergen checks, spend remaining, spice and ETA arithmetic. On an impossible edit show the exact conflict and preserve the old cart. Suggest only independently validated options. Never relax an allergy. A separate “Show actions” view reveals redacted tool names, timing and outcome. No fabricated activity or hidden model reasoning.
 
+### Order limits (P7)
+
+Until P7 a limit said to Genie lived in that conversation only, so browsing and checkout did not know it. Three kinds of wishes are now separate:
+
+| Kind | Stored in | Who can loosen it | Effect |
+|---|---|---|---|
+| Saved profile: diet, allergens, budget | `profiles` | The person, in the profile | Always applies |
+| This order: diet, allergens, total, per dish | `order_limits`, one row per user | Diet and allergens: the person, on the site. Amounts: also in chat or MCP, never above the profile | Tightens the profile on search, menus, cart, preview and approval, for REST, MCP and Genie |
+| Taste: spice, cuisine, time, sort | The request | Anyone | Orders and filters results. Never blocks an order |
+
+`server/commerce/limits.ts` combines them. An approval is bound to the limits it was checked against, so changing one ends an open preview. Amounts end when an order is placed. Diet and allergens stay until removed. Genie saves a limit before it runs any other tool, so a failure later in the turn cannot lose it.
+
+### Browser app (P7)
+
+One Node process serves the API, MCP and the built site. The page keeps no prices or rules of its own: after every change it shows the cart the server returned. A chat message has its own ID, so a lost connection repeats the same message and the server answers from its record. Conversations are read back from the server on reload.
+
+A guest is an ordinary user without an email. Signing up adds the email and password to that user, which keeps the cart and orders, and ends the guest session. Access keys are stored as digests and are refused as browser sessions.
+
 ## Planned engineering choices
 
-Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, TypeScript, Tailwind, CSS tokens, Lucide and optional Motion. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Try Neon for PostgreSQL and one HTTPS Node service serving built assets, REST, SSE and /mcp. Host choice is open pending idle and streaming tests. No model training or vector database is needed.
+Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, React Router, TanStack Query and plain CSS with tokens. Tailwind and Motion were planned and not needed. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Try Neon for PostgreSQL and one HTTPS Node service serving built assets, REST, SSE and /mcp. Host choice is open pending idle and streaming tests. No model training or vector database is needed.
 
 | Location | Responsibility |
 |---|---|
@@ -169,8 +187,10 @@ Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs u
 | server/mcp | Official SDK transport, request authentication, commerce adapters and result schemas |
 | server/genie | Provider switch, normalization, controller and conversation state |
 | db/migrations, server/commerce/seed.ts and scripts/seed.mjs | Schema lifecycle and catalogue upserts |
-| web/src | Design tokens only today. React application in P7 |
-| tests, scripts/evaluation and scripts/benchmark | Offline fixtures, database integration, MCP client checks and official case runner. Browser tests in P7 |
+| server/web.ts | Security headers, built site and page fallback |
+| web/src | React application. `api.ts` calls, `state.tsx` server data, `genie.tsx` streamed conversation, `pages/` screens |
+| tests, scripts/evaluation and scripts/benchmark | Offline fixtures, database integration, MCP client checks and official case runner |
+| web/e2e | Browser tests on the compiled product with a scripted model |
 
 ## Implemented identity boundary
 

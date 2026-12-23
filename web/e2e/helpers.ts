@@ -1,0 +1,33 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, type Page } from '@playwright/test';
+
+type Visitor = { diet?: string, budget?: number, avoid?: string[] };
+export async function visit(page: Page, { diet = 'Everything', budget = 800, avoid = [] }: Visitor = {}) {
+  await page.goto('/welcome/guest');
+  await page.getByLabel('City').selectOption('Pune');
+  await page.getByLabel(diet, { exact: true }).check();
+  for (const a of avoid) await page.getByLabel(a, { exact: true }).check();
+  await page.getByLabel(/most I would spend/).fill(String(budget));
+  await page.getByRole('button', { name: 'Show me food' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('taste like?');
+}
+export async function ask(page: Page, words: string) {
+  if (!page.url().endsWith('/genie')) await page.goto('/genie');
+  await page.locator('.cbar input').fill(words);
+  await page.locator('.cbar input').press('Enter');
+  await expect(page.locator('.turn').last().locator('.me')).toContainText(words);
+  await expect(page.locator('.doing')).toHaveCount(0, { timeout: 20_000 });
+}
+/** Changes the cart as the page would, for tests that are about something else. */
+export const call = (page: Page, path: string, body?: unknown, method = body ? 'POST' : 'GET') => page.evaluate(async ([path, body, method]) => {
+  const res = await fetch('/api/' + path, { method: method as string, headers: { 'Content-Type': 'application/json', 'X-Nivaala': '1' }, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, body: await res.json() };
+}, [path, body, method] as const);
+export async function healthy(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(' | ')}`)).toEqual([]);
+}
+export async function fits(page: Page) {
+  const { wide, view } = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, view: document.documentElement.clientWidth }));
+  expect(wide, page.url()).toBeLessThanOrEqual(view);
+}

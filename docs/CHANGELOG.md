@@ -2,6 +2,11 @@
 
 ## 23 December 2026
 
+- P7 TESTED on this computer from `b216713`, branch `p7-web`. Not deployed. 153 server tests and 21 browser tests passed, zero failures or skips, on PostgreSQL 18 and Chrome. The model was scripted, so these results say nothing about GPT-OSS 120B.
+- P7 safety fix. "No peanuts" said to Genie did not reach browsing or checkout. Limits now belong to the user and apply on every path. Migration 0006 adds `order_limits` and `access_tokens`. Applied to disposable databases only.
+- P7 design. The developer reviewed both prototypes and chose A, with plain rectangular photos and natural conversation first. See [DESIGN](DESIGN.md).
+- P7 defects found by the browser tests and fixed: Genie asked "which dish?" after one had been added with the button beside its list, a table overflowed between 601 and 780px, focus was lost when a dialog closed. Reading the screenshots found one more: the approval button opened below the visible area in Genie.
+- P7 tests changed on purpose: the hostile address check now expects "to Pune", because Genie says "your address" only when it has one on the map, a spending limit stated before the first dish is now kept, and a dish outside a diet stated in chat is refused by REST as well.
 - P6e LIVE VERIFIED on `5878c54b4923c5da8d057fae87401c922a3476ab`. [Both Actions jobs passed](https://github.com/dhanushgowdars/nivaala/actions/runs/51146611890) and Render served it. The first push, `c0c077b`, failed CI and was never deployed: a new test looked for "abc" in a log line that contains a random ID. The log was right and the test was fixed.
 - P6e on Render, one synthetic Mumbai user. `Non-Veg` and `bombay` without a budget got a token with ₹500. `vegan` and `nuts` returned 400. The R001 menu was readable with `deliverable: false` and D0001 was refused as `wrong_city`. "spicy" returned dishes of spice 3 and above. GPT-OSS 120B refused "I want prawn curry" for shellfish in 2.5 s with one call and safe alternatives, which closes the open P6c check. "Looks good" kept the preview, "yes" placed one order, and it was cancelled.
 - P6e connectivity. Two smoke runs and about 20 more requests had no failure, after 40 of 40 MCP connections in the audit. The 3 of 12 failures seen on `b6c2e71` did not come back. Their cause is still unknown.

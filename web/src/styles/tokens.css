@@ -1,35 +1,26 @@
-:root {
-  --paper: #faf8f3;
-  --surface: #fff;
-  --ink: #211e19;
-  --muted: #625d55;
-  --line: #ded9cf;
-  --action: #a63813;
-  --on-action: #fff;
-  --success: #23623f;
-  --error: #9e2424;
-  --focus: #23579d;
-  --font-ui: "DM Sans", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-display: "Fraunces", Georgia, serif;
-  --text-caption: .875rem;
-  --text-body: 1rem;
-  --text-dish: 1.25rem;
-  --text-heading: clamp(1.75rem, 3vw, 2.5rem);
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --radius-control: 10px;
-  --radius-sheet: 20px;
-  --target: 44px;
-  --press: 100ms;
-  --reveal: 180ms;
-  --drawer: 240ms;
-  --ease-out: cubic-bezier(.2,.8,.2,1);
+/* Canonical colours, type and motion. See docs/DESIGN.md. */
+:root{
+  --pea:#06474a;      /* peacock: the hero, chosen states and the footer */
+  --pea2:#0d5e61;
+  --mist:#eaf3f1;     /* quiet panels */
+  --ink:#122b2d;
+  --soft:#4d6466;
+  --line:#c9dbd8;
+  --field:#6f8887;    /* control outlines, 3:1 on white */
+  --rani:#bd1657;     /* actions only */
+  --rani-d:#950f43;
+  --tint:#fcebf1;     /* limits said for this order, and problems */
+  --good:#0a7a3b;
+  --radius:8px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --sans:'Albert Sans',system-ui,sans-serif;
+  --serif:Yrsa,Georgia,serif;
 }
-@media (prefers-reduced-motion: reduce) {
-  :root { --press: 0ms; --reveal: 0ms; --drawer: 0ms; }
-}
+@font-face{font-family:'Yrsa';src:url(../fonts/yrsa-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2212}
+@font-face{font-family:'Yrsa';src:url(../fonts/yrsa-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2212}
+@font-face{font-family:'Yrsa';src:url(../fonts/yrsa-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2212}
+@font-face{font-family:'Albert Sans';src:url(../fonts/albert-sans-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2212}
+@font-face{font-family:'Yrsa';src:url(../fonts/yrsa-latin-ext-500-normal.woff2) format('woff2');font-weight:500;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0,U+2C60-2C7F}
+@font-face{font-family:'Yrsa';src:url(../fonts/yrsa-latin-ext-600-normal.woff2) format('woff2');font-weight:600;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0,U+2C60-2C7F}
+@font-face{font-family:'Yrsa';src:url(../fonts/yrsa-latin-ext-700-normal.woff2) format('woff2');font-weight:700;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0,U+2C60-2C7F}
+@font-face{font-family:'Albert Sans';src:url(../fonts/albert-sans-latin-ext-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0,U+2C60-2C7F}

@@ -22,6 +22,15 @@ GET /api/profile returns the profile shape above. PATCH /api/profile accepts a n
 
 Errors use an error string with 400 invalid input, 401 invalid credentials or session, 403 missing mutation header, 409 duplicate email, 413 oversized body, 415 unsupported media, 429 throttled or 503 unconfigured database.
 
+### Guests, limits and access keys (P7)
+
+| Route | Body and result |
+|---|---|
+| POST /api/auth/guest | `{"city","diet","allergens","budget"}`. 201 and a 24-hour session. `/api/auth/me` then has `email: null`. Signing up during the visit keeps the same user |
+| GET /api/limits | `{"saved":{…},"order":{"allergens":[],"diet"?,"max_total"?,"max_dish_price"?}}` |
+| PATCH /api/limits | Any of the `order` fields. `null` removes one, an array replaces the allergens. An amount above the profile budget is stored but has no effect, because the lower one always applies. Session cookie only |
+| GET /api/keys, POST /api/keys, DELETE /api/keys/:id | Access keys for `/mcp`. POST `{"label"}` returns the token once. 30 days, five at most. Deleting works on the next request |
+
 ## Mandatory evaluation access
 
 Public JSON POST requires no cookie or custom header. Success returns 200. Use Authorization with Bearer and the returned token for MCP access. Tokens expire after 24 hours. The reference coordinates (latitude, longitude) are Bengaluru (12.9716, 77.5946), Mumbai (19.076, 72.8777), Delhi (28.6139, 77.209), Hyderabad (17.385, 78.4867), Chennai (13.0827, 80.2707) and Pune (18.5204, 73.8567).
@@ -68,7 +77,7 @@ Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>`
 | Catalogue | Implemented below |
 | Basket | Cart implemented below. POST /api/orders/preview implemented |
 | Orders | GET /api/orders, POST /api/orders, GET /api/orders/:id and POST /api/orders/:id/cancel |
-| Conversation | POST /api/chat as JSON or streamed events, GET /api/chat and GET /api/chat/:id implemented below. GET /api/orders/:id/events for SSE is planned |
+| Conversation | POST /api/chat as JSON or streamed events, GET /api/chat and GET /api/chat/:id implemented below. GET /api/orders/:id/events streams `status` events with the order, and sends the current one on connect |
 | Operations | GET /health and a separate database readiness check |
 
 Return concise typed errors for invalid input, unauthenticated access, inaccessible objects, closed stores, dietary conflicts, budget excess, stale approval and invalid transitions. Map these to MCP tool errors and suitable HTTP statuses. Never include another user's data. Test both public interfaces against the same service functions.
@@ -157,6 +166,10 @@ Example GET /api/dishes?city=Bengaluru&diet=veg&allergens=peanut&max_price=300&m
 Text matching for `query` and `dish` first looks for the literal substring among open restaurants in scope. If any row contains it, only literal matches count. Otherwise every remaining word must appear as a whole word in the dish name (or its cuisine, for `query`), in any order. Plurals, a short list of filler words such as food and dish, and spellings such as biriyani and shrimp are normalized. The words veg, vegetarian and jain narrow results by declared dish fields. Any other unmatched word gives no match, so "no peanuts" or "non veg biryani" never returns the opposite. Use the dedicated filters for exclusions, spice, price and time. Exclusions use the literal and word forms together.
 
 Pages contain status (matches or no_match), total before paging, items and alternatives. Each item contains restaurant, dish and evidence with compatible diets, exclusions, remaining INR, match flags and ETA breakdown. Null flags mean no preference. Declared allergens provide no cross-contact guarantee. With no exact matches, an alternative may exceed one explicit price or ETA limit. Its conflict and actionable=false require a new search before selection. Stored caps remain binding.
+
+### Dishes by name (P7)
+
+GET /api/foods takes the discovery filters and groups results by dish name, with the lowest price, shortest time, and number of kitchens and versions. GET /api/foods/:slug returns every orderable version, and `instead` with a cheaper, a milder and a faster dish inside the same limits. Add `?dish=D2114` to choose a version.
 
 ## Personal cart (P3 REST)
 
