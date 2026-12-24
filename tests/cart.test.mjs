@@ -20,10 +20,10 @@ test('strict cart operations and spice bounds',()=>{
 });
 
 test('replace_cart names one dish, how many, and the cart it gives up',()=>{
-  const edit={operation:'replace_cart',dish_id:'D8000',quantity:2,expected_version:3};
+  const edit={operation:'replace_cart',dish_id:'D8000',quantity:2,expected_version:3,expected_price:100};
   for(const good of [edit,{...edit,restaurant_id:'R800',expected_price:100.01,cap:{mode:'up_to',amount:300}}]) assert.ok(mutation.safeParse(good).success);
-  const {expected_version,...blind}=edit, {quantity,...vague}=edit;
-  for(const bad of [blind,vague,{...edit,expected_version:null},{...edit,expected_version:-1},{...edit,quantity:0},{...edit,quantity:100},{...edit,quantity:1.5},{...edit,dish_id:'pizza'},
+  const {expected_version,...blind}=edit, {quantity,...vague}=edit, {expected_price,...unpriced}=edit;
+  for(const bad of [blind,vague,unpriced,{...edit,expected_version:null},{...edit,expected_version:-1},{...edit,quantity:0},{...edit,quantity:100},{...edit,quantity:1.5},{...edit,dish_id:'pizza'},
     {...edit,expected_price:1.005},{...edit,lines:[]},{...edit,user_id:1},{...edit,confirmed:true},{...edit,replacement_dish_id:'D8001'}]) assert.ok(!mutation.safeParse(bad).success,JSON.stringify(bad));
 });
 
@@ -92,7 +92,7 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
   await t.test('replace_cart gives up the cart for one dish in one transaction, or changes nothing',async()=>{
     const call=await client({budget:1000}), other=await client();
     const held=async()=>(await call()).cart.items.map(i=>[i.dish_id,i.quantity]);
-    const swapTo=(dish_id,extra={})=>({operation:'replace_cart',dish_id,quantity:1,expected_version:1,...extra});
+    const swapTo=(dish_id,extra={})=>({operation:'replace_cart',dish_id,quantity:1,expected_version:1,expected_price:dishes.find(d=>d.id===dish_id)?.price??100,...extra});
     await other(add);
     await call({...add,quantity:2});
     const first=[['D8000',2]];

@@ -23,7 +23,7 @@ export const mutation = z.union([
   z.strictObject({...revision, operation:z.literal('clear')}),
   // Destroys every other line, so the version is required and nothing about the new line is assumed.
   z.strictObject({...constrained, ...from, operation:z.literal('replace_cart'), quantity, expected_version:z.int32().nonnegative(),
-    expected_price:evaluation.shape.budget.optional()}),
+    expected_price:evaluation.shape.budget}),
   z.strictObject({...revision, operation:z.literal('set_limit'), cap:spending.optional()})
 ]);
 /** Only for the site's own route: the whole cart is exchanged in one transaction, or stays exactly as it was. */
@@ -43,7 +43,7 @@ export const editFields = z.strictObject({
   less_spicy: z.boolean().optional().describe('swap only: true rejects a replacement that is not milder'),
   cap: spending.optional().describe('Spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it. add, set, swap and replace_cart can only lower it. set_limit replaces it, or removes it when omitted. Use set_limit only when the user changes their own limit. The stored budget always applies.'),
   expected_version: revision.expected_version.describe('Cart version last read. The edit is refused if the cart changed since. Required for replace_cart. It protects against a changed cart and does not show that the user agreed.'),
-  expected_price: evaluation.shape.budget.optional().describe('replace_cart only: the price of one portion in INR that the user was shown. The edit is refused if it changed.')
+  expected_price: evaluation.shape.budget.optional().describe('Required for replace_cart and not used otherwise: the price of one portion in INR that the user was shown. The edit is refused if it changed.')
 });
 type Product = { dish:typeof dishes.$inferSelect, restaurant:Omit<typeof restaurants.$inferSelect,'description'> };
 type Lines = Map<string,number>;
@@ -136,7 +136,7 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
         if ('restaurant_id' in edit && edit.restaurant_id && edit.restaurant_id!==product.restaurant.id)
           return reject('restaurant_mismatch',`${target} belongs to ${product.restaurant.id}, not ${edit.restaurant_id}.`,undefined,{dish_id:target,restaurant_id:product.restaurant.id});
         if (edit.operation==='replace_cart') {
-          if (edit.expected_price!==undefined && paise(edit.expected_price)!==product.dish.price_paise)
+          if (paise(edit.expected_price)!==product.dish.price_paise)
             return reject('changed_price',`${target} now costs INR ${product.dish.price_paise/100}. Tell the user the new price and ask again.`,undefined,{dish_id:target,unit_price:product.dish.price_paise/100});
           next.clear();
           next.set(id,edit.quantity);

@@ -104,6 +104,7 @@ export async function mcpTests(t, db, request, base) {
       [{ ...add, operation: 'remove', quantity: 1 }, /quantity/], [{ ...add, less_spicy: true }, /less_spicy/],
       [{ ...add, operation: 'swap', replacement_dish_id: 'D8001', quantity: 2 }, /quantity/],
       [{ ...add, operation: 'replace_cart', quantity: 1 }, /expected_version/], [{ ...add, operation: 'replace_cart', expected_version: 0 }, /quantity/],
+      [{ ...add, operation: 'replace_cart', quantity: 1, expected_version: 0 }, /expected_price/],
       [{ ...add, expected_price: 100 }, /expected_price/], [{ ...add, operation: 'double' }, /operation/], [{ ...add, quantity: 100 }, /quantity.*99/]]) {
       assert.match((await a.call('add_to_cart', body, 'invalid_input')).error, reason);
     }
@@ -264,8 +265,8 @@ export async function mcpTests(t, db, request, base) {
     const moved = await a.call('add_to_cart', { operation: 'replace_cart', dish_id: 'D8007', quantity: 1, expected_version: old.preview.version, expected_price: 100 });
     assert.deepEqual([moved.cart.items.map(i => i.dish_id), moved.cart.version], [['D8007'], old.preview.version + 1]);
     await place(old, a, 'changed_cart');
-    await a.call('add_to_cart', { operation: 'replace_cart', dish_id: 'D8000', quantity: 2, expected_version: old.preview.version }, 'stale_version');
-    await a.call('add_to_cart', { operation: 'replace_cart', dish_id: 'D8000', quantity: 2, expected_version: moved.cart.version });
+    await a.call('add_to_cart', { operation: 'replace_cart', dish_id: 'D8000', quantity: 2, expected_version: old.preview.version, expected_price: 100 }, 'stale_version');
+    await a.call('add_to_cart', { operation: 'replace_cart', dish_id: 'D8000', quantity: 2, expected_version: moved.cart.version, expected_price: 100 });
     assert.equal(await count(), n);
     const preview = await a.call('preview_order');
     assert.equal(preview.preview.total, 200);
