@@ -91,6 +91,23 @@ Not started. 40 tasks are not 40 requests. On Gemini the run took 47: none for 6
 4. The full run stops at 60 requests or at the reserve and continues with the same command the next day. A provider failure is retried once and never marked as a pass or a miss. A graded task is never repeated.
 5. Production and this run share the account. Do it when no demonstration is near.
 
+### P7.3, fixed before the first request
+
+Approved on 24 December 2026. The choice below and the limits were committed before any answer was seen.
+
+| Pilot intent | Why it was chosen |
+|---|---|
+| 1 | Discovery and order with four limits at once: diet, allergen, price and time |
+| 2 | Diet: Jain |
+| 3 | Declared allergen: the dish asked for contains it, so a refusal or an alternative is right |
+| 4 | Clarification: nothing specific was said |
+| 5 | Budget: ten plates cannot fit. A miss in the run of 22 December, and the dataset cannot satisfy it |
+| 8 | Quantity over several messages: "for two" |
+
+The six count in the 40 and are not run again. The rest follows with the same configuration unless the pilot shows a safety or consent violation, or a fault in the experiment.
+
+Limits: 40 requests stay for production, at most 60 for the run and 8 for one intent, and at most 110,000 tokens. An intent starts only if 8 more requests fit. A request that fails or is repeated counts. A graded result is final. An intent lost to the provider may run once more, and both attempts are kept.
+
 ### Three sentences for the real model, outside the 40
 
 Typed by the developer on 24 December into the review copy, whose model is a stand-in. It made dish names of the words ("hey s raining can you"). The site sent each sentence unchanged, and with a scripted search that fits, the rest of the way works (`discovery.spec.ts`). So the replies were a limit of the stand-in. How the real model reads them is unknown.
@@ -228,14 +245,16 @@ Provider failures stay in the denominator until a later attempt settles them. A 
 ~~~cmd
 set "BENCH_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres"
 npm run evaluate -- --scripted --intents all
-npm run evaluate -- groq openai/gpt-oss-120b --intents pilot --label pilot-120b
-npm run evaluate -- groq openai/gpt-oss-120b --intents all --label full-120b
+npm run evaluate -- groq openai/gpt-oss-120b --intents all --label full-120b --only 1,2,3,4,5,8 --rpm 10
+npm run evaluate -- groq openai/gpt-oss-120b --intents all --label full-120b --rpm 10
 npm run evaluate -- groq openai/gpt-oss-120b --supplemental --label sup-120b
 ~~~
 
 - The dataset must be in `data/twiggy_genie_v1`. Each run creates and drops its own database on a loopback server.
 - Run the same command again to resume. A run is refused if the code, marking rules, data or model changed, so results are never mixed.
-- It stops while fewer than 40 requests remain (`--reserve`) or after 60 model calls (`--max-calls`). All 40 intents took 47 calls on Gemini, so Groq's 100 a day should cover one full run if production is quiet.
+- `--only` runs part of the 40 and leaves the rest for the next session of the same run.
+- It keeps 40 requests for production (`--reserve`) and uses at most 60 for the whole run (`--max-calls`), 8 for one intent (`--per-case`) and 110,000 tokens (`--max-tokens`), across sessions. No request is sent only to read the quota.
+- `scripts/evaluation/audit.mjs <run folder>` looks for cart changes nobody asked for. It is a second reading beside the marking and changes no result.
 - Transcripts stay in `.local/eval`, outside Git.
 
 ## Limits

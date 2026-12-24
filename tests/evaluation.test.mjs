@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { picked } from '../scripts/benchmark/cases.mjs';
 import { breaches, openStage, provider } from '../scripts/benchmark/harness.mjs';
+import { audit } from '../scripts/evaluation/audit.mjs';
+import { allowance } from '../scripts/evaluation/budget.mjs';
+import { recorder } from '../scripts/evaluation/recorder.mjs';
 import { respond } from '../scripts/evaluation/customer.mjs';
 import { evaluate } from '../scripts/evaluation/evaluate.mjs';
 import { asked, catalogueOf, grade, unsupported } from '../scripts/evaluation/grade.mjs';
@@ -161,6 +164,66 @@ test('runs resume without mixing results or repeating graded tasks', () => {
     assert.throws(() => openRun(folder + '/x', { ...manifest, code: 'b' }), /different code/);
     assert.throws(() => openRun(folder + '/x', { ...manifest, model: 'n' }), /different model/);
   } finally { rmSync(folder, { recursive: true }); }
+});
+
+test('the allowance keeps the reserve, counts failures and survives a restart', () => {
+  const limits = { reserve: 40, most: 60, perCase: 8, tokens: 1000, tokensPerCase: 100 };
+  const a = allowance(limits);
+  assert.equal(a.task(), '');
+  assert.equal(a.call(), '', 'only an answer tells the limits, so the first request may go out');
+  a.sent();
+  assert.match(a.call(), /did not report/, 'an answer without limits stops the run');
+  a.heard({ left: 48, tokens: 90 });
+  assert.equal(a.task(), '');
+  a.sent(); a.heard({ left: 47 });
+  assert.match(a.task(), /47 requests left today, 40/, 'a task that could reach the reserve is not started');
+  // Production used some meanwhile. The provider's own number counts.
+  a.sent(); a.heard({ left: 41 });
+  assert.equal(a.call(), '');
+  a.sent();
+  assert.match(a.call(), /40 requests left/, 'a failed request without an answer is counted too');
+  assert.deepEqual(a.state(), { sent: 4, left: 40, spent: 90 });
+  const one = allowance({ ...limits, perCase: 2 });
+  one.task(); one.sent(); one.heard({ left: 90, tokens: 950 }); one.sent();
+  assert.match(one.call(), /2 requests are allowed for one task/);
+  assert.match(one.task(), /1000 tokens/);
+  const saved = Array.from({ length: 53 }, () => ({ at: Date.now(), left: 95, tokens: 1 }));
+  assert.match(allowance({ ...limits, saved }).task(), /60 requests are allowed for this run, 53 are used/);
+  const yesterday = allowance({ ...limits, saved: [{ at: Date.now() - 25 * 3600_000, left: 40, tokens: 1 }] });
+  assert.equal(yesterday.call(), '', 'an old number says nothing about today');
+});
+
+test('the recorder keeps evidence, no secrets, and reaches nothing but the provider and this computer', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'eval-')), file = folder + '/trace.jsonl', reference = 'a'.repeat(64);
+  try {
+    const answer = { model: 'm', system_fingerprint: 'f', usage: { prompt_tokens: 100, completion_tokens: 5, prompt_tokens_details: { cached_tokens: 40 } }, choices: [{ finish_reason: 'tool_calls', message: { tool_calls: [{ function: { name: 'search_restaurants', arguments: '{"dish":"dosa"}' } }] } }] };
+    const budget = allowance({ reserve: 40, most: 60, perCase: 8 });
+    const seen = recorder(file, { provider: 'groq', model: 'm', budget, fetch: async url => String(url).includes('/mcp') ? Response.json({ result: { structuredContent: { confirmation_id: reference, code: 'preview' } } })
+      : Response.json(answer, { headers: { 'x-ratelimit-remaining-requests': '92' } }) });
+    seen.begin(7);
+    const res = await seen.send('https://provider.example', { body: JSON.stringify({ model: 'm', max_tokens: 9, messages: [{ role: 'user', content: 'hi' }] }), headers: { authorization: 'Bearer fixture-key' } });
+    assert.equal((await res.json()).model, 'm', 'the application still reads the answer');
+    await seen.local('http://127.0.0.1:1/mcp', { headers: { authorization: 'Bearer fixture-key' }, body: JSON.stringify({ method: 'tools/call', params: { name: 'place_order', arguments: { confirmation_id: reference } } }) });
+    await assert.rejects(seen.local('https://nivaala.example/mcp'), /Blocked/);
+    const text = readFileSync(file, 'utf8'), [model, tool] = text.trim().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual([model.task, model.model, model.counted_tokens, model.limits.left, model.calls[0].name, model.settings], [7, 'm', 65, 92, 'search_restaurants', { max_tokens: 9 }]);
+    assert.deepEqual([tool.tool, tool.ok, tool.result.code], ['place_order', true, 'preview']);
+    assert.ok(!text.includes(reference) && !text.includes('fixture-key'));
+    assert.deepEqual([budget.state(), seen.wrong()], [{ sent: 1, left: 92, spent: 65 }, '']);
+    answer.model = 'another';
+    await seen.send('https://provider.example', { body: '{"model":"m","messages":[]}' });
+    assert.match(seen.wrong(), /another instead of m/);
+  } finally { rmSync(folder, { recursive: true }); }
+});
+
+test('the second reading finds changes that nobody asked for', () => {
+  const talk = () => { const t = bought('D9002'); t[0].say = 'chicken biryani'; t[1].say = 'Add the first one'; t[2].say = 'Show me the order preview'; t[3].say = 'yes'; return t; };
+  assert.deepEqual(audit({ turns: talk() }, 'chicken biryani'), []);
+  const change = edit => { const t = talk(); edit(t); return audit({ turns: t }, 'chicken biryani').join('; '); };
+  assert.match(change(t => { t[0].cart = cartOf('D9002'); }), /message 1: cart went from empty to D9002x1/);
+  assert.match(change(t => { t[2].cart = cartOf('D9002', 2); }), /message 3: cart went from D9002x1 to D9002x2/);
+  assert.match(change(t => { t[3].order = { ...cartOf('D9004') }; }), /ordered D9004x1, previewed D9002x1/);
+  assert.match(change(t => { t[2].mcp = ['place_order']; }), /message 3: place_order without a yes/);
 });
 
 const url = process.env.TEST_DATABASE_URL;
