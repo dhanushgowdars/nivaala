@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Scene } from '../art.tsx';
 import { api, type Conversation, type Dish, type Reply } from '../api.ts';
-import { useGenie, type Turn } from '../genie.tsx';
+import { LONGEST, useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Versus, Why } from '../food.tsx';
-import { LimitsDialog, LimitsLine } from '../limits.tsx';
+import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
 import { opening, type Asked } from '../logic.ts';
 import { Bill, OrderDialog, useWaiting } from '../order.tsx';
 import { choose, prompts, seen } from '../prompts.ts';
@@ -20,15 +20,16 @@ export function Composer({ big, placeholder = 'Ask Genie for food', onSent }: { 
   const { ask, working } = useGenie();
   const ui = useUi();
   const [text, setText] = useState('');
-  const box = useRef<HTMLTextAreaElement>(null);
-  const send = (words: string) => { if (!words.trim() || working) return box.current?.focus(); ask(words); setText(''); onSent?.(); };
+  const box = useRef<HTMLTextAreaElement>(null), long = useId();
+  const over = text.trim().length - LONGEST;
+  const send = (words: string) => { if (!words.trim() || words.trim().length > LONGEST || working) return box.current?.focus(); ask(words); setText(''); onSent?.(); };
   // Grows with the message. Browsers with field-sizing do this in CSS.
   useLayoutEffect(() => { const b = box.current!; if (CSS.supports('field-sizing', 'content')) return; b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight, 132) + 'px'; }, [text]);
   return <form className={'composer' + (big ? ' big' : '')} onSubmit={e => { e.preventDefault(); send(text); }}>
-    <textarea ref={box} rows={1} aria-label="Message to Genie" maxLength={500} autoComplete="off" enterKeyHint="send" placeholder={placeholder} value={text} onChange={e => setText(e.target.value)}
+    <textarea ref={box} rows={1} aria-label="Message to Genie" aria-invalid={over > 0} aria-describedby={over > 0 ? long : undefined} autoComplete="off" enterKeyHint="send" placeholder={placeholder} value={text} onChange={e => setText(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
     {canListen && <button type="button" className="mic" aria-label="Speak instead" title="Speak instead" onClick={() => ui.show(<VoiceDialog onSend={send} onEdit={words => { setText(words); box.current?.focus(); }} />)}><Icon name="mic" /></button>}
-    <button className="send" aria-label="Send" title="Send" disabled={working || !text.trim()}><Icon name="send" /></button></form>;
+    <button className="send" aria-label="Send" title="Send" disabled={working || !text.trim() || over > 0}><Icon name="send" /></button>{over > 0 && <p className="long" id={long} role="status">Too long by {plural(over, 'character')}. Genie reads up to {LONGEST} at once.</p>}</form>;
 }
 
 const toolNames: Record<string, string> = { search_restaurants: 'Searched kitchens', get_menu: 'Read a menu', add_to_cart: 'Changed your order', view_cart: 'Read your order',
@@ -82,7 +83,7 @@ function Approval({ reply }: { reply: Reply }) {
   return <section className="bill" aria-label="Order to approve">{stage === 2 ? <h3>One more yes</h3> : cart?.items[0] && <header><Sign id={cart.items[0].restaurant_id} name={cart.items[0].restaurant_name} size={48} /><h3>{cart.items[0].restaurant_name}</h3></header>}
     {stage === 2 && <p>This order is above ₹2,000, so it needs a second approval.</p>}{cart?.items.length ? <Bill items={cart.items} /> : null}<p className="sum"><span>Total</span><b>{inr(total)}</b></p>
     <button className={'btn wide ' + (stage === 2 ? 'deep' : 'go')} disabled={working} onClick={() => ask('yes')}>{stage === 2 ? 'Yes, place' : 'Place'} order for {inr(total)}</button>
-    <button className="btn quiet wide" disabled={working} onClick={() => ask('not now')}>Not yet</button><Countdown until={expires_at} /></section>;
+    <button className="btn quiet wide" disabled={working} onClick={() => ask('not now')}>Not yet</button><Countdown until={expires_at} /><PlaceNote /></section>;
 }
 
 
@@ -104,12 +105,15 @@ function Compact({ dish, asked, group, first, before }: { dish: Dish, asked?: As
     <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" /></p><Lists dish={dish} /><Stepper dish={dish} small />{first && <Why dish={dish} asked={asked} group={group} before={before} />}</article>;
 }
 
+/** Answers whose comparison is open, so it is still open after a look at one of its dishes. */
+const compared = new Set<string>();
 /** After "cheaper" and the like, the dish offered before is what the new one is measured against. */
 const change = /cheap|sast|kam daam|spic|teekh|mild|fast|quick|jaldi|soon/i;
 function Answer({ turn, last, small, previous }: { turn: Turn, last: boolean, small?: boolean, previous?: Dish }) {
   const { ask, working } = useGenie();
   const cart = useCart();
-  const [compare, setCompare] = useState(false);
+  const [compare, setOpen] = useState(compared.has(turn.id));
+  const setCompare = (on: boolean) => { setOpen(on); if (on) compared.add(turn.id); else compared.delete(turn.id); };
   const r = turn.result!;
   const [first, ...rest] = r.options ?? [];
   const asked = askedFor(r), group = r.options ?? [], before = change.test(turn.message) ? previous : undefined;

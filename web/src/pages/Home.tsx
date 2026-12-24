@@ -3,11 +3,13 @@ import type { KeyboardEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { getFood, getFoods, getKitchens, type Food, type Search } from '../api.ts';
 import { Window } from '../art.tsx';
+import { useGenie } from '../genie.tsx';
 import { FoodCard, Minutes, perKitchen, Stepper, Versus } from '../food.tsx';
 import { LimitsLine } from '../limits.tsx';
 import { By, Sign } from '../sign.tsx';
 import { useFoods, useLimits, useOrders, useProfile } from '../state.tsx';
-import { Failed, Icon, Loading, Photo, Rating, reveal, Skeleton, useMarker, useTitle, type IconName } from '../ui.tsx';
+import { Failed, GenieMark, Icon, Loading, Photo, Rating, reveal, Skeleton, useMarker, useTitle, type IconName } from '../ui.tsx';
+import { useSameIdeas } from '../trail.tsx';
 import { CUISINES, dishLink, foodName, inr, meal, plural, slug } from '../words.ts';
 import { Composer, useAskAnd, useStarters } from './Genie.tsx';
 
@@ -48,7 +50,8 @@ function Discover() {
     { key: 'cheap', name: '₹150 or less', icon: 'rupee', search: { max_price: 150, mode: 'best_value' }, note: 'Every price here is ₹150 or less.' },
     { key: 'fast', name: 'Within 30 minutes', icon: 'clock', search: { max_eta_minutes: 30, mode: 'fastest' }, note: 'Cooking and travel together, soonest first.' },
     { key: 'rated', name: 'Highest rated', icon: 'star', search: { mode: 'highest_rated' }, note: 'By the rating of the dish and its kitchen.' },
-    { key: 'hot', name: 'Spicy', icon: 'chilli', search: { min_spice: 3 }, note: 'Spice 3, 4 or 5 of 5.' }];
+    { key: 'hot', name: 'Spicy', icon: 'chilli', search: { min_spice: 3 }, note: 'Spice 3, 4 or 5 of 5.' },
+    { key: 'sweet', name: 'Sweets and desserts', icon: 'pot', search: { cuisine: 'Desserts' }, note: 'From kitchens that make desserts.' }];
   const [look, setLook] = useChoice('look');
   const list = useMarker<HTMLDivElement>('[aria-selected=true]');
   const tab = tabs.find(t => t.key === look) ?? tabs[0]!, on = tab.key;
@@ -88,11 +91,12 @@ export function Home() {
   useTitle('Nivaala');
   const ask = useAskAnd();
   const go = useNavigate();
+  const { working } = useGenie();
   const { data: profile } = useProfile();
   const { data: limits } = useLimits();
   const places = useQuery({ queryKey: ['food', 'kitchens', {}], queryFn: () => getKitchens({}) });
   const usual = useUsual();
-  const starters = useStarters(3);
+  const ideas = useSameIdeas(useStarters(3).list);
   const kitchens = places.data?.kitchens ?? [];
   const open = (c: string) => kitchens.filter(k => k.cuisine === c).length;
   // A cuisine can be missing because its kitchens are closed or because nothing there fits. Only one of these is said when only one can be true.
@@ -102,14 +106,15 @@ export function Home() {
   const top = [...kinds, ...near.filter(k => !kinds.includes(k))].slice(0, 4);
 
   return <><section className="hero"><div className="ht"><h1>What should {meal().name} taste like?</h1>
+    <p className="askai"><GenieMark size={26} /><span><b>Ask Genie, our AI assistant.</b> It reads your whole sentence and asks before it orders.</span></p>
     <Composer big placeholder="Something spicy within ₹300" onSent={() => void go('/genie')} />
-    <div className="sug" aria-label="Ideas to ask" role="group">{starters.list.map(s => <button key={s.text} onClick={() => ask(s.text)}><Icon name={s.icon} size={17} />{s.text}</button>)}</div></div>
+    <div className="sug" aria-label="Ideas to ask Genie" role="group">{ideas.map(s => <button key={s.text} disabled={working} onClick={() => ask(s.text)}><Icon name={s.icon} size={17} />{s.text}</button>)}</div></div>
     <nav className="street" aria-labelledby="hc"><h2 id="hc" className="sr">What {profile?.city ?? 'your city'} is cooking</h2><ul>{CUISINES.map(c => { const none = !!places.data && !open(c); return <li key={c} className={none ? 'off' : ''}><Link to={'/explore?cuisine=' + encodeURIComponent(c)}><Window cuisine={c} closed={none} /><b>{c}</b><small>{!places.data ? '\u00a0' : none ? strict ? 'Nothing fits now' : 'Closed now' : `${plural(open(c), 'kitchen')} open`}</small></Link></li>; })}</ul></nav></section>
     <div className="in"><LimitsLine />
       {usual?.dish && <section className="usual" aria-labelledby="hu"><Link to={dishLink(usual.dish)} tabIndex={-1} aria-hidden="true"><Photo name={usual.name} sizes="148px" /></Link><div><h2 id="hu">Your usual</h2><p className="big">{usual.dish.name}</p>
         <By id={usual.dish.restaurant_id} name={usual.dish.restaurant}><span className="soft">Delivered {usual.times} times</span></By></div><p className="up"><b>{inr(usual.dish.price)}</b><Minutes of={usual.dish.minutes} /></p><Stepper dish={usual.dish} /></section>}</div>
     <Discover /><SameDish />
-    {places.isPending ? null : top.length > 0 && <section className="near" aria-labelledby="hk"><div className="in"><div className="sh"><h2 id="hk">Kitchens open now</h2><Link className="link" to="/explore?show=kitchens">See all {kitchens.length}</Link></div><p className="soft note">Nearest first{profile?.address ? '' : ', measured from the city centre'}.</p><div className="kits">{top.map(k => <KitchenCard key={k.id} kitchen={k} />)}</div></div></section>}</>;
+    {places.isPending ? null : top.length > 0 && <section className="near" aria-labelledby="hk"><div className="in"><div className="sh"><h2 id="hk">Kitchens open now</h2><Link className="link" to="/explore?show=kitchens">See all {kitchens.length}</Link></div><p className="soft note">Nearest first{kitchens.some(k => k.best.origin === 'city_reference') && ', measured from the city centre'}.</p><div className="kits">{top.map(k => <KitchenCard key={k.id} kitchen={k} />)}</div></div></section>}</>;
 }
 
 export const KitchenCard = ({ kitchen: k }: { kitchen: Awaited<ReturnType<typeof getKitchens>>['kitchens'][number] }) => <article className="kit">

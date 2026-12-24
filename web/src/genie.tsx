@@ -4,6 +4,8 @@ import { api, ApiError, type Past, type Reply } from './api.ts';
 import { hush, speak as say } from './speech.ts';
 import { useRefresh, useUser } from './state.tsx';
 
+/** What the server accepts in one message. */
+export const LONGEST = 500;
 export type Step = { tool: string, label: string, done: boolean, ok?: boolean, ms?: number };
 export type Turn = { id: string, message: string, status: 'working' | 'done' | 'failed', steps: Step[], text: string, result?: Reply, error?: string };
 type Genie = { turns: Turn[], id?: string, working: boolean, loading: boolean, speak: boolean, setSpeak(on: boolean): void,
@@ -118,8 +120,9 @@ export function GenieProvider({ children }: { children: ReactNode }) {
   }, [point, q, refresh]);
 
   const ask = useCallback((text: string) => {
-    const message = text.trim().slice(0, 500);
-    if (!message || talk.current.busy) return;
+    // Sent exactly as written. The page says when it is too long, and nothing is cut here.
+    const message = text.trim();
+    if (!message || message.length > LONGEST || talk.current.busy) return;
     const turn = crypto.randomUUID();
     setTurns(all => [...all.filter(t => t.status !== 'failed'), { id: turn, message, status: 'working', steps: [], text: '' }]);
     void run(turn, message);

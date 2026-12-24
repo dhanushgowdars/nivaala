@@ -125,10 +125,26 @@ footer .bite,.wp .bite{fill:var(--pea)}
 .loc span{display:grid;line-height:1.25}
 .loc small{color:var(--soft);max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .loc .ic:first-child{color:var(--rani)}
-.find{flex:1;max-width:400px;display:flex;align-items:center;gap:10px;padding:0 14px;height:46px;background:var(--mist);border-radius:10px;border:1.5px solid transparent}
+.find{position:relative;flex:1;max-width:400px;display:flex;align-items:center;gap:10px;padding:0 14px;height:46px;background:var(--mist);border-radius:10px;border:1.5px solid transparent}
 .find:focus-within{border-color:var(--pea);background:#fff}
 .find input{flex:1;min-width:0;border:0;background:none;outline:none;height:100%}
 .find input::placeholder,.composer textarea::placeholder,.msearch input::placeholder{color:#4d6466;opacity:1}
+.find input::-webkit-search-cancel-button{display:none}
+.wipe{flex:none;display:grid;place-items:center;width:36px;height:40px;margin-right:-10px;border-radius:8px;color:var(--soft)}
+.wipe:hover{color:var(--rani)}
+/* What the typed words name so far. The page behind keeps its place. */
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:2;max-height:min(70vh,560px);overflow:auto;overscroll-behavior:contain;background:#fff;border-radius:14px;box-shadow:var(--float);padding:8px}
+.sugg.old [role=listbox]{opacity:.55}
+.sugg p{padding:8px 10px 4px;font-size:14px;color:var(--soft)}
+.sugg [role=option]{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:56px;padding:6px 10px;border-radius:10px;cursor:pointer}
+.sugg [role=option]:hover{background:var(--mist)}
+.sugg [aria-selected=true]{background:var(--mist);box-shadow:inset 0 0 0 2px var(--pea)}
+.sugg img,.sugg .nophoto{width:44px;height:44px;min-height:0;border-radius:9px;font-size:22px}
+.sugg b,.sugg small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sugg b{font-weight:650}
+.sugg small{color:var(--soft);font-size:14px}
+.sugg i{font-style:normal;font-size:15px;white-space:nowrap}
+.sugg>button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;margin-top:4px;padding:8px 10px;border-top:1px solid var(--line);font-weight:650;color:var(--rani);text-align:left;overflow-wrap:anywhere}
 .top nav{display:flex;gap:4px;margin-left:auto}
 .top nav a{position:relative;text-decoration:none;font-weight:600;padding:12px}
 .top nav a:hover{color:var(--rani)}
@@ -208,6 +224,12 @@ footer a:not(.brand){display:block;padding:7px 0;text-underline-offset:4px;text-
 .composer.big button{height:60px;width:60px;border-radius:13px}
 .composer.big .mic{background:var(--mint)}
 .composer.big .mic:hover{background:#c4e0d6}
+.askai{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 auto 14px;color:#d3e6e4;text-align:left}
+.askai b{color:#fff;font-weight:650}
+.askai .gm{flex:none;color:var(--sun)}
+.sug button:disabled{opacity:.6}
+.composer .long{align-self:center;flex-basis:100%;margin:0;padding:4px 0 6px;font-size:15px;line-height:1.35;color:var(--rani-d)}
+.composer:has(.long){flex-wrap:wrap}
 /* The street: eight windows on one counter. The counter is drawn by the row itself, so it runs from edge to edge. */
 .street ul{position:relative;display:grid;grid-template-columns:repeat(8,1fr);max-width:1440px;margin:0 auto;padding:6px 28px 0;gap:0 20px}
 .street{position:relative;background:linear-gradient(var(--pea2),var(--pea2)) 0 100%/100% 80px no-repeat}
@@ -406,6 +428,10 @@ footer a:not(.brand){display:block;padding:7px 0;text-underline-offset:4px;text-
 .fil.on select option{background:#fff;color:var(--ink)}
 .fil.on .ic{color:var(--sun)}
 .found{margin-top:12px}
+.found .note{margin-bottom:14px}
+.called{margin-top:44px}
+.called .note{margin:2px 0 14px}
+.note+.called{margin-top:8px}
 .none{display:grid;grid-template-columns:auto minmax(0,34em);gap:8px 32px;align-items:center;justify-content:start;padding:24px 0}
 .none:not(:has(.kw)){grid-template-columns:minmax(0,36em)}
 .none .kw{width:150px;height:auto}
@@ -693,30 +719,33 @@ p.small:is(.rb>*,.db>*,.rcpt *){margin-top:10px;text-align:center}
 .co .lines b{font-size:18px}
 .co .lines .qty{grid-column:auto}
 .co .lp{font:700 26px/1 var(--serif);padding-top:5px;min-width:64px;text-align:right}
-/* The check is the promise of the product, so it has the only full green ground on the page. */
-.co .chk,.mid .chk{background:#dcefe1;box-shadow:inset 0 0 0 2px #0a7a3b}
+/* A tick is green because a limit was checked and held. The ground stays quiet, so it does not promise more than that. */
+.co .chk,.mid .chk{background:var(--mist);box-shadow:inset 0 0 0 1px #c5d8d2}
 .mid .chk{border-radius:18px;padding:22px;margin:16px 0}
 .chk.bad,.co .chk.bad{background:var(--tint);box-shadow:inset 0 0 0 2px var(--rani-d)}
-.chk header{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}
-.chk h2{font-size:32px;color:#064f27}
+.chk h2{font-size:30px}
 .chk.bad h2{color:var(--rani-d)}
-.chk header p{margin:4px 0 0;color:#2c4a3a}
-.chk.bad header p{color:var(--ink)}
-.shield{width:66px;height:75px;animation:stamp var(--done) var(--spring)}
-@keyframes stamp{from{transform:scale(.7);opacity:0}}
+.chk header p{margin:4px 0 0;color:var(--soft)}
 .ink{stroke-dasharray:1;animation:draw var(--track) .2s var(--out) backwards}
-.chk ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:18px 0 14px}
-.chk li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;background:#fff;border-radius:12px;padding:12px 14px}
+.chk>ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:18px 0 14px}
+.chk>ul>li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;background:#fff;border-radius:12px;padding:12px 14px}
 .chk li b{display:block;font-weight:650;line-height:1.3}
 .chk li div span{font-size:14px;color:var(--soft)}
 .mk{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--good);color:#fff}
 .nil>.mk{background:#e3e8e2;color:var(--soft)}
 .bad>.mk{background:var(--rani-d)}
-.cap2{background:#fff;border-radius:12px;padding:12px 14px}
-.cap2 p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin:0}
-.decl{display:grid;grid-template-columns:20px minmax(0,1fr);gap:9px;margin:14px 0 0!important;font-size:15px;color:#2c4a3a}
-.chk.bad .decl{color:var(--ink)}
-.decl .ic{color:#8a5000;margin-top:2px}
+.chk .nil{background:none;box-shadow:inset 0 0 0 1px #c5d8d2}
+.chk .track{display:block}
+.decl{margin-top:16px;padding-top:14px;border-top:1px solid #c5d8d2}
+.decl h3{font-size:22px}
+.decl ul{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.decl li{background:#fff4dc;box-shadow:inset 0 0 0 1px #e2b765;border-radius:9px;padding:5px 11px;font-size:15px}
+.decl li b{font-weight:650}
+.decl li span{color:#5c4a24;margin-left:6px}
+.decl p{margin:6px 0 0;font-size:15px;color:var(--soft)}
+.simu{display:grid;grid-template-columns:20px minmax(0,1fr);gap:9px;margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--mist);font-size:15px}
+.simu .ic{color:var(--pea2);margin-top:2px}
+.simu b{display:inline;margin:0}
 .trip ol{display:grid;grid-template-columns:var(--cols);margin:18px 0 6px}
 .trip header p{color:var(--soft);margin-top:3px}
 .trip li{position:relative;padding-top:86px}
@@ -1134,8 +1163,6 @@ footer .in>div:first-child{grid-column:1/-1}
 .co .lines .qty{grid-column:2/4}
 .co .ofrom h3{font-size:28px}
 .chk h2{font-size:28px}
-.chk header{gap:14px}
-.shield{width:54px;height:61px}
 .trip ol{grid-template-columns:repeat(3,minmax(0,1fr))}
 .trip li{padding-top:66px}
 .trip .kw{width:60px;height:61px}

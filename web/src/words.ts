@@ -1,4 +1,4 @@
-import type { Diet, Dish } from './api.ts';
+import type { City, Diet, Dish, WhyNot } from './api.ts';
 
 export const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'] as const;
 export const DIETS: Record<Diet, string> = { veg: 'Vegetarian', jain: 'Jain', eggetarian: 'Eggetarian', nonveg: 'Everything' };
@@ -56,4 +56,56 @@ export function problem(code: string, name = 'This dish') {
     case 'empty_cart': return 'Your order is empty.';
     default: return 'That did not work. Your order is unchanged.';
   }
+}
+
+/** The dataset's scale in words. 3 and more is what Genie and the tools call spicy. */
+export const HEAT = ['Not spicy', 'Mild', 'Medium', 'Spicy', 'Extra spicy', 'Extra spicy'] as const;
+/** Every filter of the page in the words of its own menu. */
+export function filterName(key: string, value: string) {
+  const n = Number(value);
+  switch (key) {
+    case 'max_price': return upTo(n);
+    case 'max_eta_minutes': return `Within ${value} min`;
+    case 'min_rating': return `Kitchen rated ${n.toFixed(1)}+`;
+    case 'max_spice': return n ? `${HEAT[n] ?? 'Spice ' + value} or less` : 'Not spicy';
+    case 'min_spice': return n === 3 || n === 4 ? HEAT[n]! : `Spice ${value} of 5 or more`;
+    default: return value;
+  }
+}
+
+/** Why matching food is not shown, when the reason is a rule or an hour and not a filter of the page. */
+export function whyNot(why?: WhyNot) {
+  if (!why?.limits.length) return;
+  const said = why.limits.map(({ limit, source, values }) => {
+    const amount = inr(whole(Number(values[0])));
+    switch (limit) {
+      case 'closed': return 'the kitchens that make it are closed now';
+      case 'allergen': return `it lists ${listed(values)}, which you avoid`;
+      case 'diet': return `it does not fit your diet, ${values.map(d => DIETS[d as Diet] ?? d).join(', ').toLowerCase()}`;
+      case 'budget': return `it costs more than ${amount}, your limit for one order`;
+      case 'max_price': return `it costs more than ${amount}, your limit ${source === 'request' ? 'for this order' : ''}`.trim();
+      case 'max_eta_minutes': return `it takes longer than ${values[0]} minutes`;
+      case 'spice': return 'its spice is outside what you asked for';
+      default: return 'it is below the rating you asked for';
+    }
+  });
+  const names = [...new Set((why.examples ?? []).map(foodName))];
+  return `${names.length ? names.join(', ') + (names.length > 1 ? ' are' : ' is') : 'It is'} on a menu here, but ${said.join(' or ')}.`;
+}
+
+/* A saved address is free text, and Nivaala cannot look it up. It only notices when the text itself names another city, and then asks. */
+const NAMES: Record<City, string[]> = { Bengaluru: ['bengaluru', 'bangalore'], Mumbai: ['mumbai', 'bombay'], Delhi: ['delhi'], Hyderabad: ['hyderabad', 'secunderabad'], Chennai: ['chennai', 'madras'], Pune: ['pune', 'poona'] };
+/** Large cities Nivaala does not deliver in. The list is not complete, so silence proves nothing. */
+const ELSEWHERE: Record<string, string[]> = { Mysuru: ['mysuru', 'mysore'], Mangaluru: ['mangaluru', 'mangalore'], Kolkata: ['kolkata', 'calcutta'], Ahmedabad: ['ahmedabad'], Jaipur: ['jaipur'], Kochi: ['kochi', 'cochin'], Lucknow: ['lucknow'],
+  Surat: ['surat'], Nagpur: ['nagpur'], Nashik: ['nashik'], Indore: ['indore'], Bhopal: ['bhopal'], Coimbatore: ['coimbatore'], Madurai: ['madurai'], Visakhapatnam: ['visakhapatnam', 'vizag'], Vijayawada: ['vijayawada'],
+  Thiruvananthapuram: ['thiruvananthapuram', 'trivandrum'], Chandigarh: ['chandigarh'], Vadodara: ['vadodara'], Patna: ['patna'] };
+/** Another city that the address names, and whether Nivaala delivers there. A street called "Mysuru Road" is not a city, and an
+ * address that also names the chosen city is taken at its word. */
+export function otherCity(address: string | null | undefined, city: string): { name: string, served: boolean } | undefined {
+  const text = ' ' + (address ?? '').toLowerCase().replace(/[^a-z]+/g, ' ').trim() + ' ';
+  const named = (all: string[]) => all.some(n => new RegExp(` ${n} (?!(?:main |ring |trunk |service )?(?:road|rd|street|st|highway|hwy|expressway|lane|gate|circle|bank|cafe|house|bus|layout|colony|nagar)\\b)`).test(text));
+  if (named(NAMES[city as City] ?? [])) return;
+  const served = Object.entries(NAMES).find(([name, all]) => name !== city && named(all));
+  const name = served?.[0] ?? Object.entries(ELSEWHERE).find(([, all]) => named(all))?.[0];
+  return name ? { name, served: !!served } : undefined;
 }

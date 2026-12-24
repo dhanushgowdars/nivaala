@@ -60,6 +60,3 @@ const stages = {
 };
 export type Stage = keyof typeof stages;
 export const Scene = ({ of, still }: { of: Stage, still?: boolean }) => <svg key={of} className={'kw scene ' + of + (still ? ' still' : '')} viewBox="0 0 148 150" aria-hidden="true"><path d={arch} fill={stages[of].wall} /><g className="kf">{stages[of].draw}</g><path className="run" d="M-900 127h2000v23h-2000Z" fill="#0d5e61" /><path className="run" d="M-900 127h2000v5h-2000Z" fill="#3f8b88" /></svg>;
-/** A shield in the shape of the brand's window: what was checked before an order can be placed. */
-export const Shield = ({ bad }: { bad?: boolean }) => <svg className="shield" width="74" height="84" viewBox="0 0 74 84" aria-hidden="true"><path d="M37 3c12 9 22 11 32 11v28c0 20-13 32-32 39C18 74 5 62 5 42V14c10 0 20-2 32-11Z" fill={bad ? '#950f43' : '#0a7a3b'} /><path d="M37 12c9 6 17 8 25 9v21c0 15-10 25-25 31Z" fill="#fff" opacity=".14" />
-  {bad ? <path className="ink" pathLength="1" d="M37 26v22M37 59v.5" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" /> : <path className="ink" pathLength="1" d="m22 42 11 11 20-23" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />}</svg>;

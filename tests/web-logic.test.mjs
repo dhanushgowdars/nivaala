@@ -3,7 +3,7 @@ import test from 'node:test';
 import { best, better, deltas, opening, reasons, tradeoff, unlike, wins } from '../web/src/logic.ts';
 import { choose, prompts } from '../web/src/prompts.ts';
 import { fitting, pick } from '../web/src/speech.ts';
-import { room, strict, upTo, version, within } from '../web/src/words.ts';
+import { filterName, otherCity, room, strict, upTo, version, whyNot, within } from '../web/src/words.ts';
 
 const dish = (id, price, minutes, rating, more = {}) => ({ id, name: `Dosa ${id}`, price, minutes, rating, restaurant: 'Kitchen ' + id, restaurant_id: 'R' + id, spice: 2, allergens: [], veg_type: 'veg', ...more });
 
@@ -63,4 +63,22 @@ test('the voice is chosen by name, remembered where it exists, and never left to
   assert.equal(pick(windows, 'en', 'A voice on another device').name, 'Microsoft Heera');
   assert.equal(pick([v('Anna', 'de-DE')], 'en'), undefined);
   assert.deepEqual(fitting([v('Anna', 'de-DE'), ...windows]).slice(0, 2).map(x => x.name), ['Microsoft Heera', 'Microsoft Ravi']);
+});
+
+test('an address is questioned only when it plainly names another city', () => {
+  // [address, chosen city, city it names, whether Nivaala delivers there]
+  for (const [address, city, name, served] of [['4 Sample Street, Mysuru 570001', 'Bengaluru', 'Mysuru', false], ['4 Sample Street, Mysore', 'Bengaluru', 'Mysuru', false], ['Flat 2, Sample Park, Mumbai', 'Pune', 'Mumbai', true],
+    ['9 Sample Marg, BOMBAY', 'Delhi', 'Mumbai', true], ['7 Sample Nagar, New Delhi-110001', 'Chennai', 'Delhi', true]]) assert.deepEqual(otherCity(address, city), { name, served }, address);
+  // A road is not a city, the chosen city settles it under any of its names, and no guess is made from an area or a PIN code.
+  for (const [address, city] of [['12 Mysuru Road, Kengeri', 'Bengaluru'], ['8 Mumbai Highway', 'Pune'], ['3 Delhi Gate', 'Hyderabad'], ['Mysore Bank Circle, Bangalore', 'Bengaluru'], ['1 Sample Street, Mumbai side, Poona', 'Pune'],
+    ['4 Sample Street, 570001', 'Bengaluru'], ['Punekar House, 2nd floor', 'Mumbai'], ['', 'Pune'], [null, 'Pune']]) assert.equal(otherCity(address, city), undefined, String(address));
+});
+test('filters and empty pages speak in words, and never offer to drop a limit', () => {
+  assert.deepEqual([['max_spice', '0'], ['max_spice', '1'], ['max_spice', '2'], ['min_spice', '3'], ['min_spice', '4'], ['min_rating', '3.5'], ['max_price', '150']].map(([k, v]) => filterName(k, v)),
+    ['Not spicy', 'Mild or less', 'Medium or less', 'Spicy', 'Extra spicy', 'Kitchen rated 3.5+', 'Up to ₹150']);
+  const why = (limit, source, ...values) => whyNot({ reason: 'limits', message: '', examples: ['Lemon Rice (Large)', 'Lemon Rice'], limits: [{ limit, source, values }] });
+  assert.equal(why('allergen', 'profile', 'peanut', 'tree_nut'), 'Lemon Rice is on a menu here, but it lists peanut, tree nuts, which you avoid.');
+  assert.match(why('closed', 'restaurant'), /closed now\.$/);
+  assert.match(why('budget', 'profile', '100'), /more than ₹100, your limit for one order/);
+  assert.equal(whyNot({ reason: 'not_listed', message: '', limits: [] }), undefined);
 });

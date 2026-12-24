@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, type AccessKey, type User } from '../api.ts';
 import { Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
-import { LimitFields, PlaceDialog, readLimits } from '../limits.tsx';
+import { keepAddress, LimitFields, Mismatch, mismatch, PlaceDialog, readLimits } from '../limits.tsx';
 import { fitting, pick, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
 import { become, useProfile, useRefresh, useUser } from '../state.tsx';
 import { Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
@@ -67,11 +67,20 @@ export function SignUp() {
   const { enter, busy, error, next } = useEnter();
   const { data: user, isPending } = useUser();
   const { data: profile } = useProfile();
+  const [place, setPlace] = useState<{ address: string, city: string }>();
+  const form = useRef<HTMLFormElement>(null), found = place && mismatch(place.address, place.city);
   if (user?.email) return <Navigate to="/" replace />;
   if (isPending || (user && !profile)) return <Welcome><Loading /></Welcome>;
   return <Welcome><h1>Create your account</h1><p className="lede">{user ? 'Your order, conversations and limits from this visit are kept.' : 'Your food limits and orders are saved for next time.'}</p>
-    <form className="form" onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { city: f.get('city'), address: f.get('address'), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
-      <Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} start />{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
+    <form className="form" ref={form} onSubmitCapture={e => {
+      // An address that names another city is asked about once, before anything is created.
+      const { address, city } = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+      if (!mismatch(address, city!)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPlace({ address: address!, city: city! });
+    }} onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { city: f.get('city'), address: f.get('address'), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
+      <Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onKeep={() => { keepAddress(place.address, place.city); setPlace(undefined); form.current?.requestSubmit(); }} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
     {!user && <p>Already have an account? <Link className="link" to={'/welcome' + next}>Sign in</Link></p>}</Welcome>;
 }
 

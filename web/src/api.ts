@@ -9,12 +9,16 @@ export type Limits = { saved: Pick<Profile, 'city' | 'diet' | 'allergens' | 'bud
 /** One dish from one kitchen. Search, menus and Genie all use this shape on screen. */
 export type Dish = {
   id: string, name: string, restaurant_id: string, restaurant: string, price: number, spice: number, veg_type: 'veg' | 'egg' | 'nonveg',
-  jain_friendly: boolean, allergens: string[], minutes?: number, prep?: number, travel?: number, rating?: number, cuisine?: string, restaurant_rating?: number
+  jain_friendly: boolean, allergens: string[], minutes?: number, prep?: number, travel?: number, rating?: number, cuisine?: string, restaurant_rating?: number,
+  /** Whether travel is measured from the person's own point or from the centre of the city. */
+  origin?: string
 };
 type Place = { id: string, name: string, city: City, cuisine: string, rating: number, is_open: boolean };
 type Match = { restaurant: Place, dish: Omit<Dish, 'restaurant' | 'restaurant_id' | 'spice'> & { spice_level: number, rating: number },
   evidence: { eta: { prep_minutes: number, travel_minutes: number, minutes: number, distance_km: number, origin: string } } };
-type Empty = { explanation?: { reason: string, message: string, limits: { limit: string, source: string, values: string[] }[] }, suggestions?: { item: Match }[] };
+/** Why nothing is shown. `clear` names the filters of the page that are in the way, never a diet, an allergy or a budget. */
+export type WhyNot = { reason: string, message: string, limits: { limit: string, source: string, values: string[] }[], examples?: string[], clear?: string[], found?: number };
+type Empty = { explanation?: WhyNot, suggestions?: { item: Match }[] };
 type Found = Empty & { total: number, items: Match[] };
 export type Food = { name: string, slug: string, versions: number, kitchens: number, from: number, fastest: number, best: Dish };
 
@@ -50,8 +54,8 @@ export class ApiError extends Error {
 /** The server could not be reached, so nothing is known about the result. */
 export const offline = (error: unknown) => !(error instanceof ApiError) || error.status >= 502;
 
-export async function api<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
-  const res = await fetch('/api/' + path, { method, credentials: 'same-origin',
+export async function api<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', signal?: AbortSignal): Promise<T> {
+  const res = await fetch('/api/' + path, { method, credentials: 'same-origin', signal,
     headers: method === 'GET' ? {} : { 'X-Nivaala': '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body) });
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : undefined;
@@ -61,14 +65,16 @@ export async function api<T>(path: string, body?: unknown, method = body === und
 
 export const toDish = ({ restaurant, dish, evidence: { eta } }: Match): Dish => ({ id: dish.id, name: dish.name, restaurant_id: restaurant.id, restaurant: restaurant.name,
   price: dish.price, spice: dish.spice_level, veg_type: dish.veg_type, jain_friendly: dish.jain_friendly, allergens: dish.allergens, rating: dish.rating,
-  minutes: eta.minutes, prep: eta.prep_minutes, travel: eta.travel_minutes, cuisine: restaurant.cuisine, restaurant_rating: restaurant.rating });
+  minutes: eta.minutes, prep: eta.prep_minutes, travel: eta.travel_minutes, origin: eta.origin, cuisine: restaurant.cuisine, restaurant_rating: restaurant.rating });
 export type Search = Record<string, string | number | undefined>;
 const query = (q: Search) => { const text = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString(); return text && '?' + text; };
 const instead = (data: Empty) => ({ why: data.explanation, suggestions: (data.suggestions ?? []).map(s => toDish(s.item)) });
 
-export async function getFoods(q: Search) {
-  const data = await api<Empty & { total: number, foods: (Omit<Food, 'best'> & { best: Match })[] }>('foods' + query(q));
-  return { ...instead(data), foods: data.foods.map((f): Food => ({ ...f, best: toDish(f.best) })) };
+const toKitchen = (m: Match) => ({ ...m.restaurant, travel: m.evidence.eta.travel_minutes, best: toDish(m) });
+/** With words, `foods` are dishes of that name, or of that cuisine when no dish has it, and `kitchens` are kitchens of that name. */
+export async function getFoods(q: Search, signal?: AbortSignal) {
+  const data = await api<Empty & { total: number, matched?: 'dish' | 'cuisine', kitchens?: Match[], foods: (Omit<Food, 'best'> & { best: Match })[] }>('foods' + query(q), undefined, 'GET', signal);
+  return { ...instead(data), matched: data.matched, kitchens: (data.kitchens ?? []).map(toKitchen), foods: data.foods.map((f): Food => ({ ...f, best: toDish(f.best) })) };
 }
 export async function getFood(slug: string, dish?: string) {
   const data = await api<Empty & { name: string, slug: string, allergens: string[], veg_type: Dish['veg_type'], items: Match[], chosen?: string,
@@ -80,7 +86,7 @@ export async function getFood(slug: string, dish?: string) {
 }
 export async function getKitchens(q: Search) {
   const data = await api<Found>('restaurants' + query({ limit: 50, ...q }));
-  return { ...instead(data), kitchens: data.items.map(m => ({ ...m.restaurant, travel: m.evidence.eta.travel_minutes, best: toDish(m) })) };
+  return { ...instead(data), kitchens: data.items.map(toKitchen) };
 }
 export async function getMenu(id: string) {
   const data = await api<Found & { restaurant: Place, deliverable: boolean, notice?: string }>(`restaurants/${encodeURIComponent(id)}/menu?limit=50`);

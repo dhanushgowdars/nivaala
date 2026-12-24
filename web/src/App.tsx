@@ -1,12 +1,14 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router';
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router';
+import { Find } from './find.tsx';
 import { GenieProvider, useGenie } from './genie.tsx';
 import { DishPage, Explore, Kitchen } from './pages/Browse.tsx';
 import { Composer, Conversations, GeniePage, Thread } from './pages/Genie.tsx';
 import { Home } from './pages/Home.tsx';
 import { PlaceDialog } from './limits.tsx';
 import { OrderDialog, OrderPanel } from './order.tsx';
+import { Trail } from './trail.tsx';
 import { client, useCart, useProfile, useUser } from './state.tsx';
 import { Failed, GenieMark, Icon, Loading, Logo, Roll, UiProvider, useMarker, useUi } from './ui.tsx';
 import { inr, plural } from './words.ts';
@@ -30,8 +32,7 @@ const wideEnough = () => matchMedia('(min-width: 1181px)').matches;
 const kept = { get: () => { try { return sessionStorage.getItem('nivaala.panel') as Panel | null; } catch { return null; } }, set: (p: Panel | null) => { try { if (p) sessionStorage.setItem('nivaala.panel', p); else sessionStorage.removeItem('nivaala.panel'); } catch { /* private windows may refuse */ } } };
 type Panel = 'order' | 'genie';
 function Shell() {
-  const { pathname, search } = useLocation();
-  const go = useNavigate();
+  const { pathname } = useLocation();
   const ui = useUi();
   const { data: user } = useUser();
   const { data: profile } = useProfile();
@@ -51,14 +52,12 @@ function Shell() {
   const open = (next: Panel) => { setGone(null); opener.current = document.activeElement as HTMLElement; kept.set(next); setPanel(next); requestAnimationFrame(() => side.current?.focus({ preventScroll: true })); };
   const shut = () => { setGone(panel); setTimeout(() => setGone(null), 280); kept.set(null); setPanel(null); requestAnimationFrame(() => { if (opener.current?.isConnected) opener.current.focus({ preventScroll: true }); else document.querySelector<HTMLElement>('.ob')?.focus({ preventScroll: true }); }); };
   const showOrder = () => { if (browse && wideEnough()) { if (panel === 'order') shut(); else open('order'); } else if (chat && count > 0 && wideEnough()) side.current?.focus(); else ui.show(<OrderDialog chat={chat} />); };
-  const words = new URLSearchParams(search).get('query') ?? '';
   const dock = count > 0 && !['checkout', 'profile', 'connect'].includes(name) && !chat;
   useEffect(() => { document.body.classList.toggle('has-order', count > 0); return () => document.body.classList.remove('has-order'); }, [count]);
   return <div data-route={name}><a className="skip" href="#main">Skip to content</a>
     <header className="top"><div className="in"><Link className="brand" to="/" aria-label="Nivaala, home"><Logo /><span>nivaala</span></Link>
       <button className="loc" onClick={() => ui.show(<PlaceDialog />)}><Icon name="pin" size={20} /><span><b>{profile?.city}</b><small>{profile?.address ?? 'Add address'}</small></span><Icon name="down" size={16} /></button>
-      <form className="find" role="search" key={words} onSubmit={e => { e.preventDefault(); const q = String(new FormData(e.currentTarget).get('q')).trim(); void go('/explore' + (q ? '?query=' + encodeURIComponent(q) : '')); }}>
-        <Icon name="search" size={20} /><input name="q" type="search" aria-label="Search dishes and kitchens" maxLength={100} defaultValue={words} placeholder="Search dishes or kitchens" autoComplete="off" /></form>
+      <Find />
       <nav aria-label="Main" ref={nav}>{pages.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}</nav>
       <button className="ob" onClick={showOrder} aria-expanded={browse ? rail === 'order' : undefined} aria-label={`Your order, ${plural(count, 'dish', 'dishes')}`}><Icon name="bag" />{count > 0 && <b key={count}>{count}</b>}</button>
       <NavLink className="av" to="/profile" aria-label="Profile">{user?.email?.slice(0, 1).toUpperCase() ?? <Icon name="user" size={20} />}</NavLink></div></header>
@@ -92,15 +91,7 @@ function useCalm() {
   useEffect(() => { let last = scrollY; const read = () => { if (Math.abs(scrollY - last) < 12) return; set(scrollY > last && scrollY > 160); last = scrollY; }; addEventListener('scroll', read, { passive: true }); return () => removeEventListener('scroll', read); }, []);
   return calm;
 }
-/** A new page starts at the top, with focus on its content. Going back returns to where the person was. */
-function Arrive() {
-  const { pathname } = useLocation();
-  const first = useRef(true), how = useNavigationType(), back = useRef(how);
-  back.current = how;
-  useEffect(() => { if (first.current) { first.current = false; return; } if (back.current !== 'POP') scrollTo(0, 0); document.getElementById('main')?.focus({ preventScroll: true }); }, [pathname]);
-  return null;
-}
-export const App = () => <QueryClientProvider client={client}><BrowserRouter><GenieProvider><UiProvider><Arrive /><Suspense fallback={<Loading what="Opening Nivaala" />}><Routes>
+export const App = () => <QueryClientProvider client={client}><BrowserRouter><GenieProvider><UiProvider><Trail /><Suspense fallback={<Loading what="Opening Nivaala" />}><Routes>
   <Route path="/welcome" element={<SignIn />} /><Route path="/welcome/guest" element={<Guest />} /><Route path="/welcome/new" element={<SignUp />} />
   <Route element={<Members><Shell /></Members>}><Route index element={<Home />} /><Route path="explore" element={<Explore />} /><Route path="dish/:name" element={<DishPage />} /><Route path="restaurant/:id" element={<Kitchen />} />
     <Route path="genie" element={<GeniePage />} /><Route path="checkout" element={<Checkout />} /><Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<Track />} /><Route path="profile" element={<ProfilePage />} /><Route path="connect" element={<Connect />} />

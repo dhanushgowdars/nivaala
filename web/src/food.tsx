@@ -115,7 +115,7 @@ export function Versus({ dishes, same, plain, against }: { dishes: Dish[], same?
       <header>{same ? <Sign id={d.restaurant_id} name={d.restaurant} size={56} /> : <Photo name={d.name} sizes="240px" />}{same ? <div><h3><Link to={'/restaurant/' + d.restaurant_id}>{d.restaurant}</Link></h3><Rating of={d.restaurant_rating} what="Kitchen rated" /></div> : <div><h3><Link to={dishLink(d)}>{d.name}</Link></h3><By id={d.restaurant_id} name={d.restaurant} size={24} /></div>}</header>
       <div className="tr0"><Tags of={tags} /></div>
       <p className={'vp' + best('Lowest price')}><b>{inr(d.price)}</b>{d.price > least && <small>{inr(+(d.price - least).toFixed(2))} more</small>}</p>
-      <dl><div className={'vt' + best('Fastest')}><dt>Arrives in</dt><dd><Icon name="clock" size={18} />{d.minutes === undefined ? 'Not known' : `${d.minutes} min`}</dd>{d.minutes !== undefined && d.minutes > soonest && <dd className="dif">{d.minutes - soonest} min later</dd>}</div>
+      <dl><div className={'vt' + best('Fastest')}><dt>Estimated time</dt><dd><Icon name="clock" size={18} />{d.minutes === undefined ? 'Not known' : `${d.minutes} min`}</dd>{d.minutes !== undefined && d.minutes > soonest && <dd className="dif">{d.minutes - soonest} min later</dd>}</div>
         <div className={'vr' + best('Highest rated')}><dt>Dish rating</dt><dd><Rating of={d.rating} what="Dish rated" /></dd></div></dl>
       <div className="vh">{same && <Link className="ver" to={dishLink(d)}>{label(d)}<span className="sr"> version of {foodName(d.name)}</span></Link>}<DietMark type={d.veg_type} /><Heat level={d.spice} /><Lists dish={d} /></div><Stepper dish={d} /></article>; })}</div></div>;
 }
