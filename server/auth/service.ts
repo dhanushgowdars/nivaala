@@ -142,7 +142,9 @@ export function accounts(db: NodePgDatabase) {
         const given = latitude !== undefined && !(city !== old.city && latitude === old.latitude && longitude === old.longitude);
         const point = given ? locate(city, latitude, longitude) : moved ? locate(city) : {};
         if (!point) return 'outside_city' as const;
-        const [row] = await tx.update(profiles).set({ ...fields(rest), ...point, revision: sql`${profiles.revision} + 1` })
+        // An address belongs to the city it was written for. A move without a new one leaves none, never the old street in the new city.
+        const address = city !== old.city && data.address === undefined ? { address: null } : {};
+        const [row] = await tx.update(profiles).set({ ...fields(rest), ...address, ...point, revision: sql`${profiles.revision} + 1` })
           .where(eq(profiles.userId, id)).returning();
         return present(row);
       });
