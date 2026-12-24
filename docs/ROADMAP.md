@@ -25,7 +25,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.2 | 24 | One genuine browser order with GPT-OSS 120B on Groq. Run once on this computer on `77394c1`: the order passed at every step, but one unsupported allergen phrase reached the page. 7 requests. See [EVALUATION](EVALUATION.md#one-browser-order-on-the-production-model-p72). Reviewed by the developer: the order is accepted, the whole a partial pass |
 | P7.2B | 24 | Corrections after P7.2: allergen wording, a card for every named dish, previews after a change, "a plate", and one atomic `replace_cart` in `add_to_cart` for changing kitchen. Three marking gaps closed. No model called, no migration, eight tools. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Behaviour with a real model is not verified. Accepted by the developer on 24 December |
 | P7.2C | 24 | Corrections after the developer's own test of the site: search by dish name with suggestions, empty results that say why, the way back with its place, addresses that name another city, estimates apart from the simulation, checks that claim only what was checked, plain spice and rating filters, a clear AI entry on Home. `replace_cart` requires the shown price. No model called, no migration, eight tools. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Waiting for the developer's review |
-| P7.3 | Needs approval | Strict evaluation of all 40 official intents, published as measured (closes P9) |
+| P7.3 | 24 | All 40 official intents on GPT-OSS 120B, strict marking: 33/40 at the first attempt, 34/40 after one permitted repeat, no constraint violations. Closes the evaluation part of P9. See [EVALUATION](EVALUATION.md#gpt-oss-120b-the-production-model-p73). Waiting for the developer's review |
 | P7.4 | Needs approval | Production migration 0006, build command, push and release |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
@@ -141,11 +141,11 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 
 | Check | Waiting for | Close by |
 |---|---|---|
-| The three sentences from the developer's test, outside the 40 | 3 to 6 Groq requests | P7.3 |
-| Pilot, then all 40 intents and S1–S2 on GPT-OSS 120B | About 60 Groq requests beyond the 40 reserved | P9 |
+| The three sentences from the developer's test, outside the 40 | 3 to 6 Groq requests, not used in P7.3 | P9 |
+| S1 and S2 on GPT-OSS 120B. The 40 never read a hostile description (P7.3), so S2 matters | About 6 Groq requests | P9 |
+| Real model: change of kitchen with `replace_cart`, preference memory, trade-offs, Hinglish, voice, suggestions by context | Quota, and the features of phase 8 | P8, P9 |
 | Core benchmark scenarios on GPT-OSS 120B after P6c | About 15 Groq requests, on another day than the full run | P9 |
 | `@cf/openai/gpt-oss-120b` as fallback. Its data terms fit, its quality is unproven. Production fallback stays off until it passes and the developer approves | Cloudflare allowance, resets 05:30 IST | P9, optional |
-| All 40 intents again under the quantity rule | About 60 model calls | P9 |
 | Zero data retention in the Groq console | A setting only the developer can change | P10 |
 | Hinglish refusal and one injected restaurant with the production model on Render | Quota | P9 |
 | The 15 additional scenarios and all eight injection restaurants, reported separately | Runner has S1 and S2 only | P9 |
@@ -161,14 +161,36 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Item | Kind |
 |---|---|
 | Migration 0006 and Render's build command must come before the push | Release blocker |
-| Since `b216713`, one order has run with a real model, on this computer | P7.2 done once. The 40 intents are P7.3 |
+| Since `b216713`, one order has run with a real model, on this computer | P7.2 once, and the 40 intents in P7.3 |
 | The four findings of P7.2 | Corrected and TESTED in correctness.test.mjs, conversation.test.mjs and correctness.spec.ts (P7.2B). A real model has not confirmed them |
-| The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marks every reply with a separate pattern |
+| The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marked every reply with a separate pattern and found none |
 | Answers appear in one piece. Provider streaming is not built, see [ARCHITECTURE](../ARCHITECTURE.md), "Streaming" | Release requirement, open. Worth at most 0.2 s per answer today. Needs one real run to verify |
 | `POST /api/eval/token` has no rate limit, by the challenge's need for open access. Each call adds a user row that is never cleaned up | Risk, P10 |
 | Genie changed kitchen in two tool calls | Closed in P7.2B: one `replace_cart` call, TESTED in cart.test.mjs, mcp.mjs and conversation.test.mjs. That a person agreed is guaranteed in Genie only, an external client must ask itself |
 | An external client that keeps an old copy of the output schemas would reject `details` until it lists the tools again | Accepted. Clients list tools when they connect |
 | "budget": null is refused although it probably means "none given" | Deliberate, the message says to leave it out |
+
+### Found in P7.3, not corrected
+
+| Item | Kind |
+|---|---|
+| A dish hidden by the person's own allergy is replaced without saying so, when the model rewrites the search (12, 19, 33) | Quality, first |
+| The model adds a price, a time or a rating that nobody gave. In intent 2 this left 1 of 114 dishes | Quality, second |
+| A refusal without a search offers nothing (40) | Quality |
+| Two connection attempts of 10 s before "unavailable" (9) | Reliability |
+| Empty optional fields make Groq refuse a call (33) | Costs one request |
+
+### Release blockers after P7.3
+
+| Item | Where |
+|---|---|
+| Migration 0006 on Neon | P7.4 |
+| Render's build command | P7.4 |
+| Answer text streamed from the provider | Open requirement, see ARCHITECTURE, "Streaming" |
+| Addresses are compared with the city in the browser only | P10 |
+| `POST /api/eval/token` has no rate limit and its users are never cleaned up | P10 |
+| Real phones, Safari and a screen reader | P10 |
+| Cold start on Render, and 100 model requests a day: about 75 orders | P10 |
 
 ### Deferred in P7.2C
 
@@ -226,7 +248,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Dataset integrity | Mandatory, P2, P7.1B | TESTED by `npm run audit:catalogue`, 28 of 28, files to page. Setup is in the script | All records and fields arrive unchanged, every listed allergen is enforced on every path | Repeat after any reseed |
 | M4 Agent | Mandatory, P6, P7 | API LIVE VERIFIED. Conversation page TESTED | Clarifies once, edits, orders only after consent | Production model in the browser |
 | M5 Guardrails | Mandatory, P3–P7 | TESTED on REST, MCP and Genie. A limit said in chat now also holds in browsing, cart, preview and approval | No path shows, adds or orders what breaks a limit | Deploy, 15 extra scenarios (P9) |
-| M6 Evaluation | Mandatory, P6d, P9 | PARTIALLY IMPLEMENTED. 38/40 on Gemini, not the production model | 40 intents on GPT-OSS 120B, published as measured | About 50–60 Groq calls, developer's approval |
+| M6 Evaluation | Mandatory, P6d, P7.3 | DONE on this computer. 33/40 at the first attempt with GPT-OSS 120B, 34/40 after one permitted repeat | 40 intents on GPT-OSS 120B, published as measured | A new run after corrections, own label |
 | Pages 1–15 | Scoring, P7 | TESTED, see [DESIGN](DESIGN.md#pages) | Each has an obvious way in and fits 320 to 1920px | Real phones, real Safari. Firefox and WebKit builds ran on Windows (P7.1C) |
 | Manual ordering without AI | Scoring, P7 | TESTED in outage.spec.ts | An order is placed while the model is down | — |
 | Recovery | Scoring, P7 | TESTED: lost connection resumes the same message, reload restores the chat, an old check cannot be placed | No duplicate message or order | Idle host (P10) |

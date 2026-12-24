@@ -16,11 +16,12 @@
 - [x] P7.2B Those findings and the atomic change of kitchen, corrected without a model. 185 server tests passed. Browser tests: Chrome 65, Firefox 65, WebKit 63 and 2 skipped. Behaviour with a real model is not verified.
 - [x] P7.2B accepted by the developer on 24 December.
 - [x] P7.2C Corrections after the developer's own test: search, the way back, addresses, estimates, allergen display, filters. No model called. 190 server tests passed. Browser tests: Chrome 83, Firefox 83, WebKit 81 and 2 skipped.
-- [ ] Developer reviews P7.2C. Work stops here until then. Next, with approval: the 40 intents (P7.3), see the [quota plan](docs/EVALUATION.md#quota-plan-for-p73).
+- [x] P7.2C accepted by the developer.
+- [x] P7.3 All 40 official intents on GPT-OSS 120B: 33/40 at the first attempt, 34/40 after one permitted repeat, no constraint violations, 53 requests. [Results](docs/EVALUATION.md#gpt-oss-120b-the-production-model-p73). Five corrections are proposed there, none made.
+- [ ] Developer reviews P7.3 and chooses the corrections. Work stops here until then.
 - [ ] Before a deploy, each with approval: migration 0006 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
 - [ ] P8: group link, weather, meal combinations, time of day inside Genie.
-- [ ] P9: 40 intents on GPT-OSS 120B, about 47–60 calls, needs approval.
 
 ### P6e
 
@@ -45,7 +46,7 @@
 - [x] P6d.4 All 40 intents on Gemini 3.5 Flash-Lite: 38/40, no violations. Misses are 5 and 6.
 - [x] P6d.5 123 passed, zero failures or skips on PostgreSQL 18. Both CI jobs passed.
 - [x] `AI_DAILY_CALLS=90` set on Render by the developer.
-- [ ] Pilot and all 40 intents on GPT-OSS 120B. Commands are in EVALUATION. About 50 calls.
+- [x] Pilot and all 40 intents on GPT-OSS 120B (P7.3).
 - [x] "I want prawn curry" on Render with the production model (P6e).
 - [x] Developer decided on 22 December: the profile budget stays a hard ceiling. Users may edit it in their profile. The AI never raises or bypasses it.
 - [x] P6d.6 Follow-up: Genie answered "up to ₹5000" to a user with a ₹500 profile. The ceiling still held, but the reply was false. It now says that only the user can change the budget. 124 passed, zero failures or skips.
