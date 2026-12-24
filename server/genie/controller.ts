@@ -155,7 +155,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const problem = broken();
     if (problem.length) return { problem: problem.join('. ') };
     const { ok, data, reference } = await call('preview_order');
-    if (!ok || !reference) return { problem: data.code === 'empty_cart' ? say.t('The cart is empty', 'Cart khali hai') : `${data.error} (${data.code})` };
+    if (!ok || !reference) return { problem: data.code === 'empty_cart' ? say.t('The cart is empty', 'Cart khali hai') : say.problem(data.code, { cart: data.cart ?? cart, proposal: data.cart, partial: true }).trim().replace(/\.$/, '') };
     // The reference is bound to exactly these items, so checking them here also covers placement.
     const late = violations(data.preview.items, data.preview.total, state.restrictions, say.violation);
     return late.length ? { problem: late.join('. ') } : { result: ask(data, reference, reason) };
@@ -339,24 +339,29 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     if (cart.items.length) state.asked = { kind: 'checkout' };
     return done('cart', cart.items.length ? `${summary} ${say.ready}` : summary);
   }
+  /** Emptying the cart only helps when the new dish would fit on its own. The price is the server's, not the one listed earlier. */
+  function misfit({ code, data, dish, edit: tried }: Outcome) {
+    if (code !== 'restaurant_conflict' || tried.operation !== 'add' || !dish) return;
+    const line = data?.proposal?.items.find((i: any) => i.dish_id === tried.dish_id);
+    const quantity = tried.quantity ?? 1;
+    const price = line?.unit_price ?? dish.price;
+    const total = +(price * quantity).toFixed(2);
+    const budget = Math.min(saved.budget, (state.restrictions.cap ?? Infinity) / 100);
+    const own = line?.conflicts[0];
+    if (own || total > budget) return done('refusal', say.problem(own ?? 'budget_exceeded', { cart, dish: { ...dish, price }, quantity,
+      proposal: { total, budget, excess: +(total - budget).toFixed(2) } }));
+  }
   function refuse(outcome: Outcome) {
     const { code = '', data, error, edit: tried } = outcome;
-    // Emptying the cart only helps when the new dish would fit on its own.
-    if (code === 'restaurant_conflict' && tried.operation === 'add' && outcome.dish) {
-      const count = tried.quantity ?? 1;
-      const total = +(outcome.dish.price * count).toFixed(2);
-      const budget = Math.min(saved.budget, (state.restrictions.cap ?? Infinity) / 100);
-      const own = data?.proposal?.items.find((i: any) => i.dish_id === tried.dish_id)?.conflicts[0];
-      if (own || total > budget) return done('refusal', say.problem(own ?? 'budget_exceeded', { cart, dish: outcome.dish, quantity: count,
-        proposal: { total, budget, excess: +(total - budget).toFixed(2) } }));
-    }
+    const never = misfit(outcome);
+    if (never) return never;
     const { cap, unclear } = state.restrictions;
     const text = say.problem(code, { cart, proposal: data?.proposal, dish: outcome.dish, quantity: outcome.quantity, details: error });
     // The amount only blocks this as an order limit. The user never said which kind it is.
     if (code === 'stated_limit' && unclear && cap && outcome.dish && Math.round((outcome.dish.price ?? outcome.dish.unit_price) * 100) <= cap)
       return question({ kind: 'scope', edit: tried, order: ordering }, `${text} ${say.ask.scope(cap / 100)}`);
     if (code === 'restaurant_conflict' && tried.operation === 'add' && outcome.dish)
-      return question({ kind: 'replace', edit: tried, order: ordering }, `${text} ${say.ask.replace(outcome.dish.name)}`);
+      return question({ kind: 'replace', edit: tried, order: ordering, version: cart.version }, `${text} ${say.ask.replace(outcome.dish.name)}`);
     return done('refusal', text);
   }
   async function apply(...changes: Edit[]) {
@@ -371,6 +376,14 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
       return refuse(outcome);
     }
     return changed(before);
+  }
+  /** The user agreed to empty the cart for another kitchen. The dish is offered to the full cart first: the server refuses it for the
+      second kitchen alone, or names what else is wrong by now, and then nothing is emptied. */
+  async function startOver({ edit: wanted, version }: Extract<Asked, { kind: 'replace' }>) {
+    const tried = await edit(wanted);
+    if (tried.code !== 'restaurant_conflict' || misfit(tried) || cart.version !== version) return tried.ok ? changed() : refuse(tried);
+    edits.clear();
+    return apply({ operation: 'clear' }, wanted);
   }
   /** Gives the cart the limit the user just changed, in one step. No line ever leaves the cart, so an interruption loses nothing. */
   async function relimit() {
@@ -582,7 +595,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
       case 'replace':
         if (!agrees(message) && !/ (?:replace|empty|clear|khali|badal\w*) /.test(` ${clean(message)} `)) return;
         ordering ||= !!asked.order;
-        return apply({ operation: 'clear' }, asked.edit);
+        return startOver(asked);
       case 'which': {
         const id = picked(asked.ids) ?? named(asked.ids, id => line(id)?.name ?? dish(id)?.name);
         if (!id || (!whole && !named(asked.ids, id => line(id)?.name ?? dish(id)?.name))) return;

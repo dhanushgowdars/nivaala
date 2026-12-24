@@ -342,6 +342,37 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.match(never.reply, /₹600, which is ₹100 over your ₹500 limit. Nothing changed. Up to 2 would fit/);
   });
 
+  await t.test('a yes to "empty the cart and add it" keeps the cart when the new dish stopped fitting', async () => {
+    const ask = async () => {
+      const user = await person();
+      await user.say('show me dosas', dosas);
+      await user.say('add the first one');
+      await user.say('show me dosas', dosas);
+      assert.equal((await user.say('add the second one')).asks, 'replace');
+      return user;
+    };
+    const closed = await ask();
+    await db.execute(sql`update restaurants set is_open = false where id = 'R702'`);
+    try {
+      const reply = await closed.say('yes');
+      assert.deepEqual(await closed.cart(), [['D7001', 1]], reply.reply);
+      assert.match(reply.reply, /closed[\s\S]*Nothing changed/);
+    } finally { await db.execute(sql`update restaurants set is_open = true where id = 'R702'`); }
+    const dearer = await ask();
+    await db.execute(sql`update dishes set price_paise = 900000 where id = 'D7003'`);
+    try {
+      await dearer.say('yes');
+      assert.deepEqual(await dearer.cart(), [['D7001', 1]]);
+    } finally { await db.execute(sql`update dishes set price_paise = 20000 where id = 'D7003'`); }
+    // The person agreed to lose one dish. The cart has another one by now, so the question is asked again.
+    const grown = await ask();
+    await grown.edit({ dish_id: 'D7002' });
+    assert.equal((await grown.say('yes')).asks, 'replace');
+    assert.deepEqual(await grown.cart(), [['D7001', 1], ['D7002', 1]]);
+    await grown.say('yes');
+    assert.deepEqual(await grown.cart(), [['D7003', 1]]);
+    assert.equal(await grown.orders(), 0);
+  });
   await t.test('tracking and cancelling through MCP, never by accident', async () => {
     const user = await person();
     assert.match((await user.say('cancel my order')).reply, /no order in this conversation/);

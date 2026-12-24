@@ -28,7 +28,9 @@ export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
   { kind: 'quantity' | 'change' | 'more' | 'previous', dish_id: string } |
   { kind: 'portions', dish_id: string, order?: boolean } |
   { kind: 'which', ids: string[], edit: Edit, order?: boolean } |
-  { kind: 'scope' | 'replace', edit: Edit, order?: boolean } |
+  { kind: 'scope', edit: Edit, order?: boolean } |
+  /** version is the cart the user agreed to give up. */
+  { kind: 'replace', edit: Edit, order?: boolean, version?: number } |
   { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] };
 
 // Fields after dishes are optional because older conversations do not have them.
