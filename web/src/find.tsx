@@ -1,8 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { getFoods } from './api.ts';
 import { Sign } from './sign.tsx';
+import { useAddress } from './trail.tsx';
 import { Icon, Photo } from './ui.tsx';
 import { dishLink, inr, plural, whyNot } from './words.ts';
 
@@ -11,7 +12,7 @@ type Option = { key: string, to: string, row: ReactNode };
  * On Explore the page behind follows the words, so what is typed and what is shown are always the same search. */
 export function Find() {
   const { pathname } = useLocation(), go = useNavigate(), id = useId();
-  const [q, setQ] = useSearchParams();
+  const [q, change] = useAddress();
   const explore = pathname === '/explore', words = explore ? q.get('query') ?? '' : '';
   const [text, setText] = useState(words);
   const [term, setTerm] = useState(words);
@@ -23,10 +24,11 @@ export function Find() {
 
   const show = (query: string) => {
     mine.current = query;
-    setQ(old => { if (query) old.set('query', query); else old.delete('query'); return old; }, { replace: true });
+    change(now => { if (query) now.set('query', query); else now.delete('query'); });
   };
   // The address changed by itself: another page, going back, or "Clear". The field follows it.
-  useEffect(() => { if (words === mine.current) return; mine.current = words; setText(words); setTerm(words); setOpen(false); }, [words]);
+  // An address that is already being replaced is not followed.
+  useEffect(() => { if (words === mine.current || explore && words !== (new URLSearchParams(location.search).get('query') ?? '')) return; mine.current = words; setText(words); setTerm(words); setOpen(false); }, [words]);
   useEffect(() => { setText(mine.current); setTerm(mine.current); setOpen(false); setAt(-1); }, [pathname]);
   // A short pause, so a word is one search and not one for each letter.
   useEffect(() => {
@@ -49,7 +51,7 @@ export function Find() {
     setAt(-1);
     setTerm(typed);
     // The filters chosen on Explore stay. They are only cleared when the person clears them.
-    if (explore) { if (typed !== words) show(typed); } else void go('/explore' + (typed ? '?query=' + encodeURIComponent(typed) : ''));
+    if (explore) { if (typed !== mine.current) show(typed); } else void go('/explore' + (typed ? '?query=' + encodeURIComponent(typed) : ''));
   };
   const write = (next: string) => {
     setText(next);
@@ -58,7 +60,7 @@ export function Find() {
     if (next.trim()) return;
     // An emptied field ends the search at once.
     setTerm('');
-    if (explore && words) show('');
+    if (explore && mine.current) show('');
   };
   const keys = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;

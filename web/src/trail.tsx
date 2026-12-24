@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useNavigationType, type Location } from 'react-router';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams, type Location } from 'react-router';
 import type { Prompt } from './prompts.ts';
 import { Icon } from './ui.tsx';
 
@@ -92,6 +92,19 @@ export function Trail() {
     save();
   }, [here, how]);
   return null;
+}
+
+/** The search part of the address, and a way to change it in place. A change starts from the address as it is at that moment,
+ * not as last drawn, so of two quick changes neither is lost. After leaving the page a late change does nothing. */
+export function useAddress() {
+  const [q] = useSearchParams(), { pathname } = useLocation(), go = useNavigate();
+  const change = (edit: (q: URLSearchParams) => void) => {
+    if (location.pathname !== pathname) return;
+    const next = new URLSearchParams(location.search);
+    edit(next);
+    void go({ search: next.toString() }, { replace: true });
+  };
+  return [q, change] as const;
 }
 
 function called(to: string) {

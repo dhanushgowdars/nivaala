@@ -270,6 +270,29 @@ test('spice and rating filters speak plainly and hold', async ({ page }) => {
   await expect(page.locator('.card .by')).toHaveText([/Tandoor Lane/, /Tandoor Lane/, /Tandoor Lane/]);
 });
 
+test('two quick changes are both kept, even before the page is drawn again', async ({ page }) => {
+  await visit(page);
+  await page.goto('/explore?min_spice=4');
+  await expect(page.locator('.card').first()).toBeVisible();
+  await page.evaluate(() => {
+    const put = (label: string, text: string) => {
+      const list = [...document.querySelectorAll('select')].find(s => s.labels?.[0]?.textContent?.includes(label) || s.getAttribute('aria-label') === label)!;
+      list.value = [...list.options].find(o => o.text === text)!.value;
+      list.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    put('Spice', 'Any spice');
+    put('Kitchen rating', 'Kitchen rated 4.5+');
+  });
+  await expect(page).toHaveURL(/\/explore\?min_rating=4\.5$/);
+  await expect(page.locator('.card')).toHaveCount(3);
+  // A search sent and wiped in the same moment stays wiped.
+  await field(page).fill('dosa');
+  await page.evaluate(() => { document.querySelector<HTMLFormElement>('.find')!.requestSubmit(); document.querySelector<HTMLButtonElement>('.wipe')!.click(); });
+  await page.waitForTimeout(500);
+  await expect(field(page)).toHaveValue('');
+  await expect(page).toHaveURL(/\/explore\?min_rating=4\.5$/);
+});
+
 test('the words from Home reach Genie as they were written, and long ones are never cut', async ({ page, request }) => {
   await visit(page);
   await expect(page.locator('.hero')).toContainText('Ask Genie, our AI assistant.');
@@ -278,15 +301,15 @@ test('the words from Home reach Genie as they were written, and long ones are ne
   for (const [message, search] of asks) {
     await request.post('/__test/model/script', { data: { message, search, text: 'These fit.' } });
     await page.goto('/');
-    await page.evaluate(() => localStorage.removeItem('nivaala.chat'));
-    await page.reload();
     const sent = page.waitForRequest(r => r.url().endsWith('/api/chat') && r.method() === 'POST');
     await page.locator('.hero textarea').fill(message);
     await page.locator('.hero textarea').press('Enter');
     expect((await sent).postDataJSON().message).toBe(message);
     await expect(page.locator('.doing')).toHaveCount(0, { timeout: 20_000 });
-    await expect(page.locator('.turn .it')).not.toContainText('could not find');
-    await expect(page.locator('.turn .lead')).toBeVisible();
+    const turn = page.locator('.turn').last();
+    await expect(turn.locator('.me')).toContainText(message);
+    await expect(turn.locator('.lead')).toBeVisible();
+    await expect(turn.locator('.it')).not.toContainText('could not find');
   }
   await page.goto('/');
   const box = page.locator('.hero textarea'), long = 'a spicy dosa please '.repeat(26).trim();

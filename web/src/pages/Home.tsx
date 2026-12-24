@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { KeyboardEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { getFood, getFoods, getKitchens, type Food, type Search } from '../api.ts';
 import { Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
@@ -9,14 +9,14 @@ import { LimitsLine } from '../limits.tsx';
 import { By, Sign } from '../sign.tsx';
 import { useFoods, useLimits, useOrders, useProfile } from '../state.tsx';
 import { Failed, GenieMark, Icon, Loading, Photo, Rating, reveal, Skeleton, useMarker, useTitle, type IconName } from '../ui.tsx';
-import { useSameIdeas } from '../trail.tsx';
+import { useAddress, useSameIdeas } from '../trail.tsx';
 import { CUISINES, dishLink, foodName, inr, meal, plural, slug } from '../words.ts';
 import { Composer, useAskAnd, useStarters } from './Genie.tsx';
 
 /** What is chosen on this page is kept in its address, so going back, a reload or a shared link all return to the same choice. */
 function useChoice(name: string) {
-  const [q, setQ] = useSearchParams();
-  return [q.get(name) ?? '', (value: string) => setQ(old => { if (value) old.set(name, value); else old.delete(name); return old; }, { replace: true })] as const;
+  const [q, edit] = useAddress();
+  return [q.get(name) ?? '', (value: string) => edit(now => { if (value) now.set(name, value); else now.delete(name); })] as const;
 }
 /** Arrow keys, Home and End move along a row of tabs, as in any tab list. */
 const along = <T,>(list: T[], now: T, choose: (next: T) => void, row: React.RefObject<HTMLElement | null>) => (e: KeyboardEvent) => {

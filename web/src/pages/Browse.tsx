@@ -9,7 +9,7 @@ import { best, better, label, unlike } from '../logic.ts';
 import { see } from '../prompts.ts';
 import { Shopfront, Sign } from '../sign.tsx';
 import { useProfile } from '../state.tsx';
-import { Back } from '../trail.tsx';
+import { Back, useAddress } from '../trail.tsx';
 import { DietMark, Failed, Heat, Icon, Photo, Rating, reveal, Skeleton, useMarker, useTitle, useUi, type IconName } from '../ui.tsx';
 import { CUISINES, dishLink, filterName, foodName, HEAT, inr, listed, plural, slug, SORTS, whyNot } from '../words.ts';
 import { useAskAnd } from './Genie.tsx';
@@ -24,7 +24,7 @@ const filters: [string, string, IconName, [string, string][]][] = [
 const keys = ['max_price', 'max_eta_minutes', 'min_spice', 'max_spice', 'min_rating'];
 
 export function Explore() {
-  const [q, setQ] = useSearchParams();
+  const [q, edit] = useAddress();
   const { data: profile } = useProfile();
   const ask = useAskAnd();
   const ui = useUi();
@@ -39,7 +39,7 @@ export function Explore() {
   const city = profile?.city ?? 'your city';
   const title = words ? `Results for “${words}”` : cuisine ? kitchens ? `${cuisine} kitchens` : cuisine : kitchens ? `Kitchens in ${city}` : `Dishes in ${city}`;
   useTitle(title);
-  const change = (changes: Record<string, string>) => setQ(old => { for (const [k, v] of Object.entries(changes)) if (v) old.set(k, v); else old.delete(k); return old; }, { replace: true });
+  const change = (changes: Record<string, string>) => edit(now => { for (const [k, v] of Object.entries(changes)) if (v) now.set(k, v); else now.delete(k); });
   const on = keys.filter(k => q.get(k)).length;
   const spice = ['max_spice', 'min_spice'].flatMap(k => q.get(k) ? [`${k}=${q.get(k)}`] : [])[0] ?? '';
   const seg = useMarker<HTMLDivElement>('[aria-pressed=true]'), row = useMarker<HTMLElement>('[aria-pressed=true]');
@@ -64,7 +64,7 @@ export function Explore() {
   function nothing() {
     const why = shown.data?.why, named = words && `“${words}”`, clear = why?.clear ?? [], rule = whyNot(why), closed = !!why?.limits.length && why.limits.every(l => l.limit === 'closed');
     const names = clear.map(k => filterName(k, q.get(k) ?? ''));
-    const everything = <button className="btn line" onClick={() => setQ(kitchens ? { show: 'kitchens' } : {}, { replace: true })}>Clear everything</button>;
+    const everything = <button className="btn line" onClick={() => edit(now => { for (const k of [...now.keys()]) if (k !== 'show') now.delete(k); })}>Clear everything</button>;
     const [head, text, ways] = kitchens && dishes.length ? [`No kitchen is called ${named}`, `${plural(dishes.length, 'dish has', 'dishes have')} that name.`, <button className="btn go" onClick={() => change({ show: '' })}>See {plural(dishes.length, 'dish', 'dishes')}</button>]
       : clear.length ? [named ? `${named} is not in these filters` : 'Nothing matches all of that', `${(why?.examples ?? []).join(', ')} can be ordered now, but not with ${names.join(' and ')}.`,
         <><button className="btn go" onClick={() => change(Object.fromEntries(clear.map(k => [k, ''])))}>Remove {names.join(' and ')}</button>{everything}</>]
@@ -131,8 +131,8 @@ export function Kitchen() {
   const { id = '' } = useParams();
   const ui = useUi();
   // Kept in the address, so coming back from a dish finds the menu as it was left.
-  const [q, setQ] = useSearchParams(), words = q.get('find') ?? '';
-  const setWords = (next: string) => setQ(old => { if (next) old.set('find', next); else old.delete('find'); return old; }, { replace: true });
+  const [q, edit] = useAddress(), words = q.get('find') ?? '';
+  const setWords = (next: string) => edit(now => { if (next) now.set('find', next); else now.delete('find'); });
   const { data, error, refetch } = useQuery({ queryKey: ['food', 'menu', id], queryFn: () => getMenu(id) });
   useTitle(data?.restaurant.name ?? 'Kitchen');
   if (error instanceof ApiError && error.status < 500) return <div className="mid"><h1>Kitchen not found</h1><Link className="btn line" to="/explore?show=kitchens">See all kitchens</Link></div>;
