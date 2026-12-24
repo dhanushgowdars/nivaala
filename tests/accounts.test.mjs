@@ -125,6 +125,9 @@ test('disposable PostgreSQL accounts over HTTP', { skip: !url }, async t => {
     assert.deepEqual(await at(), ['Delhi', ...origins.Delhi]);
     // The street was in the old city. It never becomes a street in the new one, and one sent along with the move is kept.
     assert.equal((await request('profile', 200, undefined, cookie)).data.address, null);
+    await request('profile', 200, { city: 'Pune', address: 'New synthetic street' }, cookie);
+    assert.equal((await request('profile', 200, undefined, cookie)).data.address, 'New synthetic street');
+    await request('profile', 200, { city: 'Delhi' }, cookie);
     await request('profile', 200, { latitude: 28.6, longitude: 77.2 }, cookie);
     await request('profile', 200, { address: 'Another street' }, cookie);
     assert.deepEqual(await at(), ['Delhi', ...origins.Delhi]);
