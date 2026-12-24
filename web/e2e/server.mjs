@@ -18,9 +18,19 @@ await seed(database.db, process.env.REAL_CATALOGUE && existsSync('data/twiggy_ge
 
 let up = true;
 const pause = Number(process.env.MODEL_DELAY ?? 250);
-const send = async (url, options) => { await new Promise(r => setTimeout(r, pause)); return up ? search(url, options) : new Response(null, { status: 503 }); };
+/** What the model does for one exact message: its search, then its answer. Any other message gets the plain stand-in. */
+const scripts = new Map();
+const scripted = (url, options) => {
+  const { messages } = JSON.parse(options.body);
+  const plan = scripts.get(messages.findLast(m => m.role === 'user')?.content);
+  if (!plan) return search(url, options);
+  const message = messages.at(-1).role === 'tool' ? { content: plan.text } : { content: null, tool_calls: [{ id: 'scripted', type: 'function', function: { name: 'search_restaurants', arguments: JSON.stringify(plan.search) } }] };
+  return Response.json({ choices: [{ message }], usage: { prompt_tokens: 0, completion_tokens: 0 } });
+};
+const send = async (url, options) => { await new Promise(r => setTimeout(r, pause)); return up ? scripted(url, options) : new Response(null, { status: 503 }); };
 const env = { AI_PROVIDER: 'cloudflare', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), CLOUDFLARE_API_TOKEN: 'fixture', GENIE_STATE_KEY: randomBytes(32).toString('base64'), AI_DAILY_CALLS: '100000' };
 const web = express();
+web.post('/__test/model/script', express.json(), (req, res) => { scripts.set(req.body.message, req.body); res.sendStatus(204); });
 web.post('/__test/model/:state', (req, res) => { up = req.params.state === 'up'; res.sendStatus(204); });
 web.use('/api/chat', chatRoutes(database.db, { env, send }));
 web.use(app);

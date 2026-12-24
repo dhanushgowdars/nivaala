@@ -131,11 +131,23 @@ Respond in the user's language. Test transliteration variants, negative replies,
 
 **Refusals.** Commerce explains a failed search from the dishes that came closest. The model sees the saved diet, allergies, budget and city, never the address. If it turns food down without searching, code searches and reports the real reason.
 
-**Checked text.** Prices, times and claims in model text must match tool results. Unmatched sentences are removed. A claimed order, cancellation or cart change that did not happen is replaced by the real state. This cannot catch every wrong statement, for example an opinion about taste.
+**Checked text.** Prices, times and claims in model text must match tool results. Unmatched sentences are removed. "Peanut-free" and its many variants, in English and Hinglish, become "no peanut listed", and only when the dishes meant have their allergens recorded and list none of them. Otherwise the sentence goes. Promises of safety, or that nothing touched the food in the kitchen, always go, and a note says what the menu cannot show. Warnings stay (`server/genie/claims.ts`). This works on known wording. It cannot catch every sentence, and it says nothing about whether food really is safe. A claimed order, cancellation or cart change that did not happen is replaced by the real state. This cannot catch every wrong statement, for example an opinion about taste.
 
-**Budget words.** "300 each" limits a dish. "300 for the whole order" limits the order. A bare "300 se kam" limits the order until the user answers which one was meant. The saved budget always applies. Only the user can change it, through PATCH /api/profile with a browser session. No MCP tool writes it, and Genie says so instead of agreeing. Adding a dish can only tighten a cart limit. After such an answer Genie replaces the limit with `set_limit`, one transaction that leaves every line in place (P6d). Before P6d it emptied the cart and added the lines again, so an interruption could lose food. If the change is refused or its answer is lost, Genie reads the cart and keeps the old limit unless the new one is really stored.
+**Named dishes.** A card belongs to a dish the tools returned. Names are matched whole, longest first, then by size, restaurant and price in the same line. If two dishes still fit, none is guessed. If a numbered list has an entry without a dish, code writes the list from the results instead (P7.2B).
 
-**Streaming.** Tool events are live. Text is sent after it is checked and saved, because showing raw model text could show a fake preview before code catches it.
+**Changing an open preview.** Any message but a plain yes cancels it. If that preview could still be approved and the message changes the cart, Genie shows a new preview at the first approval. An expired or outdated one does not come back, and neither does one the user refused. Looking around, or "don't order yet", opens nothing (P7.2B).
+
+**Budget words.** "300 each" or "300 a plate" limits a dish. Each amount in a sentence is read with the words straight after it. "300 for the whole order" limits the order. A bare "300 se kam" limits the order until the user answers which one was meant. The saved budget always applies. Only the user can change it, through PATCH /api/profile with a browser session. No MCP tool writes it, and Genie says so instead of agreeing. Adding a dish can only tighten a cart limit. After such an answer Genie replaces the limit with `set_limit`, one transaction that leaves every line in place (P6d). Before P6d it emptied the cart and added the lines again, so an interruption could lose food. If the change is refused or its answer is lost, Genie reads the cart and keeps the old limit unless the new one is really stored.
+
+**Streaming.** Tool events are live. Text is not streamed from the provider. It waits in three places, each on purpose or known:
+
+| Where | What happens |
+|---|---|
+| `provider.mjs`, `converse` | The request has no `stream` and the body is read with `res.json()`, so the whole answer is in memory first |
+| `controller.ts`, `reply` | Checks need the whole text: an imitated preview, a claimed order or an unmatched list replaces all of it |
+| `chat.ts`, `finish` | The turn is saved first, then all lines are sent at once as `reply` events. The page shows them in one piece and has no typing animation |
+
+Measured in P7.2, writing took GPT-OSS 120B 0.05 to 0.20 s of each 0.5 to 0.8 s request, so showing words as they are written would gain at most 0.2 s of a 2 s answer. Not built in P7.2B: a sentence shown early could still be replaced by a later check, and Groq's streamed tool calls cannot be verified without real requests. The way to do it: read the provider's stream, hold each sentence until its checks pass, make the checks that replace a whole reply decide before the first sentence is released, and store released text so that a retry shows the same. It needs one real run to verify, and stays a release requirement (G1) in the [roadmap](docs/ROADMAP.md).
 
 **Daily limit.** `AI_DAILY_CALLS` reserves each model call in PostgreSQL before it is made. Retries, crashes and other processes on the same database count. It uses a rolling 24 hours. It cannot see calls made elsewhere with the same provider account.
 
@@ -232,9 +244,11 @@ Use one active cart per user, a unique cart/dish pair and a unique final confirm
 | Repeating a placement creates one order | Server | Server |
 | A person actually said yes, to this preview | Code in `consent.ts` and `controller.ts`. The model has no placement tool and never sees a reference | **The client.** A valid reference proves that a preview was made, not that anyone agreed |
 
+The same split holds for giving up a cart with `replace_cart`. In Genie the question names the dish, the number and the price, and the yes counts for exactly these and for the cart as it was. The operation is hidden from the model and refused if it tries. For another client, the version it sends proves only that the cart did not change.
+
 The server cannot see the conversation in another client. Its tool instructions tell that client to ask, and nothing more can be promised.
 
-**Changing kitchen in chat.** After a yes, Genie first offers the dish to the full cart. The refusal shows whether the other kitchen is the only problem. If the dish closed, changed price or stopped fitting, or the cart is not the one the question was about, nothing is emptied. Emptying and adding are still two tool calls, so a change in the moment between them can leave an empty cart, which the reply says. The site's own replace is one transaction.
+**Changing kitchen in chat.** After a yes, Genie makes one MCP call, `replace_cart`, with the version and price from its question (P7.2B). The server checks everything again and exchanges both in one transaction, or keeps the old cart. If the cart or the price changed, Genie asks again about the new state. Genie never empties a cart to make room: a `clear` or a removal of the last dish that the model proposes for that purpose is refused and leads to the same question, or to a swap. The site's `replace` runs in the same transaction code.
 
 ## Controller workflow
 

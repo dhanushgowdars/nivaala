@@ -111,6 +111,7 @@ export function replies(lang: Language) {
         }
         case 'restaurant_conflict': return t(`One order can only come from one restaurant, and your cart has ${data.cart.items[0]?.restaurant_name}.`,
           `Ek order ek hi restaurant se ho sakta hai, aur cart mein ${data.cart.items[0]?.restaurant_name} ka khana hai.`) + ' ' + same;
+        case 'changed_price': return t('The price changed.', 'Price badal gaya hai.') + ' ' + same;
         case 'closed': return t('That restaurant is closed now.', 'Woh restaurant abhi band hai.') + ' ' + same;
         case 'quantity_limit': case 'invalid_input': return t('I can set 1 to 99 of a dish.', 'Ek dish 1 se 99 tak ho sakti hai.') + ' ' + same;
         case 'stale_version': return t('Your cart changed somewhere else, so I left it alone.', 'Aapka cart kahin aur se badla hai, isliye maine kuch nahi kiya.') + ' ' + cart(data.cart);
@@ -138,7 +139,8 @@ export function replies(lang: Language) {
       portions: (name: string, people: number) => t(`For ${people} people, how many ${name} should I add?`, `${people} logon ke liye ${name} kitni plate daalun?`),
       more: (name: string) => t(`Do you want one more ${name}, or a different dish?`, `Ek aur ${name} chahiye, ya koi alag dish?`),
       scope: (cap: number) => t(`Is ${strict(cap) ? 'under ' : ''}${rupees(saidAs(cap))} the limit for one dish or for the whole order?`, `${rupees(saidAs(cap))}${strict(cap) ? ' se kam' : ''} ek dish ki limit hai ya poore order ki?`),
-      replace: (dish: string) => t(`Shall I empty the cart and add ${dish} instead?`, `Cart khali karke ${dish} daal doon?`),
+      replace: (dish: string, quantity: number, total: number) => { const what = `${quantity > 1 ? `${quantity} × ` : ''}${dish} (${rupees(total)})`;
+        return t(`Shall I empty the cart and add ${what} instead?`, `Cart khali karke ${what} daal doon?`); },
       restaurant: (list: string[]) => t('Which restaurant should I leave out?', 'Kaunsa restaurant hata doon?') + '\n' + list.map((name, i) => `${i + 1}. ${name}`).join('\n'),
       previous: (dish: string) => t(`Do you mean ${dish}? Shall I add it?`, `${dish} ki baat kar rahe ho? Add kar doon?`),
       cancel: (list: string[]) => list.length === 1 ? t(`Do you want to cancel your order of ${list[0]}?`, `${list[0]} wala order cancel karna hai?`)
@@ -167,6 +169,8 @@ export function replies(lang: Language) {
     profileBudget: (budget: number) => t(`Your profile budget is ${rupees(saidAs(budget))}, and only you can change it, in your profile. Nothing changed.`,
       `Aapki profile ka budget ${rupees(saidAs(budget))} hai, aur ise sirf aap apni profile mein badal sakte ho. Kuch nahi badla.`),
     limitKept: t('I could not change the limit, so it stays as it was.', 'Limit nahi badal paya, isliye pehle wali hi hai.'),
+    declared: t('The menu only shows declared allergens. It cannot rule out traces from the kitchen, so ask the restaurant if that matters to you.',
+      'Menu mein sirf bataye gaye allergens hote hain. Kitchen mein milawat na hone ki guarantee nahi hai, isliye zaroori ho toh restaurant se pooch lo.'),
     whatElse: t('What else would you like?', 'Aur kya chahiye?'),
     okay: t('Okay.', 'Theek hai.'),
     interrupted: t('I was interrupted while handling that message and will not repeat it.', 'Us message ke beech mein rukawat aa gayi, main use dohraunga nahi.'),

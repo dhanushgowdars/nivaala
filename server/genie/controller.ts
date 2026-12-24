@@ -4,6 +4,7 @@ import { accounts } from '../auth/service.js';
 import { limitService, sameLimits, type OrderLimits } from '../commerce/limits.js';
 import { words } from '../commerce/text.js';
 import { orderService } from '../orders/service.js';
+import { asksSafety } from './claims.js';
 import { acknowledges, isApproval, isRefusal } from './consent.js';
 import type { conversationStore, Run } from './conversations.js';
 import { baseName, grounded, honest, imitatesPreview, mentioned } from './grounding.js';
@@ -12,9 +13,9 @@ import { converse, type config } from './provider.mjs';
 import { replies, saidAs } from './replies.js';
 import { raised, stated, tighten, violations } from './restrictions.js';
 import type { Sealer } from './seal.js';
-import { acts, afterEdit, brief, elsewhere, neutral, withoutContact, fromMatch, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
+import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
 import type { Asked, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
-import { aboutOrder, clean, foodWords, language, limitScope, missesQuantity, namesNumber, people, read, single, wantsAnswer, wantsOrder, type Change, type Pick } from './understand.js';
+import { aboutOrder, clean, foodWords, holdsBack, language, limitScope, missesQuantity, namesNumber, people, read, single, wantsAnswer, wantsOrder, type Change, type Pick } from './understand.js';
 
 const turnLimit = 45_000;
 const callLimit = 6;
@@ -24,6 +25,7 @@ const longestWait = 12;
 const rules = `You are Genie, the food ordering assistant of Twiggy. Help only with finding and ordering food here.
 Reply in the user's language, English or Hinglish (Hindi in Latin script). Keep replies under 80 words, plain text. If the user writes another language, say politely that you support these two.
 Use the tools for every fact. Never invent dishes, prices, times, fees, offers, allergens or order status.
+Tools show declared allergens only: say "no peanut listed", never "peanut-free" or "safe". Name a dish in full, with its restaurant.
 The app writes lists, cart changes, previews and order status itself, so act with tools first and keep your own text short.
 "last_list" is what the user sees, in order. "it" is usually "current_dish". One order comes from one restaurant, so for more food prefer the cart's restaurant.
 Add only a dish the user asked for or picked. When they only want food ideas, search and let them choose.
@@ -82,6 +84,9 @@ const final = new Set(['budget_exceeded', 'restaurant_conflict', 'closed', 'diet
 const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
 // A casual yes to a question about the cart. An order still needs isApproval on a real preview.
 const agrees = (message: string) => isApproval(message) || /^(?:ok|okay|sure|ji|ji haan|theek hai|thik hai|kar do|ha|do it|yes do it|haan daal do|haan add karo|yes add it|add it|daal do)$/.test(clean(message));
+
+/** A yes to giving up the cart for the dish that was named. Any other word may mean another dish, or a no. */
+const givesUpCart = (message: string) => agrees(message) || /^(?:(?:yes|haan|ha|ok|okay|sure|ji|please) )*(?:(?:replace|empty|clear)(?: (?:it|the|my|cart|basket|order|and|add|that|this|please))*|(?:cart |ise |isko |ko )*(?:khali|badal\w*)(?: (?:karo|kar|do|kardo|karke|daal|dalo|daalo|add|please))*)$/.test(clean(message));
 
 type Outcome = { ok: boolean, code?: string, error?: string, data?: any, dish?: any, quantity?: number, edit: Edit };
 type Failure = { subject: string, explanation: any, suggestions: Dish[], near: { conflict: string, dish: Dish }[], query: Record<string, any>, name: string };
@@ -264,6 +269,8 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   const request = aboutOrder(message);
   if (run.cancelled && isRefusal(message) && request !== 'cancel') return done('cancelled', `${say.nothingOrdered} ${say.cart(cart)}`);
   if (run.cancelled) notices.push(say.previewCancelled);
+  // A change to a preview that could still be approved leads to a new one. An expired or outdated preview does not come back.
+  const reviewing = !!run.was && Date.parse(run.was.expires) > Date.now() && run.was.version === cart.version && !holdsBack(message);
   const unfit = broken();
   if (unfit.length) notices.push(say.needsChange(unfit));
 
@@ -278,6 +285,8 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   let fromHome = '';
   const added = new Set<string>();
   let last: Outcome | undefined;
+  /** The user wants the cart emptied for something new, and the new dish is not known yet. */
+  let clearing = false;
   let start = cart;
   const dish = (id?: string) => state.dishes.find(d => d.id === id);
   const line = (id?: string) => cart.items.find((i: any) => i.dish_id === id);
@@ -304,7 +313,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     if (edits.has(key)) return fail('already_done', 'This change was already made in this turn');
     const id = args.operation === 'swap' ? args.replacement_dish_id : args.dish_id;
     const target = dish(id);
-    if (['add', 'swap'].includes(args.operation) && id && !target && !line(id))
+    if (['add', 'swap', 'replace_cart'].includes(args.operation) && id && !target && !line(id))
       return fail('unknown_dish', 'Search first, then use an ID from the results');
     const next = afterEdit(cart.items, args, target);
     const about = { dish: target ?? line(id), quantity: next.find(i => i.dish_id === id || i.id === id)?.quantity };
@@ -315,13 +324,13 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     await store.record(run, turnId, 'add_to_cart');
     edits.add(key);
     try {
-      const { data } = await call('add_to_cart', { ...args, expected_version: cart.version,
-        ...(cap !== undefined && ['add', 'set', 'swap'].includes(args.operation) ? { cap: { mode: 'up_to', amount: cap / 100 } } : {}) });
+      const { data } = await call('add_to_cart', { expected_version: cart.version, ...args,
+        ...(cap !== undefined && ['add', 'set', 'swap', 'replace_cart'].includes(args.operation) ? { cap: { mode: 'up_to', amount: cap / 100 } } : {}) });
       if (data.cart) cart = data.cart;
       if (data.error) return fail(data.code, data.error, { data, ...about });
       edited = true;
       if (args.operation === 'swap') state.replaced = args.dish_id;
-      if (['add', 'set', 'swap'].includes(args.operation)) state.focus = id;
+      if (['add', 'set', 'swap', 'replace_cart'].includes(args.operation)) state.focus = id;
       if (!line(state.focus)) delete state.focus;
       delete state.swap;
       return { ok: true, edit: args, ...about };
@@ -335,7 +344,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   /** Reports a cart change from the cart itself, and opens the preview when the user asked to order. */
   async function changed(before = start) {
     const summary = say.changed(before, cart);
-    if (ordering && cart.items.length) return checkout();
+    if ((ordering || reviewing) && cart.items.length) return checkout();
     if (cart.items.length) state.asked = { kind: 'checkout' };
     return done('cart', cart.items.length ? `${summary} ${say.ready}` : summary);
   }
@@ -358,11 +367,17 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const { cap, unclear } = state.restrictions;
     const text = say.problem(code, { cart, proposal: data?.proposal, dish: outcome.dish, quantity: outcome.quantity, details: error });
     // The amount only blocks this as an order limit. The user never said which kind it is.
-    if (code === 'stated_limit' && unclear && cap && outcome.dish && Math.round((outcome.dish.price ?? outcome.dish.unit_price) * 100) <= cap)
+    if (code === 'stated_limit' && tried.operation !== 'replace_cart' && unclear && cap && outcome.dish && Math.round((outcome.dish.price ?? outcome.dish.unit_price) * 100) <= cap)
       return question({ kind: 'scope', edit: tried, order: ordering }, `${text} ${say.ask.scope(cap / 100)}`);
     if (code === 'restaurant_conflict' && tried.operation === 'add' && outcome.dish)
-      return question({ kind: 'replace', edit: tried, order: ordering, version: cart.version }, `${text} ${say.ask.replace(outcome.dish.name)}`);
+      return offerReplace(outcome.dish, tried.quantity ?? 1, data?.proposal?.items.find((i: any) => i.dish_id === tried.dish_id)?.unit_price, text);
     return done('refusal', text);
+  }
+  /** Names what a yes would do: this dish, this many, at this price, in place of the cart as it is now. */
+  function offerReplace(dish: any, quantity: number, price: number = dish.price ?? dish.unit_price, lead = '') {
+    const id = dish.id ?? dish.dish_id;
+    return question({ kind: 'replace', edit: { operation: 'add', dish_id: id, quantity }, order: ordering, version: cart.version, price },
+      `${lead} ${say.ask.replace(dish.name, quantity, +(price * quantity).toFixed(2))}`.trim());
   }
   async function apply(...changes: Edit[]) {
     const before = cart;
@@ -377,13 +392,18 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     }
     return changed(before);
   }
-  /** The user agreed to empty the cart for another kitchen. The dish is offered to the full cart first: the server refuses it for the
-      second kitchen alone, or names what else is wrong by now, and then nothing is emptied. */
-  async function startOver({ edit: wanted, version }: Extract<Asked, { kind: 'replace' }>) {
-    const tried = await edit(wanted);
-    if (tried.code !== 'restaurant_conflict' || misfit(tried) || cart.version !== version) return tried.ok ? changed() : refuse(tried);
-    edits.clear();
-    return apply({ operation: 'clear' }, wanted);
+  /** The user agreed to give up the cart for one dish. The server checks everything again and exchanges both in one transaction, or
+      nothing. A version alone proves no consent: this runs only on the answer to offerReplace, for what that question named. */
+  async function startOver({ edit: wanted, version, price }: Extract<Asked, { kind: 'replace' }>) {
+    const { dish_id, quantity = 1 } = wanted;
+    const outcome = version === undefined || price === undefined ? undefined
+      : await edit({ operation: 'replace_cart', dish_id, quantity, restaurant_id: dish(dish_id)?.restaurant_id, expected_version: version, expected_price: price });
+    if (outcome?.ok) return changed();
+    if (outcome?.code === 'uncertain') return done('cart', say.problem('uncertain', { cart }));
+    if (outcome && !['stale_version', 'changed_price'].includes(outcome.code!)) return refuse(outcome);
+    // Another cart or another price is another proposal. Adding is refused while the old kitchen's food is there, which asks again.
+    const again = await edit(wanted);
+    return again.ok ? changed() : refuse(again);
   }
   /** Gives the cart the limit the user just changed, in one step. No line ever leaves the cart, so an interruption loses nothing. */
   async function relimit() {
@@ -593,7 +613,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
         return / (?:different|alag|other|another|new|naya|dusr[aei]) /.test(` ${clean(message)} `) && single(message) ? relative('another') : undefined;
       case 'previous': return agrees(message) ? addListed(asked.dish_id) : undefined;
       case 'replace':
-        if (!agrees(message) && !/ (?:replace|empty|clear|khali|badal\w*) /.test(` ${clean(message)} `)) return;
+        if (!givesUpCart(message)) return;
         ordering ||= !!asked.order;
         return startOver(asked);
       case 'which': {
@@ -748,6 +768,15 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const operation = args.operation ?? 'add';
     const id = operation === 'swap' ? args.replacement_dish_id : args.dish_id;
     const wanted = dish(id);
+    // The model may neither give up a cart nor make room in it for another dish. The user is asked, and one call does both.
+    if (operation === 'replace_cart') return { content: { code: 'not_allowed', error: 'Cart unchanged. Add the dish, and the app asks the user' } };
+    if (operation === 'clear' && cart.items.length) {
+      if (!empties(message)) return { content: { code: 'not_asked', error: 'The user has not asked to empty the cart. Cart unchanged' } };
+      if (exchanges(message)) { clearing = true; return { content: { code: 'exchange', error: 'Cart unchanged for now. Find and add the new dish. The app then asks the user once and exchanges both in one step' } }; }
+    }
+    if (operation === 'remove' && cart.items.length === 1 && line(args.dish_id) && exchanges(message))
+      return { content: { code: 'exchange', error: 'Cart unchanged. To exchange the only dish for another, use swap' } };
+    if (operation === 'add' && clearing && wanted && cart.items.length) return { result: offerReplace(wanted, args.quantity > 1 && namesNumber(message) ? args.quantity : 1) };
     const spoken = new Set(words(message));
     const saidName = !!wanted && words(baseName(wanted.name)).some(w => w.length > 2 && spoken.has(w));
     if (onlyLooking(message) || (operation === 'add' && !acts(message) && !approving && !known_.has(id) && !(saidName && namesNumber(message))))
@@ -765,6 +794,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     last = await edit(args as Edit);
     const { ok, code, error, data } = last;
     if (ok && operation === 'add') added.add(args.dish_id);
+    if (code === 'restaurant_conflict') return { content: { code, error: 'Cart unchanged. It holds food from another restaurant. The app asks the user which to keep', cart: shortCart() } };
     return { content: ok ? { cart: shortCart() } : { code, error: code === 'stated_limit' ? `Cart unchanged. ${error}` : error, conflicts: data?.proposal?.conflicts, cart: shortCart() } };
   }
 
@@ -806,7 +836,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
       case 'add_to_cart': return propose(args);
       case 'view_cart': cart = (await call(name)).data.cart; return { content: shortCart() };
       case 'preview_order': {
-        if (!ordering) return { content: { code: 'not_asked', error: 'The user has not asked to order or check out yet' } };
+        if (!ordering && !(reviewing && edited)) return { content: { code: 'not_asked', error: 'The user has not asked to order or check out yet' } };
         const { result, problem } = await preview();
         return result ? { result } : { content: { code: 'no_preview', error: problem } };
       }
@@ -825,7 +855,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const reading = names.every(n => ['search_restaurants', 'get_menu'].includes(n));
     if (reading && !single(message)) return;
     if (reading && found.length && plain && !ordering && !acts(message) && !namesNumber(message))
-      return done('options', [failure && say.refused(failure.subject, failure.explanation, saved.city), list(found, state.query!.args), fromHome && say.home(fromHome), say.which(found.length)].filter(Boolean).join('\n'));
+      return done('options', [failure && say.refused(failure.subject, failure.explanation, saved.city), list(found, state.query!.args), asksSafety(message) && say.declared, fromHome && say.home(fromHome), say.which(found.length)].filter(Boolean).join('\n'));
     // Unknown words may be the model's own, so it can try once more.
     if (reading && failure && !found.length && misses > 1) return unavailable(failure);
     const settledLimits = ['allergen', 'diet', 'budget', 'max_price', 'max_eta_minutes', 'closed'];
@@ -859,14 +889,15 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   const facts = () => {
     const said = [...run.history.map(h => h.message), message].flatMap(numbers);
     const lines = [...cart.items, ...order?.items ?? []];
-    return { dishes: [...state.dishes, ...lines.map((i: any) => ({ ...i, id: i.dish_id, price: i.unit_price, restaurant: i.restaurant_name, spice: i.spice_level }))],
+    const inHand = lines.map((i: any) => ({ ...i, id: i.dish_id, price: i.unit_price, restaurant: i.restaurant_name, spice: i.spice_level }) as Dish);
+    return { dishes: [...state.dishes, ...inHand], about: found.length ? found : [...lastList, ...inHand],
       amounts: [cart.total, cart.budget, cart.remaining, saved.budget, order?.total, ...lines.map((i: any) => i.line_total), cap && cap / 100, each && each / 100, state.query?.args.max_price, ...said].filter(n => n !== undefined).flatMap(n => [n, saidAs(n)]),
       minutes: [order?.eta.minutes, ...said].filter(n => n !== undefined), edited, placed: known().length > 0, cancelled };
   };
   /** Text from the model, after its facts are checked against what the tools returned. */
   async function reply(raw: string): Promise<TurnResult> {
     if (imitatesPreview(raw)) {
-      if (ordering || run.cancelled) return checkout(cart.items.length ? '' : say.noneOrdered);
+      if (ordering || reviewing) return checkout(cart.items.length ? '' : say.noneOrdered);
       return done('cart', `${say.noneOrdered} ${say.cart(cart)}`);
     }
     if (!honest(raw, facts())) return done('cart', `${known().length ? say.noneChanged : say.noneOrdered} ${say.cart(cart)}`);
@@ -879,20 +910,26 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
       if (failure?.explanation.reason === 'limits') return unavailable(failure);
       failure = undefined;
     }
-    const { text } = grounded(raw.slice(0, 1500), facts());
+    // The refusal decides what comes next, not the model's own words about it. A dish it proposed is only added after a yes.
+    if (last?.code === 'restaurant_conflict' && !edited) return refuse(last);
+    if (clearing && !edited) notices.push(say.noneChanged);
+    const { text, promised } = grounded(raw.slice(0, 1500), facts());
+    const note = promised || asksSafety(message) ? say.declared : '';
     const asks = text.includes('?');
     if (failure && !found.length && !edited) return unavailable(failure, asks ? text : '');
     if (edited && last?.ok && !asks) return changed();
-    const seen = mentioned(text, found);
+    // Every numbered entry needs its own card. If one cannot be told apart, the list is written from the results instead.
+    const named = mentioned(text, found);
+    const seen = (text.match(/^\s*\d+[.)]\s/gm)?.length ?? 0) > named.length ? [] : named;
     if (found.length && !edited && !seen.length) {
       // A reply that ignores real results is replaced by them. An honest explanation beside them is kept.
       const denies = / (?:nothing|no (?:match\w*|result\w*|dish\w*|option\w*)|not find|not found|nahi mil\w*|none) /.test(` ${clean(text)} `);
       const readable = [undefined, lang].includes(language(text));
-      return done('options', [failure && say.refused(failure.subject, failure.explanation, saved.city), !denies && readable && text, list(found, state.query!.args), !(asks && readable) && say.which(found.length)].filter(Boolean).join('\n'));
+      return done('options', [failure && say.refused(failure.subject, failure.explanation, saved.city), !denies && readable && !named.length && text, list(found, state.query!.args), note, !(asks && readable) && say.which(found.length)].filter(Boolean).join('\n'));
     }
     if (seen.length) show(seen);
-    if (!text) return done('cart', `${edited ? '' : say.noneChanged + ' '}${say.cart(cart)}`);
-    return done(asks && !seen.length ? 'question' : seen.length ? 'options' : 'answer', text);
+    if (!text) return note ? done('answer', note) : done('cart', `${edited ? '' : say.noneChanged + ' '}${say.cart(cart)}`);
+    return done(asks && !seen.length ? 'question' : seen.length ? 'options' : 'answer', [text, note].filter(Boolean).join('\n'));
   }
   const fallback = (text: string) => found.length && !edited ? done('options', `${list(found, state.query!.args)}\n${say.which(found.length)}`)
     : done('unavailable', `${text} ${say.cart(cart)}${cart.items.length || lastList.length ? ' ' + say.stillWorks : ''}`);

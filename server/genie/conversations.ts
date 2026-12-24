@@ -9,7 +9,9 @@ export type Run = {
   id: string, lease: string, state: ConversationState, pending: PendingApproval | null,
   history: { message: string, reply: string }[], journal: string[],
   /** This message cancelled a preview that was waiting for approval. */
-  cancelled: boolean
+  cancelled: boolean,
+  /** That preview, so a change to it can be told from a change made while browsing. It can no longer be approved. */
+  was?: { version: number, expires: string }
 };
 type Begin = { kind: 'run', run: Run } | { kind: 'replay', id: string, result: TurnResult } |
   { kind: 'not_found' | 'busy' | 'turn_conflict' } | { kind: 'stale_reply', last_turn: string | null };
@@ -53,7 +55,8 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
         if (!turn) await tx.insert(turns).values({ userId, id: input.turn_id, conversationId: id, message: input.message, journal: [] });
         const history = (await recent(tx, id, 4)).reverse().map(t => ({ message: t.message, reply: t.result!.reply }));
         return { kind: 'run', run: { id, lease: token, state: row.state, pending, history, journal: turn?.journal ?? [],
-          cancelled: !!row.pending && !pending } };
+          cancelled: !!row.pending && !pending,
+          ...(row.pending && !pending ? { was: { version: row.pending.version, expires: row.pending.expires } } : {}) } };
       });
     } catch (error: any) {
       // Two first messages with one turn_id. The loser rolled back, so look again.
