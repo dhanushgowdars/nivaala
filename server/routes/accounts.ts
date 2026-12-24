@@ -4,7 +4,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts, lifetime } from '../auth/service.js';
 import { limitChange, limitService, presentLimits } from '../commerce/limits.js';
 import { paise } from '../commerce/input.js';
-import { evaluationRequest, guestProfile, keyLabel, login, patch, signup } from '../auth/input.js';
+import { evaluationIssues, evaluationRequest, guestProfile, keyLabel, login, patch, signup } from '../auth/input.js';
 
 function throttle(): RequestHandler {
   const attempts = new Map<string, number>();
@@ -62,11 +62,12 @@ export function accountRoutes(db?: NodePgDatabase) {
     next();
   }, express.json({ limit: '16kb' }));
 
-  function validate<T>(schema: z.ZodType<T>, run: (data: T, res: express.Response) => Promise<void>): RequestHandler {
+  function validate<T>(schema: z.ZodType<T>, run: (data: T, res: express.Response) => Promise<void>,
+                       refusal: (error: z.ZodError) => object = () => ({ error: 'Invalid input' })): RequestHandler {
     return async (req, res) => {
       const result = schema.safeParse(req.body);
       if (!result.success) {
-        res.status(400).json({ error: 'Invalid input' });
+        res.status(400).json(refusal(result.error));
         return;
       }
       await run(result.data, res);
@@ -75,6 +76,9 @@ export function accountRoutes(db?: NodePgDatabase) {
 
   router.post('/eval/token', validate(evaluationRequest, async (data, res) => {
     res.json({ token: await service!.evaluate(data) });
+  }, error => {
+    const issues = evaluationIssues(error);
+    return { code: 'invalid_input', error: `No token was issued. Correct ${issues.map(i => i.field).join(', ')}.`, issues };
   }));
 
   const outside = (res: express.Response) => { res.status(400).json({ error: 'Location is outside the selected city' }); };
