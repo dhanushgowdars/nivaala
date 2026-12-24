@@ -6,7 +6,7 @@ import { Dialog, Icon, Loading, useUi } from './ui.tsx';
 import { allergen, ALLERGENS, capital, CITIES, DIETS, inr, otherCity, upTo } from './words.ts';
 
 /* Always in words, always with where they came from. The saved budget is shown with the order, not on every page. */
-export function LimitsLine({ taste = [] }: { taste?: string[] }) {
+export function LimitsLine({ taste = [], onDrop, busy }: { taste?: { text: string, drop?: string }[], onDrop?: (words: string) => void, busy?: boolean }) {
   const { data } = useLimits();
   const ui = useUi();
   const refresh = useRefresh();
@@ -24,7 +24,7 @@ export function LimitsLine({ taste = [] }: { taste?: string[] }) {
   const lasting = [...(saved.diet === 'nonveg' ? [] : [DIETS[saved.diet]]), ...saved.allergens.map(a => `No ${allergen(a)}`)];
   const limited = said.length + lasting.length > 0;
   if (!limited && !taste.length) return null;
-  return <div className="lbar">{taste.length > 0 && <div className="taste"><p>Looking for</p><ul>{taste.map(t => <li key={t}>{t}</li>)}</ul></div>}
+  return <div className="lbar">{taste.length > 0 && <div className="taste"><p>Looking for</p><ul>{taste.map(({ text, drop }) => <li className={drop && onDrop ? 'chat' : undefined} key={text}>{text}{drop && onDrop && <button disabled={busy} onClick={() => onDrop(drop)} aria-label={`Remove: ${text}`}><Icon name="x" size={15} /></button>}</li>)}</ul></div>}
     {limited && <div className="limits"><p>Only food that fits</p><ul>{lasting.map(l => <li key={l}>{l}</li>)}
       {said.map(([l, patch, undo]) => <li className="chat" key={'o' + l}>{l} <em className="sr">for this order</em><button onClick={() => change(patch, `${l}: removed.`, undo)} aria-label={`Remove the limit: ${l}`}><Icon name="x" size={15} /></button></li>)}</ul>
       <button className="link" onClick={() => ui.show(<LimitsDialog />)}>Change</button></div>}</div>;

@@ -1,4 +1,4 @@
-import type { Dish, Limits } from './api.ts';
+import type { Change, Dish, Limits } from './api.ts';
 import { allergen, DIETS, inr, listed, version, whole, within } from './words.ts';
 
 /* Everything here is arithmetic on facts the server sent. Nothing is estimated, and a sentence is only written for a real difference. */
@@ -112,6 +112,10 @@ export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: D
   }
   return out;
 }
+
+/** What a choice moves, in the direction it moves. The limit that was set stays readable beside it. */
+export const moved = ({ limit, from, to, by }: Change): { icon: 'rupee' | 'clock' | 'star' | 'chilli', text: string } => limit === 'price' ? { icon: 'rupee', text: by > 0 ? `${inr(by)} over your ${inr(whole(from))}` : `Not under ${inr(whole(from))}` }
+  : limit === 'time' ? { icon: 'clock', text: `${by} min over your ${from}` } : limit === 'rating' ? { icon: 'star', text: `Kitchen rated ${to}, you asked for ${from}` } : { icon: 'chilli', text: `Spice ${to}, you asked for ${from}` };
 
 /** The first line above a list, from the listed facts only. */
 export function opening(dishes: Dish[], hi: boolean) {

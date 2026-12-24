@@ -1,3 +1,5 @@
+import type { OpenTradeoff, Tradeoff } from './tradeoffs.js';
+
 export type Diet = 'veg' | 'jain' | 'eggetarian' | 'nonveg';
 
 /** Limits the user stated in this conversation. They only ever tighten the stored profile. */
@@ -32,7 +34,9 @@ export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
   { kind: 'scope', edit: Edit, order?: boolean } |
   /** version is the cart the user would give up, price what one plate cost when asked. A yes counts for exactly these. */
   { kind: 'replace', edit: Edit, order?: boolean, version?: number, price?: number } |
-  { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] };
+  { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] } |
+  /** Which limit gives way. Only naming one of the choices answers it. */
+  { kind: 'tradeoff' } & OpenTradeoff;
 
 // Fields after dishes are optional because older conversations do not have them.
 export type ConversationState = {
@@ -56,7 +60,9 @@ export type ConversationState = {
 
 export type PendingApproval = { sealed: string, stage: number, version: number, expires: string, placing?: boolean };
 
-export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number };
+export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number,
+  /** Asked only to compare what a limit costs. It is not the search the person is looking at. */
+  compared?: true };
 
 export type Usage = {
   provider?: string, model?: string, model_calls: number, model_ms: number,
@@ -82,6 +88,8 @@ export type TurnResult = {
   options?: Dish[],
   /** On a question, what it is about, so a client can offer the answers as buttons. */
   asks?: string,
+  /** The limits exclude each other. What each way out costs, and what never changes. */
+  tradeoff?: Tradeoff,
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage

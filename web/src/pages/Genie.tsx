@@ -2,17 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Scene } from '../art.tsx';
-import { api, type Conversation, type Dish, type Reply } from '../api.ts';
+import { api, type Conversation, type Dish, type Reply, type Tradeoff } from '../api.ts';
 import { LONGEST, useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Versus, Why } from '../food.tsx';
 import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
-import { opening, type Asked } from '../logic.ts';
+import { moved, opening, type Asked } from '../logic.ts';
 import { Bill, OrderDialog, useWaiting } from '../order.tsx';
 import { choose, prompts, seen } from '../prompts.ts';
 import { By, Sign } from '../sign.tsx';
 import { useCart, useFoods, useLimits, useOrders } from '../state.tsx';
 import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
-import { day, dishLink, foodName, inr, listed, plural, upTo } from '../words.ts';
+import { allergen, day, DIETS, dishLink, foodName, inr, listed, plural, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
 import { canListen, VoiceDialog } from '../voice.tsx';
 
@@ -47,16 +47,17 @@ function said(args: Record<string, unknown> = {}) {
 function Trace({ trace }: { trace?: Reply['trace'] }) {
   if (!trace?.length) return null;
   return <details className="trace"><summary>What Genie did, {plural(trace.length, 'step')}</summary><ol>{trace.map((t, i) => <li key={i} className={t.ok ? '' : 'no'}><Icon name={t.ok ? toolIcons[t.tool] ?? 'check' : 'x'} size={18} />
-    <div><b>{toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
+    <div><b>{t.compared ? 'Compared what a limit costs' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
     <small>{t.ok ? 'done' : outcomes[t.code ?? ''] ?? 'refused'}, {t.ms} ms</small></li>)}</ol>
     <p className="soft small">These are the server’s records. An AI model may read your words, but prices, limits and orders come from Nivaala.</p></details>;
 }
 /** What the last search looked for beyond the limits. Read from the search itself, not from the message. */
-const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok)?.args as Asked | undefined;
+const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared)?.args as Asked | undefined;
 export function tastes(turns: Turn[]) {
   const args = askedFor(turns.at(-1)?.result);
   if (!args) return [];
-  return [args.min_spice !== undefined && args.min_spice >= 3 && 'Spicy', args.max_spice !== undefined && args.max_spice <= 2 && 'Mild', args.max_eta_minutes && `Within ${args.max_eta_minutes} min`, args.cuisine, args.min_rating && `Rated ${args.min_rating} or more`].filter((x): x is string => !!x);
+  // A time and a rating belong to the conversation, so taking one back is a message to Genie like any other.
+  return [{ text: args.min_spice !== undefined && args.min_spice >= 3 && 'Spicy' }, { text: args.max_spice !== undefined && args.max_spice <= 2 && 'Mild' }, { text: args.max_eta_minutes && `Within ${args.max_eta_minutes} min`, drop: 'No time limit' }, { text: args.cuisine }, { text: args.min_rating && `Rated ${args.min_rating} or more`, drop: 'No rating limit' }].filter((x): x is { text: string, drop?: string } => !!x.text);
 }
 
 function useCountdown(until?: string) {
@@ -86,6 +87,24 @@ function Approval({ reply }: { reply: Reply }) {
     <button className="btn quiet wide" disabled={working} onClick={() => ask('not now')}>Not yet</button><Countdown until={expires_at} /><PlaceNote /></section>;
 }
 
+
+/** The limits that exclude each other, one card for each way out. Nothing here can be added: a choice moves the limit first, and
+    then the dish is offered like any other. */
+function Chooser({ of }: { of: Tradeoff }) {
+  const { ask, working } = useGenie();
+  const { diet, allergens, budget } = of.fixed;
+  return <section className="ways" aria-label="Choose which limit gives way"><div className="cps">{of.choices.map(({ id, say, dish, changes }) => <article className="cp" key={id}><Link to={dishLink(dish)} tabIndex={-1} aria-hidden="true"><Photo name={dish.name} sizes="88px" /></Link>
+    <div><h3><Link to={dishLink(dish)}>{dish.name}</Link></h3><By id={dish.restaurant_id} name={dish.restaurant} size={24} /></div>
+    <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" /></p>
+    <ul className="deltas">{changes.map(c => { const { icon, text } = moved(c); return <li key={c.limit}><Icon name={icon} size={17} />{text}</li>; })}</ul>
+    <button className="btn line" disabled={working} onClick={() => ask(say)}>{say}</button><small>{changes.some(c => c.kind === 'order') ? 'Changes a limit for this order only' : 'Changes this search only'}</small></article>)}</div>
+    <p className="soft small"><b>Never changes here:</b> {[diet && DIETS[diet], allergens.length > 0 && `no ${allergens.map(allergen).join(' or ')} listed`, `${inr(budget)} saved budget`].filter(Boolean).join(', ')}. Nothing moves until you choose.</p></section>;
+}
+/** The chooser shows its lines as cards, so they are taken out of the text. What stands after them stays after them. */
+function around(text: string) {
+  const lines = text.split('\n'), own = /^(?:[A-D]\. |What never changes: |Yeh kabhi nahi badlega: )/, at = lines.findIndex(l => own.test(l));
+  return [lines.slice(0, at), lines.slice(at).filter(l => !own.test(l))].map(l => l.join('\n').trim()) as [string, string];
+}
 
 /** A refused change always comes with ways forward. The cart is as it was until one is chosen. */
 function Recover({ reply: r }: { reply: Reply }) {
@@ -121,7 +140,8 @@ function Answer({ turn, last, small, previous }: { turn: Turn, last: boolean, sm
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
   const text = first ? turn.text.split('\n').filter(line => !/^\s*(?:\d+[.)]|Checked:|Check kiya:)\s/.test(line)).join('\n').trim().replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : turn.text;
-  return <>{text && <p className="say">{text}</p>}
+  const [lead, after] = last && r.tradeoff ? around(text) : [text, ''];
+  return <>{lead && <p className="say">{lead}</p>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <p className="say">{after}</p>}
     {first && <>{small ? <div className="cps">{group.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
       : <><article className="lead"><Link className="ph" to={dishLink(first)} tabIndex={-1} aria-hidden="true"><Photo name={first.name} sizes="(max-width: 600px) 40vw, 300px" eager /></Link>
         <div><h3><Link to={dishLink(first)}>{first.name}</Link></h3><By id={first.restaurant_id} name={first.restaurant} size={32}><Rating of={first.restaurant_rating} what="Kitchen rated" /></By>
@@ -195,7 +215,7 @@ export function Conversations({ onOpen }: { onOpen?: () => void }) {
 
 export function GeniePage() {
   useTitle('Genie');
-  const { speak, setSpeak, turns } = useGenie();
+  const { speak, setSpeak, turns, ask, working } = useGenie();
   const ui = useUi();
   const cart = useCart();
   const waiting = useWaiting();
@@ -203,6 +223,6 @@ export function GeniePage() {
   return <><div className="gh"><h1>{turns.length > 0 && <GenieMark size={34} />}Genie</h1>
     <button className="tool only-s" onClick={() => ui.show(<Dialog title="Conversations" side onClose={ui.close}><Conversations onOpen={ui.close} /></Dialog>)}><Icon name="history" size={20} /><span>Conversations</span></button>
     {'speechSynthesis' in window && <button className="tool" aria-pressed={speak} onClick={() => setSpeak(!speak)}><Icon name={speak ? 'sound' : 'mute'} size={20} /><span>Read aloud</span></button>}</div>
-    {turns.length > 0 && <LimitsLine taste={tastes(turns)} />}<Thread /><div className="cbar">{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
+    {turns.length > 0 && <LimitsLine taste={tastes(turns)} onDrop={ask} busy={working} />}<Thread /><div className="cbar">{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
 }
 export const useAskAnd = () => { const { ask } = useGenie(); const go = useNavigate(); return (words: string) => { ask(words); void go('/genie'); }; };

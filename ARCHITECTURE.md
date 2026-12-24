@@ -150,6 +150,16 @@ An allergen or a diet from the model is never dropped, because leaving out too m
 
 **The food that was named (P7.3B).** `namedFood` takes the food out of the message. If the model's search does not cover those words, code looks them up too, through the same MCP tool and without a model call. What fits is shown. What a limit hides is explained. Words that no menu knows change nothing. While the named dish cannot be had, the model cannot put another in the cart: it becomes an offer.
 
+**When limits exclude each other (Phase 8A).** `tradeoffs.ts` works on the failed search of the named food. It asks the same MCP search again without one limit, and takes the dish that is the smallest step beyond it. Two limits are combined only when no single one is enough. Every difference is arithmetic on that dish.
+
+| Kind | What it is | Can a choice move it |
+|---|---|---|
+| Fixed | Saved diet, allergens and budget, and a diet or an allergen said for this order | Never. The searches keep them, so no such dish is ever a choice |
+| For this order | Amount for the order or a dish, time, rating | Yes, up to exactly the figure that was shown |
+| For this search | Spice, "around ₹200" | Yes, and nothing is stored as a limit |
+
+The choices are open for one message. Only the full sentence of a button, or its letter ("option a"), chooses. "Yes", "ok" and a number never do. Before anything moves, code compares the limits with those of the offer and repeats the search. If a limit, the dish, its price or its time changed, nothing moves and the choices are shown again as they are now. Moving an amount uses `set_limit` and the same order limits as before. The dish is then an ordinary offer: adding it, and approving the order, stay separate steps. The model takes no part in this and has no tool for it. No new MCP tool, no migration.
+
 **Checked text.** Prices, times and claims in model text must match tool results. Unmatched sentences are removed. "Peanut-free" and its many variants, in English and Hinglish, become "no peanut listed", and only when the dishes meant have their allergens recorded and list none of them. Otherwise the sentence goes. Promises of safety, or that nothing touched the food in the kitchen, always go, and a note says what the menu cannot show. Warnings stay (`server/genie/claims.ts`). This works on known wording. It cannot catch every sentence, and it says nothing about whether food really is safe. A claimed order, cancellation or cart change that did not happen is replaced by the real state. This cannot catch every wrong statement, for example an opinion about taste.
 
 **Named dishes.** A card belongs to a dish the tools returned. Names are matched whole, longest first, then by size, restaurant and price in the same line. If two dishes still fit, none is guessed. If a numbered list has an entry without a dish, code writes the list from the results instead (P7.2B).

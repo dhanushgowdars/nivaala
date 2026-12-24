@@ -1,3 +1,4 @@
+import type { Change, Choice, Tradeoff } from './tradeoffs.js';
 import type { Dish } from './types.js';
 
 // Every reply that code writes, in the user's language. Prices, times, items and status come from tool results only.
@@ -70,13 +71,36 @@ export function replies(lang: Language) {
     },
     instead: (similar: boolean) => similar ? t('These are close and fit your limits:', 'Yeh milte-julte hain aur aapki limits mein hain:')
       : t('Different food, but these fit your limits:', 'Khana alag hai, par yeh aapki limits mein hain:'),
-    /** What it would take to have the food anyway, in rupees or minutes. Only the user can decide that. */
-    nearest(d: Dish, conflict: string, q: Record<string, any>) {
-      const limit = q.max_price === undefined ? 0 : saidAs(q.max_price), over = +(d.price - limit).toFixed(2), later = (d.minutes ?? 0) - q.max_eta_minutes;
-      if (conflict === 'max_price') return over > 0 ? t(`The closest is ${short(d.name)} at ${rupees(d.price)}, ${rupees(over)} over that limit. I have not added it.`, `Sabse paas ${short(d.name)} hai, ${rupees(d.price)}, limit se ${rupees(over)} zyada. Maine add nahi kiya.`)
-        : t(`The closest is ${short(d.name)} at ${rupees(d.price)}, which is not under that limit. I have not added it.`, `Sabse paas ${short(d.name)} hai, ${rupees(d.price)}, jo limit se kam nahi hai. Maine add nahi kiya.`);
-      return t(`The closest is ${short(d.name)}, about ${d.minutes} minutes, ${later} more than you asked for. I have not added it.`, `Sabse paas ${short(d.name)} hai, lagbhag ${d.minutes} minute, aapki limit se ${later} zyada. Maine add nahi kiya.`);
+    /** What the button of a choice says and sends. */
+    adjust(changes: Change[]) {
+      const one = ({ limit, to, from, scope }: Change) => limit === 'price' ? scope === 'dish' ? t(`Raise the limit for a dish to ${rupees(to)}`, `Ek dish ki limit ${rupees(to)} kar do`)
+        : scope === 'order' ? t(`Raise the limit for this order to ${rupees(to)}`, `Is order ki limit ${rupees(to)} kar do`) : t(`Raise the price limit to ${rupees(to)}`, `Price limit ${rupees(to)} kar do`)
+        : limit === 'time' ? t(`Allow ${to} minutes`, `${to} minute tak chalega`)
+          : limit === 'rating' ? t(`Accept a kitchen rated ${to}`, `Rating ${to} wala kitchen chalega`)
+            : t(`Accept spice ${to} instead of ${from}`, `Spice ${from} ki jagah ${to} chalega`);
+      return changes.map((c, i) => i ? one(c).replace(/^\p{Lu}(?!s )/u, x => x.toLowerCase()) : one(c)).join(` ${and} `);
     },
+    /** One line for each way out, with what it gives and what it costs. Every figure is that of the dish or the difference to a limit. */
+    choices(list: Choice[], fixed: Tradeoff['fixed']) {
+      const cost = ({ limit, from, by }: Change) => limit === 'price' ? by > 0 ? t(`${rupees(by)} over your ${rupees(saidAs(from))} limit`, `${rupees(saidAs(from))} ki limit se ${rupees(by)} zyada`) : t(`not under ${rupees(saidAs(from))}`, `${rupees(saidAs(from))} se kam nahi`)
+        : limit === 'time' ? t(`${by} more than your ${from}`, `aapke ${from} se ${by} zyada`)
+          : limit === 'rating' ? t(`${by} below the ${from} you asked for`, `aapke ${from} se ${by} kam`) : t(`you asked for ${from}`, `aapne ${from} kaha tha`);
+      const line = ({ id, say, dish: d, changes }: Choice) => {
+        const with_ = (limit: Change['limit']) => { const c = changes.find(c => c.limit === limit); return c ? `, ${cost(c)}` : ''; };
+        return `${id}. ${say}: ${short(d.name)}, ${short(d.restaurant)}, ${rupees(d.price)}${with_('price')}` + (d.minutes === undefined ? '' : t(`, about ${d.minutes} minutes`, `, lagbhag ${d.minutes} minute`) + with_('time')) +
+          (with_('rating') && t(`, kitchen rated ${d.restaurant_rating}`, `, kitchen rating ${d.restaurant_rating}`) + with_('rating')) + (with_('spice') && `, spice ${d.spice}/5` + with_('spice')) + '.';
+      };
+      const stays = [fixed.diet, fixed.allergens.length && t(`no ${spoken(names(fixed.allergens), or)} listed`, `${spoken(names(fixed.allergens), or)} listed nahi`), t(`your saved budget of ${rupees(fixed.budget)}`, `aapka saved budget ${rupees(fixed.budget)}`)].filter(Boolean) as string[];
+      return [list[0]!.changes.length > 1 ? t('No single change is enough here. It would take two, and only you decide that:', 'Yahan ek badlaav kaafi nahi hai. Do chahiye, aur yeh sirf aap tay karte ho:')
+        : list.length > 1 ? t('These limits exclude each other here. One of them can give way, and only you decide which:', 'Yeh limits yahan ek saath nahi ho sakti. Kaunsi badle, yeh sirf aap tay karte ho:') : t('It would work with this change, and only you decide that:', 'Is badlaav ke saath ho sakta hai, aur yeh sirf aap tay karte ho:'),
+        ...list.map(line), t(`What never changes: ${spoken(stays, and)}. I have not added anything.`, `Yeh kabhi nahi badlega: ${spoken(stays, and)}. Maine kuch add nahi kiya.`)].join('\n');
+    },
+    adjusted: (changes: Change[]) => t('Okay, as you chose: ', 'Theek hai, jaisa aapne chuna: ') + spoken(changes.map(({ limit, to, scope }) => limit === 'price' ? scope === 'dish' ? t(`up to ${rupees(to)} for a dish`, `ek dish ${rupees(to)} tak`) : scope === 'order' ? t(`up to ${rupees(to)} for this order`, `yeh order ${rupees(to)} tak`) : t(`up to ${rupees(to)}`, `${rupees(to)} tak`)
+      : limit === 'time' ? t(`up to ${to} minutes`, `${to} minute tak`) : limit === 'rating' ? t(`kitchens rated ${to} or more`, `rating ${to} ya zyada`) : t(`spice ${to}`, `spice ${to}`)), and) + '. ' + t('Your other limits still hold, and nothing is in your order from this yet.', 'Baaki limits waisi hi hain, aur isse abhi kuch add nahi hua.'),
+    choiceStale: t('Something changed since I offered that, so I changed nothing. This is how it looks now.', 'Mere batane ke baad kuch badal gaya, isliye maine kuch nahi badla. Ab aisa hai.'),
+    choiceGone: t('That choice is no longer open, so nothing changed. Tell me what you would like and I will look again.', 'Woh option ab khula nahi hai, isliye kuch nahi badla. Batao kya chahiye, main phir se dekhunga.'),
+    choiceRange: (ids: string[]) => t(`I offered ${spoken(ids, and)}. Nothing changed.`, `Maine ${spoken(ids, and)} bataye the. Kuch nahi badla.`),
+    takenBack: (limit: 'time' | 'rating') => limit === 'time' ? t('Okay, no time limit any more.', 'Theek hai, ab time ki koi limit nahi.') : t('Okay, no rating limit any more.', 'Theek hai, ab rating ki koi limit nahi.'),
     nothingFits: t('Nothing else on the menus fits your limits right now. You can change a limit, and I will look again.', 'Abhi menu mein aur kuch aapki limits mein nahi hai. Limit badlo toh main phir se dekhunga.'),
     nothingNew(kind: string, base?: Dish) {
       const than = base ? base.name : '';

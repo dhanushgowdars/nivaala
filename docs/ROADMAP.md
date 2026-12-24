@@ -30,13 +30,14 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.3C | 24 | Answer text streamed from the provider in checked sentences, kitchen cards with their shop front, local database recovered. 229 server tests passed. Browser tests: Chrome 89 of 89. The 36 affected ones: Firefox 36, WebKit 33, one of its three misses without speech there, two timing misses that the build before also has. Streaming is not verified with Groq. Waiting for the developer's review |
 | P7.3D | 24, partial | A price or a time must be that of its own dish, in early and whole answers. Early greetings and questions state nothing. 241 server tests passed. Real model: 1 of 13 cases executed and passed, then stopped because Groq had 58 requests left and 66 were needed. [Plan and state](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d). Waiting for the developer's review |
 | P7.4A | 24 | Readiness for the release, no model called: address and city checked on the server, limits and a marker for evaluation users, cleanup by hand, `/ready` checks the schema, migration and build rehearsed. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before. Not deployed. [Checklist](RELEASE.md). Accepted by the developer |
+| 8A | 24 | Trade-off chooser: which limits exclude each other, one real dish for each way out with its exact difference, and one press that moves that limit only. A time or rating limit has a button to take it back. Diet, allergens and the saved budget are never a choice. No model called, no migration, eight tools. TESTED on this computer on branch `p8-features` with targeted tests, see [CHANGELOG](CHANGELOG.md). Whole suites, Firefox and WebKit not run. Not deployed. Waiting for the developer's review |
 | P7.4 | Needs approval | Production migrations 0006 and 0007, build command, push and release. [Checklist](RELEASE.md) |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
 | P10 | 25 | Fresh checkout, deployment after idle, mobile tests, docs, backup and rollback commit. Freeze the tested revision by 8 PM. |
 | P11 | 26 | Rehearse twice, record optional video, review incognito access and links. Submit only after the one-attempt walkthrough rehearsal. Verify receipt. |
 
-Order after the release, none of it started: 8A chooser that explains trade-offs, 8B live order updates inside the chat, 8C preference memory a person can read and control, 8D Hinglish, voice and time-of-day suggestions, 8E group orders, weather and meal combinations, 9 an independent external MCP client and a rehearsal in the judges' way, 10 reliability and operations, 11 documents, demonstration, walkthrough and submission. The P9 row above keeps the evaluation, now P7.3.
+Order after 8A, which is built and not released, none of it started: 8B live order updates inside the chat, 8C preference memory a person can read and control, 8D Hinglish, voice and time-of-day suggestions, 8E group orders, weather and meal combinations, 9 an independent external MCP client and a rehearsal in the judges' way, 10 reliability and operations, 11 documents, demonstration, walkthrough and submission. The P9 row above keeps the evaluation, now P7.3.
 
 ## Scope and cut order
 
@@ -190,9 +191,9 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Item | Kind |
 |---|---|
 | Check with the real model, 13 cases | Started in P7.3D, 1 of 13 executed, stopped for quota. 65 requests must be left to go on. [Plan and state](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d) |
-| A time or rating limit can be dropped only in chat, with words such as "no rush". The page shows it but has no button for it | 8A |
+| A time or rating limit can be dropped only in chat, with words such as "no rush". The page shows it but has no button for it | **Closed in 8A**, `web/e2e/tradeoffs.spec.ts` |
 | Prices in words are recognised by "hundred" or "sau" and not worked out | Accepted. The model's number is then used |
-| The chooser that weighs price against time | 8A. P7.3B only states the real difference |
+| The chooser that weighs price against time | **Closed in 8A**, `tests/tradeoffs.test.mjs` |
 | Answer text streamed from the provider | Built in P7.3C. P7.3D saw Groq stream a search call, not yet answer text |
 | A price or a time in an answer belongs to its own dish | **Fixed in P7.3D**, `tests/figures.test.mjs`. A dish called by a short name ("the dosa") is not recognised, so its price is left out |
 | External MCP client against the public URL | P10 |
@@ -275,7 +276,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | F2 Five sorts | Scoring, P7 | TESTED in catalogue tests, all five in the page | Sorting never changes eligibility | Browser test for each sort |
 | F3 No-result recovery | Scoring, P6c, P7 | TESTED in search and conversation tests. Empty page explains itself | Reason plus a safe suggestion, never a relaxed allergy | — |
 | Search recall | Scoring, P5b | LIVE VERIFIED on 0078d65 | Plurals, order and filler words still match | — |
-| F4 Alternatives and trade-offs | Signature, P6c, P7 | TESTED in chat. Cheaper, milder and faster on dish pages and Replace in the cart TESTED through the API | Never repeats, never edits silently | Browser test for Replace |
+| F4 Alternatives and trade-offs | Signature, P6c, P7 | TESTED in chat. Cheaper, milder and faster on dish pages and Replace in the cart TESTED through the API. 8A: limits that exclude each other TESTED in tradeoffs.test.mjs and tradeoffs.spec.ts | Never repeats, never edits silently, moves a limit only when it is chosen | Browser test for Replace |
 | Kitchen signs | Signature, P7.1C | TESTED in final.spec.ts. Drawn from the kitchen ID, disclosed as not being logos | Same kitchen, same sign on every surface | — |
 | Replace an order | Scoring, P7.1C | TESTED in cart.test.mjs and final.spec.ts: one transaction, refused whole, undo, placed orders untouched, old check refused. P7.1D: an undo or replacement of an order that changed since is refused | Nothing is lost without a clear yes | — |
 | Search on the site | Scoring, P7.2C | TESTED in site-search.test.mjs (also on the official catalogue in every city) and discovery.spec.ts | Dishes by their own name, kitchens apart, a late answer never replaces a newer one, the reason when empty | — |

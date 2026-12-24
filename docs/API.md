@@ -179,6 +179,8 @@ GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting
 
 `kind` tells a client how to show a reply without reading its text: `options`, `question`, `refusal`, `cart`, `preview`, `order`, `cancelled`, `unavailable` or `answer`. `options` holds the listed dishes in the order shown, so "the first one" and a tapped card mean the same dish. `language` is `en` or `hi`. On a question, `asks` names the subject, such as `scope` (one dish or the whole order) or `replace` (another kitchen), so a client can offer the answers as buttons.
 
+`tradeoff` is present when limits hide the food that was named and a person may move one of them (Phase 8A). `choices` holds `id` (A to D), `say`, the `dish` and its `changes`: `limit` (price, time, rating or spice), `kind` (`order` for a limit of this order, `taste` for this search only), `from`, `to`, `by`, and `scope` when an amount is known to be for a dish or the order. `fixed` names what no choice moves: `diet`, `allergens` and the saved `budget`. To choose, send `say` as the next message. Any other message leaves the limits as they are. A search made only for this comparison has `compared: true` in `trace`.
+
 Send `Accept: text/event-stream` to the same POST for events:
 
 | Event | Data |

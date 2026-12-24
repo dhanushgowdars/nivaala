@@ -264,7 +264,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.doesNotMatch(mixed.reply, /Batao/);
     assert.match(mixed.reply, /Which one would you like/);
     const near = await veg.say('paneer curry under 200', find({ dish: 'paneer curry' }));
-    assert.match(near.reply, /closest is Paneer Curry at ₹250[\s\S]*not added/);
+    assert.match(near.reply, /A\. [^\n]*₹250: Paneer Curry[^\n]*₹250, ₹\d+ over your[\s\S]*not added/);
     // An explanation the model gave beside real results is kept.
     const why = await veg.say('which dosa is better for a child', dosas, { text: 'A child may like less chilli.' });
     assert.match(why.reply, /less chilli[\s\S]*1\. Masala Dosa/);

@@ -40,10 +40,10 @@ export function heard(old: Wishes | undefined, message: string): Wishes | undefi
   const text = spaced(message);
   const time = durations(message).filter(d => d.limit).map(d => d.value);
   if (time.length) next.minutes = Math.min(...time);
-  else if (/ (?:no (?:rush|hurry)|not in a (?:rush|hurry)|(?:any|take your) time|whenever|(?:koi )?jaldi nahi\w*|time (?:does ?nt|does not|is not|is ?nt) (?:matter|important|an issue|a problem)|(?:does ?nt|does not) matter (?:how long|when)|ignore the time|forget the time) /.test(text)) delete next.minutes;
+  else if (/ (?:no (?:rush|hurry|time limit)|not in a (?:rush|hurry)|(?:any|take your) time|whenever|(?:koi )?jaldi nahi\w*|time (?:does ?nt|does not|is not|is ?nt) (?:matter|important|an issue|a problem)|(?:does ?nt|does not) matter (?:how long|when)|ignore the time|forget the time) /.test(text)) delete next.minutes;
   const rating = stars(message);
   if (rating !== undefined) next.rating = rating;
-  else if (/ (?:any rating|ratings? (?:does ?nt|does not|do not|dont) matter|ignore the ratings?) /.test(text)) delete next.rating;
+  else if (/ (?:any rating|no rating limit|ratings? (?:does ?nt|does not|do not|dont) matter|ignore the ratings?) /.test(text)) delete next.rating;
   return Object.values(next).some(v => v !== undefined) ? next : undefined;
 }
 

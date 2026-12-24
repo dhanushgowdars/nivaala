@@ -394,6 +394,9 @@ footer a:not(.brand){display:block;padding:7px 0;text-underline-offset:4px;text-
 .limits em{font-style:normal}
 .taste ul{gap:6px}
 .taste li{background:var(--mint);color:var(--pea);font-weight:600;border-radius:8px;padding:4px 11px}
+.taste li.chat{display:inline-flex;align-items:center;gap:6px;padding:0 2px 0 11px}
+.taste li.chat button{width:32px;height:32px;display:grid;place-items:center;border-radius:6px;color:var(--pea)}
+.taste li.chat button:hover{background:#fff}
 .p-home .lbar{padding-top:22px}
 .lims li{padding:12px 0;border-top:1px solid var(--line);display:grid}
 .lims li:first-child{border-top:0}
@@ -663,6 +666,11 @@ footer a:not(.brand){display:block;padding:7px 0;text-underline-offset:4px;text-
 .cp .facts{grid-column:1/4}
 .cp .lists{grid-column:1/3;align-items:start;font-size:14px}
 .cp .wm{grid-column:1/-1;margin-top:6px}
+.ways{margin:12px 0 16px}
+.ways .cp :is(.deltas,.btn,small){grid-column:1/-1}
+.ways .cp .btn{justify-self:start;white-space:normal;text-align:left}
+.ways .cp small{color:var(--soft)}
+.ways>p{margin-top:10px}
 
 /* The other choices explain themselves in one quiet line. */
 .rows .wm{margin:0}

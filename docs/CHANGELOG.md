@@ -2,6 +2,12 @@
 
 ## 24 December 2026
 
+- 8A TESTED on this computer from `945b05a`, branch `p8-features`, scripted model only, nothing deployed. Targeted tests, not the whole suites: 14 new server tests, the existing tests of Genie, refusals, limits, consent, streaming, hostile kitchens, release, fallback and evaluation, and 25 browser tests in Chrome, 5 of them new. All passed on the final code or on code that differs only in tests. Firefox and WebKit were not run.
+- 8A, Genie: when limits hide the food that was named, each way out is shown with a real dish, its price, its time and the exact difference. One press, or "option a", moves that limit and no other. "Yes" never does. The offer is checked again first, and an old one changes nothing.
+- 8A, never moved: the saved diet, allergens and budget, and a diet or an allergen said for this order. Nothing is added to the cart by a choice.
+- 8A, page: the choices are cards like those of the narrow conversation. A time and a rating limit can be taken back with a button.
+- 8A, found while testing: the first version called every choice outdated, because PostgreSQL stores the fields of a saved conversation in another order. The comparison no longer depends on the order.
+- 8A, test changed on purpose: "The closest is Paneer Curry at ₹250" is now a choice with the same figures.
 - P7.4A TESTED on this computer from `3fb89ef`, no model called, nothing deployed. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before.
 - P7.4A, address: the server now refuses an address that names another city until the person confirms it, for sign-up, profile and every way to order. Before, only the page asked. It compares names and does not verify addresses.
 - P7.4A, evaluation: `POST /api/eval/token` has limits per client, for the service and per day, with the same request and answer as before. Its users are marked and can be removed by hand after 7 days. Migration 0007, additive.

@@ -38,10 +38,13 @@ export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dis
   { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number };
 export type AccessKey = { id: string, label: string, createdAt: string, expiresAt: string };
 
-export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number };
+export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number, compared?: true };
+/** Limits of one order that exclude each other. Each choice names the limit that would move, and by how much. */
+export type Change = { limit: 'price' | 'time' | 'rating' | 'spice', kind: 'order' | 'taste', from: number, to: number, by: number, scope?: 'dish' | 'order' };
+export type Tradeoff = { subject: string, choices: { id: string, say: string, dish: Dish, changes: Change[] }[], fixed: { diet?: Diet, allergens: string[], budget: number } };
 export type Reply = {
   reply: string, kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer', asks?: string, language: 'en' | 'hi',
-  options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
+  tradeoff?: Tradeoff, options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
 };
 export type Conversation = { conversation_id: string, title: string, updated_at: string };
 export type Past = { conversation_id: string, last_turn: string | null, busy: boolean, awaiting_approval: boolean,
