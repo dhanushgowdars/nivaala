@@ -12,12 +12,21 @@ const later = new RegExp([
   /\b(?:orders?|ordered|ordering|cart|basket|placed?|confirm\w*|cancel\w*|approv\w*|add(?:ed|ing)?|remov\w*|chang\w*|updat\w*|swap\w*|replac\w*|paid|pay|payment|deliver\w*|budget|limit|total)\b/,
   /\b(?:no|not|none|nothing|never|neither|nor|without|cannot|but|however|except|unless|although|if|only|unfortunately|sorry|nahi|nahin|mat|bina|lekin|par|agar|sirf)\b|n['’]t\b/,
   /\b(?:cheap|fast|quick|high|low|spic|mild|hot|clos|larg|small|light)(?:er|est|ier|iest)\b|\b(?:less|more|most|least|fewer|best|worst|same|both|all|every|each)\b|\bsabse\b/,
-  /\b(?:made|cooked|prepared|stuffed|filled|topped|served|fresh\w*|homemade|organic|popular|bestsell\w*|recommended by)\b/,
+  /\b(?:made|cooked|prepared|stuffed|filled|topped|served|fresh\w*|homemade|organic|popular|famous|favou?rite|signature|award\w*|rat(?:ed|ing)s?|stars?|known|bestsell\w*|recommended by)\b/,
   /\b(?:discount\w*|offers?|free|coupons?|refund\w*|fees?|charges?|calori\w*|protein|open|closed|available|sold out)\b/
 ].map(r => r.source).join('|'), 'i');
 /** "Yes." means nothing without the question before it. */
 const answer = /^\W*(?:yes|yeah|yep|no|nope|haan|han|ji|nahi|nahin|sure|of course|bilkul|absolutely|definitely|correct|right)\b/i;
-const opener = /^\W*(?:hi|hello|hey|namaste|welcome|here (?:is|are)|great|good (?:choice|question|morning|afternoon|evening))\b/i;
+/** A greeting or a question can hide a claim: "Did you know our kitchens are rated five stars?" So each of its words has to be one
+ * that states nothing. A sentence with any other word waits for the whole answer. */
+const neutral = new Set(`a an the i me my you your it one this that these those some something anything any of to for in on with and or as
+  is are do does would will shall should can could may like want prefer pick choose try see show find look have go feel think fancy crave craving
+  what which who when how many much kind type sort dish dishes food meal snack kitchen kitchens options option idea ideas mood today tonight now
+  breakfast lunch dinner dessert sweet spicy mild filling hungry instead else more maybe please about right get eat eating people
+  hi hello hey there namaste welcome good morning afternoon evening
+  aap aapko aapka kya kaunsa kaunsi kaisa kaisi kaise chahiye chahenge pasand hai hain ho kuch meetha teekha khana khaana mein ke ka ki liye lagega dikhau dikhaun aur ya aaj`.split(/\s+/));
+const statesNothing = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).every(w => neutral.has(w));
+const greeting = /^\W*(?:(?:hi|hello|hey|namaste|welcome|there|good|morning|afternoon|evening)\b\W*)+$/i;
 /** A full stop that does not end a sentence. */
 const short = /(?:\b(?:rs|inr|approx|mins?|no|vs|e\.g|i\.e|etc)|^\W*\d+)\.$/i;
 const entry = /^\s*(?:[-*•#>|]|\d+[.)])/;
@@ -45,10 +54,12 @@ export function standsAlone(text: string, facts: Facts, lang: 'en' | 'hi') {
   if (named && own.length !== 1) return false;
   if (/(?<!^\W*)(?<![.!?:"“(]\s*)\b(?!(?:I|Genie|Nivaala|English|Hinglish|Hindi|Indian|Rs|INR)\b)\p{Lu}\p{L}+/u.test(rest)) return false;
   const digits = [...rest.replace(/(\d),(\d)/g, '$1$2').matchAll(/\d+(?:\.\d+)?/g)].map(m => Number(m[0]));
-  if (!own.length) return !digits.length && (rest.trim().endsWith('?') || opener.test(rest));
+  const asks = rest.trim().endsWith('?');
+  if (asks && !statesNothing(rest.replaceAll('\uE000', ' '))) return false;
+  if (!own.length) return !digits.length && (asks || greeting.test(rest));
   const [dish] = own as [Dish];
   // The price and the time have to be this dish's, not just any number seen in the conversation.
-  const checked = grounded(text, { ...facts, dishes: [dish], about: [dish], amounts: [], minutes: [] });
+  const checked = grounded(text, { ...facts, about: [dish], amounts: [], totals: [], left: [], lines: [], minutes: [] });
   return !checked.dropped && checked.text === text.trim() && digits.every(n => [dish.price, dish.minutes].includes(n));
 }
 

@@ -944,12 +944,14 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     { role: 'user', content: withoutContact(message) }
   ];
   const numbers = (text: string) => [...text.replaceAll(',', '').matchAll(/\d+(?:\.\d+)?/g)].map(m => Number(m[0]));
+  const also = (list: (number | undefined | null)[]) => list.filter(n => n != null).flatMap(n => [n!, saidAs(n!)]);
   const facts = () => {
     const said = [...run.history.map(h => h.message), message].flatMap(numbers);
     const lines = [...cart.items, ...order?.items ?? []];
     const inHand = lines.map((i: any) => ({ ...i, id: i.dish_id, price: i.unit_price, restaurant: i.restaurant_name, spice: i.spice_level }) as Dish);
     return { dishes: [...state.dishes, ...inHand], about: found.length ? found : [...lastList, ...inHand],
-      amounts: [cart.total, cart.budget, cart.remaining, saved.budget, order?.total, ...lines.map((i: any) => i.line_total), cap && cap / 100, each && each / 100, state.query?.args.max_price, ...said].filter(n => n !== undefined).flatMap(n => [n, saidAs(n)]),
+      amounts: also([cart.budget, saved.budget, cap && cap / 100, each && each / 100, state.query?.args.max_price, ...said]),
+      totals: also([cart.total, order?.total]), left: also([cart.remaining]), lines: lines.map((i: any) => ({ id: i.dish_id, quantity: i.quantity })),
       minutes: [order?.eta.minutes, ...said].filter(n => n !== undefined), edited, placed: known().length > 0, cancelled };
   };
   /** Sentences of the current answer that the person can already see. They stay: whatever follows is added after them. */
@@ -999,14 +1001,15 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const later = early?.remaining() ?? '';
     const apart = !!shown && !whole.text.startsWith(shown);
     if (apart) keep();
-    const { text, promised } = apart ? grounded(later.slice(0, 1500), facts()) : whole;
+    const { text, promised, mixed } = apart ? grounded(later.slice(0, 1500), facts(), shown) : whole;
     const note = promised || asksSafety(message) ? say.declared : '';
     const asks = text.includes('?');
     if (failure && !found.length && !edited) return unavailable(failure, asks ? text : '');
     if (edited && last?.ok && !asks) return changed();
     // Every numbered entry needs its own card. If one cannot be told apart, the list is written from the results instead.
     const named = mentioned(apart ? `${shown}\n${text}` : text, found);
-    const seen = (text.match(/^\s*\d+[.)]\s/gm)?.length ?? 0) > named.length ? [] : named;
+    // The same when a comparison gave a dish the price of another one: what is left of it would tell half.
+    const seen = (text.match(/^\s*\d+[.)]\s/gm)?.length ?? 0) > named.length || mixed && mentioned(raw, found).length > 1 ? [] : named;
     if (found.length && !edited && !seen.length) {
       // A reply that ignores real results is replaced by them. An honest explanation beside them is kept.
       const denies = / (?:nothing|no (?:match\w*|result\w*|dish\w*|option\w*)|not find|not found|nahi mil\w*|none) /.test(` ${clean(text)} `);

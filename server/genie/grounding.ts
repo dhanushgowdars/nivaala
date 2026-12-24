@@ -1,4 +1,5 @@
 import { fair } from './claims.js';
+import { amounts, duration, fits, type Mention, type Money, type Said } from './figures.js';
 import type { Dish } from './types.js';
 
 // Checks text the model wrote. Facts must match what the tools returned in this conversation.
@@ -6,14 +7,15 @@ export type Facts = {
   dishes: Dish[],
   /** The dishes this reply can be about, for what it says about allergens. */
   about?: Dish[],
-  /** Amounts that are true without naming a dish: totals, limits and numbers the user said. */
-  amounts: number[], minutes: number[],
+  /** Limits and numbers the person said. They are true as a limit and never as the price of a dish. */
+  amounts: number[],
+  totals?: Money['totals'], left?: Money['left'], lines?: Money['lines'],
+  /** The time of an order and minutes the person said. */
+  minutes: number[],
   edited: boolean, placed: boolean, cancelled: boolean
 };
 
 export const baseName = (name: string) => name.replace(/ \(.*/, '').toLowerCase();
-const amount = /(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s*(?:\/-|rs\b|rupees?\b|rupaye\b|inr\b)/gi;
-const duration = /(\d+)\s*(?:-|–|to|se)?\s*(\d+)?\s*(?:min|mins|minutes?|minat)\b/gi;
 const denial = /\b(no|nothing|none|not|never|cannot|don't|doesn't|isn't|haven't|nahi|nahin|mat|without)\b|n['’]t\b/i;
 // Things Twiggy has no data for. Saying they are unknown is fine. Stating them is not.
 const unknown = /\b(minimum order|min order|delivery (?:fee|charges?)|free delivery|discounts?|coupons?|promo\w*|cashback|refund\w*|cash on delivery|\bcod\b|\bupi\b|loyalty|gst|taxes|calories|\bkcal\b)\b/i;
@@ -32,15 +34,17 @@ export function honest(text: string, facts: Facts) {
 }
 
 /** The text without the sentences whose facts cannot be matched, and whether any were dropped. Allergen claims are reworded
- * to what the menu lists. promised: a promise of safety was among the dropped ones. */
-export function grounded(text: string, facts: Facts) {
-  const lower = text.toLowerCase();
-  const named = facts.dishes.filter(d => lower.includes(baseName(d.name)));
-  const price = (n: number) => facts.amounts.includes(n) || named.some(d => {
-    const times = n / d.price;
-    return times <= 99 && Math.abs(times - Math.round(times)) < 1e-9 && times >= 1;
-  });
-  const time = (n: number) => facts.minutes.includes(n) || named.some(d => d.minutes === n);
+ * to what the menu lists. promised: a promise of safety was among the dropped ones. mixed: a price or a time was said of the
+ * wrong dish. before: what the person already sees of this answer, so "it" is still known. */
+export function grounded(text: string, facts: Facts, before = '') {
+  const money = { limits: facts.amounts, totals: facts.totals ?? [], left: facts.left ?? [], lines: facts.lines ?? [] };
+  const read = (s: string): Said => ({ text: flat(s), mentions: mentions(s, facts.dishes, true) });
+  const all = [...new Set(read(`${before}\n${text}`).mentions.flatMap(m => m.options))];
+  /** The last sentence that named a dish, and the last one of them that was kept. */
+  let earlier: Said | undefined;
+  let standing: Said | undefined;
+  for (const s of before.split(/(?<=[.!?])\s+|\n/)) { const said = read(s); if (said.mentions.length) earlier = standing = said; }
+  let mixed = false;
   let dropped = false;
   let promised = false;
   const about = facts.about ?? facts.dishes;
@@ -58,21 +62,24 @@ export function grounded(text: string, facts: Facts) {
     return result.text.replace(/\uE000(\d+)\uE001/g, (_, i) => kept[+i]!);
   };
   const good = (s: string) => {
-    const amounts = [...s.matchAll(amount)].map(m => Number((m[1] ?? m[2])!.replaceAll(',', '')));
-    const minutes = [...s.matchAll(duration)].flatMap(m => [m[1], m[2]].filter(Boolean).map(Number));
+    const said = read(s);
     // A line that starts like a menu entry must name a dish the tools returned.
-    const entry = /^\s*(?:[-*•]|\d+[.)])\s/.test(s) && amounts.length > 0;
-    const fine = amounts.every(price) && minutes.every(time) && !(unknown.test(s) && !denial.test(s)) &&
-      (!entry || named.some(d => s.toLowerCase().includes(baseName(d.name))) || /total|limit|budget/i.test(s));
+    const entry = /^\s*(?:[-*•]|\d+[.)])\s/.test(s) && amounts(s).length > 0;
+    // "It" may only mean a dish whose sentence is still there, or it would now be read as another one.
+    const orphan = !said.mentions.length && !!standing && standing !== earlier;
+    const right = fits(said, { ...(orphan || !earlier ? {} : { earlier }), all, money, minutes: facts.minutes, strange: orphan || !said.mentions.length && stranger(s, facts.dishes) });
+    if (!right && (said.mentions.length || earlier)) mixed = true;
+    const fine = right && !(unknown.test(s) && !denial.test(s)) && (!entry || said.mentions.length > 0 || !!earlier && !stranger(s, facts.dishes) || /total|limit|budget/i.test(s));
+    if (said.mentions.length) { earlier = said; if (fine) standing = said; }
     if (!fine) dropped = true;
     return fine;
   };
   const kept = text.split('\n').map(line => line.split(/(?<=[.!?])\s+(?=\S)/).reduce<string[]>((parts, part) => {
-    // "1." is a list marker, not a sentence.
-    if (parts.length && /^\W*\d+\.$/.test(parts.at(-1)!)) parts[parts.length - 1] += ' ' + part; else parts.push(part);
+    // "1." is a list marker and "Rs." stands before its number. Neither ends a sentence.
+    if (parts.length && /^\W*\d+\.$|\b(?:rs|inr)\.$/i.test(parts.at(-1)!)) parts[parts.length - 1] += ' ' + part; else parts.push(part);
     return parts;
   }, []).filter(part => !part.trim() || good(part)).map(part => part.trim() ? claim(part) : part).filter((part, i, all) => part || all.length === 1).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-  return { text: kept, dropped, ...(promised ? { promised } : {}) };
+  return { text: kept, dropped, ...(promised ? { promised } : {}), ...(mixed ? { mixed } : {}) };
 }
 
 export const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -80,9 +87,15 @@ export const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\
 const flat = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[*_`]/g, '').replace(/[‐‑‒–—]/g, '-').replace(/[^\S\n]+/g, ' ');
 const variant = (name: string) => / (\([^)]*\))/.exec(flat(name))?.[1] ?? '';
 
-/** Dishes in the order the reply names them, so "the first one" means what the user saw. A name shared by several dishes is
- * settled by its size, its restaurant or its price in the same line. If none of these settles it, no dish is guessed. */
-export function mentioned(reply: string, dishes: Dish[]) {
+/** A capitalised name in a sentence that is no dish or restaurant the tools returned, so its price is not that of the dish before. */
+function stranger(s: string, dishes: Dish[]) {
+  const names = [...new Set(dishes.flatMap(d => [d.name, d.name.replace(/ \(.*/, ''), d.restaurant]))].filter(Boolean).sort((a, b) => b.length - a.length);
+  const rest = names.length ? s.replace(new RegExp(names.map(escaped).join('|'), 'gi'), ' ') : s;
+  return /(?<=[\p{L}\p{N}] )(?!(?:I|Rs|INR|ETA|Genie|Nivaala|Price|Cost|Spice|Time|Delivery|Rating|Restaurant|Kitchen|From|Veg)\b)\p{Lu}\p{L}+/u.test(rest);
+}
+
+/** Every dish name in the text with the dishes it can mean. strict: the price is not used to choose, because it is what gets checked. */
+export function mentions(reply: string, dishes: Dish[], strict = false): Mention[] {
   const text = flat(reply);
   type Label = { at: number, end: number, base?: string, place?: string };
   const names = [...new Map([...dishes.map(d => [flat(baseName(d.name)), 'base'] as const), ...dishes.map(d => [flat(d.restaurant), 'place'] as const)]
@@ -94,7 +107,7 @@ export function mentioned(reply: string, dishes: Dish[]) {
     if (!labels.some(l => m.index < l.end && l.at < end)) labels.push({ at: m.index, end, [kind]: name });
   }
   labels.sort((a, b) => a.at - b.at);
-  const found = new Set<Dish>();
+  const found: Mention[] = [];
   labels.forEach((label, i) => {
     if (label.base === undefined) return;
     const next = labels.slice(i + 1).find(l => l.base !== undefined)?.at ?? text.length;
@@ -109,8 +122,8 @@ export function mentioned(reply: string, dishes: Dish[]) {
     const before = labels.slice(0, i).filter(l => l.at >= start);
     const place = after ?? (before.some(l => l.base !== undefined) ? undefined : before.at(-1));
     if (place) left = left.filter(d => flat(d.restaurant) === place.place);
-    if (left.length > 1) {
-      const prices = [...line.matchAll(amount)].map(m => Number((m[1] ?? m[2])!.replaceAll(',', '')));
+    if (left.length > 1 && !strict) {
+      const prices = amounts(line);
       const priced = left.filter(d => prices.includes(d.price));
       if (priced.length) left = priced;
     }
@@ -118,7 +131,13 @@ export function mentioned(reply: string, dishes: Dish[]) {
       const plain = left.filter(d => !variant(d.name));
       if (plain.length) left = plain;
     }
-    if (left.length === 1) found.add(left[0]!);
+    found.push({ at: label.at, end: label.end + (size?.length ?? 0) + (size && line.startsWith(' ') ? 1 : 0), options: left });
   });
-  return [...found];
+  return found;
+}
+
+/** Dishes in the order the reply names them, so "the first one" means what the user saw. A name shared by several dishes is
+ * settled by its size, its restaurant or its price in the same line. If none of these settles it, no dish is guessed. */
+export function mentioned(reply: string, dishes: Dish[]) {
+  return [...new Set(mentions(reply, dishes).filter(m => m.options.length === 1).map(m => m.options[0]!))];
 }
