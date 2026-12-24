@@ -16,7 +16,7 @@ POST /api/auth/signup with Content-Type application/json and X-Nivaala set to 1.
 
 Signup returns 201 with id and normalized email. POST /api/auth/login takes only email and password (12–256 characters) and returns the same fields with 200. Both set a 24-hour HttpOnly SameSite=Lax cookie, Secure in production. GET /api/auth/me returns that identity. POST /api/auth/logout takes {} and revokes the current session with 204.
 
-Latitude and longitude are optional at signup, but must be sent together. Without them the city's reference point is used and every ETA says `origin: city_reference`, which means approximate. With them the ETA says `profile`. A point that is nearer to another supported city, or more than about 130 km from this one, returns 400. Changing the city or the address without a new point returns to the reference point, so a location never stays behind in the old city.
+Latitude and longitude are optional at signup, but must be sent together. Without them the city's reference point is used and every ETA says `origin: city_reference`, which means approximate. With them the ETA says `profile`. A point that is nearer to another supported city, or more than about 130 km from this one, returns 400. Changing the city or the address without a new point returns to the reference point, so a location never stays behind in the old city. Changing the city without an address also clears the address (P7.2C), so an old street is never shown under a new city. An address sent in the same request is kept.
 
 GET /api/profile returns the profile shape above. PATCH /api/profile accepts a nonempty subset and returns the updated profile. Address is 1–500 trimmed characters. Latitude and longitude use signed degrees within ±90 and ±180. Budget is positive INR up to 21474836.47 with at most two decimals. Unknown fields and unsupported allergens fail validation. Moongfali and peanuts map to peanut. Tree nuts maps to tree_nut.
 
@@ -213,6 +213,15 @@ Pages contain status (matches or no_match), total before paging, items and alter
 
 GET /api/foods takes the discovery filters and groups results by dish name, with the lowest price, shortest time, and number of kitchens and versions. GET /api/foods/:slug returns every orderable version, and `instead` with a cheaper, a milder and a faster dish inside the same limits. Add `?dish=D2114` to choose a version.
 
+With `query`, /api/foods is the site's own search (P7.2C). It is separate from the search of MCP and Genie, which did not change.
+
+| Field | Meaning |
+|---|---|
+| foods | Dishes whose **own name** matches: whole name first, then its beginning, the beginning of a word, any part, and last the same words in another form |
+| matched | `dish`, or `cuisine` when no dish has the name and the word is a cuisine or means sweets |
+| kitchens | Kitchens whose name matches, apart from the dishes |
+| why | Only when nothing is found. `not_listed`: no dish or kitchen here has the name. `filters`: it can be ordered, and `clear` names a filter that hides it. `limits`: the person's own diet, allergens or budget hide it, and no removal is offered. The other reasons, such as closed, are as before |
+
 ## Personal cart (P3 REST)
 
 GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. No query parameters. Use a valid evaluation bearer or a browser cookie with X-Nivaala set to 1 on edits. A supplied bearer always wins, including when invalid.
@@ -225,16 +234,16 @@ GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. 
 | swap | dish_id (existing), replacement_dish_id (absent from basket) | less_spicy boolean, cap |
 | clear | none | none |
 | set_limit | none | cap |
-| replace_cart | dish_id, quantity, expected_version | restaurant_id, cap, expected_price |
+| replace_cart | dish_id, quantity, expected_version, expected_price | restaurant_id, cap |
 | replace (site only, not in MCP) | lines, 1 to 50 of {dish_id, quantity} with unique dish IDs | none |
 
 Replace exchanges the whole cart in one transaction, for "Replace order and add" and for undo. The site sends the version it last saw, so an order that changed elsewhere is not replaced, and an undo after a later change returns `stale_version`. Every rule is checked on the new cart first. A refusal of any line keeps the old cart as it was. It touches no placed order, and it raises the version, so an open preview becomes invalid.
 
-`replace_cart` (P7.2B) deletes every line and puts one dish in, in one transaction, to change restaurant without a moment in which the cart is empty. Any refusal keeps the old cart and its version: `stale_version`, `unknown_dish`, `restaurant_mismatch`, `changed_price` (when `expected_price`, the price shown to the user, is no longer right), `closed`, `wrong_city`, `diet`, `allergen`, `dish_limit`, `budget_exceeded`. The limits stated for this order stay, and a tighter stored cap stays too. It raises the version, so an open preview ends. It never touches a placed order.
+`replace_cart` (P7.2B) deletes every line and puts one dish in, in one transaction, to change restaurant without a moment in which the cart is empty. Any refusal keeps the old cart and its version: `stale_version`, `unknown_dish`, `restaurant_mismatch`, `changed_price` (`expected_price`, the price shown to the user, is no longer right), `closed`, `wrong_city`, `diet`, `allergen`, `dish_limit`, `budget_exceeded`. The limits stated for this order stay, and a tighter stored cap stays too. It raises the version, so an open preview ends. It never touches a placed order.
 
-**Consent.** The server requires a version, not a yes. A version protects against a cart that changed. Neither it nor a flag could prove that a person agreed, so there is no such flag. The tool's text tells a client to name what would be lost and to call only after the user agrees. An external client must do that itself. See [who guarantees consent](../ARCHITECTURE.md#who-guarantees-consent-p71d).
+**Consent.** The server requires a version and a price, not a yes. A version protects against a cart that changed. Neither it nor a flag could prove that a person agreed, so there is no such flag. The tool's text tells a client to name what would be lost and to call only after the user agrees. An external client must do that itself. See [who guarantees consent](../ARCHITECTURE.md#who-guarantees-consent-p71d).
 
-**Compatibility.** Still eight tools. One value was added to `operation` and one optional field, `expected_price`. Every call that was valid before is valid now and does the same.
+**Compatibility.** Still eight tools, and no change to any published one in production, which does not have `replace_cart` yet. Since P7.2C `expected_price` is required for `replace_cart`: without it the call returns `invalid_input` and changes nothing. In the published flat schema the field stays optional, because no other operation uses it. Every other call is as before.
 
 All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
 

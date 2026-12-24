@@ -186,6 +186,8 @@ Until P7 a limit said to Genie lived in that conversation only, so browsing and 
 
 One Node process serves the API, MCP and the built site. The page keeps no prices or rules of its own: after every change it shows the cart the server returned. A chat message has its own ID, so a lost connection repeats the same message and the server answers from its record. Conversations are read back from the server on reload.
 
+Search terms, filters and tabs live in the address. A change starts from the address at that moment and not from the last drawn page, so quick changes do not undo each other. The browser's own scroll restoring is off, because it acts before lists have loaded. The site keeps a height for each history entry in `sessionStorage` and holds it until every part of the page has loaded, or the person scrolls (`web/src/trail.tsx`).
+
 A guest is an ordinary user without an email. Signing up adds the email and password to that user, which keeps the cart and orders, and ends the guest session. Access keys are stored as digests and are refused as browser sessions.
 
 ## Planned engineering choices

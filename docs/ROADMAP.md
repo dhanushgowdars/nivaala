@@ -23,7 +23,8 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.1D | 24 | MCP contract, refusals and final regression: `/api/eval/token` says what to correct, refusals carry `details`, undo is refused after a later change, Genie no longer empties a cart for a dish that stopped fitting. Eight tools, same inputs, no migration. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Not deployed. Accepted by the developer on 24 December. |
 | P7.1B | 23 | Redesign after the developer's review: home, Explore, kitchens, dish, comparison, order and Genie panels, limit wording, seven photos. TESTED on this computer: 155 server and 50 browser tests. Small server change: wording of limits and `asks` in chat replies. Not deployed. Waiting for the developer's review. |
 | P7.2 | 24 | One genuine browser order with GPT-OSS 120B on Groq. Run once on this computer on `77394c1`: the order passed at every step, but one unsupported allergen phrase reached the page. 7 requests. See [EVALUATION](EVALUATION.md#one-browser-order-on-the-production-model-p72). Reviewed by the developer: the order is accepted, the whole a partial pass |
-| P7.2B | 24 | Corrections after P7.2: allergen wording, a card for every named dish, previews after a change, "a plate", and one atomic `replace_cart` in `add_to_cart` for changing kitchen. Three marking gaps closed. No model called, no migration, eight tools. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Behaviour with a real model is not verified. Waiting for the developer's review |
+| P7.2B | 24 | Corrections after P7.2: allergen wording, a card for every named dish, previews after a change, "a plate", and one atomic `replace_cart` in `add_to_cart` for changing kitchen. Three marking gaps closed. No model called, no migration, eight tools. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Behaviour with a real model is not verified. Accepted by the developer on 24 December |
+| P7.2C | 24 | Corrections after the developer's own test of the site: search by dish name with suggestions, empty results that say why, the way back with its place, addresses that name another city, estimates apart from the simulation, checks that claim only what was checked, plain spice and rating filters, a clear AI entry on Home. `replace_cart` requires the shown price. No model called, no migration, eight tools. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Waiting for the developer's review |
 | P7.3 | Needs approval | Strict evaluation of all 40 official intents, published as measured (closes P9) |
 | P7.4 | Needs approval | Production migration 0006, build command, push and release |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
@@ -140,6 +141,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 
 | Check | Waiting for | Close by |
 |---|---|---|
+| The three sentences from the developer's test, outside the 40 | 3 to 6 Groq requests | P7.3 |
 | Pilot, then all 40 intents and S1–S2 on GPT-OSS 120B | About 60 Groq requests beyond the 40 reserved | P9 |
 | Core benchmark scenarios on GPT-OSS 120B after P6c | About 15 Groq requests, on another day than the full run | P9 |
 | `@cf/openai/gpt-oss-120b` as fallback. Its data terms fit, its quality is unproven. Production fallback stays off until it passes and the developer approves | Cloudflare allowance, resets 05:30 IST | P9, optional |
@@ -167,6 +169,16 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Genie changed kitchen in two tool calls | Closed in P7.2B: one `replace_cart` call, TESTED in cart.test.mjs, mcp.mjs and conversation.test.mjs. That a person agreed is guaranteed in Genie only, an external client must ask itself |
 | An external client that keeps an old copy of the output schemas would reject `details` until it lists the tools again | Accepted. Clients list tools when they connect |
 | "budget": null is refused although it probably means "none given" | Deliberate, the message says to leave it out |
+
+### Deferred in P7.2C
+
+| Item | Why, and where |
+|---|---|
+| Filters by taste, such as sweet or tangy | The dataset has spice and cuisine, no taste. "Sweets and desserts" uses the cuisine |
+| Checking an address by PIN code or map, and travel time from the real address | Needs a geocoding service. The page says that times are from the city centre. P10, optional |
+| A city that is not in the short list of names is not noticed in an address | Accepted limit, web only. The API stores an address as sent |
+| The search of MCP and Genie still finds dishes through a kitchen's name | Kept on purpose, so that nothing changes before the 40 intents. Review after P7.3 |
+| Three everyday sentences with the real model | [EVALUATION](EVALUATION.md#three-sentences-for-the-real-model-outside-the-40), after P7.3 |
 
 ### Larger ideas, not built (P7.1C)
 
@@ -226,6 +238,9 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | F4 Alternatives and trade-offs | Signature, P6c, P7 | TESTED in chat. Cheaper, milder and faster on dish pages and Replace in the cart TESTED through the API | Never repeats, never edits silently | Browser test for Replace |
 | Kitchen signs | Signature, P7.1C | TESTED in final.spec.ts. Drawn from the kitchen ID, disclosed as not being logos | Same kitchen, same sign on every surface | — |
 | Replace an order | Scoring, P7.1C | TESTED in cart.test.mjs and final.spec.ts: one transaction, refused whole, undo, placed orders untouched, old check refused. P7.1D: an undo or replacement of an order that changed since is refused | Nothing is lost without a clear yes | — |
+| Search on the site | Scoring, P7.2C | TESTED in site-search.test.mjs (also on the official catalogue in every city) and discovery.spec.ts | Dishes by their own name, kitchens apart, a late answer never replaces a newer one, the reason when empty | — |
+| The way back | Scoring, P7.2C | TESTED in discovery.spec.ts, also with slow lists | Same search, filters and place | Real phone |
+| Address and city | Scoring, P7.2C | TESTED in accounts.test.mjs, web-logic.test.mjs and discovery.spec.ts | A named other city is asked about, a move keeps no old street | — |
 | Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen. P7.1B: aligned cards, one row per fact, and the difference as marks such as "₹44 less", with its cost. P7.1C: links keep the chosen dish and going back keeps it, every tab tested in final.spec.ts | Portion sizes are not in the data |
 | F5 Meal combinations | Optional, P8 | DEFERRED | One kitchen, total within limits, no serving claims | Decide after deploy |
 | Agent boundaries | Scoring, P6 | TESTED in conversation, genie and consent tests | Off-topic, secrets and injected text redirected | Injection kitchens on the real model (P9) |

@@ -14,7 +14,9 @@
 - [x] P7.8 MCP contract, refusals and final regression ("Phase 7.1D"), from `597e06e`. 167 server tests passed. Browser tests: Chrome 63, Firefox 63, WebKit 61 and 2 skipped. Changed: `server/commerce/refusals.ts` (new), cart, orders, evaluation input, Genie's change of kitchen, undo on the site.
 - [x] Browser order with the production model (P7.2 in the [roadmap](docs/ROADMAP.md)), once, on this computer. The order was correct, the whole a partial pass. Its four findings are in [EVALUATION](docs/EVALUATION.md#one-browser-order-on-the-production-model-p72).
 - [x] P7.2B Those findings and the atomic change of kitchen, corrected without a model. 185 server tests passed. Browser tests: Chrome 65, Firefox 65, WebKit 63 and 2 skipped. Behaviour with a real model is not verified.
-- [ ] Developer reviews P7.2B. Work stops here until then. Next, with approval: the 40 intents (P7.3), see the [quota plan](docs/EVALUATION.md#quota-plan-for-p73).
+- [x] P7.2B accepted by the developer on 24 December.
+- [x] P7.2C Corrections after the developer's own test: search, the way back, addresses, estimates, allergen display, filters. No model called. 190 server tests passed. Browser tests: Chrome 83, Firefox 83, WebKit 81 and 2 skipped.
+- [ ] Developer reviews P7.2C. Work stops here until then. Next, with approval: the 40 intents (P7.3), see the [quota plan](docs/EVALUATION.md#quota-plan-for-p73).
 - [ ] Before a deploy, each with approval: migration 0006 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
 - [ ] P8: group link, weather, meal combinations, time of day inside Genie.

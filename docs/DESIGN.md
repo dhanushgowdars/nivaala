@@ -126,12 +126,28 @@ Left out on purpose: section fade-ins while scrolling, page transitions, paralla
 | 14 | Past conversations | `/genie`, list | Beside the chat, button on phones |
 | 15 | Connect an AI assistant | `/connect` | Profile, footer |
 
+## Finding, returning and claims (P7.2C)
+
+**Search.** Suggestions appear while typing, dishes and kitchens in separate groups, without a model. On Explore the results follow the words. Emptying the field ends the search at once and keeps the filters. The Genie box on Home says that it is an AI assistant, so the two are not confused.
+
+**Empty results** say which is true: nothing has the name, a chosen filter hides it, the person's own limit hides it, or it is closed. A filter gets a "Remove" button. A diet, an allergy or a budget never does.
+
+**The way back.** A page opened from another says where its link leads: "Back to Home", "Explore", "results", "restaurant" or "Genie". It returns to the same search, filters and height, also when the lists have to be read again. Without such a page it says "All dishes". The last 60 pages of the tab are remembered, as addresses inside the site only.
+
+**Filters.** Spice is in words, from "Not spicy" (0) to "Extra spicy" (4 and 5). It says nothing about sweetness: savoury dishes have spice 0 too. Sweets are found by cuisine. The rating filter says "Kitchen rated", because dishes have their own rating.
+
+**What a check may claim.** A tick only for something the server checked and passed. No diet or no allergens chosen is shown as "not set", without a tick. Allergens the kitchen lists are always shown. None listed is "not a promise that there are none".
+
+**Times.** "Estimated" is cooking plus travel, from the city centre because the site has no exact location. It stays with the order as it was. The simulation plays every step in about 90 seconds, and checkout, tracking and history say so.
+
+**Addresses.** An address that names another city is asked about before an account, an address or an order is saved. "MG Road", "Mumbai Highway" and the like are not questioned. Moving to another city asks for a new street and never moves an order.
+
 ## Writing
 
 Plain verbs and sentence case. Say what happened and what to do next. "No peanuts listed" is allowed, "safe" and "peanut-free" are not, because Nivaala cannot check for traces. Dataset descriptions are never shown, some contain injected instructions.
 
 ## Checks
 
-`npm run test:e2e` checks every page for overflow, broken images and WCAG 2.2 A and AA rules (axe) at 320, 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920px and at 1280px with 200% zoom, plus dialogs, focus return and ordering by keyboard. `refinement.spec.ts` checks that sticky bars never cover a focused action, layout shift on home below 0.1, equal field and button widths, reduced motion and that the microphone bars follow a real signal. `redesign.spec.ts` checks that nothing leaves Genie's panel at 1181 to 1920px, quick add by pointer, keyboard and touch, the version choice, how limits are shown, and that refusals change nothing. `final.spec.ts` checks every comparison tab, signs, the version choice, replacing, the checked limits, Genie's ideas, voices and closing dialogs. `E2E_BROWSER=firefox` or `webkit` runs everything there. Automated rules find only part of accessibility problems. Not checked yet: screen readers, a real Safari and real phones.
+`npm run test:e2e` checks every page for overflow, broken images and WCAG 2.2 A and AA rules (axe) at 320, 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920px and at 1280px with 200% zoom, plus dialogs, focus return and ordering by keyboard. `refinement.spec.ts` checks that sticky bars never cover a focused action, layout shift on home below 0.1, equal field and button widths, reduced motion and that the microphone bars follow a real signal. `redesign.spec.ts` checks that nothing leaves Genie's panel at 1181 to 1920px, quick add by pointer, keyboard and touch, the version choice, how limits are shown, and that refusals change nothing. `final.spec.ts` checks every comparison tab, signs, the version choice, replacing, the checked limits, Genie's ideas, voices and closing dialogs. `discovery.spec.ts` checks search, late answers, empty results, the way back with slow lists, addresses, estimates and what a check claims. `E2E_BROWSER=firefox` or `webkit` runs everything there. `E2E_PORT` and another database allow a second run beside the first, which needs about 8 GB of free memory. Automated rules find only part of accessibility problems. Not checked yet: screen readers, a real Safari and real phones.
 
 Photos and fonts are credited at `/credits.html`.

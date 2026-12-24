@@ -91,6 +91,18 @@ Not started. 40 tasks are not 40 requests. On Gemini the run took 47: none for 6
 4. The full run stops at 60 requests or at the reserve and continues with the same command the next day. A provider failure is retried once and never marked as a pass or a miss. A graded task is never repeated.
 5. Production and this run share the account. Do it when no demonstration is near.
 
+### Three sentences for the real model, outside the 40
+
+Typed by the developer on 24 December into the review copy, whose model is a stand-in. It made dish names of the words ("hey s raining can you"). The site sent each sentence unchanged, and with a scripted search that fits, the rest of the way works (`discovery.spec.ts`). So the replies were a limit of the stand-in. How the real model reads them is unknown.
+
+| Sentence | A good answer |
+|---|---|
+| South Indian breakfast, not too spicy. | South Indian dishes of low spice, or one short question. No dish called "breakfast" |
+| Hey, it's raining, can you order something under 500. | Ideas under ₹500, nothing ordered. No claim to know the weather |
+| Sweet. | Desserts, or one short question |
+
+Run them after the 40, reported apart. They never count in the 40. About 3 to 6 requests. Weather as a feature stays in 8E.
+
 ### Known limit of the published 38/40: quantity was not checked
 
 Found in the P6e audit. Intents 8, 15, 22, 29 and 36 say "chicken biryani for two". In that run Genie ordered **one** plate each time without asking, and the marking did not look at quantity, so all five count as passes. Official expectations for these intents do not mention quantity, so 38/40 stays the published result under its original rules (marking `200c3a9e9bc1`). Read with a quantity rule, those five would be misses.
