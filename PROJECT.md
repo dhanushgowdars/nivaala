@@ -22,7 +22,9 @@
 - [x] P7.3B The corrections from it, without a model: [what changed](docs/EVALUATION.md#corrections-after-the-evaluation-p73b). 212 server tests and 83 browser tests in Chrome passed. The published score did not change, and the real model has not run with the corrections.
 - [x] P7.3B accepted by the developer.
 - [x] P7.3C Answer text streamed in checked sentences, kitchen cards with their shop front, local database recovered without loss. No model called. 229 server tests passed. Browser tests: Chrome 89 of 89. The 36 affected ones: Firefox 36, WebKit 33, one of its three misses without speech there, two timing misses that the build before also has. Streaming with Groq itself is not verified.
-- [ ] Developer reviews P7.3C. Work stops here until then. Next, each with approval: P7.3D, the 13 cases with the real model and streaming, then P7.4.
+- [x] P7.3D, correction: a price or a time in Genie's answer must be that of the dish it is said about. 241 server tests passed.
+- [ ] P7.3D, real model: 1 of 13 cases executed and passed. Stopped for quota (58 left, 66 needed). Goes on with A2 when 65 are left and the developer agrees. Streamed answer text from Groq is still not seen.
+- [ ] Developer reviews P7.3D. Work stops here until then. Next, with approval: the other 12 cases, then P7.4 by [RELEASE](docs/RELEASE.md).
 - [ ] Before a deploy, each with approval: migration 0006 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
 - [ ] P8: group link, weather, meal combinations, time of day inside Genie.

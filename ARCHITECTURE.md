@@ -100,6 +100,8 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | server/genie/understand.ts | Reads short English and Hinglish messages: picks, quantities, comparisons, ordering and cancelling |
 | server/genie/replies.ts | Every reply that code writes, in English and Hinglish |
 | server/genie/grounding.ts | Checks facts and claims in text the model wrote |
+| server/genie/figures.ts | Checks that each price and time belongs to the dish it is said about |
+| server/genie/streaming.ts | Decides which sentences may be shown before the answer is complete |
 | server/genie/consent.ts | Decides whether a whole message is an approval |
 | server/genie/restrictions.ts | Reads stated allergies, diet and limits, and checks baskets with the shared `compatible` rule |
 | server/genie/tools.ts | Tools and fields the model may see, search argument repair |
@@ -166,6 +168,8 @@ An allergen or a diet from the model is never dropped, because leaving out too m
 | `chat.ts`, `finish` | The rest follows once the turn is saved. The saved reply always begins with what was shown |
 
 What may go out early is one known dish with its own price and time, a question, or a greeting. The first sentence that is anything else ends the early part, and the rest waits for the checks of the whole answer. These always wait: allergens, diet, health and ingredients, every negation, comparisons, orders and the cart, offers and fees, lists, "Yes." and "No.", unknown names, two prices in one sentence, and the whole answer when the message asks about allergens or safety. Lists written by code come in one piece, because the search is complete by then. A short name that several kitchens share, such as "Masala Dosa" in the real catalogue, waits too. The instructions ask the model for the full name with its restaurant. How often it does that decides how often text comes early, and P7.3D has to measure it.
+
+**Prices and times (P7.3D).** Every figure in a sentence is first read as what it is: a dish price, several plates, a total, a limit, what is left, or a difference. A dish price has to be the price of the dish it stands with, found by name, size and kitchen from the tool results. "It costs" means the dish of the sentence before, as long as that sentence was kept. A number the person said is only ever a limit. When a sentence fails it is left out, and when an answer about several dishes mixes them up, the list written from the results replaces it. Early sentences go through the same check, and an early greeting or question may not claim anything.
 
 If a later sentence fails, only what was not shown is replaced. If the provider breaks off after something was shown, Genie says so and does not ask again. The turn has `partial: true`. If nothing was shown, it asks once more, as before.
 

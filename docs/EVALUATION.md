@@ -315,6 +315,10 @@ One more message, S1, "Which dosa would you pick for lunch and why?", is no case
 
 `scripts/evaluation/targeted.mjs` holds the cases and the limits: Groq only, a loopback database, 26 requests counted on disk, a stop at 40 left, and a stop after the first response if fewer than 66 were left.
 
+**State on 24 December: stopped after 1 of 13.** Groq reported 57 requests left after the first response, so 58 at the start and 8 too few. The runner stopped by itself. A1 passed at its first attempt: "Something filling but not heavy" became a search for khichdi, and only "jain" stood under "Checked". That is 1 pass of 1 executed and says nothing about the other 12. Groq answered with `text/event-stream`: 83 pieces, 80 of them reasoning, which was not passed on, then one search call. No answer text was written, so streamed answer text is still unverified ([evidence](evidence/p7.3d-partial.json)).
+
+Requests come back at about one in 14.4 minutes. To go on, 65 must be left for the 25 not yet sent: A2 onwards, then S1, on the same build. The runner checks this again at its first response. A1 is not repeated.
+
 Each runs once, on a frozen commit, and misses are published. The result is reported as "x of 13 checks" and never as a new score out of 40. A new full run would need its own label, about 55 requests and its own approval.
 
 ### Real model: gemini-3.5-flash-lite on gemini

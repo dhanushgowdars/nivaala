@@ -2,6 +2,9 @@
 
 ## 24 December 2026
 
+- P7.3D, partial. Real model: 1 of 13 cases executed, passed at its first attempt, one request, 1,602 tokens. Groq had 58 requests left and 66 were needed, so the runner stopped ([evidence](evidence/p7.3d-partial.json)). The other 12 cases and streamed answer text are open. The 33/40 of P7.3 is unchanged.
+- P7.3D, correction: Genie could say "the dosa is ₹240 and the tikka ₹120" with the prices swapped, because any price of any dish in the answer was accepted. Each price and time now has to be that of its own dish. 241 server tests (229 before), zero failures or skips. MCP rehearsal 15 of 15, scripted evaluation 38/40, 7 affected browser tests in Chrome.
+- P7.3D: [release checklist](RELEASE.md) for P7.4. Nothing was pushed, deployed or migrated.
 - P7.3C TESTED on this computer from `37371e0`, no model called, nothing deployed. 229 server tests (212 before), zero failures or skips. Chrome 89 of 89. The 36 affected browser tests: Firefox 36, WebKit 33. Its misses: one test needs speech, which that build lacks, and is skipped there now. Two in `discovery.spec.ts` are a matter of timing: repeated, they passed 8 of 8, and the build before P7.3C failed 2 of 8. MCP rehearsal 15 of 15, scripted evaluation 38/40.
 - P7.3C, Genie: Groq is asked for a stream, and checked sentences appear while the model writes. With a scripted stream the first sentence came 1.1 s before the end ([timeline](evidence/p7.3c-stream-timeline.json)). Unsupported claims cut into pieces were never shown. Not yet seen with Groq itself.
 - P7.3C, page: a reload in the middle of an answer waits for that answer and shows it. Someone who scrolls while Genie writes is not pulled back.

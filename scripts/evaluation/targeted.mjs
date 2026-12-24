@@ -30,7 +30,7 @@ const counter = folder + '/count.json';
 /** Kept on disk, so a restart cannot forget a request. */
 const used = existsSync(counter) ? JSON.parse(readFileSync(counter)) : { sent: 0, left: null, tokens: 0 };
 const save = () => writeFileSync(counter, JSON.stringify(used));
-let stop = '', bucket;
+let stop = '', heard = false, bucket;
 const why = () => stop || (used.sent >= most ? `${most} requests were sent` : used.left !== null && used.left <= reserve ? `${used.left} requests are left` : '');
 const real = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
@@ -52,7 +52,9 @@ globalThis.fetch = async (input, init = {}) => {
   try { res = await (dry ? fake(asked) : real(input, init)); } catch (e) { log({ ...call, failed: e.name }); throw e; }
   const n = name => res.headers.has(name) ? Number(res.headers.get(name)) : undefined;
   Object.assign(call, { status: res.status, type: res.headers.get('content-type'), headers_at: Date.now(), limits: { left: n('x-ratelimit-remaining-requests'), of: n('x-ratelimit-limit-requests'), tokens_left: n('x-ratelimit-remaining-tokens'), tokens_of: n('x-ratelimit-limit-tokens') } });
-  if (call.limits.left !== undefined) { used.left = call.limits.left; if (used.sent === 1 && used.left + 1 < enough) stop = `only ${used.left + 1} requests were left at the start, ${enough} are needed`; }
+  if (call.limits.left !== undefined) { used.left = call.limits.left; // Checked again whenever the run is taken up, for what is still to be sent.
+    if (!heard && used.left + 1 < enough - (used.sent - 1)) stop = `only ${used.left + 1} requests were left at the start, ${enough - (used.sent - 1)} are needed`;
+    heard = true; }
   else if (res.ok) stop = 'the provider does not say what is left';
   if (call.limits.tokens_of) bucket = { left: call.limits.tokens_left, of: call.limits.tokens_of, at: Date.now() };
   save();
