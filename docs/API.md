@@ -225,9 +225,16 @@ GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. 
 | swap | dish_id (existing), replacement_dish_id (absent from basket) | less_spicy boolean, cap |
 | clear | none | none |
 | set_limit | none | cap |
+| replace_cart | dish_id, quantity, expected_version | restaurant_id, cap, expected_price |
 | replace (site only, not in MCP) | lines, 1 to 50 of {dish_id, quantity} with unique dish IDs | none |
 
 Replace exchanges the whole cart in one transaction, for "Replace order and add" and for undo. The site sends the version it last saw, so an order that changed elsewhere is not replaced, and an undo after a later change returns `stale_version`. Every rule is checked on the new cart first. A refusal of any line keeps the old cart as it was. It touches no placed order, and it raises the version, so an open preview becomes invalid.
+
+`replace_cart` (P7.2B) deletes every line and puts one dish in, in one transaction, to change restaurant without a moment in which the cart is empty. Any refusal keeps the old cart and its version: `stale_version`, `unknown_dish`, `restaurant_mismatch`, `changed_price` (when `expected_price`, the price shown to the user, is no longer right), `closed`, `wrong_city`, `diet`, `allergen`, `dish_limit`, `budget_exceeded`. The limits stated for this order stay, and a tighter stored cap stays too. It raises the version, so an open preview ends. It never touches a placed order.
+
+**Consent.** The server requires a version, not a yes. A version protects against a cart that changed. Neither it nor a flag could prove that a person agreed, so there is no such flag. The tool's text tells a client to name what would be lost and to call only after the user agrees. An external client must do that itself. See [who guarantees consent](../ARCHITECTURE.md#who-guarantees-consent-p71d).
+
+**Compatibility.** Still eight tools. One value was added to `operation` and one optional field, `expected_price`. Every call that was valid before is valid now and does the same.
 
 All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
 

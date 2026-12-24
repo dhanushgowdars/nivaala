@@ -19,10 +19,18 @@ test('strict cart operations and spice bounds',()=>{
     {min_spice:-1},{max_spice:6},{min_spice:1.2}]) assert.ok(!filters.safeParse(q).success);
 });
 
-test('replace belongs to the site alone and is strict',()=>{
+test('replace_cart names one dish, how many, and the cart it gives up',()=>{
+  const edit={operation:'replace_cart',dish_id:'D8000',quantity:2,expected_version:3};
+  for(const good of [edit,{...edit,restaurant_id:'R800',expected_price:100.01,cap:{mode:'up_to',amount:300}}]) assert.ok(mutation.safeParse(good).success);
+  const {expected_version,...blind}=edit, {quantity,...vague}=edit;
+  for(const bad of [blind,vague,{...edit,expected_version:null},{...edit,expected_version:-1},{...edit,quantity:0},{...edit,quantity:100},{...edit,quantity:1.5},{...edit,dish_id:'pizza'},
+    {...edit,expected_price:1.005},{...edit,lines:[]},{...edit,user_id:1},{...edit,confirmed:true},{...edit,replacement_dish_id:'D8001'}]) assert.ok(!mutation.safeParse(bad).success,JSON.stringify(bad));
+});
+
+test('replace with a list of lines belongs to the site alone and is strict',()=>{
   const edit={operation:'replace',lines:[{dish_id:'D8000',quantity:1}]};
   assert.ok(siteMutation.safeParse(edit).success);
-  assert.ok(!mutation.safeParse(edit).success,'MCP and Genie never exchange a whole cart');
+  assert.ok(!mutation.safeParse(edit).success,'over MCP a whole cart is only exchanged for one named dish');
   for (const lines of [[],[{dish_id:'D8000'}],[{dish_id:'D8000',quantity:0}],[{dish_id:'D8000',quantity:1,price:1}],
     [{dish_id:'D8000',quantity:1},{dish_id:'D8000',quantity:2}]]) assert.ok(!siteMutation.safeParse({...edit,lines}).success);
 });
@@ -80,6 +88,36 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
       assert.deepEqual(await held(),[['D8007',1]],code);
     }
     assert.equal((await call()).cart.version,before+1);
+  });
+  await t.test('replace_cart gives up the cart for one dish in one transaction, or changes nothing',async()=>{
+    const call=await client({budget:1000}), other=await client();
+    const held=async()=>(await call()).cart.items.map(i=>[i.dish_id,i.quantity]);
+    const swapTo=(dish_id,extra={})=>({operation:'replace_cart',dish_id,quantity:1,expected_version:1,...extra});
+    await other(add);
+    await call({...add,quantity:2});
+    const first=[['D8000',2]];
+    for(const [edit,code] of [[swapTo('D8004'),'allergen'],[swapTo('D8002'),'diet'],[swapTo('D8008'),'closed'],[swapTo('D8009'),'wrong_city'],[swapTo('D8010'),'budget_exceeded'],
+      [swapTo('D8007',{quantity:11}),'budget_exceeded'],[swapTo('D8999'),'unknown_dish'],[swapTo('D8007',{restaurant_id:'R800'}),'restaurant_mismatch'],
+      [swapTo('D8007',{expected_price:99.99}),'changed_price'],[swapTo('D8007',{expected_version:0}),'stale_version'],[swapTo('D8007',{cap:{mode:'under',amount:100}}),'budget_exceeded']]){
+      const refused=await call(edit,409);
+      assert.equal(refused.code,code);
+      assert.deepEqual([await held(),refused.cart.version],[first,1],code);
+    }
+    // The database fails between the lines that leave and the line that comes.
+    await db.execute(sql.raw("alter table cart_items add constraint test_replace_cart check (dish_id <> 'D8007') not valid"));
+    try {await call(swapTo('D8007'),500)} finally {await db.execute(sql.raw('alter table cart_items drop constraint test_replace_cart'))}
+    assert.deepEqual([await held(),(await call()).cart.version],[first,1]);
+    // Two at once: one wins and the cart is one whole order. Sending the same request again changes nothing more.
+    const race=await Promise.all([call(swapTo('D8007',{expected_price:100}),null),call(swapTo('D8001',{quantity:3}),null)]);
+    assert.deepEqual(race.map(x=>x.code??'done').sort(),['done','stale_version']);
+    const now=await held();
+    assert.equal(now.length,1);
+    assert.equal((await call(swapTo('D8007'),409)).code,'stale_version');
+    assert.deepEqual([await held(),(await call()).cart.version],[now,2]);
+    // The site's undo of an older change is out of date after it. An undo made for this version works.
+    assert.equal((await call({operation:'replace',lines:[{dish_id:'D8000',quantity:2}],expected_version:1},409)).code,'stale_version');
+    assert.deepEqual((await call({operation:'replace',lines:[{dish_id:'D8000',quantity:2}],expected_version:2})).cart.items.map(i=>[i.dish_id,i.quantity]),first);
+    assert.deepEqual((await other()).cart.items.map(i=>[i.dish_id,i.quantity]),[['D8000',1]]);
   });
   await t.test('undo restores only an unchanged order, checks it again and leaves other people alone',async()=>{
     const call=await client({budget:1000,allergens:[]}), other=await client();

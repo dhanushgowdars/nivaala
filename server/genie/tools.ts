@@ -1,5 +1,5 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { mentionsAvoidance, mentionsPrice, stricter, tighten } from './restrictions.js';
+import { mentionsAvoidance, mentionsPrice, stated, stricter, tighten } from './restrictions.js';
 import { limitScope } from './understand.js';
 import type { ConversationState, Diet, Dish } from './types.js';
 
@@ -30,15 +30,18 @@ function compact({ default: _, minLength, maxLength, maxItems, multipleOf, ...sc
   return schema;
 }
 
+const reserved = new Set(['set_limit', 'replace_cart']);
 export function modelTools(published: Tool[]): ModelTool[] {
   return Object.entries(offered).map(([name, fields]) => {
     const tool = published.find(t => t.name === name);
     if (!tool) throw new Error('MCP tool missing: ' + name);
     const all = tool.inputSchema.properties as Record<string, any>;
     const properties = Object.fromEntries(fields.map(field => [field, compact(all[field])]));
-    // Changing a stated limit is decided from the user's words in code, like the limit itself.
+    // Changing a stated limit or giving up a cart is decided from the user's words in code, never by the model.
     if (properties.operation?.enum) properties.operation = { ...properties.operation,
-      enum: properties.operation.enum.filter((x: string) => x !== 'set_limit'), description: properties.operation.description.replace(/, set_limit.*$/, '') };
+      enum: properties.operation.enum.filter((x: string) => !reserved.has(x)), description: properties.operation.description.replace(/, set_limit.*$/, '') };
+    for (const [key, field] of Object.entries(properties)) if (field.description?.includes('replace_cart'))
+      properties[key] = { ...field, description: field.description.replace(/ replace_cart:[^.]*\./g, '').replace(/,? (?:or|and) replace_cart/g, '') };
     const required = (tool.inputSchema.required ?? []).filter(field => fields.includes(field));
     return { type: 'function', function: { name, description: descriptions[name],
       parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } } };
@@ -77,7 +80,8 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
   }
   // The model may understand wording the reader missed. Keep that only when the user's message supports it.
   const said = new RegExp(`(^|\\D)${out.max_price}(\\D|$)|hundred|sau`, 'i').test(message.replaceAll(',', ''));
-  const each = said && mentionsPrice(message) && out.max_price ? { cap: Math.round(out.max_price * 100), unclear: limitScope(message) !== 'order' || undefined } : {};
+  const { cap: heard, each: heardEach } = stated(message);
+  const each = said && heard === undefined && heardEach === undefined && mentionsPrice(message) && out.max_price ? { cap: Math.round(out.max_price * 100), unclear: limitScope(message) !== 'order' || undefined } : {};
   const more = mentionsAvoidance(message) && out.allergens ? { allergens: out.allergens as string[] } : {};
   state.restrictions = tighten(state.restrictions, { ...each, ...more });
   const { allergens, diet, cap, each: perDish } = state.restrictions;
@@ -90,6 +94,12 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
   if (ruledOut.length && !out.restaurant && !out.restaurant_id) out.exclude_restaurants = [...new Set([...ruledOut, ...out.exclude_restaurants ?? []])];
   return out;
 }
+
+/** The message wants the cart gone and something new in it. */
+export const exchanges = (message: string) => /\b(?:add|put|give|instead|replace|daal\w*|dalo|lelo|mangwa\w*|mangao|get(?! rid)|(?<!(?:don't|don’t|dont|not) )want(?! to\b)|(?<!\b(?:my|the|this|mera|mere) )order|(?<!\b(?:nahi|nahin) )chahiye)\b/i.test(message);
+/** The user's own words ask for an empty cart. The model may not decide that. */
+export const empties = (message: string) => /\b(?:clear|empty|reset|remove|delete|discard|scrap|start over|start again|start fresh|khali|saaf|hata\w*|nikal\w*|everything|sab)\b/i.test(message)
+  && !/\b(?:dont|don't|don’t|do not|not|never|mat|nahi|nahin)\b/i.test(message);
 
 /** The user wants food from somewhere other than the cart's restaurant. */
 export const elsewhere = (message: string) => /\b(?:another|different|other|new|alag|dusr[aei]|doosr[aei]|instead|replace|swap|start over)\b/i.test(message);
@@ -130,6 +140,7 @@ export function afterEdit(lines: any[], args: Record<string, any>, target?: Dish
   const current = lines.find(line => line.dish_id === args.dish_id);
   const line = (source: any, price: number, quantity: number) => ({ ...source, unit_price: price, quantity });
   if (args.operation === 'clear') return [];
+  if (args.operation === 'replace_cart') return target ? [line(target, target.price, args.quantity ?? 1)] : lines;
   if (args.operation === 'remove') return rest;
   if (args.operation === 'swap') return target ? [...rest, line(target, target.price, current?.quantity ?? 1)] : rest;
   const source = current ?? target;

@@ -21,7 +21,8 @@ export type Dish = {
   prep?: number, travel?: number, rating?: number, cuisine?: string, restaurant_rating?: number
 };
 
-export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear' | 'set_limit', dish_id?: string, quantity?: number, replacement_dish_id?: string };
+export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear' | 'set_limit' | 'replace_cart', dish_id?: string, quantity?: number, replacement_dish_id?: string,
+  restaurant_id?: string, expected_version?: number, expected_price?: number };
 
 /** What Genie last asked. It applies to the next message only. It can never stand for approval of an order. */
 export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
@@ -29,8 +30,8 @@ export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
   { kind: 'portions', dish_id: string, order?: boolean } |
   { kind: 'which', ids: string[], edit: Edit, order?: boolean } |
   { kind: 'scope', edit: Edit, order?: boolean } |
-  /** version is the cart the user agreed to give up. */
-  { kind: 'replace', edit: Edit, order?: boolean, version?: number } |
+  /** version is the cart the user would give up, price what one plate cost when asked. A yes counts for exactly these. */
+  { kind: 'replace', edit: Edit, order?: boolean, version?: number, price?: number } |
   { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] };
 
 // Fields after dishes are optional because older conversations do not have them.

@@ -23,7 +23,7 @@ export function describe(basket: Basket, { profile, limits, products }: Rules, h
   const has = (code: string) => basket.conflicts.includes(code);
   if (has('restaurant_conflict')) {
     if (held) details.restaurant_id = held;
-    said.push(`One order comes from one restaurant${held ? `, and the cart has dishes from ${held}` : ''}. To change restaurant, ask the user, then clear the cart.`);
+    said.push(`One order comes from one restaurant${held ? `, and the cart has dishes from ${held}` : ''}. To change restaurant, ask the user whether to give up the current cart, then use replace_cart.`);
   }
   for (const item of basket.items) for (const code of item.conflicts) {
     details.dish_id ??= item.dish_id;
