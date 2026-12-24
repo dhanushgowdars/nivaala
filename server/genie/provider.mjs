@@ -30,6 +30,9 @@ export function configured(env=process.env){
   return {list,problems};
 }
 
+/** Providers whose documented stream format is read here. Any other one answers in one piece. */
+const streams=new Set(['groq']);
+
 /** Whether a connection to the host can be opened at all. Nothing is sent over it. */
 export const reachable=(url,ms=2500)=>new Promise(done=>{
   const {hostname,port}=new URL(url),socket=connect({host:hostname,port:Number(port)||443});
@@ -38,10 +41,58 @@ export const reachable=(url,ms=2500)=>new Promise(done=>{
   socket.once('connect',()=>end(true)).once('error',()=>end(false));
 });
 
+/** The data lines of a server-sent event stream, parsed. A line may arrive in any number of pieces, cut anywhere. */
+async function* parts(body){
+  const text=new TextDecoder();
+  let rest='';
+  for await(const bytes of body){
+    rest+=text.decode(bytes,{stream:true});
+    for(let end;(end=rest.indexOf('\n'))>=0;rest=rest.slice(end+1)){
+      const line=rest.slice(0,end).trim();
+      if(!line.startsWith('data:'))continue;
+      const data=line.slice(5).trim();
+      if(data==='[DONE]')return;
+      yield JSON.parse(data);
+    }
+  }
+}
+
+// Reads Groq's stream of chat.completion.chunk objects into the same message a whole answer has. Names and arguments of a
+// call come in pieces that share an index. Nothing here is returned unless the provider said that the answer is finished,
+// so a call that was cut off is never read, let alone executed. Reasoning is kept for the provider and never passed on.
+async function assemble(body,onText){
+  const message={role:'assistant',content:''},calls=[];
+  let finish=null,usage=null;
+  for await(const chunk of parts(body)){
+    const error=chunk.error??chunk.x_groq?.error;
+    if(error)return {error};
+    usage=chunk.x_groq?.usage??chunk.usage??usage;
+    const choice=chunk.choices?.[0];
+    if(!choice)continue;
+    const delta=choice.delta??{};
+    if(typeof delta.reasoning==='string')message.reasoning=(message.reasoning??'')+delta.reasoning;
+    for(const piece of delta.tool_calls??[]){
+      if(!Number.isInteger(piece?.index)||piece.index<0||piece.index>31)return {error:'bad_index'};
+      const call=calls[piece.index]??={id:'',type:'function',function:{name:'',arguments:''}};
+      if(piece.id)call.id=piece.id;
+      call.function.name+=piece.function?.name??'';
+      call.function.arguments+=piece.function?.arguments??'';
+    }
+    if(typeof delta.content==='string'&&delta.content){
+      message.content+=delta.content;
+      if(!calls.length)onText(delta.content);
+    }
+    finish=choice.finish_reason??finish;
+  }
+  if(!finish)return {error:'cut_off'};
+  const tool_calls=calls.filter(Boolean);
+  return {finish,usage,message:tool_calls.length?{...message,tool_calls}:message};
+}
+
 // One inference attempt. Never logs prompts, replies or credentials.
 // fetch waits 10 s for a connection that never opens. Most answers take under 2 s, so after 2.5 s without one the host is
 // checked, and an attempt that cannot arrive ends there. A slow answer from a host that can be reached is waited for.
-async function infer(c,payload,send,signal,read,dial=send===fetch?reachable:undefined,patience=2500){
+async function infer(c,payload,send,signal,read,dial=send===fetch?reachable:undefined,patience=2500,onText){
   const start=Date.now();
   const result=(status,extra={})=>({provider:c.provider,model:c.model,ms:Date.now()-start,status,...extra});
   const lost=new AbortController();
@@ -60,7 +111,14 @@ async function infer(c,payload,send,signal,read,dial=send===fetch?reachable:unde
         if(step.calls?.[0]?.args)return step;}
       return result(error?.code==='tool_use_failed'?'bad_generation':'http_'+res.status,{retry_after:res.headers.get('retry-after')});
     }
-    const body=await res.json();
+    let body;
+    if(payload.stream&&/^text\/event-stream/i.test(res.headers.get('content-type')??'')){
+      const {error,finish,message,usage}=await assemble(res.body,onText);
+      if(error)return result(error.code==='tool_use_failed'?'bad_generation':'stream_error');
+      // Cut at the length limit: a call may miss its end, and text its last words.
+      if(finish==='length'&&message.tool_calls)return result('bad_generation');
+      body={choices:[{message}],usage,cut:finish==='length'};
+    }else body=await res.json();
     const usage={input:body?.usage?.prompt_tokens??null,output:body?.usage?.completion_tokens??null};
     return read(body,usage,result);
   }catch(e){
@@ -133,17 +191,18 @@ function refused(text){
 // message is the provider's own assistant turn. Return it unchanged with the tool results,
 // because Gemini rejects a tool loop whose thought signatures (extra_content) were dropped.
 /** @param {{messages: any[], tools: any[], answer?: boolean}} input  answer asks for text instead of another call
- * @param {{env?: NodeJS.ProcessEnv, send?: typeof fetch, signal?: AbortSignal, use?: ReturnType<typeof config>, dial?: (url: string) => Promise<boolean>, patience?: number}} [options]  use is an already checked provider */
-export async function converse({messages,tools,answer=false},{env=process.env,send=fetch,signal,use,dial,patience}={}){
+ * @param {{env?: NodeJS.ProcessEnv, send?: typeof fetch, signal?: AbortSignal, use?: ReturnType<typeof config>, dial?: (url: string) => Promise<boolean>, patience?: number, onText?: (piece: string) => void}} [options]  use is an already checked provider.
+ * onText asks for a stream and gets each piece of text as it arrives. The pieces are unchecked model output: never show them as they are */
+export async function converse({messages,tools,answer=false},{env=process.env,send=fetch,signal,use,dial,patience,onText}={}){
   const c=use??config(env.AI_PROVIDER,env);
-  return infer(c,{messages,tools,max_tokens:1024,...(answer?{tool_choice:'none'}:{})},send,signal,(body,usage,result)=>{
+  return infer(c,{messages,tools,max_tokens:1024,...(answer?{tool_choice:'none'}:{}),...(onText&&streams.has(c.provider)?{stream:true}:{})},send,signal,(body,usage,result)=>{
     const message=body?.choices?.[0]?.message;
     if(!message)return result('invalid_response',usage);
     const text=typeof message.content==='string'?message.content.trim():'';
     const written=!message.tool_calls?.length&&writtenCall(text);
     if(written)message.tool_calls=[written];
     if(!Array.isArray(message.tool_calls)||!message.tool_calls.length)
-      return text?result('text',{...usage,text}):result('empty',usage);
+      return text?result('text',{...usage,text,...(body.cut?{cut:true}:{})}):result('empty',usage);
     const tool_calls=message.tool_calls.map((call,i)=>({...call,type:'function',id:call?.id||'call_'+messages.length+'_'+i,
       function:{...call?.function,arguments:typeof call?.function?.arguments==='string'
         ?call.function.arguments:JSON.stringify(call?.function?.arguments??{})}}));
@@ -151,7 +210,7 @@ export async function converse({messages,tools,answer=false},{env=process.env,se
     if(written)calls[0].converted=['written_call',...calls[0].converted];
     return result('calls',{...usage,calls,
       message:{...message,role:'assistant',content:written?'':message.content??'',tool_calls}});
-  },dial,patience);
+  },dial,patience,onText);
 }
 
 // A maximum of two inference attempts. Only opt in for eligible, sanitized data.

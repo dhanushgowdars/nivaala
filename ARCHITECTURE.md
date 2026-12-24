@@ -156,15 +156,20 @@ An allergen or a diet from the model is never dropped, because leaving out too m
 
 **Budget words.** "300 each" or "300 a plate" limits a dish. Each amount in a sentence is read with the words straight after it. "300 for the whole order" limits the order. A bare "300 se kam" limits the order until the user answers which one was meant. The saved budget always applies. Only the user can change it, through PATCH /api/profile with a browser session. No MCP tool writes it, and Genie says so instead of agreeing. Adding a dish can only tighten a cart limit. After such an answer Genie replaces the limit with `set_limit`, one transaction that leaves every line in place (P6d). Before P6d it emptied the cart and added the lines again, so an interruption could lose food. If the change is refused or its answer is lost, Genie reads the cart and keeps the old limit unless the new one is really stored.
 
-**Streaming.** Tool events are live. Text is not streamed from the provider. It waits in three places, each on purpose or known:
+**Streaming (P7.3C).** For the page, every request to Groq asks for a stream. Tool events are live, and checked sentences of the answer appear while the model is still writing. Tested with scripted streams in the form Groq documents. **Not yet seen with Groq itself.**
 
-| Where | What happens |
+| Step | What happens |
 |---|---|
-| `provider.mjs`, `converse` | The request has no `stream` and the body is read with `res.json()`, so the whole answer is in memory first |
-| `controller.ts`, `reply` | Checks need the whole text: an imitated preview, a claimed order or an unmatched list replaces all of it |
-| `chat.ts`, `finish` | The turn is saved first, then all lines are sent at once as `reply` events. The page shows them in one piece and has no typing animation |
+| `provider.mjs`, `assemble` | Reads `chat.completion.chunk` lines. Pieces of a call are joined by `index`. Nothing counts without a `finish_reason`, so a call that was cut off is never read. `reasoning` goes back to the provider only. Usage comes from `x_groq` in the last chunk |
+| `streaming.ts`, `releaser` | Lets a sentence out when the next one has begun and `standsAlone` says that it is true without any other |
+| `controller.ts`, `listen` | Allows this only in turns where nothing can replace the answer: no cart change, order, preview, refusal or open question |
+| `chat.ts`, `finish` | The rest follows once the turn is saved. The saved reply always begins with what was shown |
 
-Measured in P7.2, writing took GPT-OSS 120B 0.05 to 0.20 s of each 0.5 to 0.8 s request, so showing words as they are written would gain at most 0.2 s of a 2 s answer. Not built in P7.2B: a sentence shown early could still be replaced by a later check, and Groq's streamed tool calls cannot be verified without real requests. The way to do it: read the provider's stream, hold each sentence until its checks pass, make the checks that replace a whole reply decide before the first sentence is released, and store released text so that a retry shows the same. It needs one real run to verify, and stays a release requirement (G1) in the [roadmap](docs/ROADMAP.md).
+What may go out early is one known dish with its own price and time, a question, or a greeting. The first sentence that is anything else ends the early part, and the rest waits for the checks of the whole answer. These always wait: allergens, diet, health and ingredients, every negation, comparisons, orders and the cart, offers and fees, lists, "Yes." and "No.", unknown names, two prices in one sentence, and the whole answer when the message asks about allergens or safety. Lists written by code come in one piece, because the search is complete by then.
+
+If a later sentence fails, only what was not shown is replaced. If the provider breaks off after something was shown, Genie says so and does not ask again. The turn has `partial: true`. If nothing was shown, it asks once more, as before.
+
+Requests without `Accept: text/event-stream`, such as the evaluation, send the provider the same request as before. Only Groq is asked for a stream, because only its format was checked. In P7.2 writing took 0.05 to 0.20 s of a request, so the gain with GPT-OSS 120B is small for short answers.
 
 **Daily limit.** `AI_DAILY_CALLS` reserves each model call in PostgreSQL before it is made. Retries, crashes and other processes on the same database count. It uses a rolling 24 hours. It cannot see calls made elsewhere with the same provider account.
 

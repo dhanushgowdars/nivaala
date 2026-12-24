@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { openStage } from '../scripts/benchmark/harness.mjs';
+import { streamed } from './stream.mjs';
 
 export const use = (name, args = {}) => ({ calls: [[name, args]] });
 export const find = (args = {}) => use('search_restaurants', args);
@@ -21,6 +22,7 @@ export async function stageFor(url, source, prefix) {
     if (step === undefined) { extra++; throw new TypeError('unexpected model call'); }
     if (typeof step === 'function') step = await step(JSON.parse(options.body));
     if (step instanceof Error) throw step;
+    if (step.stream) return streamed(step.stream, step);
     if (step.refused) return Response.json({ error: { code: 'tool_use_failed', ...step.refused } }, { status: 400 });
     const message = step.text ? { content: step.text } : { content: null, tool_calls: step.calls.map(([name, args], i) => ({ id: 'c' + i, type: 'function', function: { name, arguments: JSON.stringify(args) } })) };
     return Response.json({ choices: [{ message }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
@@ -51,6 +53,28 @@ export async function stageFor(url, source, prefix) {
           assert.equal(extra, 0, `model calls without a script: ${message}: ${body.reply}`);
           if (steps.length) throw Object.assign(new assert.AssertionError({ message: `unused model steps: ${message}: ${body.reply}` }), { body });
           return body;
+        },
+        /** The same message as the site sends it. Returns every event with the time it arrived, and stops reading after `leave` events. */
+        async watch(message, script, { leave = Infinity, turn = crypto.randomUUID() } = {}) {
+          steps = [...script];
+          extra = 0;
+          spare = undefined;
+          const start = Date.now();
+          const res = await fetch(http.base + '/api/chat', { method: 'POST', headers: { ...headers, accept: 'text/event-stream' }, body: JSON.stringify({ turn_id: turn, message, ...(conversation ? { conversation_id: conversation, reply_to: last } : {}) }) });
+          assert.match(res.headers.get('content-type'), /event-stream/);
+          const events = [];
+          let rest = '';
+          reading: for await (const part of res.body.pipeThrough(new TextDecoderStream())) {
+            rest += part;
+            for (let end; (end = rest.indexOf('\n\n')) >= 0; rest = rest.slice(end + 2)) {
+              const [, name, data] = /^event: (.*)\ndata: (.*)$/s.exec(rest.slice(0, end)) ?? [];
+              if (name) events.push({ name, data: JSON.parse(data), at: Date.now() - start });
+              if (events.length >= leave) break reading;
+            }
+          }
+          const body = events.find(e => e.name === 'done')?.data;
+          if (body) { conversation = body.conversation_id; last = body.turn_id; assert.equal(extra, 0, `model calls without a script: ${message}: ${body.reply}`); }
+          return { events, body, turn, conversation: events[0]?.data.conversation_id, early: events.filter(e => e.name === 'reply').map(e => e.data.text) };
         },
         /** For a model that may stop early: unused steps are fine, and a missing one is a plain sentence. */
         async free(message, ...script) {

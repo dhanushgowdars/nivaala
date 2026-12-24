@@ -88,5 +88,9 @@ export function fair(sentence: string, about: Checked[]): { text?: string, promi
   return wrong || promised ? { promised } : { text: text.replace(/’/g, "'") === sentence.replace(/[‐‑‒–]/g, '-').replace(/’/g, "'") ? sentence : text };
 }
 
+/** Anything about allergens, ingredients, diet or health. Its meaning can hang on the words around it. */
+export const delicate = (text: string) => re(`\\b${allergen}\\b`).test(text) ||
+  /\b(?:allerg\w*|intoleran\w*|safe\w*|surakshit|health\w*|diet\w*|jain|veg\w*|vegan|nonveg|halal|kosher|lists?|listed|contain\w*|ingredient\w*|includ\w*|traces?|contamin\w*|risk\w*|worr\w*|suit\w*|fine|okay|avoid\w*|\w+-free|doctor|pregnan\w*|diabet\w*|medic\w*|react\w*|guarantee\w*|promise\w*)\b/i.test(text);
+
 /** The user wants to know about traces or safety, which no answer from the menu can settle. */
 export const asksSafety = (message: string) => /\b(?:safe\w*|surakshit|traces?|cross[- ]?conta\w*|contaminat\w*)\b/i.test(message);

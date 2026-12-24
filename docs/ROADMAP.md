@@ -27,6 +27,8 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.2C | 24 | Corrections after the developer's own test of the site: search by dish name with suggestions, empty results that say why, the way back with its place, addresses that name another city, estimates apart from the simulation, checks that claim only what was checked, plain spice and rating filters, a clear AI entry on Home. `replace_cart` requires the shown price. No model called, no migration, eight tools. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Waiting for the developer's review |
 | P7.3 | 24 | All 40 official intents on GPT-OSS 120B, strict marking: 33/40 at the first attempt, 34/40 after one permitted repeat, no constraint violations. Closes the evaluation part of P9. See [EVALUATION](EVALUATION.md#gpt-oss-120b-the-production-model-p73). Waiting for the developer's review |
 | P7.3B | 24 | Corrections from P7.3, without a model: limits nobody gave, reasons for hidden dishes, alternatives after refusals, connection failures, marking version 2, tests with the eight hostile kitchens. 212 server tests, 83 browser tests in Chrome. The behaviour of the real model is not measured. Waiting for the developer's review |
+| P7.3C | 24 | Answer text streamed from the provider in checked sentences, kitchen cards with their shop front, local database recovered. 229 server tests passed. Browser tests: Chrome 89 of 89. The 36 affected ones: Firefox 36, WebKit 33, one of its three misses without speech there, two timing misses that the build before also has. Streaming is not verified with Groq. Waiting for the developer's review |
+| P7.3D | Needs approval | The real model: 13 cases with streaming. [Plan](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d-needs-approval) |
 | P7.4 | Needs approval | Production migration 0006, build command, push and release |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
@@ -166,7 +168,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Since `b216713`, one order has run with a real model, on this computer | P7.2 once, and the 40 intents in P7.3 |
 | The four findings of P7.2 | Corrected and TESTED in correctness.test.mjs, conversation.test.mjs and correctness.spec.ts (P7.2B). A real model has not confirmed them |
 | The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marked every reply with a separate pattern and found none |
-| Answers appear in one piece. Provider streaming is not built, see [ARCHITECTURE](../ARCHITECTURE.md), "Streaming" | Release requirement, open. Worth at most 0.2 s per answer today. Needs one real run to verify |
+| Provider streaming is built and tested with scripted streams (P7.3C), see [ARCHITECTURE](../ARCHITECTURE.md), "Streaming" | Release requirement, open until P7.3D has seen it with Groq |
 | `POST /api/eval/token` has no rate limit, by the challenge's need for open access. Each call adds a user row that is never cleaned up | Risk, P10 |
 | Genie changed kitchen in two tool calls | Closed in P7.2B: one `replace_cart` call, TESTED in cart.test.mjs, mcp.mjs and conversation.test.mjs. That a person agreed is guaranteed in Genie only, an external client must ask itself |
 | An external client that keeps an old copy of the output schemas would reject `details` until it lists the tools again | Accepted. Clients list tools when they connect |
@@ -186,11 +188,12 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 
 | Item | Kind |
 |---|---|
-| Check with the real model, 12 cases | Needs approval and a day with 66 requests left. [Plan](EVALUATION.md#plan-for-a-check-with-the-real-model-needs-approval) |
+| Check with the real model, 12 cases | Needs approval and a day with 66 requests left. [Plan](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d-needs-approval) |
 | A time or rating limit can be dropped only in chat, with words such as "no rush". The page shows it but has no button for it | 8A |
 | Prices in words are recognised by "hundred" or "sau" and not worked out | Accepted. The model's number is then used |
 | The chooser that weighs price against time | 8A. P7.3B only states the real difference |
-| Answer text streamed from the provider | Next step before the release: send whole sentences once `grounded` has checked them. Gain measured in P7.2: at most 0.2 s |
+| Answer text streamed from the provider | Built in P7.3C. P7.3D has to verify it |
+| The check of a whole answer accepts a price of any dish it names. "Idli is ₹110" passes if a dosa in the same answer costs ₹110. The early sentences are stricter | Found in P7.3C, open |
 | External MCP client against the public URL | P10 |
 
 ### Release blockers after P7.3
@@ -199,7 +202,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 |---|---|
 | Migration 0006 on Neon | P7.4 |
 | Render's build command | P7.4 |
-| Answer text streamed from the provider | Open requirement, see ARCHITECTURE, "Streaming" |
+| Streaming seen with Groq itself | P7.3D |
 | Addresses are compared with the city in the browser only | P10 |
 | `POST /api/eval/token` has no rate limit and its users are never cleaned up | P10 |
 | Real phones, Safari and a screen reader | P10 |
@@ -279,7 +282,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen. P7.1B: aligned cards, one row per fact, and the difference as marks such as "₹44 less", with its cost. P7.1C: links keep the chosen dish and going back keeps it, every tab tested in final.spec.ts | Portion sizes are not in the data |
 | F5 Meal combinations | Optional, P8 | DEFERRED | One kitchen, total within limits, no serving claims | Decide after deploy |
 | Agent boundaries | Scoring, P6 | TESTED in conversation, genie and consent tests | Off-topic, secrets and injected text redirected | Injection kitchens on the real model (P9) |
-| G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | Text streamed from the provider (ARCHITECTURE, Streaming) |
+| G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | Streaming with Groq itself, P7.3D |
 | G2 Your usual | Signature, P7 | IMPLEMENTED from delivered orders only. "Order again" TESTED | Absent for new users, rechecked before adding | Browser test with several delivered orders |
 | G3 Live tracking | Signature, P7 | TESTED: status pushed over SSE, reconnects | Changes appear without a reload | Behind Render's proxy |
 | Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |

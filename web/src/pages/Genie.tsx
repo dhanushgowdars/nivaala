@@ -160,8 +160,16 @@ export function Thread({ small }: { small?: boolean }) {
   const asked = useRef('');
   // A new message moves to the top of the view, so the reply is read from its beginning. The page may be too short for that
   // until the reply is there, so it moves again then.
+  const moved = useRef(false);
+  useEffect(() => {
+    const on = (e: Event) => { if (!(e instanceof KeyboardEvent) || /^(?:Arrow|Page|Home|End)/.test(e.key) && !(e.target instanceof HTMLTextAreaElement)) moved.current = true; };
+    for (const name of ['wheel', 'touchmove', 'keydown']) addEventListener(name, on, { passive: true });
+    return () => { for (const name of ['wheel', 'touchmove', 'keydown']) removeEventListener(name, on); };
+  }, []);
   useLayoutEffect(() => {
-    if (newest?.status === 'working') asked.current = newest.id;
+    if (newest?.status === 'working') { asked.current = newest.id; moved.current = false; }
+    // Someone who scrolled while the answer was being written stays where they are.
+    else if (moved.current) return;
     else if (!newest || asked.current !== newest.id) return;
     end.current?.scrollIntoView({ block: 'start' });
   }, [newest?.id, newest?.status]);
@@ -174,7 +182,7 @@ export function Thread({ small }: { small?: boolean }) {
     <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? <Answer turn={t} last={i === turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /> : t.status === 'failed'
       ? <div className="alert" role="alert"><b>{t.error}</b><p>Browsing and ordering still work without Genie.</p><div className="two"><button className="btn line" onClick={() => again(t)}>Try again</button><Link className="btn line" to="/explore">Browse dishes</Link></div></div>
       : <><ol className="doing" role="status">{t.steps.map((s, j) => <li key={j} className={s.done ? s.ok === false ? 'ok no' : 'ok' : ''}><Icon name={s.done ? s.ok === false ? 'x' : 'check' : toolIcons[s.tool] ?? 'clock'} size={18} />{s.label}{s.ms !== undefined && <small>{s.ms} ms</small>}</li>)}
-        {t.steps.every(s => s.done) && !t.text && <li><Icon name="chat" size={18} />{t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <p className="say">{t.text}</p>}</>}</div></div></section>)}</div>;
+        {t.steps.every(s => s.done) && <li><Icon name="chat" size={18} />{t.text ? 'Writing the answer' : t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <p className="say">{t.text}</p>}</>}</div></div></section>)}</div>;
 }
 
 export function Conversations({ onOpen }: { onOpen?: () => void }) {

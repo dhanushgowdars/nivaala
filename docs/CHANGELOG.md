@@ -2,6 +2,12 @@
 
 ## 24 December 2026
 
+- P7.3C TESTED on this computer from `37371e0`, no model called, nothing deployed. 229 server tests (212 before), zero failures or skips. Chrome 89 of 89. The 36 affected browser tests: Firefox 36, WebKit 33. Its misses: one test needs speech, which that build lacks, and is skipped there now. Two in `discovery.spec.ts` are a matter of timing: repeated, they passed 8 of 8, and the build before P7.3C failed 2 of 8. MCP rehearsal 15 of 15, scripted evaluation 38/40.
+- P7.3C, Genie: Groq is asked for a stream, and checked sentences appear while the model writes. With a scripted stream the first sentence came 1.1 s before the end ([timeline](evidence/p7.3c-stream-timeline.json)). Unsupported claims cut into pieces were never shown. Not yet seen with Groq itself.
+- P7.3C, page: a reload in the middle of an answer waits for that answer and shows it. Someone who scrolls while Genie writes is not pulled back.
+- P7.3C, kitchens: cards show the kitchen's front instead of a dish photo, with the number of dishes that fit and the lowest price.
+- P7.3C, recovery: PostgreSQL was stopped for lack of memory and recovered on its own. No row was lost, and the evidence of P7.2 and P7.3 is unchanged.
+
 - P7.3B TESTED on this computer from `68a2a7d`, no model called, nothing deployed. Reproduced first: seven groups of failing tests on the old build. 212 server tests (193 before), zero failures or skips. Chrome 83 of 83. MCP rehearsal 15 of 15. Firefox and WebKit were not run, because no page changed.
 - P7.3B, Genie: a price, time or rating filters only when the person said the number. A named dish that a limit hides is explained. A refusal brings alternatives or says there are none. The model can no longer put another dish in the cart in place of the one that was named.
 - P7.3B, provider: an unreachable host is given up in about 10 s instead of 21, and a call refused over an empty field is read from the error when Groq returns it in full (not yet seen live).

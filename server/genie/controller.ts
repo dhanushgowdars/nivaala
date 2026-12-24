@@ -13,6 +13,7 @@ import { converse, type config } from './provider.mjs';
 import { replies, saidAs } from './replies.js';
 import { raised, stated, stricter, tighten, violations } from './restrictions.js';
 import type { Sealer } from './seal.js';
+import { releaser, type Releaser } from './streaming.js';
 import { heard, supported } from './support.js';
 import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
 import type { Asked, Diet, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
@@ -951,13 +952,35 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
       amounts: [cart.total, cart.budget, cart.remaining, saved.budget, order?.total, ...lines.map((i: any) => i.line_total), cap && cap / 100, each && each / 100, state.query?.args.max_price, ...said].filter(n => n !== undefined).flatMap(n => [n, saidAs(n)]),
       minutes: [order?.eta.minutes, ...said].filter(n => n !== undefined), edited, placed: known().length > 0, cancelled };
   };
+  /** Sentences of the current answer that the person can already see. They stay: whatever follows is added after them. */
+  let early: Releaser | undefined;
+  let sent = '';
+  const keep = () => { if (early?.shown) notices.push(early.shown); early = undefined; };
+  /** Only an answer that nothing in this turn can replace is shown early. Changes, refusals and orders wait for their whole text. */
+  const listen = () => {
+    early = undefined;
+    if (!emit) return;
+    if (edited || ordering || reviewing || clearing || last || failure || approving || state.asked || food && !reads.size) return () => {};
+    const own = early = releaser({ facts: facts(), lang, message, show() {
+      const all = [...notices, own.shown].join('\n\n');
+      emit({ type: 'reply', text: all.slice(sent.length) });
+      sent = all;
+    } });
+    return own.push;
+  };
+  /** The provider stopped in the middle of an answer that is partly on screen. It is not asked again, which would say it twice. */
+  const cutOff = () => {
+    keep();
+    return { ...done(found.length ? 'options' : 'unavailable', [say.cutOff, found.length ? list(found, state.query!.args) : say.browse, found.length && say.which(found.length)].filter(Boolean).join('\n')), partial: true as const };
+  };
   /** Text from the model, after its facts are checked against what the tools returned. */
   async function reply(raw: string): Promise<TurnResult> {
     if (imitatesPreview(raw)) {
+      keep();
       if (ordering || reviewing) return checkout(cart.items.length ? '' : say.noneOrdered);
       return done('cart', `${say.noneOrdered} ${say.cart(cart)}`);
     }
-    if (!honest(raw, facts())) return done('cart', `${known().length ? say.noneChanged : say.noneOrdered} ${say.cart(cart)}`);
+    if (!honest(raw, facts())) { keep(); return done('cart', `${known().length ? say.noneChanged : say.noneOrdered} ${say.cart(cart)}`); }
     // The model turned a food down without looking. Look, so the reason and the alternatives are real.
     if (food && !reads.size && !edited && /\b(?:can.?t|cannot|unable|sorry|unavailable|not available|don.?t have|avoid|allerg\w*|nahi|nahin)\b/i.test(raw)) {
       const query = searchArguments({ dish: food }, state, message);
@@ -970,22 +993,29 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     // The refusal decides what comes next, not the model's own words about it. A dish it proposed is only added after a yes.
     if (last?.code === 'restaurant_conflict' && !edited) return refuse(last);
     if (clearing && !edited) notices.push(say.noneChanged);
-    const { text, promised } = grounded(raw.slice(0, 1500), facts());
+    const whole = grounded(raw.slice(0, 1500), facts());
+    // The saved reply begins with what was shown. If the check of the whole text would change that part, the rest is checked apart.
+    const shown = early?.shown ?? '';
+    const later = early?.remaining() ?? '';
+    const apart = !!shown && !whole.text.startsWith(shown);
+    if (apart) keep();
+    const { text, promised } = apart ? grounded(later.slice(0, 1500), facts()) : whole;
     const note = promised || asksSafety(message) ? say.declared : '';
     const asks = text.includes('?');
     if (failure && !found.length && !edited) return unavailable(failure, asks ? text : '');
     if (edited && last?.ok && !asks) return changed();
     // Every numbered entry needs its own card. If one cannot be told apart, the list is written from the results instead.
-    const named = mentioned(text, found);
+    const named = mentioned(apart ? `${shown}\n${text}` : text, found);
     const seen = (text.match(/^\s*\d+[.)]\s/gm)?.length ?? 0) > named.length ? [] : named;
     if (found.length && !edited && !seen.length) {
       // A reply that ignores real results is replaced by them. An honest explanation beside them is kept.
       const denies = / (?:nothing|no (?:match\w*|result\w*|dish\w*|option\w*)|not find|not found|nahi mil\w*|none) /.test(` ${clean(text)} `);
       const readable = [undefined, lang].includes(language(text));
+      if (shown && !apart && (denies || !readable || named.length)) keep();
       return done('options', [why(), !denies && readable && !named.length && text, list(found, state.query!.args, true, instead()), note, !(asks && readable) && say.which(found.length)].filter(Boolean).join('\n'));
     }
     if (seen.length) show(seen);
-    if (!text) return note ? done('answer', note) : done('cart', `${edited ? '' : say.noneChanged + ' '}${say.cart(cart)}`);
+    if (!text) return note || apart ? done('answer', note) : done('cart', `${edited ? '' : say.noneChanged + ' '}${say.cart(cart)}`);
     return done(asks && !seen.length ? 'question' : seen.length ? 'options' : 'answer', [seen.length && failure?.explanation.reason === 'limits' && why(), text, note].filter(Boolean).join('\n'));
   }
   const fallback = (text: string) => found.length && !edited ? done('options', [why(), list(found, state.query!.args, true, instead()), say.which(found.length)].filter(Boolean).join('\n'))
@@ -1016,13 +1046,14 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
         continue;
       }
       emit?.({ type: 'thinking' });
-      step = await converse({ messages, tools, answer }, { use, ...(send ? { send } : {}), signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())) });
+      step = await converse({ messages, tools, answer }, { use, ...(send ? { send } : {}), signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())), onText: listen() });
       usage.model_calls++;
       usage.model_ms += step.ms;
       usage.provider = step.provider;
       usage.model = step.model;
       for (const key of ['input', 'output'] as const) usage[key] = usage[key] === null || step[key] == null ? null : usage[key] + step[key];
       if (step.calls || step.text) return { step };
+      if (early?.shown) { usage.failures.push(step.status); return { step }; }
       usage.failures.push(step.status);
       if (Date.now() >= deadline) return { step };
       const wait = step.status === 'http_429' ? Number(step.retry_after) : 0;
@@ -1044,8 +1075,10 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     final = used >= callLimit || repeated;
     const { step, limited } = await think(final);
     if (limited) return fallback(say.dailyLimit);
+    if (early?.shown && (step.cut || !step.text && !step.calls)) return cutOff();
     if (step.text) return reply(step.text);
     if (!step.calls) return fallback(say.unavailable(step.status === 'http_429'));
+    keep();
     messages.push(step.message);
     const names: string[] = [];
     for (const proposal of step.calls) {

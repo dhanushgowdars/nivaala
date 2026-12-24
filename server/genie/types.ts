@@ -68,12 +68,16 @@ export type Usage = {
   rejections?: string[]
 };
 
-export type TurnEvent = { type: 'thinking' } | { type: 'tool', tool: string, state: 'started' | 'done', label: string, ok?: boolean, code?: string, ms?: number };
+export type TurnEvent = { type: 'thinking' } |
+  /** Checked text of the reply, before the reply is complete. The saved reply always begins with it. */
+  { type: 'reply', text: string } | { type: 'tool', tool: string, state: 'started' | 'done', label: string, ok?: boolean, code?: string, ms?: number };
 
 export type TurnResult = {
   /** What the reply is, so a client can choose how to show it without reading the text. */
   kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer',
   language: 'en' | 'hi',
+  /** The model's answer broke off. What it had said was checked and kept, and the reply says that it is not complete. */
+  partial?: true,
   /** Dishes the reply lists, in the same order. */
   options?: Dish[],
   /** On a question, what it is about, so a client can offer the answers as buttons. */

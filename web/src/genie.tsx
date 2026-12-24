@@ -55,7 +55,9 @@ export function GenieProvider({ children }: { children: ReactNode }) {
     if (talk.current.busy) return;
     setLoading(true);
     try {
-      const past = await api<Past>('chat/' + conversation);
+      let past = await api<Past>('chat/' + conversation);
+      // The page was closed or reloaded while Genie was answering. The server finishes on its own, so wait for that answer.
+      for (let i = 0; past.busy && i < 40; i++) { await wait(1500); if (talk.current.busy) return; past = await api<Past>('chat/' + conversation); }
       point(conversation, past.last_turn);
       setTurns(past.turns.map((t): Turn => ({ id: t.turn_id, message: t.message, status: 'done', steps: [], text: t.reply,
         result: { ...t, awaiting_approval: past.awaiting_approval && t.turn_id === past.last_turn } })));
@@ -93,7 +95,7 @@ export function GenieProvider({ children }: { children: ReactNode }) {
             throw Error('unavailable');
           }
           for await (const { name, data } of events(res.body!)) {
-            if (name === 'turn') { talk.current.id = data.conversation_id; }
+            if (name === 'turn') { talk.current.id = data.conversation_id; if (owner) store.set('nivaala.chat', `${owner}:${data.conversation_id}`); }
             if (name === 'tool') change(turn, t => ({ ...t, steps: data.state === 'started' ? [...t.steps, { tool: data.tool, label: data.label, done: false }]
               : t.steps.map((s, i) => i === t.steps.findLastIndex(s => s.tool === data.tool && !s.done) ? { ...s, done: true, ok: data.ok, ms: data.ms } : s) }));
             // Limits said in this message are saved by now. Reading them here has them ready when the answer appears.
@@ -117,7 +119,7 @@ export function GenieProvider({ children }: { children: ReactNode }) {
         }
       }
     } finally { talk.current.busy = false; }
-  }, [point, q, refresh]);
+  }, [point, q, refresh, owner]);
 
   const ask = useCallback((text: string) => {
     // Sent exactly as written. The page says when it is too long, and nothing is cut here.

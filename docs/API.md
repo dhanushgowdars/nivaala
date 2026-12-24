@@ -163,8 +163,8 @@ Send `Accept: text/event-stream` to the same POST for events:
 |---|---|
 | turn | conversation_id and turn_id |
 | thinking | One model call started |
+| reply | A part of the reply, in order. Since P7.3C checked sentences come while the model is still writing. The joined parts are the start of the saved reply, and `done` has all of it |
 | tool | tool, state (started or done), a readable label in the user's language, then ok, code and ms |
-| reply | A piece of the final text. Sent only after it is checked and saved |
 | done | The same object as the JSON response |
 | failed | code and error. Retry with the same turn_id |
 
@@ -188,7 +188,7 @@ Issue two tokens. Search with the first, select a real eligible menu ID, add, vi
 
 ## Catalogue reads
 
-GET /api/restaurants returns the best matching dish for each open restaurant. GET /api/dishes returns individual matches. GET /api/restaurants/R001 returns details including is_open and accepts no filters. GET /api/restaurants/R001/menu includes restaurant metadata and a dish page. Closed menus have no actionable dishes.
+GET /api/restaurants returns the best matching dish for each open restaurant. `menus` gives, for each restaurant ID, the number of different `dishes` that fit and the lowest price `from`, within the same limits and filters (P7.3C). MCP does not have this field. GET /api/dishes returns individual matches. GET /api/restaurants/R001 returns details including is_open and accepts no filters. GET /api/restaurants/R001/menu includes restaurant metadata and a dish page. Closed menus have no actionable dishes.
 
 Browse anonymously or send a session cookie or evaluation bearer. A supplied bearer selects the evaluation profile. Invalid credentials return 401. Profile city, diet, exclusions and budget always apply. Unknown restaurant IDs return 404. Details outside the profile city also return 404, but the menu can be read with `deliverable: false`. Malformed IDs, unknown filters and invalid values return 400. Missing database configuration returns 503.
 

@@ -75,7 +75,7 @@ export function grounded(text: string, facts: Facts) {
   return { text: kept, dropped, ...(promised ? { promised } : {}) };
 }
 
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** One spelling for comparing names: no markdown, one kind of space and hyphen. */
 const flat = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[*_`]/g, '').replace(/[‐‑‒–—]/g, '-').replace(/[^\S\n]+/g, ' ');
 const variant = (name: string) => / (\([^)]*\))/.exec(flat(name))?.[1] ?? '';

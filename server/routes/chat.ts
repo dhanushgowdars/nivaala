@@ -32,12 +32,15 @@ function eventStream(res: express.Response) {
   const beat = setInterval(() => write(': waiting\n\n'), 10_000);
   res.on('error', () => {});
   res.on('close', () => clearInterval(beat));
+  let shown = '';
   const end = () => { clearInterval(beat); if (!res.destroyed) res.end(); };
   return {
-    event: ({ type, ...data }: { type: string } & Record<string, unknown>) => send(type, data),
-    /** Text is sent only after it was checked and saved, so nothing shown is ever taken back. */
+    event: ({ type, ...data }: { type: string } & Record<string, unknown>) => { if (type === 'reply') shown += data.text; send(type, data); },
+    /** Sentences that were checked early are already out, and the saved reply begins with them. The rest follows once it is saved.
+     *  `done` always carries the whole reply, so a client that missed something still ends with the right text. */
     finish(body: { reply: string } & Record<string, unknown>) {
-      for (const text of body.reply.split(/(?<=\n)/)) send('reply', { text });
+      if (body.reply.startsWith(shown)) for (const text of body.reply.slice(shown.length).split(/(?<=\n)/)) { if (text) send('reply', { text }); }
+      else console.error(JSON.stringify({ level: 'error', event: 'reply_prefix_mismatch' }));
       send('done', body);
       end();
     },

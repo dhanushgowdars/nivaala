@@ -198,6 +198,7 @@ export function replies(lang: Language) {
     needsChange: (list: string[]) => t(`Your cart needs a change before checkout: ${list.join('. ')}.`, `Checkout se pehle cart mein badlaav chahiye: ${list.join('. ')}.`),
     remind: (total: number, restaurant: string) => t(`Nothing is ordered yet. Shall I place this order from ${restaurant} for ${rupees(total)}? Reply "yes" to order, or tell me what to change.`,
       `Abhi kuch order nahi hua hai. ${restaurant} se ${rupees(total)} ka yeh order place karun? Order ke liye "haan" likho, ya batao kya badalna hai.`),
+    cutOff: t('My answer broke off there.', 'Mera jawab yahin ruk gaya.'),
     noneOrdered: t('Nothing has been ordered yet.', 'Abhi tak kuch order nahi hua hai.'),
     noneChanged: t('Nothing in your cart changed.', 'Cart mein kuch nahi badla.'),
     stopped: t('I stopped before finishing that. Nothing was ordered.', 'Main woh poora nahi kar paya. Kuch order nahi hua.'),
