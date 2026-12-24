@@ -222,3 +222,31 @@ test('a card stays still under a pointer on its edge', async ({ page }) => {
   expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(.5);
   expect(tops[0]).toBeLessThan(box.y - 3);
 });
+
+test('an undo that is out of date changes nothing', async ({ page }) => {
+  await visit(page, { budget: 1000 });
+  await call(page, 'cart/items', { dish_id: 'D9004', quantity: 2 });
+  const lines = async () => (await call(page, 'cart')).body.cart.items.map((i: { dish_id: string, quantity: number }) => [i.dish_id, i.quantity]);
+  await page.goto('/dish/vada-pav');
+  await page.locator('.di').getByRole('button', { name: /^Add/ }).click();
+  await page.getByRole('button', { name: 'Replace order and add' }).click();
+  const undo = page.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeVisible();
+  const [[added]] = await lines();
+  // The order changes somewhere else, in another tab or by Genie.
+  await call(page, 'cart/items', { dish_id: added });
+  await undo.click();
+  await expect(page.locator('#toast')).toContainText('Your order changed');
+  await expect(page.locator('#toast')).not.toContainText('unchanged');
+  expect(await lines()).toEqual([[added, 2]]);
+  // The same for a removed dish, which used to be added on top.
+  await page.goto('/checkout');
+  await call(page, 'cart/items', { operation: 'set', dish_id: added, quantity: 1 });
+  await page.reload();
+  await page.locator('main').getByRole('button', { name: /^(One less|Remove)/ }).first().click();
+  await expect(undo).toBeVisible();
+  await call(page, 'cart/items', { dish_id: added, quantity: 3 });
+  await undo.click();
+  await expect(page.locator('#toast')).toContainText('Your order changed');
+  expect(await lines()).toEqual([[added, 3]]);
+});

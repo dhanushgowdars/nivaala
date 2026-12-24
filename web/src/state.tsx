@@ -53,7 +53,7 @@ export function useOrdering() {
     const explain = (error: unknown, name?: string) => {
       if (error instanceof ApiError && error.body.cart) q.setQueryData(['cart'], { cart: error.body.cart });
       if (offline(error)) { void refresh('cart'); ui.warn('We could not reach the server, so check your order before trying again.'); }
-      else ui.warn(`${problem((error as ApiError).code ?? '', name)}${name ? ' Your order is unchanged.' : ''}`);
+      else ui.warn(`${problem((error as ApiError).code ?? '', name)}${name && (error as ApiError).code !== 'stale_version' ? ' Your order is unchanged.' : ''}`);
     };
     const once = async (work: () => Promise<void>) => {
       if (running.current) return;
@@ -61,14 +61,22 @@ export function useOrdering() {
       setBusy(true);
       try { await work(); } finally { running.current = false; setBusy(false); }
     };
-    const lines = (): Amount[] => (q.getQueryData<{ cart: Cart }>(['cart'])?.cart.items ?? []).map(({ dish_id, quantity }) => ({ dish_id, quantity }));
-    /** Replaces the whole order in one step on the server. If any dish is refused, or the connection fails, the earlier order is still there. */
-    const fill = async (next: Amount[]) => { const before = lines(); await edit({ operation: 'replace', lines: next }); return before; };
+    const seen = () => q.getQueryData<{ cart: Cart }>(['cart'])?.cart;
+    /** Undo is for the order exactly as it was left. After any later change it does nothing, and the server checks every rule again. */
+    const undo = (change: Edit, { version }: Cart) => () => void once(async () => {
+      try { await edit({ ...change, expected_version: version }); } catch (error) {
+        if (error instanceof ApiError && error.code === 'stale_version') { q.setQueryData(['cart'], { cart: error.body.cart }); ui.warn('Your order changed after that, so it was left as it is.'); }
+        else explain(error, 'One of those dishes');
+      }
+    });
+    /** Replaces the whole order in one step on the server. If any dish is refused, the order changed elsewhere, or the connection fails, nothing happens. */
     const replace = (next: Amount[], done: string) => once(async () => {
       try {
-        const before = await fill(next);
+        const old = seen();
+        const cart = await edit({ operation: 'replace', lines: next, expected_version: old?.version });
+        const before = old?.items.map(({ dish_id, quantity }) => ({ dish_id, quantity })) ?? [];
         ui.close();
-        ui.say(done, before.length ? () => void once(async () => { await fill(before).catch(explain); }) : undefined);
+        ui.say(done, before.length ? undo({ operation: 'replace', lines: before }, cart) : undefined);
       } catch (error) { explain(error, 'One of these dishes'); }
     });
     const add = (dish: Pick<Dish, 'id' | 'name' | 'restaurant' | 'price'> & { restaurant_id?: string }): Promise<void> => once(async () => {
@@ -86,10 +94,10 @@ export function useOrdering() {
       }
     });
     const set = (dish_id: string, quantity: number, name: string) => once(async () => {
-      const before = lines().find(l => l.dish_id === dish_id)?.quantity ?? 1;
+      const old = seen(), before = old?.items.find(l => l.dish_id === dish_id)?.quantity;
       try {
-        await edit(quantity ? { operation: 'set', dish_id, quantity } : { operation: 'remove', dish_id });
-        if (!quantity) ui.say(`${foodName(name)} removed.`, () => void once(async () => { await edit({ operation: 'add', dish_id, quantity: before }).catch(e => explain(e, foodName(name))); }));
+        const cart = await edit(quantity ? { operation: 'set', dish_id, quantity } : { operation: 'remove', dish_id });
+        if (!quantity) ui.say(`${foodName(name)} removed.`, before && cart.version === old!.version + 1 ? undo({ operation: 'add', dish_id, quantity: before }, cart) : undefined);
       } catch (error) { explain(error, foodName(name)); }
     });
     const swap = (from: string, to: Pick<Dish, 'id' | 'name'>) => once(async () => {

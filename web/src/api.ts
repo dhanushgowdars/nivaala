@@ -28,7 +28,8 @@ export type Preview = { preview: Cart & { restaurant: { id: string, name: string
 export type Status = 'PLACED' | 'ACCEPTED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 export type Order = { order_id: string, restaurant: { id: string, name: string }, destination: { city: City }, eta: Eta, items: Line[], total: number,
   placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, history: { status: Status, at: string }[] };
-export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dish_id?: string, quantity?: number, replacement_dish_id?: string } | { operation: 'replace', lines: { dish_id: string, quantity: number }[] };
+export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dish_id?: string, quantity?: number, replacement_dish_id?: string, expected_version?: number } |
+  { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number };
 export type AccessKey = { id: string, label: string, createdAt: string, expiresAt: string };
 
 export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number };

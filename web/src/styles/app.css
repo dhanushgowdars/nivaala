@@ -2,6 +2,8 @@
 *{box-sizing:border-box;margin:0}
 html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;scroll-padding-top:120px}
 body{min-height:100vh;overflow-x:clip;font:400 16px/1.5 var(--sans);color:var(--ink);background:var(--ivory);padding-bottom:env(safe-area-inset-bottom)}
+/* Firefox ties the scroll position to the page being left, so going back landed 600px too low. Only Firefox reads this. */
+@supports(-moz-appearance:none){body{overflow-anchor:none}}
 ::selection{background:var(--sun);color:var(--ink)}
 img,svg{display:block;max-width:100%}
 img{object-fit:cover;height:auto}
