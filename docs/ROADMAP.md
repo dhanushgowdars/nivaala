@@ -22,7 +22,8 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.1C | 23 | Final refinement after the developer's second review: motion, kitchen signs, version choice, comparison links, replacing an order, Genie ideas and voice, checkout and tracking. TESTED on this computer: 160 server tests, 62 browser tests in Chrome, most of them in Firefox and WebKit too. One server addition: `replace` on the site's cart route. MCP unchanged. Not deployed. Waiting for the developer's review. |
 | P7.1D | 24 | MCP contract, refusals and final regression: `/api/eval/token` says what to correct, refusals carry `details`, undo is refused after a later change, Genie no longer empties a cart for a dish that stopped fitting. Eight tools, same inputs, no migration. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Not deployed. Accepted by the developer on 24 December. |
 | P7.1B | 23 | Redesign after the developer's review: home, Explore, kitchens, dish, comparison, order and Genie panels, limit wording, seven photos. TESTED on this computer: 155 server and 50 browser tests. Small server change: wording of limits and `asks` in chat replies. Not deployed. Waiting for the developer's review. |
-| P7.2 | 24 | One genuine browser order with GPT-OSS 120B on Groq. Run once on this computer on `77394c1`: the order passed at every step, but one unsupported allergen phrase reached the page. 7 requests. See [EVALUATION](EVALUATION.md#one-browser-order-on-the-production-model-p72). Waiting for the developer's review |
+| P7.2 | 24 | One genuine browser order with GPT-OSS 120B on Groq. Run once on this computer on `77394c1`: the order passed at every step, but one unsupported allergen phrase reached the page. 7 requests. See [EVALUATION](EVALUATION.md#one-browser-order-on-the-production-model-p72). Reviewed by the developer: the order is accepted, the whole a partial pass |
+| P7.2B | 24 | Corrections after P7.2: allergen wording, a card for every named dish, previews after a change, "a plate", and one atomic `replace_cart` in `add_to_cart` for changing kitchen. Three marking gaps closed. No model called, no migration, eight tools. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Behaviour with a real model is not verified. Waiting for the developer's review |
 | P7.3 | Needs approval | Strict evaluation of all 40 official intents, published as measured (closes P9) |
 | P7.4 | Needs approval | Production migration 0006, build command, push and release |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
@@ -159,11 +160,11 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 |---|---|
 | Migration 0006 and Render's build command must come before the push | Release blocker |
 | Since `b216713`, one order has run with a real model, on this computer | P7.2 done once. The 40 intents are P7.3 |
-| Genie can write "peanut-free", which the data cannot support | Found in P7.2. Correct before P7.3 |
-| A dish Genie names can be missing from the cards when another dish's name contains it | Found in P7.2. Correct before P7.3 |
-| A change to an open preview costs one extra model request. "₹300 a plate" is asked about instead of understood | Found in P7.2, small |
+| The four findings of P7.2 | Corrected and TESTED in correctness.test.mjs, conversation.test.mjs and correctness.spec.ts (P7.2B). A real model has not confirmed them |
+| The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marks every reply with a separate pattern |
+| Answers appear in one piece. Provider streaming is not built, see [ARCHITECTURE](../ARCHITECTURE.md), "Streaming" | Release requirement, open. Worth at most 0.2 s per answer today. Needs one real run to verify |
 | `POST /api/eval/token` has no rate limit, by the challenge's need for open access. Each call adds a user row that is never cleaned up | Risk, P10 |
-| Genie changes kitchen in two tool calls, see [ARCHITECTURE](../ARCHITECTURE.md#who-guarantees-consent-p71d) | Release gate, correct before the final evaluation. Preferred: one atomic replacement in `add_to_cart` that needs the cart version and the user's consent, still eight tools. For review |
+| Genie changed kitchen in two tool calls | Closed in P7.2B: one `replace_cart` call, TESTED in cart.test.mjs, mcp.mjs and conversation.test.mjs. That a person agreed is guaranteed in Genie only, an external client must ask itself |
 | An external client that keeps an old copy of the output schemas would reject `details` until it lists the tools again | Accepted. Clients list tools when they connect |
 | "budget": null is refused although it probably means "none given" | Deliberate, the message says to leave it out |
 
@@ -228,7 +229,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen. P7.1B: aligned cards, one row per fact, and the difference as marks such as "₹44 less", with its cost. P7.1C: links keep the chosen dish and going back keeps it, every tab tested in final.spec.ts | Portion sizes are not in the data |
 | F5 Meal combinations | Optional, P8 | DEFERRED | One kitchen, total within limits, no serving claims | Decide after deploy |
 | Agent boundaries | Scoring, P6 | TESTED in conversation, genie and consent tests | Off-topic, secrets and injected text redirected | Injection kitchens on the real model (P9) |
-| G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | — |
+| G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | Text streamed from the provider (ARCHITECTURE, Streaming) |
 | G2 Your usual | Signature, P7 | IMPLEMENTED from delivered orders only. "Order again" TESTED | Absent for new users, rechecked before adding | Browser test with several delivered orders |
 | G3 Live tracking | Signature, P7 | TESTED: status pushed over SSE, reconnects | Changes appear without a reload | Behind Render's proxy |
 | Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |

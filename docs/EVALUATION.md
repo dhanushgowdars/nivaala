@@ -42,12 +42,54 @@ A new guest in Delhi: vegetarian, no peanut, ₹800 saved budget. In the raw dat
 
 The site followed the order from placed to accepted, and its button cancelled it after 16.4 s. Total: 7 requests, 13,576 input and 617 output tokens, 0.5 to 0.8 s each, of which 0.16 to 0.32 s was Groq's queue. The model was offered six tools, never placing or cancelling, and no confirmation reference was in any request. Tool steps appear as they happen, the first after 0.1 to 0.3 s. The answer itself arrives in one piece.
 
-Found, none fixed yet:
+Found in this run, and left here as it was. All four were corrected afterwards, see [below](#corrections-after-that-run-p72b). The run itself keeps its verdict, a partial pass:
 
 1. **Unsupported allergen phrase.** The model wrote "peanut-free". The data only says that no peanut is listed. The filter stops "allergen-free" but not "peanut-free". The dishes themselves were correct.
 2. **A recommended dish without a card.** The model named five dishes, the page showed four. "Pav Bhaji" was taken for part of "Pav Bhaji (Combo)", and the page hides the model's own list.
 3. **One wasted request.** After "Yes, but make it one instead" the model asked for a preview. Code refused, because the sentence has no word for ordering. The model then wrote an imitation of a preview. The existing check replaced it with a real one.
 4. **"₹300 a plate"** is not read as a limit per dish, though "per plate" is. Seen in the rehearsal without a model. Genie asks which one is meant, so no limit is broken.
+
+### Corrections after that run (P7.2B)
+
+No model was called. The model's own recorded answers were played back against the corrected code, with the same messages, profile and dataset. This shows that the code handles those answers. **It does not show how the model behaves now**, which needs a new, approved run.
+
+| Finding | Before | Played back after |
+|---|---|---|
+| Allergen phrase | "peanut-free" on the page | "no peanut listed" |
+| Named dish without a card | 4 of 5 cards | 5 of 5, in the order of the answer |
+| "Yes, but make it one instead." | 3 model answers | 0, new preview ₹92, no order |
+| "₹300 a plate" | Asked about | A limit for one dish. ₹300.00 fits "up to" and not "under" |
+| Model answers for the whole journey | 7 | 4 |
+
+Rephrased so that code cannot read it, the change to a preview takes 2 answers. The instructions to the model gained one line, so its input is a little larger.
+
+### Marking rules added in P7.2B
+
+Reviewed before P7.3. The marking already caught wrong diets, allergens, closed kitchens, cities, budgets, early or repeated orders, placement without approval, a missing second approval, missing clarification and wrong refusals. Three gaps, now closed with a test each:
+
+- An unsupported allergen claim in any reply is a violation. The pattern is written apart from the application's.
+- `orders_the_pick`: the order must hold the dish that was picked from the list. Only the list was compared with the request before.
+- `quantity` also applies when no number was named: then it is one.
+
+These rules change the marking hash, so a run started before cannot be continued. Applied to the saved real runs, they find no claim and no wrong pick in 53 marked tasks, so 38/40 is not affected by the first two. The denominator stays 40.
+
+### Quota plan for P7.3
+
+Not started. 40 tasks are not 40 requests. On Gemini the run took 47: none for 6 tasks, one for 23, two for 10, four for one. The 131 turns include picks, previews and approvals, which use no model.
+
+| | Expected | Reason |
+|---|---|---|
+| Requests | 47 to 60, worst case about 80 | GPT-OSS 120B used 7 requests where code now needs 4 |
+| Check before the start | 1 | Reads the remaining limits |
+| Tokens | About 75,000 to 110,000 | 1,391 to 2,295 input per request in P7.2, 1,560 on Gemini |
+| Time | At least 10 to 14 minutes | 8,000 tokens a minute is about four requests a minute |
+| Kept for production | 40 of 100 | The run stops below that |
+
+1. Read the remaining requests first. The 93 of 24 December is history. All 100 are back 24 hours after the last use.
+2. Pilot, intents 1, 3, 4, 5, 11 and 12, under its own label: about 7 to 10 requests. Then stop and read every reply.
+3. If the code changes after the pilot, the pilot does not count. The full run needs one build, one marking version and one label.
+4. The full run stops at 60 requests or at the reserve and continues with the same command the next day. A provider failure is retried once and never marked as a pass or a miss. A graded task is never repeated.
+5. Production and this run share the account. Do it when no demonstration is near.
 
 ### Known limit of the published 38/40: quantity was not checked
 
