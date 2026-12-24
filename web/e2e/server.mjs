@@ -9,7 +9,7 @@ import { official, seed } from '../../server/commerce/seed.ts';
 import { catalogue } from './catalogue.mjs';
 
 const url = new URL(process.env.DATABASE_URL);
-if (url.hostname !== '127.0.0.1' || !/^\/nivaala_(e2e|dev)$/.test(url.pathname)) throw Error('Browser tests need a disposable local database called nivaala_e2e or nivaala_dev');
+if (url.hostname !== '127.0.0.1' || !/^\/nivaala_(e2e|dev)(_[a-z0-9]+)?$/.test(url.pathname)) throw Error('Browser tests need a disposable local database whose name starts with nivaala_e2e or nivaala_dev');
 const { database } = await import('../../dist/db/client.js');
 const { app } = await import('../../dist/app.js');
 const { chatRoutes } = await import('../../dist/routes/chat.js');

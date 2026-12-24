@@ -117,7 +117,7 @@ test('checkout shows each limit it checked, and says what it cannot know', async
   await call(page, 'cart/items', { dish_id: 'D9004', quantity: 2 });
   await page.goto('/checkout');
   const panel = page.locator('.chk');
-  await expect(panel.getByRole('heading')).toHaveText('Passes all 3 of your limits');
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Passes all 3 of your limits');
   await expect(panel).toContainText('No peanut listed');
   await expect(panel).toContainText('₹120 left');
   await expect(panel).toContainText('not a promise that there are none');

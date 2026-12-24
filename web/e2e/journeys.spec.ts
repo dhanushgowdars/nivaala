@@ -238,13 +238,14 @@ test('filters, search and an impossible request explain themselves', async ({ pa
   await page.getByLabel('Price', { exact: true }).selectOption('150');
   await expect(page).toHaveURL(/max_price=150/);
   await expect.poll(() => page.locator('.card').count()).toBeLessThan(all);
-  await page.getByRole('searchbox').fill('dosa');
-  await page.getByRole('searchbox').press('Enter');
+  await page.getByRole('combobox', { name: 'Search dishes and kitchens' }).fill('dosa');
+  await page.getByRole('combobox', { name: 'Search dishes and kitchens' }).press('Enter');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Results for “dosa”');
-  // Two dosas, and the vada from the kitchen called Dosa Point.
-  await expect(page.locator('.card')).toHaveCount(3);
+  // Two dosas. The kitchen called Dosa Point stands apart, and its vada is not called a dosa.
+  await expect(page.locator('.card h3')).toHaveText(['Masala Dosa', 'Mysore Masala Dosa']);
+  await expect(page.locator('.called .kit h3')).toHaveText(['Dosa Point']);
   await page.goto('/explore?query=pizza');
-  await expect(page.getByRole('heading', { name: 'Nothing matches all of that' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing is called “pizza” in Pune' })).toBeVisible();
   await page.goto('/explore?show=kitchens');
   await expect(page.locator('.kit')).toHaveCount(4);
 });
