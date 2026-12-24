@@ -57,7 +57,7 @@ export function markdown(run) {
     const missed = t.checks.filter(c => c.status !== 'pass').map(c => `${c.name}: ${c.status.replace('_', ' ')}${c.detail ? ` (${c.detail})` : ''}`);
     return `| ${id} | ${t.success ? 'pass' : 'miss'} | ${[...missed, ...t.violations].join('; ') || t.outcome} | ${t.turns.length} | ${sum(t.turns.map(x => x.mcp.length))} | ${sum(t.turns.map(x => x.calls.length))} | ${seconds(sum(t.turns.map(x => x.ms)))} |`;
   });
-  return [`### ${title}`, '', `Commit ${m.commit}, code ${m.code}, marking ${m.marking}, data ${m.data}, prompt ${s.prompts.join(', ') || 'none'}, default budget ₹${m.budget}.`, '',
+  return [`### ${title}`, '', `Commit ${m.commit}, code ${m.code}, marking ${m.marking} (version ${m.rules ?? 1}), data ${m.data}, prompt ${s.prompts.join(', ') || 'none'}, default budget ₹${m.budget}.`, '',
     '| Measure | Result |', '|---|---|',
     `| Task success | ${s.success}/${s.attempted} attempted, ${s.planned} planned |`, `| Official expectations met | ${s.expected}/${s.attempted} |`,
     `| Constraint violations | ${s.violations.length}${s.violations.length ? ': ' + s.violations.join('; ') : ''} |`,

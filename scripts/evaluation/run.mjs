@@ -16,6 +16,7 @@ import { openStage, provider as boundary, revision } from '../benchmark/harness.
 import { ledger } from '../benchmark/quota.mjs';
 import { allowance } from './budget.mjs';
 import { evaluate } from './evaluate.mjs';
+import { version } from './grade.mjs';
 import { load, select, supplemental } from './intents.mjs';
 import { recorder } from './recorder.mjs';
 import { markdown } from './report.mjs';
@@ -44,7 +45,7 @@ for (const file of readdirSync('dist', { recursive: true }).map(String).filter(f
 const marking = createHash('sha256');
 for (const file of ['evaluation/customer', 'evaluation/evaluate', 'evaluation/grade', 'evaluation/intents', 'benchmark/harness']) marking.update(readFileSync(`scripts/${file}.mjs`, 'utf8').replaceAll('\r\n', '\n'));
 const folder = `.local/eval/${values.scripted ? 'scripted' : 'real'}-${values.label}`;
-const run = openRun(folder, { scripted: values.scripted, provider: values.scripted ? 'none' : provider, model: chosen.model, commit: revision(), code: code.digest('hex').slice(0, 16), marking: marking.digest('hex').slice(0, 12), data: data.fingerprint,
+const run = openRun(folder, { scripted: values.scripted, provider: values.scripted ? 'none' : provider, model: chosen.model, commit: revision(), code: code.digest('hex').slice(0, 16), marking: marking.digest('hex').slice(0, 12), rules: version, data: data.fingerprint,
   budget, supplemental: values.supplemental, intents: intents.map(x => x.id) });
 
 const use = ledger('.local/bench/quota.json');
