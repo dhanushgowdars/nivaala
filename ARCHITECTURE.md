@@ -74,6 +74,12 @@ Preview returns a scoped, expiring, single-use confirmation_id for the exact val
 
 Revalidate under a database lock and create one order atomically. Check wrong user, expired or changed preview, duplicate submit and lost responses. Derive PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED from stored events or timestamps. Allow cancellation only under a documented early-state rule. Prevent progression after cancellation. Verify restart and reconnect.
 
+**Following an order in Genie (Phase 8B).** The steps are the ones above, read from the order's own times. Nothing new is stored, no message is written and no model is called.
+
+- `GET /api/orders/:id/events` reads the order of the signed-in person every 1.5 seconds and sends a step once. An order of someone else answers like one that does not exist. Before each step the session or token is checked again. It ends with the order.
+- `web/src/live.ts` keeps one connection and one copy of each order for the whole page. Of two copies the one with more steps counts, so repeated and late answers change nothing. While the connection is down the order is read every 4 seconds, and never again after its end.
+- Only the newest reply about an order shows its card. Open orders that no reply is about stand below the conversation. The page learns of those from the list of orders, which it reads when Genie opens, on focus and after a reply, so an order placed by another MCP client appears then and not at once.
+
 ### P6 · English and Hinglish
 
 Keep typed intent separate from permission to execute. Persist active item, constraints, pending action, cart version and order. Use actual authenticated MCP tools. Clarify one uncertainty at a time. The model cannot mark its own proposed order as approved.

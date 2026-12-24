@@ -53,25 +53,35 @@ export function orderRoutes(db?:NodePgDatabase) {
   router.post('/',json,handle('place'));
   router.get('/',handle('list'));
   router.get('/:id',handle('track'));
-  /** Pushes each status as it happens. Reading only, so a reconnect can never repeat an order. */
+  /** Pushes each status as it happens, once. Reading only, so a reconnect can never repeat an order. The event ID is the
+      status, so a browser that comes back says what it has seen and is sent only what is new. */
   router.get('/:id/events',async(req,res)=>{
     res.set('Cache-Control','private, no-store, no-transform');
     if(!db) { res.status(503).json({code:'unavailable',error:'Database unavailable'}); return; }
-    const {user} = await identity(req,accounts(db));
-    if(!user) { res.status(401).json({code:'unauthorized',error:'Authentication required'}); return; }
+    const person = async()=>(await identity(req,accounts(db))).user?.id;
+    const owner = await person();
+    if(!owner) { res.status(401).json({code:'unauthorized',error:'Authentication required'}); return; }
     const id = z.uuid().safeParse(req.params.id);
-    const service = orderService(db,user.id);
+    const service = orderService(db,owner);
     const read = async()=>{const result=id.success?await service.track_order(id.data):undefined;return result && 'order' in result?result.order:undefined;};
     let order = await read();
     if(!order) { res.status(404).json({code:'not_found',error:'Order not found'}); return; }
+    const ended = (status:string)=>['DELIVERED','CANCELLED'].includes(status);
+    let sent = req.get('last-event-id') ?? '';
+    // 204 tells the browser to stop coming back: the order has ended and it has seen that.
+    if(ended(order.status) && sent===order.status) { res.status(204).end(); return; }
     res.status(200).set({'Content-Type':'text/event-stream; charset=utf-8','X-Accel-Buffering':'no'});
-    res.flushHeaders();
     res.on('error',()=>{});
-    let sent = '';
+    res.flushHeaders();
     // An order finishes within 90 seconds, so this loop always ends.
     while(order && !res.destroyed) {
-      if(order.status!==sent) { sent=order.status; res.write(`event: status\ndata: ${JSON.stringify({order})}\n\n`); }
-      if(['DELIVERED','CANCELLED'].includes(order.status)) break;
+      if(order.status!==sent) {
+        // A session that ended meanwhile, or a token that was withdrawn, learns nothing more.
+        if(await person().catch(()=>undefined)!==owner) break;
+        sent=order.status;
+        res.write(`id: ${sent}\nretry: 2000\nevent: status\ndata: ${JSON.stringify({order})}\n\n`);
+      }
+      if(ended(order.status)) break;
       await sleep(1500);
       if(!res.destroyed) order = await read().catch(()=>undefined);
     }

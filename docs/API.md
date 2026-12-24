@@ -141,7 +141,7 @@ A search filter is not a budget check. Several dishes that each pass the filter 
 | Catalogue | Implemented below |
 | Basket | Cart implemented below. POST /api/orders/preview implemented |
 | Orders | GET /api/orders, POST /api/orders, GET /api/orders/:id and POST /api/orders/:id/cancel |
-| Conversation | POST /api/chat as JSON or streamed events, GET /api/chat and GET /api/chat/:id implemented below. GET /api/orders/:id/events streams `status` events with the order, and sends the current one on connect |
+| Conversation | POST /api/chat as JSON or streamed events, GET /api/chat and GET /api/chat/:id implemented below. GET /api/orders/:id/events streams `status` events with the order, and sends the current one on connect. The event ID is the status. With `Last-Event-ID` only a later step is sent, and 204 answers when that step was the last. The stream closes after DELIVERED or CANCELLED, and when the session or token has ended |
 | Operations | GET /health and a separate database readiness check |
 
 Return concise typed errors for invalid input, unauthenticated access, inaccessible objects, closed stores, dietary conflicts, budget excess, stale approval and invalid transitions. Map these to MCP tool errors and suitable HTTP statuses. Never include another user's data. Test both public interfaces against the same service functions.

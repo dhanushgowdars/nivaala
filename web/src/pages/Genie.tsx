@@ -6,11 +6,12 @@ import { api, type Conversation, type Dish, type Reply, type Tradeoff } from '..
 import { LONGEST, useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Versus, Why } from '../food.tsx';
 import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
-import { moved, opening, type Asked } from '../logic.ts';
+import { useOrder } from '../live.ts';
+import { current, ended, moved, opening, type Asked } from '../logic.ts';
 import { Bill, OrderDialog, useWaiting } from '../order.tsx';
 import { choose, prompts, seen } from '../prompts.ts';
 import { By, Sign } from '../sign.tsx';
-import { useCart, useFoods, useLimits, useOrders } from '../state.tsx';
+import { useCart, useFoods, useLimits, useOrders, useUser } from '../state.tsx';
 import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
 import { allergen, day, DIETS, dishLink, foodName, inr, listed, plural, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
@@ -128,18 +129,19 @@ function Compact({ dish, asked, group, first, before }: { dish: Dish, asked?: As
 const compared = new Set<string>();
 /** After "cheaper" and the like, the dish offered before is what the new one is measured against. */
 const change = /cheap|sast|kam daam|spic|teekh|mild|fast|quick|jaldi|soon/i;
-function Answer({ turn, last, small, previous }: { turn: Turn, last: boolean, small?: boolean, previous?: Dish }) {
+function Answer({ turn, last, small, previous, tracks }: { turn: Turn, last: boolean, small?: boolean, previous?: Dish, /** The newest reply about its order, which is the one that shows it. */ tracks: boolean }) {
   const { ask, working } = useGenie();
   const cart = useCart();
   const [compare, setOpen] = useState(compared.has(turn.id));
   const setCompare = (on: boolean) => { setOpen(on); if (on) compared.add(turn.id); else compared.delete(turn.id); };
   const r = turn.result!;
+  const { data: now } = useOrder(r.order?.order_id);
   const [first, ...rest] = r.options ?? [];
   const asked = askedFor(r), group = r.options ?? [], before = change.test(turn.message) ? previous : undefined;
   const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
   const text = first ? turn.text.split('\n').filter(line => !/^\s*(?:\d+[.)]|Checked:|Check kiya:)\s/.test(line)).join('\n').trim().replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
-    : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : turn.text;
+    : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : current(turn.text, r.order, now);
   const [lead, after] = last && r.tradeoff ? around(text) : [text, ''];
   return <>{lead && <p className="say">{lead}</p>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <p className="say">{after}</p>}
     {first && <>{small ? <div className="cps">{group.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
@@ -151,7 +153,7 @@ function Answer({ turn, last, small, previous }: { turn: Turn, last: boolean, sm
         {rest.length > 0 && <div className="rows">{rest.map(d => <DishRow key={d.id} dish={d} more={last && <Why dish={d} asked={asked} group={group} />}><Heat level={d.spice} /></DishRow>)}</div>}</>}
       {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
     {last && <Approval reply={r} />}
-    {r.order && <OrderStrip id={r.order.order_id} />}
+    {r.order && tracks && <OrderStrip id={r.order.order_id} />}
     {last && r.kind === 'cart' && !!cart?.items.length && offer([['Order it', 'order it'], ['Make it two', 'make it two'], ['Something else', 'show me something else']])}
     {last && <Recover reply={r} />}
     {last && r.kind === 'unavailable' && <div className="next"><Link to="/explore">Browse dishes</Link><Link to="/orders">See my orders</Link></div>}
@@ -173,7 +175,18 @@ function Starters({ count }: { count: number }) {
   const { list, more, turn } = useStarters(count);
   return <><div className="starters" key={turn}>{list.length ? list.map(s => <button key={s.text} onClick={() => ask(s.text)}><Icon name={s.icon} size={20} />{s.text}</button>) : Array.from({ length: count }, (_, i) => <i key={i} />)}</div><button className="tool again" onClick={more}><Icon name="repeat" size={18} />Show other ideas</button></>;
 }
+/** Orders on their way that no reply here is about, for example one placed at checkout. They stay until the page is left, so their end is seen too. */
+function Elsewhere({ except }: { except: Map<string, string> }) {
+  const { data } = useOrders();
+  const { working } = useGenie();
+  const [ids, setIds] = useState<string[]>([]);
+  // While Genie works, an order it has just placed is not in its reply yet.
+  useEffect(() => { if (data && !working) setIds(old => [...new Set([...old, ...data.orders.filter(o => !ended(o.status)).map(o => o.order_id)])]); }, [data, working]);
+  const rest = ids.filter(id => !except.has(id));
+  return rest.length ? <div className="also">{rest.map(id => <OrderStrip key={id} id={id} />)}</div> : null;
+}
 export function Thread({ small }: { small?: boolean }) {
+  const { data: user } = useUser();
   const { turns, again, loading } = useGenie();
   const end = useRef<HTMLElement>(null);
   const newest = turns.at(-1);
@@ -193,16 +206,19 @@ export function Thread({ small }: { small?: boolean }) {
     else if (!newest || asked.current !== newest.id) return;
     end.current?.scrollIntoView({ block: 'start' });
   }, [newest?.id, newest?.status]);
+  // Several replies can be about one order. Only the newest shows it, so it is never on the page twice.
+  const orders = new Map(turns.flatMap(t => t.result?.order ? [[t.result.order.order_id, t.id] as const] : []));
+  const also = <Elsewhere key={user?.id} except={orders} />;
   if (loading) return <div className="thread"><Loading what="Opening the conversation" /></div>;
   if (!turns.length) return <div className={'thread first' + (small ? ' small' : '')}><div className="hello">{small ? <GenieMark size={40} /> : <Scene of="cook" />}<h2>{small ? 'What do you feel like?' : 'Tell me what you feel like eating'}</h2>
     <p className="soft">In English or Hinglish. Taste, price, time and anything to avoid can all go in one message. Nothing is ordered until you say yes.</p>
-    <Starters count={small ? 3 : 4} /></div></div>;
+    <Starters count={small ? 3 : 4} /></div>{also}</div>;
   return <div className={'thread' + (small ? ' small' : '')}>{turns.map((t, i) => <section className="turn" key={t.id} ref={i === turns.length - 1 ? end : undefined} aria-label={'Message ' + (i + 1)}>
     <p className="me"><span className="sr">You said: </span>{t.message}</p>
-    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? <Answer turn={t} last={i === turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /> : t.status === 'failed'
+    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? <Answer turn={t} tracks={!!t.result?.order && orders.get(t.result.order.order_id) === t.id} last={i === turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /> : t.status === 'failed'
       ? <div className="alert" role="alert"><b>{t.error}</b><p>Browsing and ordering still work without Genie.</p><div className="two"><button className="btn line" onClick={() => again(t)}>Try again</button><Link className="btn line" to="/explore">Browse dishes</Link></div></div>
       : <><ol className="doing" role="status">{t.steps.map((s, j) => <li key={j} className={s.done ? s.ok === false ? 'ok no' : 'ok' : ''}><Icon name={s.done ? s.ok === false ? 'x' : 'check' : toolIcons[s.tool] ?? 'clock'} size={18} />{s.label}{s.ms !== undefined && <small>{s.ms} ms</small>}</li>)}
-        {t.steps.every(s => s.done) && <li><Icon name="chat" size={18} />{t.text ? 'Writing the answer' : t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <p className="say">{t.text}</p>}</>}</div></div></section>)}</div>;
+        {t.steps.every(s => s.done) && <li><Icon name="chat" size={18} />{t.text ? 'Writing the answer' : t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <p className="say">{t.text}</p>}</>}</div></div></section>)}{also}</div>;
 }
 
 export function Conversations({ onOpen }: { onOpen?: () => void }) {

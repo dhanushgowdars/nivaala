@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, type Past, type Reply } from './api.ts';
+import { put } from './live.ts';
 import { hush, speak as say } from './speech.ts';
 import { useRefresh, useUser } from './state.tsx';
 
@@ -105,6 +106,7 @@ export function GenieProvider({ children }: { children: ReactNode }) {
             if (name === 'done') {
               point(data.conversation_id, turn);
               change(turn, t => ({ ...t, status: 'done', text: data.reply, result: data }));
+              if (data.order) put(data.order);
               if (data.cart) q.setQueryData(['cart'], { cart: data.cart });
               void refresh('cart', 'limits', 'food', 'orders', 'chats');
               if (aloud.current) void say(data.reply, data.language === 'hi' ? 'hi' : 'en');

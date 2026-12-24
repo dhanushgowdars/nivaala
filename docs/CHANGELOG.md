@@ -2,6 +2,12 @@
 
 ## 24 December 2026
 
+- 8B TESTED on this computer from `c70a5f5`, branch `p8-features`, scripted model only, nothing deployed. Targeted tests: 114 server tests in the files for tracking, orders, cart, limits, trade-offs, conversation, streaming and page logic, 7 of them new, and 86 browser tests in Chrome, 6 of them new. All passed. Firefox, WebKit and the other server tests were not run.
+- 8B, Genie: an order in the conversation moves on by itself through placed, accepted, cooking, on the way and delivered, or cancelled. It can be cancelled there until cooking starts. The card says that the order is simulated and plays in about 90 seconds.
+- 8B, once only: before, every reply about an order had its own card and its own connection. Now the newest reply shows it, and everything on the page shares one connection. An order placed at checkout appears in Genie too.
+- 8B, never backwards: a slow answer can no longer put an older step over a newer one. A reply leaves out its sentence about the old state once the order has moved on.
+- 8B, events: each has an ID, so a browser that returns gets only what is new, and stops after the end. The session is checked again before every step that is sent.
+- 8B, 8A checked again: "under ₹200" does not include ₹200, "up to ₹200" does, and a ₹200 dish is described as "not under ₹200".
 - 8A TESTED on this computer from `945b05a`, branch `p8-features`, scripted model only, nothing deployed. Targeted tests, not the whole suites: 14 new server tests, the existing tests of Genie, refusals, limits, consent, streaming, hostile kitchens, release, fallback and evaluation, and 25 browser tests in Chrome, 5 of them new. All passed on the final code or on code that differs only in tests. Firefox and WebKit were not run.
 - 8A, Genie: when limits hide the food that was named, each way out is shown with a real dish, its price, its time and the exact difference. One press, or "option a", moves that limit and no other. "Yes" never does. The offer is checked again first, and an old one changes nothing.
 - 8A, never moved: the saved diet, allergens and budget, and a diet or an allergen said for this order. Nothing is added to the cart by a choice.

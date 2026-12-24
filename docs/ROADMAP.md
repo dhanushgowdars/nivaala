@@ -30,14 +30,15 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.3C | 24 | Answer text streamed from the provider in checked sentences, kitchen cards with their shop front, local database recovered. 229 server tests passed. Browser tests: Chrome 89 of 89. The 36 affected ones: Firefox 36, WebKit 33, one of its three misses without speech there, two timing misses that the build before also has. Streaming is not verified with Groq. Waiting for the developer's review |
 | P7.3D | 24, partial | A price or a time must be that of its own dish, in early and whole answers. Early greetings and questions state nothing. 241 server tests passed. Real model: 1 of 13 cases executed and passed, then stopped because Groq had 58 requests left and 66 were needed. [Plan and state](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d). Waiting for the developer's review |
 | P7.4A | 24 | Readiness for the release, no model called: address and city checked on the server, limits and a marker for evaluation users, cleanup by hand, `/ready` checks the schema, migration and build rehearsed. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before. Not deployed. [Checklist](RELEASE.md). Accepted by the developer |
-| 8A | 24 | Trade-off chooser: which limits exclude each other, one real dish for each way out with its exact difference, and one press that moves that limit only. A time or rating limit has a button to take it back. Diet, allergens and the saved budget are never a choice. No model called, no migration, eight tools. TESTED on this computer on branch `p8-features` with targeted tests, see [CHANGELOG](CHANGELOG.md). Whole suites, Firefox and WebKit not run. Not deployed. Waiting for the developer's review |
+| 8A | 24 | Trade-off chooser: which limits exclude each other, one real dish for each way out with its exact difference, and one press that moves that limit only. A time or rating limit has a button to take it back. Diet, allergens and the saved budget are never a choice. No model called, no migration, eight tools. TESTED on this computer on branch `p8-features` with targeted tests, see [CHANGELOG](CHANGELOG.md). Whole suites, Firefox and WebKit not run. Not deployed. Accepted by the developer as a local implementation |
+| 8B | 24 | An order followed inside Genie: every step pushed by the server to one card, with cancelling while it is possible and the simulation named. One connection for each order, no repeated step, right again after a lost connection or a reload, nothing after the end. No model called, no migration, eight tools. TESTED on this computer on branch `p8-features` with targeted tests, see [CHANGELOG](CHANGELOG.md). Firefox and WebKit not run. Not deployed. Waiting for the developer's review |
 | P7.4 | Needs approval | Production migrations 0006 and 0007, build command, push and release. [Checklist](RELEASE.md) |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
 | P10 | 25 | Fresh checkout, deployment after idle, mobile tests, docs, backup and rollback commit. Freeze the tested revision by 8 PM. |
 | P11 | 26 | Rehearse twice, record optional video, review incognito access and links. Submit only after the one-attempt walkthrough rehearsal. Verify receipt. |
 
-Order after 8A, which is built and not released, none of it started: 8B live order updates inside the chat, 8C preference memory a person can read and control, 8D Hinglish, voice and time-of-day suggestions, 8E group orders, weather and meal combinations, 9 an independent external MCP client and a rehearsal in the judges' way, 10 reliability and operations, 11 documents, demonstration, walkthrough and submission. The P9 row above keeps the evaluation, now P7.3.
+Order after 8A and 8B, which are built and not released, none of it started: 8C preference memory a person can read and control, 8D Hinglish, voice and time-of-day suggestions, 8E group orders, weather and meal combinations, 9 an independent external MCP client and a rehearsal in the judges' way, 10 reliability and operations, 11 documents, demonstration, walkthrough and submission. The P9 row above keeps the evaluation, now P7.3.
 
 ## Scope and cut order
 
@@ -238,7 +239,7 @@ Checked on 23 December. The code for every row is on branch `p7-web`. The rows m
 | Personal MCP token (N6) | Built: `/api/keys` and `/connect` |
 | One set of limits on every path | Built: `order_limits`, see [ARCHITECTURE](../ARCHITECTURE.md#order-limits-p7) |
 | Same dish across kitchens | Built: `/api/foods` |
-| Live order status | Built: `/api/orders/:id/events` |
+| Live order status | Built: `/api/orders/:id/events`, shown inside Genie since 8B |
 | Serving the site and security headers | Built: `server/web.ts` |
 | Browser checks in CI | Job `browser` added. It has not run on GitHub yet |
 | Migrations 0006 and 0007 on Neon | **Open.** Two new tables, two new empty columns, no row changed. Must run before the new code is deployed |
@@ -287,7 +288,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Agent boundaries | Scoring, P6 | TESTED in conversation, genie and consent tests | Off-topic, secrets and injected text redirected | Injection kitchens on the real model (P9) |
 | G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | Streaming with Groq itself, P7.3D |
 | G2 Your usual | Signature, P7 | IMPLEMENTED from delivered orders only. "Order again" TESTED | Absent for new users, rechecked before adding | Browser test with several delivered orders |
-| G3 Live tracking | Signature, P7 | TESTED: status pushed over SSE, reconnects | Changes appear without a reload | Behind Render's proxy |
+| G3 Live tracking | Signature, P7, 8B | TESTED on the order page and inside Genie: tracking.test.mjs, tracking.spec.ts | Changes appear without a reload or a question, once, for the owner only | Behind Render's proxy |
 | Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |
 | Budget remaining | Signature, P7 | TESTED | Live, and shown once | — |
 | Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. Refusals TESTED | Whole order in Hinglish, in the browser | Real model in the browser (P9) |

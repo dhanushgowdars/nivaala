@@ -7,7 +7,7 @@ For a fresh session. It points to the documents that decide, and does not replac
 | | |
 |---|---|
 | Accepted code | `095c862` on branch `p7-web`, local only. Only documents come after it there. Local tag `p7.4a-release` |
-| Waiting for review | 8A on the local branch `p8-features`, from `945b05a`. Not part of the first release unless the developer decides so |
+| After the release candidate | 8A (`c70a5f5`, accepted as a local implementation) and 8B (waiting for review) on the local branch `p8-features`, from `945b05a`. Not part of the first release unless the developer decides so |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
 | Last checks (P7.4A) | 252 server tests, Chrome 90 of 90, MCP rehearsal 15 of 15, catalogue 28 of 28, scripted evaluation 38/40. Firefox and WebKit last ran in P7.3C |
@@ -23,8 +23,8 @@ Each step needs the developer's go-ahead in that session.
 
 1. **P7.3D, the rest of the real check.** First, because the public site draws on the same daily Groq quota.
 2. **P7.4, public deployment.**
-3. **8A, trade-off chooser.** Built on `p8-features`, waiting for review: [how it works](../ARCHITECTURE.md#added-in-p6c), `tests/tradeoffs.test.mjs`, `web/e2e/tradeoffs.spec.ts`. Before it is released: the whole server suite, all browser tests, Firefox and WebKit. The real model has not seen it.
-4. **8B, live tracking inside the chat** (G3). `/api/orders/:id/events` exists and only the order page uses it.
+3. **8A, trade-off chooser.** Built on `p8-features`, accepted locally: [how it works](../ARCHITECTURE.md#added-in-p6c), `tests/tradeoffs.test.mjs`, `web/e2e/tradeoffs.spec.ts`. Before it is released: the whole server suite, all browser tests, Firefox and WebKit. The real model has not seen it.
+4. **8B, live tracking inside the chat** (G3). Built on `p8-features`, waiting for review: [how it works](../ARCHITECTURE.md#p4--checkout-and-tracking), `tests/tracking.test.mjs`, `web/e2e/tracking.spec.ts`. The same checks are open as for 8A, and the stream behind Render's proxy.
 
 8A and 8B need a second deployment. They come after P7.3D, so its result describes the frozen build and not them.
 
@@ -61,7 +61,6 @@ Follow [RELEASE](RELEASE.md) line by line. In short:
 
 | Item | Contents |
 |---|---|
-| 8B | Above |
 | 8C | Preference memory from delivered orders (G2) that explains itself and can be read and controlled by the person |
 | 8D | Hinglish through the whole order, voice in and out, suggestions by time of day |
 | 8E | Group order from a shared link, weather, meal combinations |

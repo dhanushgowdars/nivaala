@@ -1,4 +1,4 @@
-import type { Change, Dish, Limits } from './api.ts';
+import type { Change, Dish, Limits, Order, Status } from './api.ts';
 import { allergen, DIETS, inr, listed, version, whole, within } from './words.ts';
 
 /* Everything here is arithmetic on facts the server sent. Nothing is estimated, and a sentence is only written for a real difference. */
@@ -130,3 +130,13 @@ export function opening(dishes: Dish[], hi: boolean) {
   return more.length ? `${lead} ${more.join(hi ? ', aur ' : ', and ')}.` : lead;
 }
 export const label = (d: Pick<Dish, 'name'>) => version(d.name) ?? 'Standard';
+
+export const ended = (s?: Status) => s === 'DELIVERED' || s === 'CANCELLED';
+/** An order only moves forward. Of two copies the one with more steps counts, so a slow answer never takes a step back, and a repeated one changes nothing. */
+export const later = (known: Order | undefined, next: Order) => known && known.history.length >= next.history.length ? known : next;
+/** A reply keeps the words it was given. Once the order has moved on, only the sentence that names its old state is left out. */
+export function current(text: string, then?: Order, now?: Order) {
+  if (!then || !now || then.status === now.status) return text;
+  const line = [`Your order from ${then.restaurant.name} is ${then.status}.`, `${then.restaurant.name} ka order ${then.status} hai.`];
+  return text.split('\n').filter(l => !line.some(start => l.startsWith(start))).join('\n').replace(` Status ${then.status}.`, '');
+}

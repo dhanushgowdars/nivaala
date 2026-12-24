@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { best, better, deltas, opening, reasons, tradeoff, unlike, wins } from '../web/src/logic.ts';
+import { best, better, current, deltas, later, opening, reasons, tradeoff, unlike, wins } from '../web/src/logic.ts';
 import { choose, prompts } from '../web/src/prompts.ts';
 import { fitting, pick } from '../web/src/speech.ts';
 import { filterName, otherCity, room, strict, upTo, version, whyNot, within } from '../web/src/words.ts';
@@ -13,6 +13,21 @@ test('a strict limit is shown as it was said and a real amount is never rounded'
   assert.match(within(299.99), /^under your ₹300$/);
   assert.equal(room(299.99, 257), 'under ₹43 left');
   assert.equal(room(300, 257), '₹43 left');
+});
+test('an order only moves forward, and a reply drops the sentence that is no longer true', () => {
+  const at = (...steps) => ({ status: steps.at(-1), restaurant: { name: 'Dosa Point' }, history: steps.map(status => ({ status })) });
+  const placed = at('PLACED'), accepted = at('PLACED', 'ACCEPTED'), cancelled = at('PLACED', 'ACCEPTED', 'CANCELLED');
+  assert.equal(later(undefined, placed), placed);
+  assert.equal(later(placed, accepted), accepted);
+  assert.equal(later(accepted, placed), accepted, 'a slow answer is older');
+  assert.equal(later(accepted, at('PLACED', 'ACCEPTED')), accepted, 'the same step twice is the same order');
+  assert.equal(later(cancelled, accepted), cancelled);
+  const reply = 'Your simulated order is placed. 1 × Dosa. Total ₹95. Status PLACED. Estimated delivery 23 minutes.';
+  assert.equal(current(reply, placed, placed), reply);
+  assert.equal(current(reply, placed), reply, 'nothing is changed before the order is known');
+  assert.equal(current(reply, placed, accepted), 'Your simulated order is placed. 1 × Dosa. Total ₹95. Estimated delivery 23 minutes.');
+  assert.equal(current('Your order from Dosa Point is ACCEPTED. Cooking is next.\nIt can be cancelled until cooking starts.', accepted, cancelled), 'It can be cancelled until cooking starts.');
+  assert.equal(current('Dosa Point ka order ACCEPTED hai. Khana banne wala hai.', accepted, cancelled), '');
 });
 test('marks, trade-offs and reasons state only true differences', () => {
   const a = dish('1', 100, 45, 4.6), b = dish('2', 100, 36, 4.1), c = dish('3', 171, 53, 4.7);

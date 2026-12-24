@@ -1,12 +1,13 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { api, ApiError, type Order, type Status } from '../api.ts';
 import { Scene, type Stage } from '../art.tsx';
 import { Simulated } from '../checked.tsx';
+import { put, useOrder } from '../live.ts';
+import { ended } from '../logic.ts';
 import { Bill } from '../order.tsx';
 import { By, Sign } from '../sign.tsx';
-import { useOrdering, useOrders } from '../state.tsx';
+import { useOrdering, useOrders, useRefresh } from '../state.tsx';
 import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi, type IconName } from '../ui.tsx';
 import { day, inr } from '../words.ts';
 import { useAskAnd } from './Genie.tsx';
@@ -18,48 +19,29 @@ const clock = (at: string) => new Date(at).toLocaleTimeString('en-IN', { hour: '
 const titles: Record<Status, string> = { PLACED: 'Your order is placed', ACCEPTED: 'The kitchen has your order', PREPARING: 'Being cooked now', OUT_FOR_DELIVERY: 'On the way to you', DELIVERED: 'Delivered', CANCELLED: 'Order cancelled' };
 const scenes: Record<Status, Stage> = { PLACED: 'paper', ACCEPTED: 'accept', PREPARING: 'cook', OUT_FOR_DELIVERY: 'ride', DELIVERED: 'home', CANCELLED: 'paper' };
 const next: Partial<Record<Status, string>> = { PLACED: 'Waiting for the kitchen to accept it.', ACCEPTED: 'Cooking starts next.', PREPARING: 'It leaves the kitchen when it is ready.', OUT_FOR_DELIVERY: 'Your door is the next stop.', DELIVERED: 'Every step of the simulation is done.' };
-const ended = (s?: Status) => s === 'DELIVERED' || s === 'CANCELLED';
 const at = (o: Order) => steps.findIndex(([s]) => s === o.status);
 
-/** Status changes are pushed by the server. If the stream drops, the order is read again until it returns. */
-function useOrder(id: string) {
-  const q = useQueryClient();
-  const [live, setLive] = useState(false);
-  const order = useQuery({ queryKey: ['order', id], queryFn: async () => (await api<{ order: Order }>('orders/' + id)).order,
-    refetchInterval: query => live || ended(query.state.data?.status) ? false : 4000 });
-  const open = !!order.data && !ended(order.data.status);
-  useEffect(() => {
-    if (!open) return;
-    const stream = new EventSource(`/api/orders/${id}/events`);
-    stream.onopen = () => setLive(true);
-    stream.addEventListener('status', e => {
-      const next = (JSON.parse(e.data) as { order: Order }).order;
-      q.setQueryData(['order', id], next);
-      if (ended(next.status)) { stream.close(); void q.invalidateQueries({ queryKey: ['orders'] }); }
-    });
-    stream.onerror = () => setLive(false);
-    return () => { stream.close(); setLive(false); };
-  }, [id, open, q]);
-  return order;
-}
 function Cancel({ order }: { order: Order }) {
-  const q = useQueryClient();
+  const refresh = useRefresh();
   const ui = useUi();
   const [busy, setBusy] = useState(false);
   if (!order.can_cancel) return null;
   return <button className="btn line" disabled={busy} onClick={async () => {
     setBusy(true);
-    try { const done = await api<{ order: Order }>(`orders/${order.order_id}/cancel`, {}); q.setQueryData(['order', order.order_id], done.order); ui.say('Cancelled. Nothing will be delivered.'); }
-    catch (error) { if (error instanceof ApiError && error.body.order) q.setQueryData(['order', order.order_id], error.body.order); ui.warn(error instanceof ApiError && error.code === 'cancellation_unavailable' ? 'Cooking has started, so it can no longer be cancelled.' : 'We could not cancel it. Try again.'); }
-    finally { setBusy(false); void q.invalidateQueries({ queryKey: ['orders'] }); }
+    try { const done = await api<{ order: Order }>(`orders/${order.order_id}/cancel`, {}); put(done.order); ui.say('Cancelled. Nothing will be delivered.'); }
+    catch (error) { if (error instanceof ApiError && error.body.order) put(error.body.order as Order); ui.warn(error instanceof ApiError && error.code === 'cancellation_unavailable' ? 'Cooking has started, so it can no longer be cancelled.' : 'We could not cancel it. Try again.'); }
+    finally { setBusy(false); void refresh('orders'); }
   }}>Cancel this order</button>;
 }
 const Bar = ({ order }: { order: Order }) => order.status === 'CANCELLED' ? null : <div className="mini" aria-hidden="true">{steps.map((s, i) => <i key={s[0]} className={i <= at(order) ? 'on' : ''} />)}</div>;
 
+/** One order inside the conversation. The server pushes every step, so nothing has to be asked again. */
 export function OrderStrip({ id }: { id: string }) {
-  const { data: o } = useOrder(id);
-  if (!o) return <Loading what="Reading the order" />;
-  return <div className="oc">{o.status !== 'CANCELLED' && <Tick />}<div><b role="status">{titles[o.status]}</b><By id={o.restaurant.id} name={o.restaurant.name} size={24}><span className="soft">{inr(o.total)}, simulated</span></By></div><Bar order={o} /><Link className="link" to={'/orders/' + id}>Open order</Link></div>;
+  const { data: o, error } = useOrder(id);
+  if (!o) return error ? <p className="soft">This order cannot be read just now. <Link className="link" to="/orders">See your orders</Link></p> : <Loading what="Reading the order" />;
+  return <section className="oc" aria-label={`Order from ${o.restaurant.name}`}>{o.status !== 'CANCELLED' && <Tick />}<div><b role="status">{titles[o.status]}</b><By id={o.restaurant.id} name={o.restaurant.name} size={24}><span className="soft">{inr(o.total)}, simulated</span></By></div><Bar order={o} /><Link className="link" to={'/orders/' + id}>Open order</Link>
+    <div className="more">{next[o.status] && <p>{next[o.status]}</p>}{o.can_cancel && <p className="canc"><Cancel order={o} /><span className="soft">Possible until cooking starts.</span></p>}
+      <Simulated>{o.status === 'CANCELLED' ? 'No kitchen was cooking and nothing was on its way.' : `The steps play in about 90 seconds in all. A real trip was estimated at ${o.eta.minutes} minutes.`}</Simulated></div></section>;
 }
 
 export function Track() {

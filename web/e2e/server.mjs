@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import express from 'express';
+import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { send as search } from '../../scripts/evaluation/scripted.mjs';
 import { official, seed } from '../../server/commerce/seed.ts';
@@ -35,6 +36,12 @@ const env = { AI_PROVIDER: 'groq', GROQ_API_KEY: 'fixture', GENIE_STATE_KEY: ran
 const web = express();
 web.post('/__test/model/script', express.json(), (req, res) => { scripts.set(req.body.message, req.body); res.sendStatus(204); });
 web.post('/__test/model/:state', (req, res) => { up = req.params.state === 'up'; res.sendStatus(204); });
+// Orders play in real time. A test may move one ahead, and may cut its live connections to see them return.
+const streams = new Map();
+web.use('/api/orders/:id/events', (req, res, next) => { const list = streams.get(req.params.id) ?? []; streams.set(req.params.id, [...list, { res, seen: req.get('last-event-id') ?? null }]); next(); });
+web.get('/__test/order/:id', (req, res) => { const list = streams.get(req.params.id) ?? []; res.json({ opened: list.length, open: list.filter(s => !s.res.closed).length, seen: list.map(s => s.seen) }); });
+web.post('/__test/order/:id/cut', (req, res) => { for (const s of streams.get(req.params.id) ?? []) s.res.destroy(); res.sendStatus(204); });
+web.post('/__test/order/:id/ahead/:seconds', async (req, res) => { await database.db.execute(sql`update orders set placed = placed - make_interval(secs => ${Number(req.params.seconds)}), observed = observed - make_interval(secs => ${Number(req.params.seconds)}) where id = ${req.params.id}`); res.sendStatus(204); });
 web.use('/api/chat', chatRoutes(database.db, { env, send }));
 web.use(app);
 web.listen(Number(process.env.PORT ?? 3200), '127.0.0.1', () => console.log('ready'));
