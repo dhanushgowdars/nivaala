@@ -11,15 +11,17 @@ export type Run = {
   /** This message cancelled a preview that was waiting for approval. */
   cancelled: boolean,
   /** That preview, so a change to it can be told from a change made while browsing. It can no longer be approved. */
-  was?: { version: number, expires: string }
+  was?: { version: number, expires: string },
+  /** The same preview, sealed. Only a message that turns out not to be about food puts it back, unchanged. */
+  dropped?: PendingApproval
 };
 type Begin = { kind: 'run', run: Run } | { kind: 'replay', id: string, result: TurnResult } |
   { kind: 'not_found' | 'busy' | 'turn_conflict' } | { kind: 'stale_reply', last_turn: string | null };
 
 // Longer than a turn may run, so a live turn never loses its lease to a retry.
 const lease = sql`now() + interval '90 seconds'`;
-const recent = (db: NodePgDatabase, id: string, limit: number) => db.select().from(turns)
-  .where(and(eq(turns.conversationId, id), sql`${turns.result} is not null`)).orderBy(desc(turns.createdAt)).limit(limit);
+const recent = (db: NodePgDatabase, id: string, limit: number, food = false) => db.select().from(turns)
+  .where(and(eq(turns.conversationId, id), sql`${turns.result} is not null`, food ? sql`coalesce(${turns.result} ->> 'scope', '') <> 'outside'` : undefined)).orderBy(desc(turns.createdAt)).limit(limit);
 
 export function conversationStore(db: NodePgDatabase, userId: string) {
   async function begin(input: Incoming, keeps: boolean, retry = true): Promise<Begin> {
@@ -53,10 +55,11 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
         await tx.update(conversations).set({ pending, lease: token, leaseUntil: lease, updatedAt: sql`now()` })
           .where(eq(conversations.id, id));
         if (!turn) await tx.insert(turns).values({ userId, id: input.turn_id, conversationId: id, message: input.message, journal: [] });
-        const history = (await recent(tx, id, 4)).reverse().map(t => ({ message: t.message, reply: t.result!.reply }));
+        // Questions about other things would push the food out of the four messages the model sees.
+        const history = (await recent(tx, id, 4, true)).reverse().map(t => ({ message: t.message, reply: t.result!.reply }));
         return { kind: 'run', run: { id, lease: token, state: row.state, pending, history, journal: turn?.journal ?? [],
           cancelled: !!row.pending && !pending,
-          ...(row.pending && !pending ? { was: { version: row.pending.version, expires: row.pending.expires } } : {}) } };
+          ...(row.pending && !pending ? { was: { version: row.pending.version, expires: row.pending.expires }, dropped: row.pending } : {}) } };
       });
     } catch (error: any) {
       // Two first messages with one turn_id. The loser rolled back, so look again.

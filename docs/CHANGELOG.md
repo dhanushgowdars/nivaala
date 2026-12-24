@@ -2,6 +2,12 @@
 
 ## 24 December 2026
 
+- P8 integration TESTED on this computer, branch `p8-integration`: `p7-web` (`6cc0441`) merged into `p8-features` (`43ba25e`) as `e074ec2`, and the scope of Genie on top. Scripted model only, nothing deployed. 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. Firefox and WebKit not run.
+- P8 integration, merge: a dish that limits hide gets 8A's chooser. Food on no menu gets P7.3E's sentence and no chooser. A list says "fastest first" only when the chosen dish really is. "The closest is" is gone.
+- P8 integration, scope: questions about politics, code, sums, general knowledge or entertainment are turned down in English or Hinglish, without a model call when the wording is known. The food in a mixed message is handled, the rest left out before the model reads it.
+- P8 integration, interruptions: a list, an open question, the choices of a trade-off and a waiting preview survive such a question. The preview keeps its old end, and only a real yes approves it. **Changed on purpose:** before, every message that was not a yes cancelled the preview. All other messages still do, "how long will it take?" included.
+- P8 integration, instructions: sentences in which the model repeats its own instructions are removed.
+- P8 integration, found by the full suite: the first version kept a preview open after "kitna time lagega?". Corrected, with a test. "Tell me how they differ" was taken for another subject and cost a sentence about allergies. Corrected, with a test.
 - 8B TESTED on this computer from `c70a5f5`, branch `p8-features`, scripted model only, nothing deployed. Targeted tests: 114 server tests in the files for tracking, orders, cart, limits, trade-offs, conversation, streaming and page logic, 7 of them new, and 86 browser tests in Chrome, 6 of them new. All passed. Firefox, WebKit and the other server tests were not run.
 - 8B, Genie: an order in the conversation moves on by itself through placed, accepted, cooking, on the way and delivered, or cancelled. It can be cancelled there until cooking starts. The card says that the order is simulated and plays in about 90 seconds.
 - 8B, once only: before, every reply about an order had its own card and its own connection. Now the newest reply shows it, and everything on the page shares one connection. An order placed at checkout appears in Genie too.

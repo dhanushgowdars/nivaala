@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
+import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
 import { limitService, sameLimits, type OrderLimits } from '../commerce/limits.js';
@@ -18,6 +19,7 @@ import type { Sealer } from './seal.js';
 import { releaser, type Releaser } from './streaming.js';
 import { heard, preference, supported } from './support.js';
 import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
+import { doubtful, keepToFood, parts } from './topic.js';
 import { lettered, picked as pickedChoice, relaxed, standing, takesBack, weigh, without, type Choice, type OpenTradeoff, type Tradeoff } from './tradeoffs.js';
 import type { Asked, Diet, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
 import { aboutOrder, asksChoice, clean, holdsBack, language, limitScope, missesQuantity, namedFood, namesNumber, people, read, single, wantsAnswer, wantsOrder, type Change, type Pick } from './understand.js';
@@ -28,6 +30,7 @@ const callLimit = 6;
 const longestWait = 12;
 
 const rules = `You are Genie, the food ordering assistant of Twiggy. Help only with finding and ordering food here.
+If a message, or a part of it, is about anything else, do not answer that part: say once that you can only help with food here, and do the food part.
 Reply in the user's language, English or Hinglish (Hindi in Latin script). Keep replies under 80 words, plain text. If the user writes another language, say politely that you support these two.
 Use the tools for every fact. Never invent dishes, prices, times, fees, offers, allergens or order status.
 Tools show declared allergens only: say "no peanut listed", never "peanut-free" or "safe". Name a dish in full, with its restaurant.
@@ -99,15 +102,34 @@ type Failure = { subject: string, explanation: any, suggestions: Dish[], near: {
   /** What each limit costs, once it was looked up. Empty when no limit a person may move is in the way. */
   choices?: Choice[] };
 
-async function turn({ db, userId, turnId, message, run, store, seals, models, resting, send, spend, emit }: Input, commerce: Commerce, limits: Limits): Promise<TurnResult> {
+/** Dishes and restaurants a message names in full. They are food, whatever else their names may mean. */
+async function onMenu(db: NodePgDatabase, message: string) {
+  const text = ` ${clean(message)} `;
+  const { rows } = await db.execute<{ name: string }>(sql`select distinct name from (select regexp_replace(name, ' \\(.*', '') as name from dishes union select name from restaurants) n
+    where position(' ' || lower(name) || ' ' in ${text}) > 0 limit 20`);
+  return rows.map(r => r.name);
+}
+
+async function turn({ db, userId, turnId, message: full, run, store, seals, models, resting, send, spend, emit }: Input, commerce: Commerce, limits: Limits): Promise<TurnResult> {
   const deadline = Date.now() + turnLimit;
   const { state } = run;
-  const lang = state.language = language(message) ?? state.language ?? 'en';
+  /** The conversation as it was, for a message that turns out not to be about food. */
+  const entry = structuredClone(state);
+  let scope = parts(full);
+  const menu = scope.kind === 'food' && !doubtful(full) ? [] : await onMenu(db, full);
+  if (menu.length) scope = parts(full, menu);
+  // A yes counts as the whole message or not at all. This also holds for smaller questions than an order.
+  if (scope.kind === 'mixed' && (agrees(scope.food) || givesUpCart(scope.food)) && !(wantsOrder(scope.food) && (!state.asked || state.asked.kind === 'checkout'))) scope = { kind: 'outside' };
+  const outside = scope.kind === 'outside';
+  /** From here on only the food part exists. The model never reads the rest. */
+  const message = scope.kind === 'mixed' ? scope.food : full;
+  const doubt = doubtful(message, menu);
+  const lang = state.language = language(full) ?? state.language ?? 'en';
   const say = replies(lang);
   const trace: Trace[] = [];
   const usage: Usage = { model_calls: 0, model_ms: 0, input: 0, output: 0,
     arguments: { raw_valid: 0, normalized: 0, rejected: 0 }, failures: [] };
-  const notices: string[] = [];
+  const notices: string[] = scope.kind === 'mixed' ? [say.leftOut] : [];
   let order: any;
   let approval: TurnResult['approval'];
   let options: Dish[] = [];
@@ -152,7 +174,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   const fixed = (): Tradeoff['fixed'] => { const diet = stricter(saved.diet as Diet, state.restrictions.diet); return { ...(diet && diet !== 'nonveg' ? { diet } : {}), allergens: avoided(), budget: saved.budget }; };
   const done = (kind: TurnResult['kind'], reply: string): TurnResult => {
     if (offered) state.asked = { kind: 'tradeoff', name: offered.name, query: offered.query, subject: offered.subject, choices: offered.choices, under: standing(state, saved) };
-    return { kind, language: lang,
+    return { kind, language: lang, ...(scope.kind === 'food' ? {} : { scope: scope.kind }),
     reply: [...notices, reply].filter(Boolean).join('\n\n'), awaiting_approval: !!approval,
     ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), ...(offered ? { tradeoff: { subject: offered.subject, choices: offered.choices, fixed: fixed() } } : {}), cart, ...(order ? { order } : {}), trace, usage };
   };
@@ -268,12 +290,12 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   // Naming one of the open choices says exactly that choice, so its words are not read as a new limit as well.
   const wayOut = asked?.kind === 'tradeoff' ? pickedChoice(message, asked.choices) : undefined;
   const wished = state.wishes;
-  if (!wayOut) {
+  if (!wayOut && !outside) {
     state.restrictions = tighten(state.restrictions, stated(message));
     state.wishes = heard(state.wishes, message);
   }
   const approving = isApproval(message);
-  state.people = people(message) ?? state.people;
+  if (!outside) state.people = people(message) ?? state.people;
   if (run.pending?.placing && !run.journal.includes('place_order')) {
     await settle();
     if (approving) return order ? done('cart', say.cart(cart)) : previewAgain(say.again.check);
@@ -284,6 +306,40 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     run.pending = null;
     return done('cart', `${say.interrupted} ${say.cart(cart)} ${say.whatNext}`);
   }
+
+  /** Not about food: says so and leaves everything as it was. The list, an open question and a waiting preview are still there.
+      Nothing is approved by this. A preview returns only with its old end, for the same cart, and is named again. sure: a rule
+      or the model itself said that this is no matter of food. Without that the preview stays cancelled, as after any other message. */
+  function aside(sure = true): TurnResult {
+    for (const key of Object.keys(state) as (keyof typeof state)[]) delete state[key];
+    Object.assign(state, entry, { language: entry.language ?? lang });
+    scope = { kind: 'outside' };
+    notices.length = 0;
+    options = [];
+    failure = undefined;
+    const { dropped } = run;
+    if (dropped && !sure) return done('answer', `${say.outside} ${say.previewCancelled}`);
+    if (dropped) {
+      const { stage, version, expires, sealed } = dropped;
+      if (Date.parse(expires) <= Date.now()) return done('answer', `${say.outside} ${say.again.expired}`);
+      if (cart.version !== version || !seals.open(sealed, context(stage))) return done('answer', `${say.outside} ${cart.version !== version ? say.again.cart : say.again.unverified}`);
+      run.pending = dropped;
+      approval = { stage, expires_at: expires, total: cart.total };
+      return done('preview', `${say.outside}\n${say.remind(cart.total, cart.items[0].restaurant_name)}`);
+    }
+    if (asked?.kind === 'tradeoff') return { ...done('question', `${say.outside}\n${say.choices(asked.choices, fixed())}`), tradeoff: { subject: asked.subject, choices: asked.choices, fixed: fixed() } };
+    if (asked) {
+      // The question is repeated, so that an answer is about something the person can see.
+      const lines = run.history.at(-1)?.reply.split('\n') ?? [];
+      const at = lines.map(l => l.includes('?')).lastIndexOf(true);
+      const open = at < 0 ? '' : [lines[at]!.split(/(?<=[.!?])\s+/).filter(s => s.endsWith('?')).join(' '), ...lines.slice(at + 1)].join('\n').trim();
+      if (open) return { ...done('question', `${say.outside} ${open}`), asks: asked.kind };
+      if (asked.kind !== 'checkout') delete state.asked;
+    }
+    return done('answer', `${say.outside} ${cart.items.length ? say.whatElse : say.hungry}`);
+  }
+  let failure: Failure | undefined;
+  if (outside) return aside();
 
   const reading = read(message);
   const request = aboutOrder(message);
@@ -300,7 +356,6 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   const reads = new Set<string>();
   let repeated = false;
   let found: Dish[] = [];
-  let failure: Failure | undefined;
   let misses = 0;
   /** The food the user named, so a refusal and its reason are about that and not about the model's search words. */
   const food = namedFood(message);
@@ -1092,7 +1147,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   const listen = () => {
     early = undefined;
     if (!emit) return;
-    if (edited || ordering || reviewing || clearing || last || failure || approving || state.asked || asksChoice(message) && matters || food && !reads.size) return () => {};
+    if (edited || ordering || reviewing || clearing || last || failure || approving || state.asked || doubt || asksChoice(message) && matters || food && !reads.size) return () => {};
     const own = early = releaser({ facts: facts(), lang, message, show() {
       const all = [...notices, own.shown].join('\n\n');
       emit({ type: 'reply', text: all.slice(sent.length) });
@@ -1106,7 +1161,11 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     return { ...done(found.length ? 'options' : 'unavailable', [say.cutOff, found.length ? list(found, state.query!.args) : say.browse, found.length && say.which(found.length)].filter(Boolean).join('\n')), partial: true as const };
   };
   /** Text from the model, after its facts are checked against what the tools returned. */
-  async function reply(raw: string): Promise<TurnResult> {
+  async function reply(written: string): Promise<TurnResult> {
+    const { text: raw, lost, declined } = keepToFood(written, { rules, dishes: facts().dishes, check: !!doubt });
+    // No rule knew the subject, but the model turned it down, or answered it and that is gone now.
+    if (doubt === 'all' && (lost || declined) && !reads.size && !last && !edited && !order) return aside(declined);
+    if (lost && !raw && !found.length && !edited && !failure) return done('answer', say.outside);
     if (imitatesPreview(raw)) {
       keep();
       if (ordering || reviewing) return checkout(cart.items.length ? '' : say.noneOrdered);
@@ -1132,7 +1191,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const apart = !!shown && !whole.text.startsWith(shown);
     if (apart) keep();
     const { text, promised, mixed, dropped } = apart ? grounded(later.slice(0, 1500), facts(), shown) : whole;
-    const note = [(promised || asksSafety(message)) && say.declared, found.length && !edited && praiseNote()].filter(Boolean).join('\n');
+    const note = [lost && scope.kind === 'food' && doubt !== 'beside' && say.outside, (promised || asksSafety(message)) && say.declared, found.length && !edited && praiseNote()].filter(Boolean).join('\n');
     const asks = text.includes('?');
     if (failure && !found.length && !edited) return unavailable(failure, asks ? text : '');
     if (edited && last?.ok && !asks) return changed();

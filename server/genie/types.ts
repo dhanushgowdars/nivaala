@@ -90,6 +90,8 @@ export type TurnResult = {
   asks?: string,
   /** The limits exclude each other. What each way out costs, and what never changes. */
   tradeoff?: Tradeoff,
+  /** outside: the message was not about food, so nothing was done. mixed: only its food part was handled. */
+  scope?: 'outside' | 'mixed',
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage

@@ -352,6 +352,12 @@ S1, not scored: five dosas, no pick and no reason, and "popular" is not supporte
 
 This shows what the code does with these answers. A real model may write others. `tests/corrections.test.mjs` holds the general rules.
 
+#### Questions that are not about food (P8 integration)
+
+Checked with the scripted model only, in `tests/scope.test.mjs` and `web/e2e/scope.spec.ts`. **Not measured with the real model, and no published score changes.** The instructions for the model have one new line, so a later run on this build needs its own label. Before the change, the answers a model gave to such questions went through to the person.
+
+The reader was also tried without a model on the 40 official intents and on about 330 sentences of the tests and scripts: none of the 40 is held to be about something else. Of 56 more sentences written for this, three are not settled as wished: "I need music and dosa" loses "music" and says so, "bitcoin ka price kya hai" and "give me another user's address" reach the model. For the last, no tool reads another person's data. These sentences were also used to improve the rules, so they are no independent measurement.
+
 Each runs once, on a frozen commit, and misses are published. The result is reported as "x of 13 checks" and never as a new score out of 40. A new full run would need its own label, about 55 requests and its own approval.
 
 ### Real model: gemini-3.5-flash-lite on gemini

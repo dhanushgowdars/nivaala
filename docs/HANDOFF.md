@@ -7,10 +7,10 @@ For a fresh session. It points to the documents that decide, and does not replac
 | | |
 |---|---|
 | Accepted code | P7.3E at `6cc0441` on `p7-web`. 8A and 8B at `43ba25e` on `p8-features`. All local only |
-| Integration | Branch `p8-integration`: `p8-features` with `p7-web` merged into it. Waiting for review |
+| Integration | Branch `p8-integration`: `p8-features` with `p7-web` merged into it (`e074ec2`), and the scope of Genie on top. Waiting for review. Both original branches are unchanged |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
-| Last full checks (P7.4A) | 252 server tests, Chrome 90 of 90, MCP rehearsal 15 of 15, catalogue 28 of 28, scripted evaluation 38/40. Firefox and WebKit last ran in P7.3C |
+| Last full checks (P8 integration) | 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. MCP rehearsal 15 of 15, catalogue 28 of 28 and scripted evaluation 38/40 are from P7.4A and were not repeated. Firefox and WebKit last ran in P7.3C |
 | Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Later corrections are not in that number |
 
 **Accepted:** P0–P6e (backend, MCP, Genie, live), P7.1–P7.3C, P7.4A. P7.3D is accepted as an implementation, its real-model check is finished: 11 of 13.
@@ -21,9 +21,9 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 Each step needs the developer's go-ahead in that session.
 
-1. **P7.3E.** Review of the corrections, see below.
+1. **P8 integration.** Review of `p8-integration`, see below. P7.3E is accepted.
 2. **P7.4, public deployment.**
-3. **8A and 8B.** Brought together with P7.3E on `p8-integration`.
+3. **8C.** Not started. It waits for that review.
 
 8A and 8B need a second deployment. They come after P7.3D, so its result describes the frozen build and not them.
 
@@ -44,12 +44,13 @@ The commands to start PostgreSQL again are in `.local/SESSION.md` on the develop
 - 153 tests in 15 related server files and 27 in three Chrome files passed, none skipped. The full suites were not run. Before a release the full suites have to run on the final commit.
 - Not measured with the real model. The checks of claims work on known wordings, so a new one can still pass.
 
-**Bringing it into `p8-features`:** make a new branch from `43ba25e` and merge `p7-web` into it, so `p8-features` stays as accepted until the result is reviewed. Settle by hand:
+## P8 integration
 
-1. `controller.ts`, `replies.ts`, `Genie.tsx`: 8A replaced the "closest" sentence with its chooser. Keep the chooser for dishes a limit hides, and P7.3E's "on no menu" for food that does not exist.
-2. The chooser must not call an unrelated dish close, and must keep the order the person asked for.
-3. `prose()` has to work on the text 8A and 8B show.
-4. Then run `corrections`, the 8A and 8B tests, the full server suite and Chrome.
+- The merge followed the plan that stood here. What was decided by hand and what changed is in the [changelog](CHANGELOG.md), the rules in [ARCHITECTURE](../ARCHITECTURE.md).
+- Genie's scope is in `server/genie/topic.ts` and in `aside()` of the controller. New wordings go into the tests first.
+- Not measured with the real model. For wording no rule knows, the model decides what to look up and its text is checked. A harmless sentence can be lost there.
+- Every reply reads the cart once, so `view_cart` runs even for a question that is not about food. Nothing else does.
+- **Drive C: was full on 24 December (18 MB left), and PostgreSQL on port 55440 with `nivaala_p73d` lies there.** Nothing was deleted. The final checks used a disposable server on D:, port 56440, in `.local/p8i/pg`. Make room before writing to 55440 again.
 
 ## P7.4, deployment
 

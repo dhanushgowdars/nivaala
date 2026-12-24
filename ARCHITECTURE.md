@@ -156,6 +156,17 @@ An allergen or a diet from the model is never dropped, because leaving out too m
 
 **The food that was named (P7.3B).** `namedFood` takes the food out of the message. If the model's search does not cover those words, code looks them up too, through the same MCP tool and without a model call. What fits is shown. What a limit hides is explained. Words that no menu knows change nothing. While the named dish cannot be had, the model cannot put another in the cart: it becomes an offer.
 
+**What is not about food (P8 integration).** `topic.ts` reads a message clause by clause, before the model does. Subject words alone decide nothing: a clause is left out when it asks for another subject, names no food, and the subject is not just the occasion ("snacks for the cricket match"). Dish and restaurant names from the catalogue count as food. Requests to write a poem or a program, to reveal the instructions or to ignore them are left out always.
+
+| Message | What happens |
+|---|---|
+| Nothing about food, known wording | No model call. The conversation is put back as it was before the message. A waiting preview returns only with its old end, the same cart and a seal that opens, and is named again |
+| Food and something else | Only the food part goes on, in the person's own words. The model never reads the rest. A "yes" beside another subject approves nothing |
+| Wording no rule settles | The model gets it with the tools and all their limits. Its text is checked sentence by sentence, and what is not about food goes. Nothing is streamed early. If the model did not itself turn the question down, a waiting preview is cancelled, as after any other message |
+| Any | Sentences that repeat Genie's instructions or internal names are removed |
+
+These rules only leave out. They give no permission, so a wrong reading can cost an answer but not place an order or loosen a limit.
+
 **When limits exclude each other (Phase 8A).** `tradeoffs.ts` works on the failed search of the named food. It asks the same MCP search again without one limit, and takes the dish that is the smallest step beyond it. Two limits are combined only when no single one is enough. Every difference is arithmetic on that dish.
 
 | Kind | What it is | Can a choice move it |

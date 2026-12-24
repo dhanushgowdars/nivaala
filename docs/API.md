@@ -181,6 +181,8 @@ GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting
 
 `tradeoff` is present when limits hide the food that was named and a person may move one of them (Phase 8A). `choices` holds `id` (A to D), `say`, the `dish` and its `changes`: `limit` (price, time, rating or spice), `kind` (`order` for a limit of this order, `taste` for this search only), `from`, `to`, `by`, and `scope` when an amount is known to be for a dish or the order. `fixed` names what no choice moves: `diet`, `allergens` and the saved `budget`. To choose, send `say` as the next message. Any other message leaves the limits as they are. A search made only for this comparison has `compared: true` in `trace`.
 
+`scope` is present when a message was not only about food. `outside`: nothing of it was. The reply says so, no tool runs except the `view_cart` every reply needs, and a list, an open question or a waiting preview stays as it was. A preview that is shown again keeps its old `expires_at`. `mixed`: the food part was handled and the rest left out, which the reply says.
+
 Send `Accept: text/event-stream` to the same POST for events:
 
 | Event | Data |

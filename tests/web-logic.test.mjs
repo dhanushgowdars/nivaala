@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { best, better, current, deltas, later, opening, reasons, tradeoff, unlike, wins } from '../web/src/logic.ts';
+import { best, better, current, deltas, later, opening, prose, reasons, tradeoff, unlike, wins } from '../web/src/logic.ts';
 import { choose, prompts } from '../web/src/prompts.ts';
 import { fitting, pick } from '../web/src/speech.ts';
 import { filterName, otherCity, room, strict, upTo, version, whyNot, within } from '../web/src/words.ts';
@@ -96,4 +96,11 @@ test('filters and empty pages speak in words, and never offer to drop a limit', 
   assert.match(why('closed', 'restaurant'), /closed now\.$/);
   assert.match(why('budget', 'profile', '100'), /more than ₹100, your limit for one order/);
   assert.equal(whyNot({ reason: 'not_listed', message: '', limits: [] }), undefined);
+});
+
+test('the text beside the choices of a trade-off and beside an order loses its list and nothing else', () => {
+  const choices = 'I can\'t offer “masala dosa”: nothing matching costs under ₹100.\nIt would work with this change, and only you decide that:\nA. Raise the price limit to ₹120: Masala Dosa, Udupi Corner, ₹120, ₹20 over your ₹100 limit, about 20 minutes.\nWhat never changes: your saved budget of ₹800. I have not added anything.';
+  assert.equal(prose(`${choices}\nOther food that fits your limits:\n1. Vada Pav, Snack Stop: ₹60\nChecked: ₹99 each.\nWhich one would you like?`), `${choices}\nOther food that fits your limits:\nWhich one would you like?`);
+  const tracked = 'Your order from Dosa Point is ACCEPTED. The restaurant accepted it. Total ₹95. You can still cancel it.';
+  assert.equal(prose(tracked), tracked);
 });

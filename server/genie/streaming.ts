@@ -22,10 +22,11 @@ const answer = /^\W*(?:yes|yeah|yep|no|nope|haan|han|ji|nahi|nahin|sure|of cours
 const neutral = new Set(`a an the i me my you your it one this that these those some something anything any of to for in on with and or as
   is are do does would will shall should can could may like want prefer pick choose try see show find look have go feel think fancy crave craving
   what which who when how many much kind type sort dish dishes food meal snack kitchen kitchens options option idea ideas mood today tonight now
-  breakfast lunch dinner dessert sweet spicy mild filling hungry instead else more maybe please about right get eat eating people
+  breakfast lunch dinner dessert sweet spicy mild filling hungry instead else more maybe please about right get eat eating people whatever they
   hi hello hey there namaste welcome good morning afternoon evening
   aap aapko aapka kya kaunsa kaunsi kaisa kaisi kaise chahiye chahenge pasand hai hain ho kuch meetha teekha khana khaana mein ke ka ki liye lagega dikhau dikhaun aur ya aaj`.split(/\s+/));
-const statesNothing = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).every(w => neutral.has(w));
+/** Only words that claim nothing: a greeting, or the shape of a question. */
+export const statesNothing = (text: string) => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).every(w => neutral.has(w));
 const greeting = /^\W*(?:(?:hi|hello|hey|namaste|welcome|there|good|morning|afternoon|evening)\b\W*)+$/i;
 /** A full stop that does not end a sentence. */
 const short = /(?:\b(?:rs|inr|approx|mins?|no|vs|e\.g|i\.e|etc)|^\W*\d+)\.$/i;
