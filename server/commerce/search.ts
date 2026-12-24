@@ -4,7 +4,7 @@ import { dishes, restaurants } from '../db/schema.js';
 import { locate, origins } from '../auth/input.js';
 import { discoveryFilters, paise, type Filters } from './input.js';
 import { limitSearch, type OrderLimits } from './limits.js';
-import { describes, includesWords, sameWords, taste, words } from './text.js';
+import { describes, includesWords, nameRank, sameWords, taste, wantsSweet, words } from './text.js';
 
 type Restaurant = typeof restaurants.$inferSelect;
 type Dish = typeof dishes.$inferSelect;
@@ -243,6 +243,56 @@ export function explain(rows: Row[], q: Filters, profile?: Profile) {
   return { explanation, suggestions };
 }
 
+// Choices a person makes on the page and can take back there. Diet, allergens, budget and what was said for this order are not among them.
+const choices = ['cuisine','max_price','max_eta_minutes','min_spice','max_spice','spice','min_rating','min_dish_rating'] as const;
+type Choice = typeof choices[number];
+const without = (q: Filters, keys: readonly Choice[]): Filters => ({ ...q, ...Object.fromEntries(keys.map(key => [key,undefined])) });
+
+/** What typed words name, for the site. A dish is found by its own name and a kitchen by its own, so the menu of
+ * "Dosa Junction" is not a list of dosas. MCP search keeps its wider matching, see `wording`. */
+function naming(rows: Row[], term: string) {
+  const name = ({ dish: d }: Pick<Row,'dish'>) => {
+    const ranks = [nameRank(foodName(d.name),term),nameRank(d.name,term)].filter(r => r !== undefined);
+    return ranks.length ? Math.min(...ranks) : undefined;
+  };
+  // Words in any order, declared diet and "south indian dosa" count only when no name holds the words as they were typed.
+  const literal = rows.some(row => (name(row) ?? 4) < 4);
+  const loose = ({ restaurant: r, dish: d }: Row) => describes(d.name,d,term) ||
+    (describes(d.name+' '+r.cuisine,d,term) && words(term).some(w => includesWords(d.name,[w])));
+  const dish = (row: Row) => { const rank = name(row); return literal ? rank !== undefined && rank < 4 ? rank : undefined : rank ?? (loose(row) ? 5 : undefined); };
+  const cuisine = ({ restaurant: r, dish: d }: Row) => nameRank(r.cuisine,term) !== undefined || describes(r.cuisine,d,term) || (r.cuisine === 'Desserts' && wantsSweet(term));
+  const kitchen = ({ restaurant: r }: { restaurant: { name: string } }) => nameRank(r.name,term);
+  const named = rows.some(row => dish(row) !== undefined);
+  return { dish, kitchen, cuisine, named };
+}
+
+/** Why a page of the site is empty, and which of its own filters would have to go. rows must include closed restaurants. */
+function empty(rows: Row[], asked: Filters, given: Filters, hard: Filters, profile?: Profile) {
+  const usual = explain(rows,given,profile);
+  if (usual.explanation.reason === 'other_city') return usual;
+  const term = hard.query;
+  const by = term ? naming(rows,term) : undefined;
+  const about = !by ? rows.filter(({ restaurant: r }) => !asked.cuisine || sameWords(r.cuisine.toLowerCase(),asked.cuisine))
+    : [(row: Row) => by.dish(row) !== undefined,by.cuisine,(row: Row) => by.kitchen(row) !== undefined].map(test => rows.filter(test)).find(found => found.length) ?? [];
+  const plain = { ...hard, query: undefined };
+  const { suggestions } = usual;
+  if (!about.length) return { suggestions, explanation: { reason: 'not_listed' as const, limits: [], examples: [], message: 'No dish or restaurant in the delivery city has that name.' } };
+  const fits = eligible(about,plain,profile).items;
+  // It could be ordered now, so only filters chosen on the page are in the way.
+  if (fits.length) {
+    const blocked = fits.map(item => ({ item, by: choices.filter(key => asked[key] !== undefined && !(key === 'cuisine' && !term) &&
+      !eligible(about.filter(row => row.dish.id === item.dish.id),{ ...plain, [key]: asked[key] },profile).items.length) }));
+    const least = Math.min(...blocked.map(b => b.by.length));
+    const sets = new Map<string,Item[]>();
+    for (const { item, by } of blocked) if (by.length === least) sets.set(by.join(),[...sets.get(by.join()) ?? [], item]);
+    const [clear, items] = [...sets].sort((a,b) => b[1].length-a[1].length)[0]!;
+    const names = [...new Set(items.map(i => foodName(i.dish.name)))];
+    return { suggestions, explanation: { reason: 'filters' as const, limits: [], clear: clear.split(',').filter(Boolean), found: names.length, examples: names.slice(0,3),
+      message: 'Matching dishes can be ordered now, but not with the chosen filters.' } };
+  }
+  return { suggestions, explanation: explain(about,plain,profile).explanation };
+}
+
 /** "Masala Dosa (Large)" is a version of "Masala Dosa". */
 export const foodName = (name: string) => name.replace(/ \(.*$/,'');
 export const foodSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -274,19 +324,30 @@ export function catalogue(db: NodePgDatabase, profile?: Profile, limits?: OrderL
     search_restaurants: (q: Filters) => search(q,true),
     /** One entry per food name, because the same names appear in every size and kitchen. */
     async foods(asked: Filters) {
-      const given = limitSearch(asked,limits);
-      const read = reader(profile?.city ?? given.city);
+      const read = reader(profile?.city ?? asked.city);
       const open = await read(true);
-      const q = heat(open,given);
-      const groups = new Map<string,Item[]>();
-      for (const item of rank(eligible(open,q,profile).items,q.mode)) {
-        const name = foodName(item.dish.name);
-        groups.set(name,[...groups.get(name) ?? [],item]);
+      const given = heat(open,limitSearch(asked,limits));
+      const by = given.query ? naming(open,given.query) : undefined;
+      const items = rank(eligible(open,{ ...given, query: undefined },profile).items,given.mode);
+      const rows = new Map(open.map(row => [row.dish.id,row]));
+      const groups = new Map<string,{ items: Item[], rank: number }>();
+      for (const item of items) {
+        const row = rows.get(item.dish.id)!, name = foodName(item.dish.name);
+        const found = !by ? 0 : by.named ? by.dish(row) : by.cuisine(row) ? 0 : undefined;
+        if (found === undefined) continue;
+        const group = groups.get(name);
+        groups.set(name,{ items: [...group?.items ?? [],item], rank: Math.min(found,group?.rank ?? found) });
       }
-      const foods = [...groups].map(([name,items]) => ({ name, slug: foodSlug(name), versions: items.length,
+      const foods = [...groups].map(([name,{ items, rank }]) => ({ rank, food: { name, slug: foodSlug(name), versions: items.length,
         kitchens: new Set(items.map(i => i.restaurant.id)).size, from: Math.min(...items.map(i => i.dish.price)),
-        fastest: Math.min(...items.map(i => i.evidence.eta.minutes)), best: items[0]! }));
-      return { total: foods.length, foods, ...(foods.length ? {} : explain(await read(),q,profile)) };
+        fastest: Math.min(...items.map(i => i.evidence.eta.minutes)), best: items[0]! } }))
+        // The closest names first. Any other order was asked for and is kept as it is.
+        .sort((a,b) => given.mode === 'best_match' ? a.rank-b.rank : 0).map(x => x.food);
+      const shown = { total: foods.length, foods };
+      const called = new Map<string,Item>();
+      if (by) for (const item of items) if (by.kitchen(item) !== undefined && !called.has(item.restaurant.id)) called.set(item.restaurant.id,item);
+      return { ...shown, ...(by ? { matched: by.named ? 'dish' as const : 'cuisine' as const, kitchens: [...called.values()].sort((a,b) => by.kitchen(a)!-by.kitchen(b)!) } : {}),
+        ...(foods.length ? {} : empty(await read(),asked,given,heat(open,limitSearch(without(asked,choices),limits)),profile)) };
     },
     /** Every version of one food that can be ordered now, and what to have instead of the chosen one. */
     async food(slug: string, chosen?: string) {

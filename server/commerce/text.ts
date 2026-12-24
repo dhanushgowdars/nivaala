@@ -41,3 +41,18 @@ export function describes(text: string, dish: Diets, term: string) {
   if (wanted.includes('jain') && !dish.jain_friendly) return false;
   return wanted.length > 0 && (!rest.length || includesWords(text,rest));
 }
+
+/** How well a name answers typed words: 0 is the whole name, 1 its start, 2 the start of a word in it, 3 any part of it,
+ * 4 the same words in another order or only begun. Undefined is no match. */
+export function nameRank(name: string, term: string) {
+  const text = name.toLowerCase();
+  if (text === term) return 0;
+  if (text.startsWith(term)) return 1;
+  if (text.includes(' '+term)) return 2;
+  if (text.includes(term)) return 3;
+  const wanted = words(term), present = split(text);
+  // Two letters begin too many words: "no" would find noodles.
+  return wanted.length && wanted.every(w => present.some(p => same(w,p) || (w.length > 2 && p.startsWith(w)))) ? 4 : undefined;
+}
+/** Words that ask for something sweet. Sweet food is what dessert kitchens make. A dish that is not spicy is not thereby sweet. */
+export const wantsSweet = (term: string) => /^(?:(?:something|anything|kuch) )?(?:sweets?(?: dish(?:es)?)?|meeth[aei]|mithai)(?: kuch)?$/.test(split(term).join(' '));
