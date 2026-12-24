@@ -29,7 +29,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.3B | 24 | Corrections from P7.3, without a model: limits nobody gave, reasons for hidden dishes, alternatives after refusals, connection failures, marking version 2, tests with the eight hostile kitchens. 212 server tests, 83 browser tests in Chrome. The behaviour of the real model is not measured. Waiting for the developer's review |
 | P7.3C | 24 | Answer text streamed from the provider in checked sentences, kitchen cards with their shop front, local database recovered. 229 server tests passed. Browser tests: Chrome 89 of 89. The 36 affected ones: Firefox 36, WebKit 33, one of its three misses without speech there, two timing misses that the build before also has. Streaming is not verified with Groq. Waiting for the developer's review |
 | P7.3D | 24, partial | A price or a time must be that of its own dish, in early and whole answers. Early greetings and questions state nothing. 241 server tests passed. Real model: 1 of 13 cases executed and passed, then stopped because Groq had 58 requests left and 66 were needed. [Plan and state](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d). Waiting for the developer's review |
-| P7.4A | 24 | Readiness for the release, no model called: address and city checked on the server, limits and a marker for evaluation users, cleanup by hand, `/ready` checks the schema, migration and build rehearsed. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before. Not deployed. [Checklist](RELEASE.md). Waiting for the developer's review |
+| P7.4A | 24 | Readiness for the release, no model called: address and city checked on the server, limits and a marker for evaluation users, cleanup by hand, `/ready` checks the schema, migration and build rehearsed. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before. Not deployed. [Checklist](RELEASE.md). Accepted by the developer |
 | P7.4 | Needs approval | Production migrations 0006 and 0007, build command, push and release. [Checklist](RELEASE.md) |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
@@ -238,9 +238,9 @@ Checked on 23 December. The code for every row is on branch `p7-web`. The rows m
 | One set of limits on every path | Built: `order_limits`, see [ARCHITECTURE](../ARCHITECTURE.md#order-limits-p7) |
 | Same dish across kitchens | Built: `/api/foods` |
 | Live order status | Built: `/api/orders/:id/events` |
-| Migrations 0006 and 0007 on Neon | **Open.** Two new tables, two new empty columns, no row changed. Must run before the new code is deployed |
+| Serving the site and security headers | Built: `server/web.ts` |
 | Browser checks in CI | Job `browser` added. It has not run on GitHub yet |
-| Migration 0006 on Neon | **Open.** Adds two tables, changes none. Must run before the new code is deployed |
+| Migrations 0006 and 0007 on Neon | **Open.** Two new tables, two new empty columns, no row changed. Must run before the new code is deployed |
 | Render build command | **Open.** `npm run build` now needs the development packages (Vite) at build time |
 
 ## Agent and bonus decisions after P2

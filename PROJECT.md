@@ -1,5 +1,7 @@
 # Nivaala · Twiggy Genie | Start here
 
+New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what must not be touched.
+
 ## Current checkpoint · 24 December 2026 IST
 
 **P7 browser app: TESTED on this computer, not deployed.** Branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
@@ -25,7 +27,8 @@
 - [x] P7.3D, correction: a price or a time in Genie's answer must be that of the dish it is said about. 241 server tests passed.
 - [ ] P7.3D, real model: 1 of 13 cases executed and passed. Stopped for quota (58 left, 66 needed). Goes on with A2 when 65 are left and the developer agrees. Streamed answer text from Groq is still not seen.
 - [x] P7.4A Readiness for the release, without a model: address and city on the server, limits for `POST /api/eval/token`, cleanup of its users by hand, migration 0007, rehearsals of migration and build. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before.
-- [ ] Developer reviews P7.4A. Work stops here until then. Next, with approval: the other 12 cases of P7.3D, then P7.4 by [RELEASE](docs/RELEASE.md).
+- [x] P7.4A accepted by the developer on 24 December.
+- [ ] Next, each with approval: the other 12 cases of P7.3D, then P7.4 by [RELEASE](docs/RELEASE.md).
 - [ ] Before a deploy, each with approval: migrations 0006 and 0007 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
 - [ ] P8: group link, weather, meal combinations, time of day inside Genie.
