@@ -120,6 +120,7 @@ export function replies(lang: Language) {
         case 'restaurant_conflict': return t(`One order can only come from one restaurant, and your cart has ${data.cart.items[0]?.restaurant_name}.`,
           `Ek order ek hi restaurant se ho sakta hai, aur cart mein ${data.cart.items[0]?.restaurant_name} ka khana hai.`) + ' ' + same;
         case 'changed_price': return t('The price changed.', 'Price badal gaya hai.') + ' ' + same;
+        case 'address_city': return t('Your saved address names another city than your delivery city. Please check it under Profile, then ask me again.', 'Aapke saved address mein delivery city se alag city likhi hai. Profile mein use check kar lo, phir mujhe batao.') + ' ' + same;
         case 'closed': return t('That restaurant is closed now.', 'Woh restaurant abhi band hai.') + ' ' + same;
         case 'quantity_limit': case 'invalid_input': return t('I can set 1 to 99 of a dish.', 'Ek dish 1 se 99 tak ho sakti hai.') + ' ' + same;
         case 'stale_version': return t('Your cart changed somewhere else, so I left it alone.', 'Aapka cart kahin aur se badla hai, isliye maine kuch nahi kiya.') + ' ' + cart(data.cart);

@@ -58,11 +58,6 @@ export function LimitsDialog() {
     <Link className="btn line wide" to="/profile" onClick={ui.close}>Edit profile</Link></Dialog>;
 }
 
-/** Addresses this person said are right although they name another city. Forgotten on reload, so nothing of it is stored. */
-const sure = new Set<string>();
-const spot = (address: string, city: string) => city + '|' + address.trim();
-/** The other city a saved or typed address names, until the person says the address is right. */
-export const mismatch = (address: string | null | undefined, city: string) => address && !sure.has(spot(address, city)) ? otherCity(address, city) : undefined;
 export const Mismatch = ({ found, city, onSwitch, onChange, onKeep }: { found: { name: string, served: boolean }, city: string, onSwitch?: () => void, onChange?: () => void, onKeep: () => void }) => <div className="alert" role="alert"><b>This address mentions {found.name}, but the delivery city is {city}.</b>{' '}
   <p>{found.served ? `Only kitchens in ${city} can deliver to this order.` : `Nivaala does not deliver in ${found.name}. It delivers in ${CITIES.slice(0, -1).join(', ')} and ${CITIES.at(-1)}.`} Please check it.</p>
   <div className="fix">{found.served && onSwitch && <button type="button" onClick={onSwitch}>Deliver in {found.name} instead</button>}{onChange && <button type="button" onClick={onChange}>Change the address</button>}<button type="button" onClick={onKeep}>The address is in {city}</button></div></div>;
@@ -70,8 +65,8 @@ export const Mismatch = ({ found, city, onSwitch, onChange, onKeep }: { found: {
 export function PlaceNote() {
   const { data: profile } = useProfile();
   const ui = useUi();
-  const found = profile && mismatch(profile.address, profile.city);
-  return found ? <p className="soft small">Your address mentions {found.name}, but this order is for {profile.city}. <button className="link" onClick={() => ui.show(<PlaceDialog />)}>Check the address</button></p> : null;
+  const found = profile?.address_names;
+  return profile && found ? <p className="soft small">Your address mentions {found.name}, but this order is for {profile.city}. <button className="link" onClick={() => ui.show(<PlaceDialog />)}>Check the address</button></p> : null;
 }
 
 export function PlaceDialog() {
@@ -86,27 +81,28 @@ function PlaceForm({ profile }: { profile: Profile }) {
   const [busy, setBusy] = useState(false);
   const [city, setCity] = useState<City>(profile.city);
   const [address, setAddress] = useState(profile.address ?? '');
-  const [asked, setAsked] = useState(!!mismatch(profile.address, profile.city));
-  const moved = city !== profile.city, found = asked ? mismatch(address, city) : undefined;
+  const [asked, setAsked] = useState(!!profile.address_names);
+  // What is saved and was confirmed is not asked about again.
+  const settled = city === profile.city && address.trim() === profile.address && !profile.address_names;
+  const moved = city !== profile.city, named = settled ? undefined : otherCity(address, city), found = asked ? named : undefined;
   // The saved address was written for the saved city, so it does not come along to another one.
   const move = (next: City) => { setCity(next); if (address === (profile.address ?? '') && next !== profile.city) setAddress(''); else if (!address && next === profile.city) setAddress(profile.address ?? ''); };
-  const save = async () => {
+  const save = async (confirmed = false) => {
     setBusy(true);
     try {
-      await api('profile', { city, ...(address.trim() ? { address: address.trim() } : {}) }, 'PATCH');
+      await api('profile', { city, ...(address.trim() ? { address: address.trim() } : {}), ...(confirmed ? { address_confirmed: true } : {}) }, 'PATCH');
       await refresh();
       ui.close();
       ui.say(moved && cart?.items.length ? `Delivering in ${city}. Your order is still from ${profile.city} and needs a change.` : `Delivering in ${city}.`);
     } catch { ui.warn('That was not saved. Check the address and try again.'); setBusy(false); }
   };
-  return <form className="form" onSubmit={e => { e.preventDefault(); if (mismatch(address, city)) return setAsked(true); void save(); }}>
+  return <form className="form" onSubmit={e => { e.preventDefault(); if (named) return setAsked(true); void save(); }}>
     <label className="fl">City<select name="city" value={city} onChange={e => move(e.target.value as City)}>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>
     <label className="fl">Address{moved && ' (optional)'}<input name="address" required={!moved} maxLength={500} autoComplete="street-address" placeholder={moved ? `Your address in ${city}` : undefined} value={address} onChange={e => setAddress(e.target.value)} /></label>
-    {found && <Mismatch found={found} city={city} onSwitch={() => setCity(found.name as City)} onKeep={() => { sure.add(spot(address, city)); void save(); }} />}
+    {found && <Mismatch found={found} city={city} onSwitch={() => setCity(found.name as City)} onKeep={() => { void save(true); }} />}
     {moved && !!cart?.items.length && <p className="alert">Your order is from a kitchen in {profile.city}, which cannot deliver to {city}. It stays in your order until you change it.</p>}
     <p className="soft">Nivaala delivers in {CITIES.slice(0, -1).join(', ')} and {CITIES.at(-1)}. Times are measured from the city centre.</p><button className="btn go wide" disabled={busy}>Deliver here</button></form>;
 }
-export const keepAddress = (address: string, city: string) => { sure.add(spot(address, city)); };
 
 /** The ceiling a new person starts with. It is the same amount the server uses when an evaluator leaves the budget out. */
 export const START = 500;

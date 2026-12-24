@@ -2,7 +2,7 @@
 
 **Implemented in P1a.** `GET /health` returns HTTP 200 and `{"status":"ok"}` with JSON content type. It checks HTTP liveness and requires no credentials. Unknown paths return HTTP 404 and `{"error":"Not found"}`. Unexpected handler failures before headers are sent return HTTP 500 and `{"error":"Internal server error"}`. Every response has an `X-Request-Id`, which matches the server's error log line. A client may send its own UUID in that header.
 
-**P1b** GET /ready runs SELECT 1. It returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"unavailable"}` if unconfigured or unreachable.
+**P1b** GET /ready asks the database for the columns of the newest migration, so code that runs before its migration is not ready (P7.4A). It returns HTTP 200 with `{"status":"ready"}` or HTTP 503 with `{"status":"unavailable"}` if unconfigured or unreachable.
 
 Accounts, evaluation access, catalogue, cart, orders and the MCP interface are implemented.
 
@@ -20,7 +20,15 @@ Latitude and longitude are optional at signup, but must be sent together. Withou
 
 GET /api/profile returns the profile shape above. PATCH /api/profile accepts a nonempty subset and returns the updated profile. Address is 1–500 trimmed characters. Latitude and longitude use signed degrees within ±90 and ±180. Budget is positive INR up to 21474836.47 with at most two decimals. Unknown fields and unsupported allergens fail validation. Moongfali and peanuts map to peanut. Tree nuts maps to tree_nut.
 
-Errors use an error string with 400 invalid input, 401 invalid credentials or session, 403 missing mutation header, 409 duplicate email, 413 oversized body, 415 unsupported media, 429 throttled or 503 unconfigured database.
+**An address that names another city (P7.4A).** Signup and PATCH /api/profile answer 409 and save nothing when the address names a city other than the delivery city:
+
+~~~json
+{"code":"address_city","names":"Mumbai","served":true,"error":"Nothing was saved. The address names Mumbai, and the delivery city is Pune. …"}
+~~~
+
+If the person says the address is right, send the same body with `address_confirmed: true`. The yes is stored for exactly that address in that city, so a later change asks again. `{"address_confirmed":true}` alone confirms the saved address. Only the website session can do this, never an MCP token. A profile saved before this rule carries `address_names: {name, served}` until it is confirmed or corrected, and its previews and orders answer 409 `address_city` in REST, MCP and Genie. Other profile changes are not blocked. The check compares names in the text with a short list (`server/auth/place.ts`). It does not show that an address exists or lies in the city, and it misses places that are not in the list, streets, areas and PIN codes.
+
+Errors use an error string with 400 invalid input, 401 invalid credentials or session, 403 missing mutation header, 409 duplicate email or address_city, 413 oversized body, 415 unsupported media, 429 throttled or 503 unconfigured database.
 
 ### Guests, limits and access keys (P7)
 
@@ -52,6 +60,20 @@ A 400 names what to correct and never repeats a value it was sent:
 ~~~json
 {"code":"invalid_input","error":"No token was issued. Correct allergens.0.","issues":[{"field":"allergens.0","message":"Send an array of accepted allergens, or [] for none.","accepted":["dairy","gluten","soy","peanut","tree_nut","egg","shellfish"]}]}
 ~~~
+
+**Limits (P7.4A).** No key or account is needed. Beyond these limits the answer is 429 with a `Retry-After` header, and no user is made:
+
+~~~json
+{"code":"rate_limited","retry_after":1,"error":"No token was issued, because too many were asked for in a short time. Try again in 1 second. A token already issued works for 24 hours."}
+~~~
+
+| Limit | Default | Setting | Why |
+|---|---|---|---|
+| One client (IPv4 address, or IPv6 /64) | 120 a minute, all at once if wanted | `EVAL_TOKENS_PER_MINUTE` | Three complete runs of the 40 intents with a new token each, at the same moment. A refused caller waits half a second for the next token |
+| Whole service | 300 a minute | `EVAL_TOKENS_PER_MINUTE_TOTAL` | Two clients at their limit still leave room. Five database connections are shared with the shop |
+| Users made in 24 hours | 5,000 | `EVAL_USERS_PER_DAY` | 125 runs of 40. A user without activity took about 0.6 kB in a local measurement, so about 3 MB a day |
+
+The body limit is 16 KiB (413). The two limits per minute are kept in memory for one process. A setting that is not a whole number from 1 to 9,999,999 is ignored and named in the log. The log line of a refusal holds the limit that was reached and the number of forwarded addresses, never a token, a body or an address.
 
 A misspelled field such as `allergies` is reported, not ignored, because it may be a restriction. Text that is not JSON returns 400 with `error` only.
 

@@ -238,7 +238,13 @@ server/routes/accounts.ts validates HTTP requests. server/auth/service.ts owns t
 
 Node crypto scrypt-v1 uses a random 32-byte salt and N=32768, r=8, p=3. Password checks use timingSafeEqual. Independent 32-byte random session and evaluation secrets are indexed by SHA-256 digest with user and expiry indexes. Logout deletes the session. Profile patches atomically increment revision. Same-origin JSON mutations require a custom header and no cross-origin permissions. The public evaluation route ignores cookies. Keep CORS closed.
 
-Signup and login share five attempts per normalized email per fixed minute and four concurrent requests per process. A multi-instance rollout needs shared limits. Expired credentials are rejected on read. Schedule retention and public evaluation abuse controls before wider rollout.
+Signup and login share five attempts per normalized email per fixed minute and four concurrent requests per process. A multi-instance rollout needs shared limits. Expired credentials are rejected on read.
+
+**Limits of the open token endpoint (P7.4A).** `server/middleware/pace.ts` keeps a refilling bucket for each client and one for all. On Render, Express trusts exactly one proxy, so the client is the last entry of `X-Forwarded-For`. Entries before it are the caller's own words. If Render puts more than one address of its own there, many people share one bucket: too strict, never open to forgery. The `forwarded` number in the log line `evaluation_limited` shows it, and the setting can then be raised. See [API](docs/API.md#mandatory-evaluation-access).
+
+**Evaluation users (P7.4A).** `users.evaluation_until` is set only by `POST /api/eval/token`, and a database constraint refuses it for anybody with an email. `server/auth/cleanup.ts` looks at no one else. It removes a user 7 days after the token ended (2 at least, because the daily count of model calls reads the turns of the last 24 hours) and only without a session, a personal key, a valid token, a running answer, or an order or message of the last 2 days. It locks 200 users at a time, skips those in use, and asks every condition again in the delete itself. Profile, cart, orders and conversations go with the user through foreign keys. `npm run db:cleanup` counts, and deletes only with `--delete --expect <count>`. Nothing starts it by itself. Guests and evaluation users from before migration 0007 cannot be told apart, so neither is ever removed.
+
+**Address and city (P7.4A).** One function in `server/auth/place.ts` serves the server and the page. A confirmation is a digest of city and address in `profiles.address_confirmed`, so it ends by itself when either changes. Saving asks, and checkout asks again for addresses that are older than the rule.
 
 ## Storage and future trust boundaries
 

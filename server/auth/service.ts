@@ -3,6 +3,7 @@ import { and, count, desc, eq, gt, getTableColumns, isNull, sql } from 'drizzle-
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { z } from 'zod';
 import { accessTokens, evaluationTokens, profiles, sessions, users } from '../db/schema.js';
+import { otherCity } from './place.js';
 import { locate, origins, type evaluation, type guestProfile, type signup, type login, type patch } from './input.js';
 
 export const lifetime = 24 * 60 * 60 * 1000;
@@ -15,12 +16,20 @@ function derive(password: string, salt: string) {
       (error, key) => error ? reject(error) : resolve(key)));
 }
 
-function fields({ budget, ...rest }: z.infer<typeof patch>) {
+function fields({ budget, ...rest }: Omit<z.infer<typeof patch>, 'address_confirmed'>) {
   return { ...rest, budgetPaise: budget === undefined ? undefined : Math.round(budget * 100) };
 }
 
-function present({ userId, revision, budgetPaise, ...rest }: typeof profiles.$inferSelect) {
-  return { ...rest, budget: budgetPaise / 100 };
+const place = (city: string, address: string) => digest(city + '|' + address);
+/** The other city a saved address names, unless the person confirmed exactly this address for exactly this city. */
+export function openQuestion({ city, address, addressConfirmed }: Pick<typeof profiles.$inferSelect, 'city' | 'address' | 'addressConfirmed'>) {
+  const named = otherCity(address, city);
+  return named && addressConfirmed !== place(city, address!) ? named : undefined;
+}
+
+function present({ userId, revision, budgetPaise, addressConfirmed, ...rest }: typeof profiles.$inferSelect) {
+  const names = openQuestion({ ...rest, addressConfirmed });
+  return { ...rest, budget: budgetPaise / 100, ...(names ? { address_names: names } : {}) };
 }
 
 async function issue(db: NodePgDatabase, table: typeof sessions, userId: string, ttl = lifetime) {
@@ -41,9 +50,12 @@ export function accounts(db: NodePgDatabase) {
   return {
     /** With a guest, the guest becomes the account and keeps the cart, chats and orders. */
     async register({ email, password, profile }: z.infer<typeof signup>, guest?: string) {
-      const { budget, latitude, longitude, ...details } = profile;
+      const { budget, latitude, longitude, address_confirmed, ...given } = profile;
       const point = locate(profile.city, latitude, longitude);
       if (!point) return 'outside_city' as const;
+      const details = { ...given, addressConfirmed: address_confirmed ? place(given.city, given.address) : null };
+      const names = openQuestion(details);
+      if (names) return { names };
       const salt = random();
       const passwordHash = 'scrypt-v1:' + salt + ':' + (await derive(password, salt)).toString('hex');
       return db.transaction(async tx => {
@@ -119,10 +131,14 @@ export function accounts(db: NodePgDatabase) {
       await db.delete(sessions).where(eq(sessions.digest, digest(token)));
     },
 
-    async evaluate({ budget, ...data }: z.infer<typeof evaluation>) {
+    /** Undefined when as many evaluation users as allowed were made in the last 24 hours. */
+    async evaluate({ budget, ...data }: z.infer<typeof evaluation>, most: number) {
       const [latitude, longitude] = origins[data.city];
       return db.transaction(async tx => {
-        const [user] = await tx.insert(users).values({}).returning({ id: users.id });
+        // Requests at the same moment may pass the count together, so it can be exceeded by a handful. That is harmless.
+        const [made] = await tx.select({ total: count() }).from(users).where(gt(users.evaluationUntil, sql`now()`));
+        if (made!.total >= most) return;
+        const [user] = await tx.insert(users).values({ evaluationUntil: new Date(Date.now() + lifetime) }).returning({ id: users.id });
         await tx.insert(profiles).values({ ...data, latitude, longitude, userId: user.id, budgetPaise: Math.round(budget * 100) });
         return issue(tx, evaluationTokens, user.id);
       });
@@ -135,7 +151,7 @@ export function accounts(db: NodePgDatabase) {
     async update(id: string, data: z.infer<typeof patch>) {
       return db.transaction(async tx => {
         const [old] = await tx.select().from(profiles).where(eq(profiles.userId, id)).for('update');
-        const { latitude, longitude, ...rest } = data;
+        const { latitude, longitude, address_confirmed, ...rest } = data;
         const city = data.city ?? old.city;
         const moved = city !== old.city || (data.address !== undefined && data.address !== old.address);
         // A form that sends every field repeats the old point. After a move that point is out of date.
@@ -143,8 +159,13 @@ export function accounts(db: NodePgDatabase) {
         const point = given ? locate(city, latitude, longitude) : moved ? locate(city) : {};
         if (!point) return 'outside_city' as const;
         // An address belongs to the city it was written for. A move without a new one leaves none, never the old street in the new city.
-        const address = city !== old.city && data.address === undefined ? { address: null } : {};
-        const [row] = await tx.update(profiles).set({ ...fields(rest), ...address, ...point, revision: sql`${profiles.revision} + 1` })
+        const address: { address?: null } = city !== old.city && data.address === undefined ? { address: null } : {};
+        const next = { city, address: data.address ?? address.address ?? (city === old.city ? old.address : null), addressConfirmed: old.addressConfirmed };
+        if (address_confirmed && next.address) next.addressConfirmed = place(city, next.address);
+        // Asked only when the place itself is being saved, so an old address never blocks a change of diet or budget.
+        const names = data.address === undefined && data.city === undefined ? undefined : openQuestion(next);
+        if (names) return { names };
+        const [row] = await tx.update(profiles).set({ ...fields(rest), ...address, addressConfirmed: next.addressConfirmed, ...point, revision: sql`${profiles.revision} + 1` })
           .where(eq(profiles.userId, id)).returning();
         return present(row);
       });

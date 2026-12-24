@@ -14,6 +14,8 @@ import { secured, site } from './web.js';
 
 export const app = express();
 app.disable('x-powered-by');
+// Only the entry that Render's own proxy added is believed. A client can write any others, and could count as many people.
+if (process.env.RENDER) app.set('trust proxy', 1);
 app.use(correlate);
 app.use(secured);
 app.use(healthRouter);

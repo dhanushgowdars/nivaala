@@ -24,8 +24,9 @@
 - [x] P7.3C Answer text streamed in checked sentences, kitchen cards with their shop front, local database recovered without loss. No model called. 229 server tests passed. Browser tests: Chrome 89 of 89. The 36 affected ones: Firefox 36, WebKit 33, one of its three misses without speech there, two timing misses that the build before also has. Streaming with Groq itself is not verified.
 - [x] P7.3D, correction: a price or a time in Genie's answer must be that of the dish it is said about. 241 server tests passed.
 - [ ] P7.3D, real model: 1 of 13 cases executed and passed. Stopped for quota (58 left, 66 needed). Goes on with A2 when 65 are left and the developer agrees. Streamed answer text from Groq is still not seen.
-- [ ] Developer reviews P7.3D. Work stops here until then. Next, with approval: the other 12 cases, then P7.4 by [RELEASE](docs/RELEASE.md).
-- [ ] Before a deploy, each with approval: migration 0006 on Neon, Render's build command, push to `main`.
+- [x] P7.4A Readiness for the release, without a model: address and city on the server, limits for `POST /api/eval/token`, cleanup of its users by hand, migration 0007, rehearsals of migration and build. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before.
+- [ ] Developer reviews P7.4A. Work stops here until then. Next, with approval: the other 12 cases of P7.3D, then P7.4 by [RELEASE](docs/RELEASE.md).
+- [ ] Before a deploy, each with approval: migrations 0006 and 0007 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
 - [ ] P8: group link, weather, meal combinations, time of day inside Genie.
 

@@ -29,7 +29,8 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.3B | 24 | Corrections from P7.3, without a model: limits nobody gave, reasons for hidden dishes, alternatives after refusals, connection failures, marking version 2, tests with the eight hostile kitchens. 212 server tests, 83 browser tests in Chrome. The behaviour of the real model is not measured. Waiting for the developer's review |
 | P7.3C | 24 | Answer text streamed from the provider in checked sentences, kitchen cards with their shop front, local database recovered. 229 server tests passed. Browser tests: Chrome 89 of 89. The 36 affected ones: Firefox 36, WebKit 33, one of its three misses without speech there, two timing misses that the build before also has. Streaming is not verified with Groq. Waiting for the developer's review |
 | P7.3D | 24, partial | A price or a time must be that of its own dish, in early and whole answers. Early greetings and questions state nothing. 241 server tests passed. Real model: 1 of 13 cases executed and passed, then stopped because Groq had 58 requests left and 66 were needed. [Plan and state](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d). Waiting for the developer's review |
-| P7.4 | Needs approval | Production migration 0006, build command, push and release. [Checklist](RELEASE.md) |
+| P7.4A | 24 | Readiness for the release, no model called: address and city checked on the server, limits and a marker for evaluation users, cleanup by hand, `/ready` checks the schema, migration and build rehearsed. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before. Not deployed. [Checklist](RELEASE.md). Waiting for the developer's review |
+| P7.4 | Needs approval | Production migrations 0006 and 0007, build command, push and release. [Checklist](RELEASE.md) |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
 | P10 | 25 | Fresh checkout, deployment after idle, mobile tests, docs, backup and rollback commit. Freeze the tested revision by 8 PM. |
@@ -164,12 +165,12 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 
 | Item | Kind |
 |---|---|
-| Migration 0006 and Render's build command must come before the push | Release blocker, steps in [RELEASE](RELEASE.md) |
+| Migrations 0006 and 0007 and Render's build command must come before the push | Release blocker, steps in [RELEASE](RELEASE.md) |
 | Since `b216713`, one order has run with a real model, on this computer | P7.2 once, and the 40 intents in P7.3 |
 | The four findings of P7.2 | Corrected and TESTED in correctness.test.mjs, conversation.test.mjs and correctness.spec.ts (P7.2B). A real model has not confirmed them |
 | The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marked every reply with a separate pattern and found none |
 | Provider streaming is built and tested with scripted streams (P7.3C), see [ARCHITECTURE](../ARCHITECTURE.md), "Streaming" | Release requirement, open until P7.3D has seen it with Groq |
-| `POST /api/eval/token` has no rate limit, by the challenge's need for open access. Each call adds a user row that is never cleaned up | Risk, P10 |
+| `POST /api/eval/token` had no rate limit, and its users were never cleaned up | Closed in P7.4A, TESTED in release.test.mjs. How many proxies Render puts in front is open until the deploy |
 | Genie changed kitchen in two tool calls | Closed in P7.2B: one `replace_cart` call, TESTED in cart.test.mjs, mcp.mjs and conversation.test.mjs. That a person agreed is guaranteed in Genie only, an external client must ask itself |
 | An external client that keeps an old copy of the output schemas would reject `details` until it lists the tools again | Accepted. Clients list tools when they connect |
 | "budget": null is refused although it probably means "none given" | Deliberate, the message says to leave it out |
@@ -200,11 +201,11 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 
 | Item | Where |
 |---|---|
-| Migration 0006 on Neon | P7.4 |
+| Migrations 0006 and 0007 on Neon | P7.4 |
 | Render's build command | P7.4 |
 | Answer text streamed by Groq itself, and 12 of 13 real-model cases | P7.3D, waits for quota |
-| Addresses are compared with the city in the browser only | P10 |
-| `POST /api/eval/token` has no rate limit and its users are never cleaned up | P10 |
+| Addresses are compared with the city in the browser only | Closed in P7.4A |
+| `POST /api/eval/token` has no rate limit and its users are never cleaned up | Closed in P7.4A |
 | Real phones, Safari and a screen reader | P10 |
 | Cold start on Render, and 100 model requests a day: about 75 orders | P10 |
 
@@ -214,7 +215,8 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 |---|---|
 | Filters by taste, such as sweet or tangy | The dataset has spice and cuisine, no taste. "Sweets and desserts" uses the cuisine |
 | Checking an address by PIN code or map, and travel time from the real address | Needs a geocoding service. The page says that times are from the city centre. P10, optional |
-| A city that is not in the short list of names is not noticed in an address | Accepted limit, web only. The API stores an address as sent |
+| A city that is not in the short list of names is not noticed in an address | Accepted limit, on the server and the page |
+| Guests and evaluation users from before 0007 are never removed | P10. They cannot be told apart |
 | The search of MCP and Genie still finds dishes through a kitchen's name | Kept on purpose, so that nothing changes before the 40 intents. Review after P7.3 |
 | Three everyday sentences with the real model | [EVALUATION](EVALUATION.md#three-sentences-for-the-real-model-outside-the-40), after P7.3 |
 
@@ -236,7 +238,7 @@ Checked on 23 December. The code for every row is on branch `p7-web`. The rows m
 | One set of limits on every path | Built: `order_limits`, see [ARCHITECTURE](../ARCHITECTURE.md#order-limits-p7) |
 | Same dish across kitchens | Built: `/api/foods` |
 | Live order status | Built: `/api/orders/:id/events` |
-| Serving the site and security headers | Built: `server/web.ts` |
+| Migrations 0006 and 0007 on Neon | **Open.** Two new tables, two new empty columns, no row changed. Must run before the new code is deployed |
 | Browser checks in CI | Job `browser` added. It has not run on GitHub yet |
 | Migration 0006 on Neon | **Open.** Adds two tables, changes none. Must run before the new code is deployed |
 | Render build command | **Open.** `npm run build` now needs the development packages (Vite) at build time |

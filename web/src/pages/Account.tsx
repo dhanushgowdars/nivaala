@@ -4,11 +4,11 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, type AccessKey, type User } from '../api.ts';
 import { Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
-import { keepAddress, LimitFields, Mismatch, mismatch, PlaceDialog, readLimits } from '../limits.tsx';
+import { LimitFields, Mismatch, PlaceDialog, readLimits } from '../limits.tsx';
 import { fitting, pick, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
 import { become, useProfile, useRefresh, useUser } from '../state.tsx';
 import { Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
-import { CITIES, day } from '../words.ts';
+import { CITIES, day, otherCity } from '../words.ts';
 
 const CityField = ({ value }: { value?: string }) => <label className="fl">City<select name="city" required defaultValue={value ?? ''}><option value="" disabled>Choose your city</option>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>;
 const Welcome = ({ children }: { children: ReactNode }) => <div className="wel"><div className="wp"><Link className="brand" to="/welcome"><Logo /><span>nivaala</span></Link>
@@ -68,19 +68,21 @@ export function SignUp() {
   const { data: user, isPending } = useUser();
   const { data: profile } = useProfile();
   const [place, setPlace] = useState<{ address: string, city: string }>();
-  const form = useRef<HTMLFormElement>(null), found = place && mismatch(place.address, place.city);
+  const form = useRef<HTMLFormElement>(null), found = place && otherCity(place.address, place.city);
+  /** The address and city the person said belong together. */
+  const kept = useRef('');
   if (user?.email) return <Navigate to="/" replace />;
   if (isPending || (user && !profile)) return <Welcome><Loading /></Welcome>;
   return <Welcome><h1>Create your account</h1><p className="lede">{user ? 'Your order, conversations and limits from this visit are kept.' : 'Your food limits and orders are saved for next time.'}</p>
     <form className="form" ref={form} onSubmitCapture={e => {
       // An address that names another city is asked about once, before anything is created.
       const { address, city } = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-      if (!mismatch(address, city!)) return;
+      if (!otherCity(address, city!) || kept.current === city + '|' + address) return;
       e.preventDefault();
       e.stopPropagation();
       setPlace({ address: address!, city: city! });
-    }} onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { city: f.get('city'), address: f.get('address'), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
-      <Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onKeep={() => { keepAddress(place.address, place.city); setPlace(undefined); form.current?.requestSubmit(); }} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
+    }} onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { city: f.get('city'), address: f.get('address'), ...(kept.current === f.get('city') + '|' + f.get('address') ? { address_confirmed: true } : {}), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
+      <Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onKeep={() => { kept.current = place.city + '|' + place.address; setPlace(undefined); form.current?.requestSubmit(); }} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
     {!user && <p>Already have an account? <Link className="link" to={'/welcome' + next}>Sign in</Link></p>}</Welcome>;
 }
 

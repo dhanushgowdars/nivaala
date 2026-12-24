@@ -20,6 +20,7 @@
     "audit:catalogue": "node scripts/audit-catalogue.mjs",
     "status": "node scripts/status.mjs",
     "db:seed": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/seed.mjs",
+    "db:cleanup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/cleanup-evaluation.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs migrate",
     "check:neon": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-neon.mjs",

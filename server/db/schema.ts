@@ -12,7 +12,12 @@ export const users = pgTable('users', {
   id: uuid().defaultRandom().primaryKey(),
   email: text().unique(),
   passwordHash: text('password_hash'),
+  /** Set only for users of POST /api/eval/token: when their token ends. Cleanup looks at nobody else, see server/auth/cleanup.ts. */
+  evaluationUntil: timestamp('evaluation_until', { withTimezone: true })
 }, t => [
+  // The database itself refuses to mark a customer account as disposable.
+  check('evaluation_has_no_account', sql`${t.evaluationUntil} is null or ${t.email} is null`),
+  index('evaluation_users').on(t.evaluationUntil).where(sql`${t.evaluationUntil} is not null`),
   check('credentials_pair', sql`(${t.email} is null) = (${t.passwordHash} is null)`),
   check('canonical_email', sql`${t.email} = lower(trim(${t.email}))`)
 ]);
@@ -22,6 +27,8 @@ const owner = () => uuid('user_id').notNull().references(() => users.id, { onDel
 export const profiles = pgTable('profiles', {
   userId: owner().primaryKey(),
   address: text(),
+  /** Digest of the city and address that the person said belong together although the address names another city. */
+  addressConfirmed: text('address_confirmed'),
   city: city().notNull(),
   latitude: doublePrecision().notNull(),
   longitude: doublePrecision().notNull(),

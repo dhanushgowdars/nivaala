@@ -2,6 +2,7 @@ import {createHash,randomBytes} from 'node:crypto';
 import {and,count,desc,eq,inArray,sql} from 'drizzle-orm';
 import type {NodePgDatabase as DB} from 'drizzle-orm/node-postgres';
 import {approvals,carts,cartItems,orderLimits,orders,orderItems} from '../db/schema.js';
+import {openQuestion} from '../auth/service.js';
 import {lockedBasket, type assess} from '../commerce/cart.js';
 import {describe,unplaced} from '../commerce/refusals.js';
 import {estimate} from '../commerce/search.js';
@@ -78,6 +79,8 @@ export function orderService(db:DB,userId:string) {
         const {error,details} = describe(current,{profile,limits,products});
         return {...conflict(current.conflicts[0]!,error),details,cart:current};
       }
+      // Saving asks already. This stops addresses saved before that rule, and every client that skips the website.
+      if(openQuestion(profile)) return conflict('address_city');
       const selected = [...products.values()];
       const {restaurant:r} = selected[0]!;
       const eta = estimate(r,Math.max(...selected.map(p=>p.dish.prep_minutes)),{

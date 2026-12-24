@@ -54,7 +54,9 @@ const together = (data: { latitude?: number, longitude?: number }) => (data.lati
 const account = evaluation.extend({
   address: z.string().trim().min(1).max(500).regex(/^[^\x00]+$/),
   latitude: z.number().min(-90).max(90).optional(),
-  longitude: z.number().min(-180).max(180).optional()
+  longitude: z.number().min(-180).max(180).optional(),
+  /** The person was asked and says that an address naming another city is right. */
+  address_confirmed: z.literal(true).optional()
 });
 /** Coordinates are optional. Without them the city reference point is used and ETAs say they are approximate. */
 export const profile = account.refine(together);

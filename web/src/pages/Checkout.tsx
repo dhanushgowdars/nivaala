@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { api, ApiError, offline, type Order, type Preview } from '../api.ts';
 import { Checked, Trip } from '../checked.tsx';
 import { Lists, Stepper } from '../food.tsx';
-import { keepAddress, Mismatch, mismatch, PlaceDialog } from '../limits.tsx';
+import { Mismatch, PlaceDialog } from '../limits.tsx';
 import { asDish, Bill, Conflicts, OrderDialog, OrderFrom } from '../order.tsx';
 import { useCart, useLimits, useProfile, useRefresh } from '../state.tsx';
 import { Icon, Loading, Photo, Roll, useTitle, useUi } from '../ui.tsx';
@@ -23,11 +23,10 @@ export function Checkout() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [expired, setExpired] = useState(false);
-  const [, look] = useState(0);
   // A new version, address or limit asks for a new check, so an old one can never be approved from this page.
   const key = JSON.stringify([cart?.version, limits, profile]);
   const { data: first, error, refetch, isFetching } = useQuery({ queryKey: ['preview', key], queryFn: () => api<Preview>('orders/preview', {}),
-    enabled: !!cart?.items.length && cart.valid && !!limits && !!profile, staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false });
+    enabled: !!cart?.items.length && cart.valid && !!limits && !!profile && !profile.address_names, staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false });
   useEffect(() => { setSecond(undefined); setExpired(false); }, [key]);
   const check = second ?? first;
   useTitle(second ? 'Second approval' : 'Check your order');
@@ -51,21 +50,23 @@ export function Checkout() {
   if (!cart || !limits || !profile) return <Loading what="Reading your order" />;
   if (!cart.items.length) return <div className="mid"><h1>Your order is empty</h1><p>Add a dish first.</p><Link className="btn go" to="/explore">See dishes</Link></div>;
   if (!cart.valid) return <div className="mid"><h1>This order needs a change</h1><Checked cart={cart} limits={limits} /><Conflicts cart={cart} told /><p>Nothing has been placed.</p><button className="btn go" onClick={() => ui.show(<OrderDialog />)}>Fix the order</button></div>;
+  // The server gives no preview until this is settled.
+  if (profile.address_names) return <div className="mid"><h1>Check your address first</h1><Mismatch found={profile.address_names} city={profile.city} onChange={() => ui.show(<PlaceDialog />)}
+    onKeep={() => { void api('profile', { address_confirmed: true }, 'PATCH').then(() => refresh('profile'), () => ui.warn('That was not saved. Try again.')); }} /><p>Nothing has been placed.</p></div>;
   if (expired || error) return <div className="mid late"><Icon name="clock" size={44} /><h1>Check the order again</h1><p>{error instanceof ApiError ? problem(error.code ?? '') : 'A check lasts five minutes and only covers the exact order you saw.'} Nothing has been placed.</p><button className="btn go" disabled={isFetching} onClick={again}>Check again</button></div>;
   if (!check) return <Loading what="Checking prices, kitchens and your limits" />;
   const p = check.preview;
-  const elsewhere = mismatch(profile.address, profile.city);
   const limited = limits.saved.diet !== 'nonveg' || limits.saved.allergens.length > 0 || Object.keys(limits.order).length > 1 || limits.order.allergens.length > 0;
   const problemNote = note && <p className="alert" role="alert"><b>{note}</b></p>;
   if (second) return <div className="mid second"><h1>One more yes for a large order</h1><p>Orders above ₹2,000 need two approvals. Nothing has been placed yet.</p><Bill items={p.items} /><p className="sum"><span>Total</span><b>{inr(p.total)}</b></p>
     <Countdown until={second.expires_at} onEnd={() => setExpired(true)} />{problemNote}<div className="stack"><Link className="btn line" to="/explore">Go back without ordering</Link><button className="btn deep" disabled={busy} onClick={approve}>Yes, place this {inr(p.total)} order</button></div></div>;
   return <><h1>Check your order</h1><p className="lede">Nothing is placed until you press the button.</p>
-    {elsewhere && <Mismatch found={elsewhere} city={profile.city} onChange={() => ui.show(<PlaceDialog />)} onKeep={() => { keepAddress(profile.address!, profile.city); look(n => n + 1); }} />}<div className="co"><div>
+    <div className="co"><div>
     <section className="what"><OrderFrom line={p.items[0]!} /><h2 className="sr">Dishes from {p.restaurant.name}</h2><ul className="lines">{p.items.map(l => <li key={l.dish_id}><Photo name={l.name} sizes="96px" /><div><b>{l.name}</b><span className="soft">{inr(l.unit_price)} each</span><Lists dish={l} /></div>
       <span className="lp"><Roll>{inr(l.line_total)}</Roll></span><Stepper dish={asDish(l)} small /></li>)}</ul></section>
     <Checked cart={p} limits={limits} />
     <Trip eta={p.eta} place={<><b>{profile.address ?? p.destination.city}</b><span>{profile.address ? p.destination.city : 'No street address yet'}</span></>}><button className="btn line" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Add an address'}</button></Trip></div>
     <aside className="rcpt" aria-label="Receipt"><h2>Your receipt</h2><p className="soft">{p.restaurant.name}</p><Bill items={p.items} /><p className="sum"><span>Total</span><b><Roll>{inr(p.total)}</Roll></b></p><p className="soft">No delivery fee or tax is added.</p>{problemNote}
-      <div className="place"><p className="okay"><Icon name={elsewhere ? 'pin' : 'check'} size={18} />{elsewhere ? 'Check the address first' : limited ? 'Checked against your limits' : 'Within your spending limit'}</p><button className="btn go wide" disabled={busy || isFetching || !!elsewhere} onClick={approve}>{p.additional_approval_required ? `Approve ${inr(p.total)}` : `Place order for ${inr(p.total)}`}</button></div>
+      <div className="place"><p className="okay"><Icon name="check" size={18} />{limited ? 'Checked against your limits' : 'Within your spending limit'}</p><button className="btn go wide" disabled={busy || isFetching} onClick={approve}>{p.additional_approval_required ? `Approve ${inr(p.total)}` : `Place order for ${inr(p.total)}`}</button></div>
       {p.additional_approval_required && <p className="soft small">Above ₹2,000 we ask once more before ordering.</p>}<Countdown until={check.expires_at} onEnd={() => setExpired(true)} /></aside></div></>;
 }

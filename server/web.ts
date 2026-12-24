@@ -16,7 +16,11 @@ export const secured: RequestHandler = (_req, res, next) => {
 /** The built site, with one page for every address the browser app owns. API, MCP and health paths never reach it. */
 export function site(folder = resolve('dist/web')) {
   const router = express.Router();
-  if (!existsSync(resolve(folder, 'index.html'))) return router;
+  if (!existsSync(resolve(folder, 'index.html'))) {
+    // The API works without the site, so /health stays green. On the host this is a broken build and has to be seen.
+    if (process.env.RENDER) console.error(JSON.stringify({ level: 'error', event: 'site_missing' }));
+    return router;
+  }
   // Vite puts a content hash in these names, so they can be kept for a year.
   router.use('/assets', express.static(resolve(folder, 'assets'), { immutable: true, maxAge: '1y', index: false, fallthrough: false }));
   router.use(express.static(folder, { index: false, maxAge: '1d' }));

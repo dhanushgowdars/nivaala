@@ -2,6 +2,11 @@
 
 ## 24 December 2026
 
+- P7.4A TESTED on this computer from `3fb89ef`, no model called, nothing deployed. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before.
+- P7.4A, address: the server now refuses an address that names another city until the person confirms it, for sign-up, profile and every way to order. Before, only the page asked. It compares names and does not verify addresses.
+- P7.4A, evaluation: `POST /api/eval/token` has limits per client, for the service and per day, with the same request and answer as before. Its users are marked and can be removed by hand after 7 days. Migration 0007, additive.
+- P7.4A, release: `/ready` is 503 until the newest migration is there. The migration, a failure in it, the backup, going back and the production build were [rehearsed](RELEASE.md#rehearsed-on-this-computer-p74a).
+- P7.4A, test changed on purpose: the browser test for such an address used to store it through the API without a question. That is refused now, so the test expects the refusal and goes through the page.
 - P7.3D, partial. Real model: 1 of 13 cases executed, passed at its first attempt, one request, 1,602 tokens. Groq had 58 requests left and 66 were needed, so the runner stopped ([evidence](evidence/p7.3d-partial.json)). The other 12 cases and streamed answer text are open. The 33/40 of P7.3 is unchanged.
 - P7.3D, correction: Genie could say "the dosa is ₹240 and the tikka ₹120" with the prices swapped, because any price of any dish in the answer was accepted. Each price and time now has to be that of its own dish. 241 server tests (229 before), zero failures or skips. MCP rehearsal 15 of 15, scripted evaluation 38/40, 7 affected browser tests in Chrome.
 - P7.3D: [release checklist](RELEASE.md) for P7.4. Nothing was pushed, deployed or migrated.

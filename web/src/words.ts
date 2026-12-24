@@ -1,4 +1,4 @@
-import type { City, Diet, Dish, WhyNot } from './api.ts';
+import type { Diet, Dish, WhyNot } from './api.ts';
 
 export const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'] as const;
 export const DIETS: Record<Diet, string> = { veg: 'Vegetarian', jain: 'Jain', eggetarian: 'Eggetarian', nonveg: 'Everything' };
@@ -54,6 +54,7 @@ export function problem(code: string, name = 'This dish') {
     case 'expired_confirmation': return 'This check has expired. Check the order again.';
     case 'invalid_confirmation': return 'A newer check replaced this one. Check the order again.';
     case 'empty_cart': return 'Your order is empty.';
+    case 'address_city': return 'Your address names another city. Check it first.';
     default: return 'That did not work. Your order is unchanged.';
   }
 }
@@ -93,19 +94,5 @@ export function whyNot(why?: WhyNot) {
   return `${names.length ? names.join(', ') + (names.length > 1 ? ' are' : ' is') : 'It is'} on a menu here, but ${said.join(' or ')}.`;
 }
 
-/* A saved address is free text, and Nivaala cannot look it up. It only notices when the text itself names another city, and then asks. */
-const NAMES: Record<City, string[]> = { Bengaluru: ['bengaluru', 'bangalore'], Mumbai: ['mumbai', 'bombay'], Delhi: ['delhi'], Hyderabad: ['hyderabad', 'secunderabad'], Chennai: ['chennai', 'madras'], Pune: ['pune', 'poona'] };
-/** Large cities Nivaala does not deliver in. The list is not complete, so silence proves nothing. */
-const ELSEWHERE: Record<string, string[]> = { Mysuru: ['mysuru', 'mysore'], Mangaluru: ['mangaluru', 'mangalore'], Kolkata: ['kolkata', 'calcutta'], Ahmedabad: ['ahmedabad'], Jaipur: ['jaipur'], Kochi: ['kochi', 'cochin'], Lucknow: ['lucknow'],
-  Surat: ['surat'], Nagpur: ['nagpur'], Nashik: ['nashik'], Indore: ['indore'], Bhopal: ['bhopal'], Coimbatore: ['coimbatore'], Madurai: ['madurai'], Visakhapatnam: ['visakhapatnam', 'vizag'], Vijayawada: ['vijayawada'],
-  Thiruvananthapuram: ['thiruvananthapuram', 'trivandrum'], Chandigarh: ['chandigarh'], Vadodara: ['vadodara'], Patna: ['patna'] };
-/** Another city that the address names, and whether Nivaala delivers there. A street called "Mysuru Road" is not a city, and an
- * address that also names the chosen city is taken at its word. */
-export function otherCity(address: string | null | undefined, city: string): { name: string, served: boolean } | undefined {
-  const text = ' ' + (address ?? '').toLowerCase().replace(/[^a-z]+/g, ' ').trim() + ' ';
-  const named = (all: string[]) => all.some(n => new RegExp(` ${n} (?!(?:main |ring |trunk |service )?(?:road|rd|street|st|highway|hwy|expressway|lane|gate|circle|bank|cafe|house|bus|layout|colony|nagar)\\b)`).test(text));
-  if (named(NAMES[city as City] ?? [])) return;
-  const served = Object.entries(NAMES).find(([name, all]) => name !== city && named(all));
-  const name = served?.[0] ?? Object.entries(ELSEWHERE).find(([, all]) => named(all))?.[0];
-  return name ? { name, served: !!served } : undefined;
-}
+/** The same check the server makes, so the page asks before it sends. */
+export { otherCity } from '../../server/auth/place.ts';

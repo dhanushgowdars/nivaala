@@ -73,6 +73,7 @@ export function describe(basket: Basket, { profile, limits, products }: Rules, h
 const again = 'Call preview_order, show the user the result and ask again.';
 const checkout: Record<string, string> = {
   empty_cart: 'The cart is empty. Add a dish first.',
+  address_city: 'The saved address names another city than the delivery city. The user has to correct or confirm it on the Nivaala website. Do not guess it and do not order.',
   invalid_confirmation: `This is not the latest confirmation reference for this user. ${again}`,
   expired_confirmation: `The confirmation reference is older than five minutes. ${again}`,
   changed_cart: `The cart changed after this preview, so the approval no longer counts. ${again}`,

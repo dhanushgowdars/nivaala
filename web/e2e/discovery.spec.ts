@@ -169,17 +169,22 @@ test.describe('the way back', () => {
 test('an address that names another city is asked about, and a move takes no old street along', async ({ page }) => {
   await visit(page);
   await call(page, 'cart/items', { dish_id: 'D9001', quantity: 1 });
-  await call(page, 'profile', { address: '4 Sample Street, Mysuru' }, 'PATCH');
+  // The server refuses it by itself, and keeps it only when the person says that it is right.
+  const address = '4 Sample Street, Mysuru', refused = await call(page, 'profile', { address }, 'PATCH');
+  expect([refused.status, refused.body.code, refused.body.names]).toEqual([409, 'address_city', 'Mysuru']);
   await page.goto('/checkout');
-  const place = page.getByRole('button', { name: /^Place order/ }), asked = page.locator('main .alert');
-  await expect(asked).toContainText('This address mentions Mysuru, but the delivery city is Pune. Nivaala does not deliver in Mysuru.');
-  await expect(place).toBeDisabled();
+  await page.getByRole('button', { name: 'Add an address' }).click();
+  const box = page.getByRole('dialog', { name: 'Where should we deliver?' });
+  await box.getByLabel('Address').fill(address);
+  await box.getByRole('button', { name: 'Deliver here' }).click();
+  await expect(box).toContainText('This address mentions Mysuru, but the delivery city is Pune. Nivaala does not deliver in Mysuru.');
   await healthy(page);
-  await asked.getByRole('button', { name: 'The address is in Pune' }).click();
+  await box.getByRole('button', { name: 'The address is in Pune' }).click();
+  await expect(page.locator('.loc')).toContainText('Mysuru');
+  const place = page.getByRole('button', { name: /^Place order/ });
   await expect(place).toBeEnabled();
   // A road named after a city raises no question.
   await page.locator('.loc').click();
-  const box = page.getByRole('dialog', { name: 'Where should we deliver?' });
   await box.getByLabel('Address').fill('8 Mumbai Highway, Sample Nagar');
   await box.getByRole('button', { name: 'Deliver here' }).click();
   await expect(page.locator('.loc')).toContainText('8 Mumbai Highway');
@@ -195,9 +200,30 @@ test('an address that names another city is asked about, and a move takes no old
   await box.getByLabel(/^Address/).fill('');
   await box.getByRole('button', { name: 'Deliver here' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This order needs a change');
-  const { city, address } = (await call(page, 'profile')).body;
-  expect([city, address]).toEqual(['Mumbai', null]);
+  const { city, address: left } = (await call(page, 'profile')).body;
+  expect([city, left]).toEqual(['Mumbai', null]);
   expect((await call(page, 'cart')).body.cart.items.map((i: { dish_id: string }) => i.dish_id)).toEqual(['D9001']);
+});
+test('an address saved before the check existed is asked about at checkout, and only a yes goes on', async ({ page }) => {
+  await visit(page);
+  await call(page, 'cart/items', { dish_id: 'D9001', quantity: 1 });
+  await call(page, 'profile', { address: '4 Sample Street' }, 'PATCH');
+  // The server's own answers for such a row are tested in tests/release.test.mjs. Here the page gets one of them.
+  let open = true;
+  const sent: unknown[] = [];
+  await page.route('**/api/profile', async route => {
+    if (route.request().method() === 'PATCH') { sent.push(route.request().postDataJSON()); open = false; }
+    const res = await route.fetch(), body = await res.json();
+    await route.fulfill({ response: res, json: { ...body, ...(open ? { address: '4 Sample Street, Mumbai', address_names: { name: 'Mumbai', served: true } } : {}) } });
+  });
+  await page.goto('/checkout');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check your address first');
+  await expect(page.locator('main .alert')).toContainText('This address mentions Mumbai, but the delivery city is Pune.');
+  await expect(page.getByRole('button', { name: /^Place order/ })).toHaveCount(0);
+  await healthy(page);
+  await page.getByRole('button', { name: 'The address is in Pune' }).click();
+  await expect(page.getByRole('button', { name: /^Place order/ })).toBeEnabled();
+  expect(sent).toEqual([{ address_confirmed: true }]);
 });
 test('signing up asks about such an address before anything is created', async ({ page }) => {
   await page.goto('/welcome/new');
