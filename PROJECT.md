@@ -12,9 +12,10 @@
 - [x] P7.6 Redesign ("Phase 7.1B"): kitchen windows, five-part home, new Explore, dish and kitchen pages, panels that open on request, limit wording, seven new photos. 155 server tests and 50 browser tests passed, zero failures or skips.
 - [x] P7.7 Final refinement ("Phase 7.1C"): motion, kitchen signs, version choice, comparison links, safe replacing, Genie ideas and voice, checkout and tracking. 160 server tests and 62 browser tests passed, zero failures or skips. Also run in Firefox and WebKit.
 - [x] P7.8 MCP contract, refusals and final regression ("Phase 7.1D"), from `597e06e`. 167 server tests passed. Browser tests: Chrome 63, Firefox 63, WebKit 61 and 2 skipped. Changed: `server/commerce/refusals.ts` (new), cart, orders, evaluation input, Genie's change of kitchen, undo on the site.
-- [ ] Developer reviews P7.1D. Work stops here until then. Next is the browser order with the production model (P7.2 in the [roadmap](docs/ROADMAP.md)), which needs approval because it uses quota.
+- [x] Browser order with the production model (P7.2 in the [roadmap](docs/ROADMAP.md)), once, on this computer. The order was correct. Four findings are open, see [EVALUATION](docs/EVALUATION.md#one-browser-order-on-the-production-model-p72).
+- [ ] Developer reviews P7.2. Work stops here until then. Proposed next: the findings and the atomic change of kitchen, then the 40 intents (P7.3).
 - [ ] Before a deploy, each with approval: migration 0006 on Neon, Render's build command, push to `main`.
-- [ ] Browser order with the production model. Real phone and microphone.
+- [ ] Real phone and microphone.
 - [ ] P8: group link, weather, meal combinations, time of day inside Genie.
 - [ ] P9: 40 intents on GPT-OSS 120B, about 50–60 calls, needs approval.
 

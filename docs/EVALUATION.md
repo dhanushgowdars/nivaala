@@ -10,9 +10,10 @@ Three kinds of evidence are kept apart. One never stands in for another.
 |---|---|---|---|
 | **Local, real model** | All 40 intents on 22 December with Gemini 3.5 Flash-Lite. Compiled app, MCP and PostgreSQL on this computer | **38/40**, no constraint violations | How the production model or the public URL performs |
 | **Local, scripted** | All 40 intents with a fixed stand-in for the model | 38/40. Tests the runner and the code rules | Anything about a model. Never quote it as an evaluation score |
+| **Local, real model, one browser order** | One order on 24 December with GPT-OSS 120B, see [below](#one-browser-order-on-the-production-model-p72) | Order correct, one unsupported allergen phrase | Reliability, or any of the 40 intents |
 | **Production** | Deployed app on Render, no intents | See below | Official task success. No official intent has run on Render |
 
-**Pending: the full official evaluation on GPT-OSS 120B**, the production model. Groq had 0 requests left on 22 December, so quota protection refused to start. It stays pending until about 50 requests can be used beyond the 40 kept for production. GPT-OSS 120B remains the production model meanwhile.
+**Pending: the full official evaluation on GPT-OSS 120B**, the production model. Groq had 0 requests left on 22 December, so quota protection refused to start. On 24 December it had 93 of 100 left after the browser order. It stays pending approval and needs about 50 requests that can be used beyond the 40 kept for production. GPT-OSS 120B remains the production model meanwhile.
 
 ### Production verification
 
@@ -23,6 +24,30 @@ Three kinds of evidence are kept apart. One never stands in for another.
 | Streamed Hinglish order, tracking and cancellation | GPT-OSS 120B | Passed once on `9cfaf9e` (P6c) |
 | Search, pick, preview, unclear "looks good", approval and cancellation | GPT-OSS 120B | Passed once on `5878c54` (P6e) |
 | "I want prawn curry" refused with safe alternatives | GPT-OSS 120B | Passed once on `5878c54` (P6e), one model call |
+
+### One browser order on the production model (P7.2)
+
+24 December 2026, commit `77394c1`, compiled app, own local database with the official v1 catalogue. `openai/gpt-oss-120b` on Groq's free tier, no fallback. Chrome typed the messages. Nothing in the model's or MCP's answers was replaced. First and only run. It is not an evaluation score and closes no part of M6.
+
+A new guest in Delhi: vegetarian, no peanut, ₹800 saved budget. In the raw dataset 38 dishes fit the first message, and 11 more fit except that they list peanut.
+
+| Message | What happened | Groq requests | Answer after |
+|---|---|---:|---:|
+| "Find me something spicy and vegetarian, under ₹300, with no peanuts, delivered within 30 minutes." | The model searched with every limit. Five dishes returned, all correct against the raw data. Cart unchanged | 2 | 2.0 s |
+| "The pani puri from Dosa Cafe sounds good, I will have that one please." | The model added D0523 once, ₹92 | 1 | 1.1 s |
+| "Make it two." | Two, ₹184. Certain meaning, so code acted without the model | 0 | 0.2 s |
+| "Looks good. Can you show me the full bill before I decide?" | Real preview, ₹184. No order | 1 | 0.8 s |
+| "Yes, but make it one instead." | No order. Old preview cancelled, cart at one, new preview ₹92 | 3 | 2.1 s |
+| "yes" | Exactly one order, ₹92, cart empty. Handled by code | 0 | 0.3 s |
+
+The site followed the order from placed to accepted, and its button cancelled it after 16.4 s. Total: 7 requests, 13,576 input and 617 output tokens, 0.5 to 0.8 s each, of which 0.16 to 0.32 s was Groq's queue. The model was offered six tools, never placing or cancelling, and no confirmation reference was in any request. Tool steps appear as they happen, the first after 0.1 to 0.3 s. The answer itself arrives in one piece.
+
+Found, none fixed yet:
+
+1. **Unsupported allergen phrase.** The model wrote "peanut-free". The data only says that no peanut is listed. The filter stops "allergen-free" but not "peanut-free". The dishes themselves were correct.
+2. **A recommended dish without a card.** The model named five dishes, the page showed four. "Pav Bhaji" was taken for part of "Pav Bhaji (Combo)", and the page hides the model's own list.
+3. **One wasted request.** After "Yes, but make it one instead" the model asked for a preview. Code refused, because the sentence has no word for ordering. The model then wrote an imitation of a preview. The existing check replaced it with a real one.
+4. **"₹300 a plate"** is not read as a limit per dish, though "per plate" is. Seen in the rehearsal without a model. Genie asks which one is meant, so no limit is broken.
 
 ### Known limit of the published 38/40: quantity was not checked
 

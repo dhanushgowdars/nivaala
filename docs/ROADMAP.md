@@ -20,9 +20,9 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7 | 23–24 | Browser app on Prototype A's design, one set of limits on every path, guest visits, access keys. TESTED on this computer on branch `p7-web`. Not deployed. See [DESIGN](DESIGN.md) and CHANGELOG. |
 | P7 refinement | 23 | "Phase 7.1" in the developer's request: surfaces, Genie's identity, approval and tracking, motion, phone layout. No backend change. TESTED on this computer. Not deployed. See [DESIGN](DESIGN.md#genie). |
 | P7.1C | 23 | Final refinement after the developer's second review: motion, kitchen signs, version choice, comparison links, replacing an order, Genie ideas and voice, checkout and tracking. TESTED on this computer: 160 server tests, 62 browser tests in Chrome, most of them in Firefox and WebKit too. One server addition: `replace` on the site's cart route. MCP unchanged. Not deployed. Waiting for the developer's review. |
-| P7.1D | 24 | MCP contract, refusals and final regression: `/api/eval/token` says what to correct, refusals carry `details`, undo is refused after a later change, Genie no longer empties a cart for a dish that stopped fitting. Eight tools, same inputs, no migration. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Not deployed. Waiting for the developer's review. |
+| P7.1D | 24 | MCP contract, refusals and final regression: `/api/eval/token` says what to correct, refusals carry `details`, undo is refused after a later change, Genie no longer empties a cart for a dish that stopped fitting. Eight tools, same inputs, no migration. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Not deployed. Accepted by the developer on 24 December. |
 | P7.1B | 23 | Redesign after the developer's review: home, Explore, kitchens, dish, comparison, order and Genie panels, limit wording, seven photos. TESTED on this computer: 155 server and 50 browser tests. Small server change: wording of limits and `asks` in chat replies. Not deployed. Waiting for the developer's review. |
-| P7.2 | Next, needs approval | One genuine browser order with GPT-OSS 120B on Groq |
+| P7.2 | 24 | One genuine browser order with GPT-OSS 120B on Groq. Run once on this computer on `77394c1`: the order passed at every step, but one unsupported allergen phrase reached the page. 7 requests. See [EVALUATION](EVALUATION.md#one-browser-order-on-the-production-model-p72). Waiting for the developer's review |
 | P7.3 | Needs approval | Strict evaluation of all 40 official intents, published as measured (closes P9) |
 | P7.4 | Needs approval | Production migration 0006, build command, push and release |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
@@ -158,9 +158,12 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Item | Kind |
 |---|---|
 | Migration 0006 and Render's build command must come before the push | Release blocker |
-| Nothing since `b216713` has run with a real model | Release blocker, P7.2 |
+| Since `b216713`, one order has run with a real model, on this computer | P7.2 done once. The 40 intents are P7.3 |
+| Genie can write "peanut-free", which the data cannot support | Found in P7.2. Correct before P7.3 |
+| A dish Genie names can be missing from the cards when another dish's name contains it | Found in P7.2. Correct before P7.3 |
+| A change to an open preview costs one extra model request. "₹300 a plate" is asked about instead of understood | Found in P7.2, small |
 | `POST /api/eval/token` has no rate limit, by the challenge's need for open access. Each call adds a user row that is never cleaned up | Risk, P10 |
-| Genie changes kitchen in two tool calls, see [ARCHITECTURE](../ARCHITECTURE.md#who-guarantees-consent-p71d) | Accepted, small |
+| Genie changes kitchen in two tool calls, see [ARCHITECTURE](../ARCHITECTURE.md#who-guarantees-consent-p71d) | Release gate, correct before the final evaluation. Preferred: one atomic replacement in `add_to_cart` that needs the cart version and the user's consent, still eight tools. For review |
 | An external client that keeps an old copy of the output schemas would reject `details` until it lists the tools again | Accepted. Clients list tools when they connect |
 | "budget": null is refused although it probably means "none given" | Deliberate, the message says to leave it out |
 
