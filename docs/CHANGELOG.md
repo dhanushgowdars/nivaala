@@ -1,5 +1,13 @@
 # Significant milestones
 
+## 24 December 2026
+
+- P7.1D TESTED on this computer from `597e06e`, branch `p7-web`. Not deployed. 167 server tests (160 before), zero failures or skips. Browser tests on the final build, first runs: Chrome 63 of 63, Firefox 63 of 63, WebKit 61 with the two known skips. The build before it had one Firefox failure, the defect below. Dataset audit 28 of 28, MCP rehearsal 15 of 15 through the official client. Scripted model, no quota used. No migration, eight tools, inputs unchanged. See [API](API.md#refusals-p71d).
+- P7.1D, defects reproduced first, then fixed: a yes to "empty the cart and add it" emptied the cart even when the new dish had closed or no longer fitted; an undo replaced or doubled an order that had changed since; every malformed evaluation profile got only "Invalid input"; every cart refusal had the same sentence without the limit or what would fit; going back in Firefox landed about 600px below the place left, 8 of 8 times.
+- P7.1D, evaluation tokens: 264 profiles (six cities, four diets, 11 allergen sets, five budgets) each got their own token, and all 3,630 dishes returned over MCP kept every limit. The one new spelling accepted is a plain decimal string for the budget.
+- P7.1D, checked and left as it was: consent for mixed messages at both approvals, second approval above ₹2,000.00, cancellation before 35 s, strict tool inputs, one approval per order.
+- P7.1D, tests changed on purpose: the text budget "500" is now accepted, so that case became "500 rupees".
+
 ## 23 December 2026
 
 - P7.1C TESTED on this computer from `82a0d6e`, branch `p7-web`. Not deployed. 160 server tests and 62 browser tests passed in Chrome (155 and 50 before), zero failures or skips. Dataset audit 28 of 28. Scripted model, no quota used. No migration, MCP tools unchanged. See [DESIGN](DESIGN.md).

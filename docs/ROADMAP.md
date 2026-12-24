@@ -20,11 +20,17 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7 | 23–24 | Browser app on Prototype A's design, one set of limits on every path, guest visits, access keys. TESTED on this computer on branch `p7-web`. Not deployed. See [DESIGN](DESIGN.md) and CHANGELOG. |
 | P7 refinement | 23 | "Phase 7.1" in the developer's request: surfaces, Genie's identity, approval and tracking, motion, phone layout. No backend change. TESTED on this computer. Not deployed. See [DESIGN](DESIGN.md#genie). |
 | P7.1C | 23 | Final refinement after the developer's second review: motion, kitchen signs, version choice, comparison links, replacing an order, Genie ideas and voice, checkout and tracking. TESTED on this computer: 160 server tests, 62 browser tests in Chrome, most of them in Firefox and WebKit too. One server addition: `replace` on the site's cart route. MCP unchanged. Not deployed. Waiting for the developer's review. |
+| P7.1D | 24 | MCP contract, refusals and final regression: `/api/eval/token` says what to correct, refusals carry `details`, undo is refused after a later change, Genie no longer empties a cart for a dish that stopped fitting. Eight tools, same inputs, no migration. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Not deployed. Waiting for the developer's review. |
 | P7.1B | 23 | Redesign after the developer's review: home, Explore, kitchens, dish, comparison, order and Genie panels, limit wording, seven photos. TESTED on this computer: 155 server and 50 browser tests. Small server change: wording of limits and `asks` in chat replies. Not deployed. Waiting for the developer's review. |
+| P7.2 | Next, needs approval | One genuine browser order with GPT-OSS 120B on Groq |
+| P7.3 | Needs approval | Strict evaluation of all 40 official intents, published as measured (closes P9) |
+| P7.4 | Needs approval | Production migration 0006, build command, push and release |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
 | P10 | 25 | Fresh checkout, deployment after idle, mobile tests, docs, backup and rollback commit. Freeze the tested revision by 8 PM. |
 | P11 | 26 | Rehearse twice, record optional video, review incognito access and links. Submit only after the one-attempt walkthrough rehearsal. Verify receipt. |
+
+Order after the release, none of it started: 8A chooser that explains trade-offs, 8B live order updates inside the chat, 8C preference memory a person can read and control, 8D Hinglish, voice and time-of-day suggestions, 8E group orders, weather and meal combinations, 9 an independent external MCP client and a rehearsal in the judges' way, 10 reliability and operations, 11 documents, demonstration, walkthrough and submission. The P9 row above keeps the evaluation, now P7.3.
 
 ## Scope and cut order
 
@@ -147,6 +153,17 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Safe demo logins for judges | P7 signup screens | P10 |
 | Final deadline, 26 or 27 December | Submission portal | P11 |
 
+### Risks and deferred improvements (P7.1D)
+
+| Item | Kind |
+|---|---|
+| Migration 0006 and Render's build command must come before the push | Release blocker |
+| Nothing since `b216713` has run with a real model | Release blocker, P7.2 |
+| `POST /api/eval/token` has no rate limit, by the challenge's need for open access. Each call adds a user row that is never cleaned up | Risk, P10 |
+| Genie changes kitchen in two tool calls, see [ARCHITECTURE](../ARCHITECTURE.md#who-guarantees-consent-p71d) | Accepted, small |
+| An external client that keeps an old copy of the output schemas would reject `details` until it lists the tools again | Accepted. Clients list tools when they connect |
+| "budget": null is refused although it probably means "none given" | Deliberate, the message says to leave it out |
+
 ### Larger ideas, not built (P7.1C)
 
 - A photo of its own for each kitchen. Kitchens whose best dish is the same show the same photo today.
@@ -189,7 +206,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 |---|---|---|---|---|
 | M1 Accounts | Mandatory, P1, P7 | API LIVE VERIFIED. Sign up, sign in and guest TESTED in the browser | Two users never see each other's data. A guest starts empty and keeps the cart on signup | Deploy, demo logins (P10) |
 | M2 Commerce | Mandatory, P2–P4, P7 | API LIVE VERIFIED. Cart, checkout and tracking TESTED in the browser | One kitchen per order, closed kitchens refused, lifecycle to delivered | Deploy |
-| M3 MCP | Mandatory, P5 | LIVE VERIFIED, eight tools. Shared limits TESTED in limits.test.mjs | External client orders end to end | Recheck after deploy |
+| M3 MCP | Mandatory, P5, P7.1D | LIVE VERIFIED, eight tools. Shared limits TESTED in limits.test.mjs, refusals with values and money boundaries in mcp.mjs | External client orders end to end | Recheck after deploy |
 | Dataset integrity | Mandatory, P2, P7.1B | TESTED by `npm run audit:catalogue`, 28 of 28, files to page. Setup is in the script | All records and fields arrive unchanged, every listed allergen is enforced on every path | Repeat after any reseed |
 | M4 Agent | Mandatory, P6, P7 | API LIVE VERIFIED. Conversation page TESTED | Clarifies once, edits, orders only after consent | Production model in the browser |
 | M5 Guardrails | Mandatory, P3–P7 | TESTED on REST, MCP and Genie. A limit said in chat now also holds in browsing, cart, preview and approval | No path shows, adds or orders what breaks a limit | Deploy, 15 extra scenarios (P9) |
@@ -204,7 +221,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Search recall | Scoring, P5b | LIVE VERIFIED on 0078d65 | Plurals, order and filler words still match | — |
 | F4 Alternatives and trade-offs | Signature, P6c, P7 | TESTED in chat. Cheaper, milder and faster on dish pages and Replace in the cart TESTED through the API | Never repeats, never edits silently | Browser test for Replace |
 | Kitchen signs | Signature, P7.1C | TESTED in final.spec.ts. Drawn from the kitchen ID, disclosed as not being logos | Same kitchen, same sign on every surface | — |
-| Replace an order | Scoring, P7.1C | TESTED in cart.test.mjs and final.spec.ts: one transaction, refused whole, undo, placed orders untouched, old check refused | Nothing is lost without a clear yes | — |
+| Replace an order | Scoring, P7.1C | TESTED in cart.test.mjs and final.spec.ts: one transaction, refused whole, undo, placed orders untouched, old check refused. P7.1D: an undo or replacement of an order that changed since is refused | Nothing is lost without a clear yes | — |
 | Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen. P7.1B: aligned cards, one row per fact, and the difference as marks such as "₹44 less", with its cost. P7.1C: links keep the chosen dish and going back keeps it, every tab tested in final.spec.ts | Portion sizes are not in the data |
 | F5 Meal combinations | Optional, P8 | DEFERRED | One kitchen, total within limits, no serving claims | Decide after deploy |
 | Agent boundaries | Scoring, P6 | TESTED in conversation, genie and consent tests | Off-topic, secrets and injected text redirected | Injection kitchens on the real model (P9) |

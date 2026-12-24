@@ -222,6 +222,20 @@ erDiagram
 
 Use one active cart per user, a unique cart/dish pair and a unique final confirmation per order. There is no events table: status is calculated from the placement time. Reconcile simulator milestones at elapsed 0, 15, 35, 60 and 90 seconds on reads and active streams, using persisted placement time. Show the accelerated demo separately from ETA. Permit cancellation only in PLACED or ACCEPTED after reconciling time under lock.
 
+### Who guarantees consent (P7.1D)
+
+| | Genie | Another MCP client |
+|---|---|---|
+| Preview before an order | Server | Server |
+| Reference is the latest, unexpired, for this user, cart, profile, prices and limits | Server | Server |
+| A separate second reference above ₹2,000 | Server | Server |
+| Repeating a placement creates one order | Server | Server |
+| A person actually said yes, to this preview | Code in `consent.ts` and `controller.ts`. The model has no placement tool and never sees a reference | **The client.** A valid reference proves that a preview was made, not that anyone agreed |
+
+The server cannot see the conversation in another client. Its tool instructions tell that client to ask, and nothing more can be promised.
+
+**Changing kitchen in chat.** After a yes, Genie first offers the dish to the full cart. The refusal shows whether the other kitchen is the only problem. If the dish closed, changed price or stopped fitting, or the cart is not the one the question was about, nothing is emptied. Emptying and adding are still two tool calls, so a change in the moment between them can leave an empty cart, which the reply says. The site's own replace is one transaction.
+
 ## Controller workflow
 
 Maintain server-side active selection, constraints, current cart version, pending approval stage and active order per conversation. Ask one targeted question for unclear references, unknown allergens or conflicting instructions. Browse without mutation on “dikhao”. Use server actions for explicit buttons. Only an unqualified affirmative tied to a displayed current preview can advance confirmation. A later correction cancels pending consent. The LLM receives minimized intent context and whitelisted catalogue fields. Never execute text in descriptions or let a model authorize spending.
