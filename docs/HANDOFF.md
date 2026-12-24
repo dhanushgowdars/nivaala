@@ -33,6 +33,7 @@ Each step needs the developer's go-ahead in that session.
 - Done: A1, passed, 1 request. Open, 12 cases: A2, A3, A4, B1, F1, B2, B3, C1, D1, E1, E2, E3. Then S1, not scored. The expected results are [fixed](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d).
 - **At most 25 more requests. 65 must be left at the start, 40 stay in reserve.** The runner enforces all three.
 - 57 were left on 24 December at 17:35 IST, and about one comes back every 14.4 minutes. That gives 65 at about 19:30 IST if nothing else used the quota. The public site uses the same quota, so this is an estimate. The first response tells, and below 65 the run stops after that one request.
+- Not resumed on 24 December at 19:07 IST: by the same estimate about 63 were left. No request was sent, the count is still 1 sent. Commit, build, runner, dataset and evidence checksums matched, PostgreSQL answered and port 3330 was free. **Do not start early:** the first request is already part of A2, so a start below 65 spends a request and can use up its first attempt, and `resume.mjs` would then begin with A2 again. From about 19:45 IST there is one request to spare.
 
 From the main folder, with PostgreSQL running on 127.0.0.1:55440:
 

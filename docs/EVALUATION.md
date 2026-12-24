@@ -319,6 +319,8 @@ One more message, S1, "Which dosa would you pick for lunch and why?", is no case
 
 Requests come back at about one in 14.4 minutes. To go on, 65 must be left for the 25 not yet sent: A2 onwards, then S1, on the same build. The runner checks this again at its first response. A1 is not repeated.
 
+**Not resumed on 24 December at 19:07 IST.** An estimated 63 were left, from the 57 reported at 17:34 and that rate. Groq was not asked, because the first request is already part of A2. No request was sent and no case was executed, so the state is unchanged: 1 of 13, streamed answer text unverified.
+
 Each runs once, on a frozen commit, and misses are published. The result is reported as "x of 13 checks" and never as a new score out of 40. A new full run would need its own label, about 55 requests and its own approval.
 
 ### Real model: gemini-3.5-flash-lite on gemini
