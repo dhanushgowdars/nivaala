@@ -6,14 +6,14 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 | | |
 |---|---|
-| Accepted code | `095c862` on branch `p7-web`, local only. Only documents come after it there. Local tag `p7.4a-release` |
-| After the release candidate | 8A (`c70a5f5`, accepted as a local implementation) and 8B (waiting for review) on the local branch `p8-features`, from `945b05a`. Not part of the first release unless the developer decides so |
+| Accepted code | P7.3E at `6cc0441` on `p7-web`. 8A and 8B at `43ba25e` on `p8-features`. All local only |
+| Integration | Branch `p8-integration`: `p8-features` with `p7-web` merged into it. Waiting for review |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
-| Last checks (P7.4A) | 252 server tests, Chrome 90 of 90, MCP rehearsal 15 of 15, catalogue 28 of 28, scripted evaluation 38/40. Firefox and WebKit last ran in P7.3C |
+| Last full checks (P7.4A) | 252 server tests, Chrome 90 of 90, MCP rehearsal 15 of 15, catalogue 28 of 28, scripted evaluation 38/40. Firefox and WebKit last ran in P7.3C |
 | Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Later corrections are not in that number |
 
-**Accepted:** P0–P6e (backend, MCP, Genie, live), P7.1–P7.3C, P7.4A. P7.3D is accepted as an implementation, its real-model check is not finished.
+**Accepted:** P0–P6e (backend, MCP, Genie, live), P7.1–P7.3C, P7.4A. P7.3D is accepted as an implementation, its real-model check is finished: 11 of 13.
 
 **Required by the challenge, all to be kept:** M1 accounts and profile, M2 commerce and simulated lifecycle, M3 MCP with eight tools and per-user access, M4 Genie, M5 guardrails in code, M6 at least 25 intents end to end with results in the README, G1 streaming with visible actions, G2 preference memory, G3 live tracking in the chat, and bonuses. Endpoint and tool names stay exactly as they are. Points and evidence are in the [roadmap](ROADMAP.md#evidence-by-scoring-area).
 
@@ -21,30 +21,35 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 Each step needs the developer's go-ahead in that session.
 
-1. **P7.3D, the rest of the real check.** First, because the public site draws on the same daily Groq quota.
+1. **P7.3E.** Review of the corrections, see below.
 2. **P7.4, public deployment.**
-3. **8A, trade-off chooser.** Built on `p8-features`, accepted locally: [how it works](../ARCHITECTURE.md#added-in-p6c), `tests/tradeoffs.test.mjs`, `web/e2e/tradeoffs.spec.ts`. Before it is released: the whole server suite, all browser tests, Firefox and WebKit. The real model has not seen it.
-4. **8B, live tracking inside the chat** (G3). Built on `p8-features`, waiting for review: [how it works](../ARCHITECTURE.md#p4--checkout-and-tracking), `tests/tracking.test.mjs`, `web/e2e/tracking.spec.ts`. The same checks are open as for 8A, and the stream behind Render's proxy.
+3. **8A and 8B.** Brought together with P7.3E on `p8-integration`.
 
 8A and 8B need a second deployment. They come after P7.3D, so its result describes the frozen build and not them.
 
-## P7.3D, frozen
+## P7.3D, finished
 
-- Tag `p7.3d-frozen` (`3fb89ef`), in the worktree `../Nivaala-p7.3d` with its own packages, build and dataset. Do not edit, rebuild or remove it, nor `.local/p7.3d` and the database `nivaala_p73d`.
-- Done: A1, passed, 1 request. Open, 12 cases: A2, A3, A4, B1, F1, B2, B3, C1, D1, E1, E2, E3. Then S1, not scored. The expected results are [fixed](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d).
-- **At most 25 more requests. 65 must be left at the start, 40 stay in reserve.** The runner enforces all three.
-- 57 were left on 24 December at 17:35 IST, and about one comes back every 14.4 minutes. That gives 65 at about 19:30 IST if nothing else used the quota. The public site uses the same quota, so this is an estimate. The first response tells, and below 65 the run stops after that one request.
-- Not resumed on 24 December at 19:07 IST: by the same estimate about 63 were left. No request was sent, the count is still 1 sent. Commit, build, runner, dataset and evidence checksums matched, PostgreSQL answered and port 3330 was free. **Do not start early:** the first request is already part of A2, so a start below 65 spends a request and can use up its first attempt, and `resume.mjs` would then begin with A2 again. From about 19:45 IST there is one request to spare.
-
-From the main folder, with PostgreSQL running on 127.0.0.1:55440:
-
-~~~sh
-node --import tsx .local/p7.3d/resume.mjs real
-~~~
-
-It uses port 3330 and refuses to start if commit, build, runner or dataset differ. `dry` does the same with scripted replies, a database `nivaala_p73d_dry` and port 3331. Report "x of 13 checks", publish misses, never a new score out of 40. No other account, provider or fallback. Look for streamed answer text from Groq, which has not been seen yet.
+- **11 of 13 checks passed** on 24 December with GPT-OSS 120B on Groq, build of `3fb89ef`. Misses: A2 (not fastest first) and A3 (not the cheapest). No order without a yes and no dish against a limit. [Result, streaming and defects](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d).
+- Streamed text from Groq is verified as a transport. No text appeared before Groq had finished, in none of the 5 answers it wrote.
+- D1 called a dish "no-allergen". That and six other defects are corrected in P7.3E.
+- 22 of 26 requests are used, 1 of them the quota check. 45 of 100 were left at 19:51 IST, 40 of them the reserve, so no further real check today. No repeat is planned: a corrected build needs its own label and approval.
+- Keep the tag `p7.3d-frozen`, the worktree `../Nivaala-p7.3d`, `.local/p7.3d` and the database `nivaala_p73d` as evidence. The state before the resumption is in `.local/p7.3d-before-resume`. `resume.mjs` must not be run again.
+- 8A and 8B are not in this result.
 
 The commands to start PostgreSQL again are in `.local/SESSION.md` on the developer's computer. Its data directory already exists and must never be initialised again.
+
+## P7.3E, corrections
+
+- Seven defects from P7.3D, corrected on `p7-web` without a model. What changed is in the [changelog](CHANGELOG.md), before and after in the [evaluation](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d).
+- 153 tests in 15 related server files and 27 in three Chrome files passed, none skipped. The full suites were not run. Before a release the full suites have to run on the final commit.
+- Not measured with the real model. The checks of claims work on known wordings, so a new one can still pass.
+
+**Bringing it into `p8-features`:** make a new branch from `43ba25e` and merge `p7-web` into it, so `p8-features` stays as accepted until the result is reviewed. Settle by hand:
+
+1. `controller.ts`, `replies.ts`, `Genie.tsx`: 8A replaced the "closest" sentence with its chooser. Keep the chooser for dishes a limit hides, and P7.3E's "on no menu" for food that does not exist.
+2. The chooser must not call an unrelated dish close, and must keep the order the person asked for.
+3. `prose()` has to work on the text 8A and 8B show.
+4. Then run `corrections`, the 8A and 8B tests, the full server suite and Chrome.
 
 ## P7.4, deployment
 

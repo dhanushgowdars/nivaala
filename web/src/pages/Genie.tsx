@@ -7,7 +7,7 @@ import { LONGEST, useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Versus, Why } from '../food.tsx';
 import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
 import { useOrder } from '../live.ts';
-import { current, ended, moved, opening, type Asked } from '../logic.ts';
+import { current, ended, moved, opening, prose, type Asked } from '../logic.ts';
 import { Bill, OrderDialog, useWaiting } from '../order.tsx';
 import { choose, prompts, seen } from '../prompts.ts';
 import { By, Sign } from '../sign.tsx';
@@ -140,7 +140,7 @@ function Answer({ turn, last, small, previous, tracks }: { turn: Turn, last: boo
   const asked = askedFor(r), group = r.options ?? [], before = change.test(turn.message) ? previous : undefined;
   const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
-  const text = first ? turn.text.split('\n').filter(line => !/^\s*(?:\d+[.)]|Checked:|Check kiya:)\s/.test(line)).join('\n').trim().replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
+  const text = first ? prose(turn.text).replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : current(turn.text, r.order, now);
   const [lead, after] = last && r.tradeoff ? around(text) : [text, ''];
   return <>{lead && <p className="say">{lead}</p>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <p className="say">{after}</p>}

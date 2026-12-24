@@ -1,4 +1,5 @@
 import { includesWords, wantsSweet, words } from '../commerce/text.js';
+import type { Order } from './choice.js';
 import type { ConversationState } from './types.js';
 import { clean } from './understand.js';
 
@@ -58,6 +59,12 @@ const loved = /\b(?:(?:best|top|highest|highly|well|good)[- ]?(?:rated|ratings?|
 const taste = /\b(?:spic\w*|mild\w*|hot|chill?i\w*|bland|teekh\w*|tikh\w*|mirch\w*)\b/i;
 const comparing = { price: /\b(?:cheaper|less expensive|sast[aei]\w*|lower)\b/i, time: /\b(?:faster|quicker|sooner|jaldi)\b/i };
 
+/** What the person said matters most: speed, price or rating. Undefined when they named none or several. */
+export function preference(message: string): Order | undefined {
+  const said = ([['fastest', quick], ['lowest_price', cheap], ['highest_rated', loved]] as const).filter(([, word]) => word.test(message));
+  return said.length === 1 ? said[0]![0] : undefined;
+}
+
 /** Splits what the model asked for into what the person's words support and what is only the model's own idea. */
 export function supported(input: Args, state: ConversationState, message: string): { args: Args, prefer: Args, dropped: string[] } {
   const args = { ...input };
@@ -87,8 +94,9 @@ export function supported(input: Args, state: ConversationState, message: string
   if (args.min_rating !== undefined && wishes.rating === undefined) drop('min_rating');
 
   // "Quick" or "cheap" without a number asks for an order, not for a limit.
-  const mode = ([['fastest', quick], ['lowest_price', cheap], ['highest_rated', loved]] as const).filter(([, word]) => word.test(message));
-  if (mode.length === 1 && (args.mode ?? 'best_match') === 'best_match' && !(mode[0]![0] === 'fastest' && wishes.minutes !== undefined && !quick.test(message))) args.mode = mode[0]![0];
+  // It decides, whatever order the model had in mind.
+  args.mode = preference(message) ?? args.mode;
+  if (args.mode === undefined) delete args.mode;
 
   const before = state.query?.args ?? {};
   if (args.cuisine) {

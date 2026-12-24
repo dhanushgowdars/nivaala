@@ -147,9 +147,9 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | Saved diet, allergies, budget | Profile | Always holds, enforced in commerce |
 | Order limits: allergen, diet, amount for the order or a dish | The person's words, read by `restrictions.ts` | Hold for the order, on every path |
 | Time, rating, "around ₹200" | The person's words, kept as `wishes` in the conversation | Filter every search until the person changes or drops them, or the order is placed |
-| "Quick", "cheap", "well rated" | Words, or the model's `mode` | Sorting only |
+| "Quick", "cheap", "well rated" | Words, or the model's `mode` when the words name none or several | Sorting only. What the person said also decides over the model's own list (P7.3E) |
 | "Cheaper than these" | The list on the screen | A limit below a price that is shown |
-| A cuisine or spice level the person did not name | The model | Its matches come first, the rest follows |
+| A cuisine or spice level the person did not name | The model | Its matches come first, the rest follows. Not when sorted by speed, price or rating |
 | Any other price, time or rating | The model | Not used. The model is told so in the tool result |
 
 An allergen or a diet from the model is never dropped, because leaving out too much food is the safer mistake.
@@ -168,13 +168,17 @@ The choices are open for one message. Only the full sentence of a button, or its
 
 **Checked text.** Prices, times and claims in model text must match tool results. Unmatched sentences are removed. "Peanut-free" and its many variants, in English and Hinglish, become "no peanut listed", and only when the dishes meant have their allergens recorded and list none of them. Otherwise the sentence goes. Promises of safety, or that nothing touched the food in the kitchen, always go, and a note says what the menu cannot show. Warnings stay (`server/genie/claims.ts`). This works on known wording. It cannot catch every sentence, and it says nothing about whether food really is safe. A claimed order, cancellation or cart change that did not happen is replaced by the real state. This cannot catch every wrong statement, for example an opinion about taste.
 
+**What no data says (P7.3E).** The catalogue has no sales, fame or opinions of a kitchen. Sentences that claim them are removed, or lose the word when it only decorates ("a few popular dosas"). Asked for it, Genie says that the menu does not tell. Like the allergen check, this knows many wordings and not all.
+
+**A choice with a reason (P7.3E).** "Which would you pick and why" needs one dish and a recorded fact. The model's own choice stays when its reason holds. Otherwise `choice.ts` names the best of the found dishes by what the person said matters, or by rating, and says what it is best at among those compared.
+
 **Named dishes.** A card belongs to a dish the tools returned. Names are matched whole, longest first, then by size, restaurant and price in the same line. If two dishes still fit, none is guessed. If a numbered list has an entry without a dish, code writes the list from the results instead (P7.2B).
 
 **Changing an open preview.** Any message but a plain yes cancels it. If that preview could still be approved and the message changes the cart, Genie shows a new preview at the first approval. An expired or outdated one does not come back, and neither does one the user refused. Looking around, or "don't order yet", opens nothing (P7.2B).
 
 **Budget words.** "300 each" or "300 a plate" limits a dish. Each amount in a sentence is read with the words straight after it. "300 for the whole order" limits the order. A bare "300 se kam" limits the order until the user answers which one was meant. The saved budget always applies. Only the user can change it, through PATCH /api/profile with a browser session. No MCP tool writes it, and Genie says so instead of agreeing. Adding a dish can only tighten a cart limit. After such an answer Genie replaces the limit with `set_limit`, one transaction that leaves every line in place (P6d). Before P6d it emptied the cart and added the lines again, so an interruption could lose food. If the change is refused or its answer is lost, Genie reads the cart and keeps the old limit unless the new one is really stored.
 
-**Streaming (P7.3C).** For the page, every request to Groq asks for a stream. Tool events are live, and checked sentences of the answer appear while the model is still writing. Tested with scripted streams in the form Groq documents. **Not yet seen with Groq itself.**
+**Streaming (P7.3C).** For the page, every request to Groq asks for a stream. Tool events are live, and checked sentences of the answer appear while the model is still writing. Tested with scripted streams in the form Groq documents. P7.3D saw it with Groq: whole and correctly joined, but no text appeared before Groq had finished.
 
 | Step | What happens |
 |---|---|

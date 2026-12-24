@@ -117,6 +117,12 @@ export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: D
 export const moved = ({ limit, from, to, by }: Change): { icon: 'rupee' | 'clock' | 'star' | 'chilli', text: string } => limit === 'price' ? { icon: 'rupee', text: by > 0 ? `${inr(by)} over your ${inr(whole(from))}` : `Not under ${inr(whole(from))}` }
   : limit === 'time' ? { icon: 'clock', text: `${by} min over your ${from}` } : limit === 'rating' ? { icon: 'star', text: `Kitchen rated ${to}, you asked for ${from}` } : { icon: 'chilli', text: `Spice ${to}, you asked for ${from}` };
 
+/** What an answer says besides its list, which the cards show. The empty lines around the list go with it. */
+export function prose(text: string) {
+  const lines = text.split('\n'), listed = (line?: string) => line !== undefined && /^\s*(?:\d+[.)]|Checked:|Check kiya:)\s/.test(line);
+  const said = (from: number, step: 1 | -1) => { let i = from + step; while (lines[i]?.trim() === '') i += step; return lines[i]; };
+  return lines.filter((line, i) => !listed(line) && (line.trim() || !listed(said(i, 1)) && !listed(said(i, -1)))).join('\n').trim();
+}
 /** The first line above a list, from the listed facts only. */
 export function opening(dishes: Dish[], hi: boolean) {
   const [first] = dishes;

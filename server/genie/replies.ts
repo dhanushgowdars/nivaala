@@ -69,8 +69,28 @@ export function replies(lang: Language) {
       if (why === 'not_listed') return t(`I could not find ${what} on any menu in ${city}.`, `${city} ke kisi menu mein ${what} nahi mila.`);
       return t(`I can't offer ${what}: `, `${what} nahi de sakta: `) + spoken(limits.map(reason), combined === false ? or : and) + '.';
     },
-    instead: (similar: boolean) => similar ? t('These are close and fit your limits:', 'Yeh milte-julte hain aur aapki limits mein hain:')
-      : t('Different food, but these fit your limits:', 'Khana alag hai, par yeh aapki limits mein hain:'),
+    instead: (similar: boolean) => similar ? t('These share part of that name and fit your limits:', 'Inke naam mein wahi shabd hai aur yeh aapki limits mein hain:')
+      : t('Other food that fits your limits:', 'Aur khana jo aapki limits mein hai:'),
+    /** A dish that shares a word with food no menu has, and what it would take to have it. */
+    relative(d: Dish, word: string, q: Record<string, any>) {
+      const over = q.max_price === undefined ? 0 : +(d.price - saidAs(q.max_price)).toFixed(2), later = q.max_eta_minutes === undefined ? 0 : (d.minutes ?? 0) - q.max_eta_minutes;
+      const by = [over > 0 && t(`${rupees(over)} over your ${rupees(saidAs(q.max_price))} limit`, `aapki ${rupees(saidAs(q.max_price))} ki limit se ${rupees(over)} zyada`),
+        later > 0 && t(`${later} minutes more than you asked for`, `aapke time se ${later} minute zyada`)].filter(Boolean) as string[];
+      return t(`There is ${short(d.name)} at ${rupees(d.price)} with “${word}” in its name${by.length ? `, but it is ${spoken(by, and)}` : ''}. I have not added it.`,
+        `${short(d.name)} hai, ${rupees(d.price)}, jiske naam mein “${word}” hai${by.length ? `, par ${spoken(by, and)}` : ''}. Maine add nahi kiya.`);
+    },
+    /** The dish Genie would choose and why. best: what it alone is best at among `count` dishes. named: the answer already names it. */
+    pick(d: Dish, best: string[], count: number, named = false) {
+      const won: Record<string, string> = { highest_rated: t(`it is rated highest of the ${count} I compared, at ${d.rating}`, `in ${count} mein iski rating sabse acchi hai, ${d.rating}`),
+        lowest_price: t(`it is the cheapest of the ${count} I compared, at ${rupees(d.price)}`, `in ${count} mein yeh sabse sasta hai, ${rupees(d.price)}`), fastest: t(`it is the fastest of the ${count} I compared, at about ${d.minutes} minutes`, `in ${count} mein yeh sabse jaldi aayega, lagbhag ${d.minutes} minute`) };
+      const told = best.slice(0, 2);
+      const facts = [!told.includes('highest_rated') && d.rating !== undefined && t(`is rated ${d.rating}`, `rating ${d.rating}`), !told.includes('lowest_price') && t(`costs ${rupees(d.price)}`, `daam ${rupees(d.price)}`),
+        !told.includes('fastest') && d.minutes !== undefined && t(`takes about ${d.minutes} minutes`, `lagbhag ${d.minutes} minute`)].filter(Boolean) as string[];
+      const reasons = told.length ? spoken(told.map(b => won[b]!), and) : count === 1 ? t('it is the only dish that matched', 'sirf yahi match hua') : '';
+      return (named ? t(`Why ${short(d.name)} from ${short(d.restaurant)}: `, `${short(d.name)} (${short(d.restaurant)}) kyun: `)
+        : t(`I would pick ${short(d.name)} from ${short(d.restaurant)}: `, `Main ${short(d.name)} (${short(d.restaurant)}) lunga: `)) + (reasons ? `${reasons}. ${t('It ', '')}` : t('it ', '')) + spoken(facts, and) + '.';
+    },
+    compared: t('What I compared:', 'Yeh dekhe:'),
     /** What the button of a choice says and sends. */
     adjust(changes: Change[]) {
       const one = ({ limit, to, from, scope }: Change) => limit === 'price' ? scope === 'dish' ? t(`Raise the limit for a dish to ${rupees(to)}`, `Ek dish ki limit ${rupees(to)} kar do`)
@@ -205,6 +225,7 @@ export function replies(lang: Language) {
     limitKept: t('I could not change the limit, so it stays as it was.', 'Limit nahi badal paya, isliye pehle wali hi hai.'),
     declared: t('The menu only shows declared allergens. It cannot rule out traces from the kitchen, so ask the restaurant if that matters to you.',
       'Menu mein sirf bataye gaye allergens hote hain. Kitchen mein milawat na hone ki guarantee nahi hai, isliye zaroori ho toh restaurant se pooch lo.'),
+    noPraise: t('The menu does not say what a kitchen recommends or what is popular.', 'Menu yeh nahi batata ki kitchen kya recommend karta hai ya kya popular hai.'),
     whatElse: t('What else would you like?', 'Aur kya chahiye?'),
     okay: t('Okay.', 'Theek hai.'),
     interrupted: t('I was interrupted while handling that message and will not repeat it.', 'Us message ke beech mein rukawat aa gayi, main use dohraunga nahi.'),

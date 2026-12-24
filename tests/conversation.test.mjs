@@ -530,7 +530,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
   await t.test('model text about allergens is corrected before it is stored or streamed, and every dish it names has a card', async () => {
     const user = await person({ city: 'Delhi', allergens: ['peanut'] });
     steps = [find({ dish: 'pav bhaji' }), { text: 'Here are spicy, peanut‑free picks:\n\n1. Pav Bhaji (Combo) – ₹204 – Chaat Corner\n2. Pav Bhaji – ₹300 – Dragon Kitchen\n\nCompletely safe for your allergy! Which one?' }];
-    const res = await (await user.post(user.body('which pav bhaji is best and why?'), { accept: 'text/event-stream' })).text();
+    const res = await (await user.post(user.body('how do the pav bhajis differ?'), { accept: 'text/event-stream' })).text();
     assert.doesNotMatch(res, /peanut.free|safe/i);
     const done = JSON.parse(/event: done\ndata: (.*)/.exec(res)[1]);
     assert.match(done.reply, /^Here are spicy picks with no peanut listed:/);

@@ -38,7 +38,9 @@ test('comparing with the list, tastes and ideas', () => {
   assert.deepEqual(supported({ max_eta_minutes: 25 }, state(list), 'anything faster').args, { max_eta_minutes: 25, mode: 'fastest' });
   for (const [message, mode] of [['a quick bite', 'fastest'], ['jaldi kuch bhejo', 'fastest'], ['affordable lunch', 'lowest_price'], ['top rated dosa', 'highest_rated'], ['quick and cheap', undefined], ['fast food', undefined], ['koi jaldi nahi', undefined], ['not in a hurry', undefined]])
     assert.equal(supported({}, state(), message).args.mode, mode, message);
-  assert.equal(supported({ mode: 'highest_rated' }, state(), 'a quick bite').args.mode, 'highest_rated', 'the model may read more than one word');
+  // Until P7.3E the model's own order won here, so a quick bite could start with a slow dish.
+  assert.equal(supported({ mode: 'highest_rated' }, state(), 'a quick bite').args.mode, 'fastest', 'what the person said decides');
+  assert.equal(supported({ mode: 'highest_rated' }, state(), 'quick and well rated').args.mode, 'highest_rated', 'two wishes, so the model may weigh them');
   const idea = supported({ cuisine: 'Healthy', max_spice: 2 }, state(), 'a light lunch');
   assert.deepEqual([idea.args, idea.prefer, idea.dropped], [{}, { cuisine: 'Healthy', max_spice: 2 }, ['cuisine', 'max_spice']]);
   for (const [message, cuisine] of [['chinese food', 'Chinese'], ['something sweet', 'Desserts'], ['kuch meetha', 'Desserts'], ['biryanis', 'Biryani'], ['south indian breakfast', 'South Indian']]) assert.equal(supported({ cuisine }, state(), message).args.cuisine, cuisine, message);

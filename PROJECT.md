@@ -25,10 +25,11 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] P7.3B accepted by the developer.
 - [x] P7.3C Answer text streamed in checked sentences, kitchen cards with their shop front, local database recovered without loss. No model called. 229 server tests passed. Browser tests: Chrome 89 of 89. The 36 affected ones: Firefox 36, WebKit 33, one of its three misses without speech there, two timing misses that the build before also has. Streaming with Groq itself is not verified.
 - [x] P7.3D, correction: a price or a time in Genie's answer must be that of the dish it is said about. 241 server tests passed.
-- [ ] P7.3D, real model: 1 of 13 cases executed and passed. Stopped for quota (58 left, 66 needed). Goes on with A2 when 65 are left and the developer agrees. Streamed answer text from Groq is still not seen.
+- [x] P7.3D, real model: 11 of 13 checks passed on 24 December, A2 and A3 missed, no order without a yes. One reply called a dish "no-allergen".
+- [x] P7.3E Corrections of the seven defects from P7.3D, no model called. 153 tests in 15 related server files and 27 in three Chrome files passed, none skipped. The full suites were not run. Not measured with the real model. Waiting for the developer's review.
 - [x] P7.4A Readiness for the release, without a model: address and city on the server, limits for `POST /api/eval/token`, cleanup of its users by hand, migration 0007, rehearsals of migration and build. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before.
 - [x] P7.4A accepted by the developer on 24 December.
-- [ ] Next, each with approval: the other 12 cases of P7.3D, then P7.4 by [RELEASE](docs/RELEASE.md).
+- [ ] Next, each with approval: review of P7.3E, then P7.4 by [RELEASE](docs/RELEASE.md).
 - [ ] Before a deploy, each with approval: migrations 0006 and 0007 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
 - [ ] P8: group link, weather, meal combinations, time of day inside Genie.
