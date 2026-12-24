@@ -11,7 +11,7 @@ import { current, ended, moved, opening, prose, type Asked } from '../logic.ts';
 import { Bill, OrderDialog, useWaiting } from '../order.tsx';
 import { choose, prompts, seen } from '../prompts.ts';
 import { By, Sign } from '../sign.tsx';
-import { useCart, useFoods, useLimits, useOrders, useUser } from '../state.tsx';
+import { useCart, useFoods, useLimits, useOrders, useRemembered, useUser } from '../state.tsx';
 import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
 import { allergen, day, DIETS, dishLink, foodName, inr, listed, plural, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
@@ -48,12 +48,12 @@ function said(args: Record<string, unknown> = {}) {
 function Trace({ trace }: { trace?: Reply['trace'] }) {
   if (!trace?.length) return null;
   return <details className="trace"><summary>What Genie did, {plural(trace.length, 'step')}</summary><ol>{trace.map((t, i) => <li key={i} className={t.ok ? '' : 'no'}><Icon name={t.ok ? toolIcons[t.tool] ?? 'check' : 'x'} size={18} />
-    <div><b>{t.compared ? 'Compared what a limit costs' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
+    <div><b>{t.compared ? 'Compared what a limit costs' : t.remembered ? 'Looked for what you often order' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
     <small>{t.ok ? 'done' : outcomes[t.code ?? ''] ?? 'refused'}, {t.ms} ms</small></li>)}</ol>
     <p className="soft small">These are the server’s records. An AI model may read your words, but prices, limits and orders come from Nivaala.</p></details>;
 }
 /** What the last search looked for beyond the limits. Read from the search itself, not from the message. */
-const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared)?.args as Asked | undefined;
+const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared && !t.remembered)?.args as Asked | undefined;
 export function tastes(turns: Turn[]) {
   const args = askedFor(turns.at(-1)?.result);
   if (!args) return [];
@@ -140,10 +140,13 @@ function Answer({ turn, last, small, previous, tracks }: { turn: Turn, last: boo
   const asked = askedFor(r), group = r.options ?? [], before = change.test(turn.message) ? previous : undefined;
   const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
-  const text = first ? prose(turn.text).replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
+  // Why past orders counted stands right above the list it is about, never out of sight below it.
+  const memory = first && r.memory;
+  const text = first ? prose(memory ? turn.text.replace(memory.says, '').trim() : turn.text).replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : current(turn.text, r.order, now);
   const [lead, after] = last && r.tradeoff ? around(text) : [text, ''];
   return <>{lead && <p className="say">{lead}</p>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <p className="say">{after}</p>}
+    {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {first && <>{small ? <div className="cps">{group.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
       : <><article className="lead"><Link className="ph" to={dishLink(first)} tabIndex={-1} aria-hidden="true"><Photo name={first.name} sizes="(max-width: 600px) 40vw, 300px" eager /></Link>
         <div><h3><Link to={dishLink(first)}>{first.name}</Link></h3><By id={first.restaurant_id} name={first.restaurant} size={32}><Rating of={first.restaurant_rating} what="Kitchen rated" /></By>
@@ -152,6 +155,7 @@ function Answer({ turn, last, small, previous, tracks }: { turn: Turn, last: boo
       {compare && <div className="swapin"><Versus dishes={group.slice(0, 4)} against={first} /></div>}
         {rest.length > 0 && <div className="rows">{rest.map(d => <DishRow key={d.id} dish={d} more={last && <Why dish={d} asked={asked} group={group} />}><Heat level={d.spice} /></DishRow>)}</div>}</>}
       {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
+    {!first && r.memory && <div className="next"><Link to="/profile">See what Genie remembers</Link></div>}
     {last && <Approval reply={r} />}
     {r.order && tracks && <OrderStrip id={r.order.order_id} />}
     {last && r.kind === 'cart' && !!cart?.items.length && offer([['Order it', 'order it'], ['Make it two', 'make it two'], ['Something else', 'show me something else']])}
@@ -162,10 +166,10 @@ function Answer({ turn, last, small, previous, tracks }: { turn: Turn, last: boo
 
 /** Ideas that would find something for this person now. They change when the person asks, and never while they are being read. */
 export function useStarters(count: number) {
-  const foods = useFoods(), { data: limits } = useLimits(), cart = useCart(), { data: past } = useOrders();
+  const foods = useFoods(), { data: limits } = useLimits(), cart = useCart(), { data: past } = useOrders(), remembered = useRemembered();
   const [turn, setTurn] = useState(() => Math.floor(Math.random() * 12));
   const [recent] = useState(seen), hour = new Date().getHours(), version = cart?.version;
-  const last = past?.orders.find(o => o.status === 'DELIVERED')?.items[0]?.name;
+  const last = remembered[0]?.items[0]?.name;
   const known = !!foods && !!limits && !!cart && !!past;
   const list = useMemo(() => known ? choose(prompts({ hour, foods, limits, cart, last: last && foodName(last), seen: recent }), count, turn) : [], [known, hour, version, turn, count, last]); // eslint-disable-line react-hooks/exhaustive-deps
   return { list, more: () => setTurn(turn + 1), turn };

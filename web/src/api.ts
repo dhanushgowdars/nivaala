@@ -36,14 +36,18 @@ export type Order = { order_id: string, restaurant: { id: string, name: string }
   placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, history: { status: Status, at: string }[] };
 export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dish_id?: string, quantity?: number, replacement_dish_id?: string, expected_version?: number } |
   { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number };
+/** What the server worked out from this person's delivered orders. Empty while it is switched off. */
+export type Memory = { enabled: boolean, since: string | null, orders: number, cuisines: { name: string, orders: number }[], spice?: { level: 'spicy' | 'mild', orders: number }, dishes: { name: string, orders: number }[] };
 export type AccessKey = { id: string, label: string, createdAt: string, expiresAt: string };
 
-export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number, compared?: true };
+export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number, compared?: true, remembered?: true };
 /** Limits of one order that exclude each other. Each choice names the limit that would move, and by how much. */
 export type Change = { limit: 'price' | 'time' | 'rating' | 'spice', kind: 'order' | 'taste', from: number, to: number, by: number, scope?: 'dish' | 'order' };
 export type Tradeoff = { subject: string, choices: { id: string, say: string, dish: Dish, changes: Change[] }[], fixed: { diet?: Diet, allergens: string[], budget: number } };
 export type Reply = {
   reply: string, kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer', asks?: string, language: 'en' | 'hi',
+  /** Past orders counted in this list. `says` is the sentence of the reply that explains how. */
+  memory?: { says: string, dishes: string[] },
   tradeoff?: Tradeoff, options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
 };
 export type Conversation = { conversation_id: string, title: string, updated_at: string };

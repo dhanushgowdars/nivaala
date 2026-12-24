@@ -2,6 +2,14 @@
 
 ## 24 December 2026
 
+- P8 integration at `0986d84` accepted by the developer as a local implementation.
+- 8C TESTED on this computer from `0986d84`, branch `p8-integration`, scripted model only, nothing deployed. Targeted tests, not the whole suites: 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped, 19 and 1 of them new. The other related server files passed before the last two small corrections. Firefox and WebKit not run.
+- 8C, memory: Genie learns cuisine, spicy or mild, and dishes from delivered orders. Two must agree. Cancelled orders and orders on their way do not count. Nothing learned is stored, it is read from the orders each time.
+- 8C, use: close matches move up in Genie's lists, inside every limit. A named cuisine, dish, kitchen or spice, "cheapest", "fastest" and "something different" switch the matching part off. The reply says why, with true counts, in English or Hinglish. It adds nothing to the cart and orders nothing.
+- 8C, control: the profile shows what was learned with its counts, a switch, and a way to clear it. "What do you remember about me?" is answered in the chat. "Your usual" on the home page and the "again" idea follow the same switch.
+- 8C, **migration 0008**: one new table, `preference_memory`. `/ready` answers 503 until it has run.
+- 8C, found while testing: the explanation stood below the list, out of sight, and the switch jumped back until the server answered. Desserts gained weight as "mild food". All corrected.
+- 8C, checked again: after an unrelated question, "ok", "theek hai", "kar do", "sure" and 12 others approve nothing. Only a clear yes to a preview that is still open does. No code had to change for this.
 - P8 integration TESTED on this computer, branch `p8-integration`: `p7-web` (`6cc0441`) merged into `p8-features` (`43ba25e`) as `e074ec2`, and the scope of Genie on top. Scripted model only, nothing deployed. 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. Firefox and WebKit not run.
 - P8 integration, merge: a dish that limits hide gets 8A's chooser. Food on no menu gets P7.3E's sentence and no chooser. A list says "fastest first" only when the chosen dish really is. "The closest is" is gone.
 - P8 integration, scope: questions about politics, code, sums, general knowledge or entertainment are turned down in English or Hinglish, without a model call when the wording is known. The food in a mixed message is handled, the rest left out before the model reads it.

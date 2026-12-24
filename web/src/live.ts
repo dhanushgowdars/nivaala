@@ -14,7 +14,7 @@ const mark = (s: Stream, live: boolean) => { if (s.live !== live) { s.live = liv
 /** Of what is known and what just arrived, the state that is further on. The list of orders is read again once, when an order ends. */
 function newest(next: Order) {
   const old = client.getQueryData<Order>(['order', next.order_id]), order = later(old, next);
-  if (old && !ended(old.status) && ended(order.status)) void client.invalidateQueries({ queryKey: ['orders'] });
+  if (old && !ended(old.status) && ended(order.status)) for (const key of ['orders', 'memory']) void client.invalidateQueries({ queryKey: [key] });
   return order;
 }
 /** Takes over an order the server sent, from an event, a reply of Genie or a button. An older or repeated one changes nothing. */

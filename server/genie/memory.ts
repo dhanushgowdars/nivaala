@@ -1,0 +1,116 @@
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { includesWords, words } from '../commerce/text.js';
+import { foodName } from '../commerce/search.js';
+import { orderItems, orders, preferenceMemory, restaurants } from '../db/schema.js';
+import { deliveredAfter } from '../orders/service.js';
+import type { Dish } from './types.js';
+import { clean } from './understand.js';
+
+// What a person's own delivered orders say about their taste. It is worked out from the orders each time and never stored, so it
+// cannot disagree with them. Stored are only the person's two decisions: on or off, and the moment from which orders count.
+// It has one effect: among dishes that a search already allows, it moves some up. It is no limit, and hides, adds and orders nothing.
+
+/** Newest delivered orders that count, and how many must agree. One order is an event, not a preference. */
+const span = 20, least = 2;
+export type Past = { cuisine?: string, dishes: { name: string, spice: number }[] };
+export type Learned = {
+  /** Delivered orders that were looked at. */
+  orders: number,
+  cuisines: { name: string, orders: number }[], spice?: { level: 'spicy' | 'mild', orders: number }, dishes: { name: string, orders: number }[]
+};
+export type Memory = Learned & { enabled: boolean, since: Date | null };
+
+const nothing = (): Learned => ({ orders: 0, cuisines: [], dishes: [] });
+const often = (names: string[]) => {
+  const counts = new Map<string, number>();
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts].map(([name, orders]) => ({ name, orders })).filter(x => x.orders >= least).sort((a, b) => b.orders - a.orders);
+};
+
+/** Newest first. Every order counts once, so ten plates for a party weigh no more than one lunch. */
+export function derive(all: Past[]): Learned {
+  const past = all.slice(0, span);
+  // A dessert is never hot, which says nothing about how someone likes a curry.
+  const heat = past.filter(o => o.cuisine !== 'Desserts' && o.dishes.length).map(o => o.dishes.reduce((sum, d) => sum + d.spice, 0) / o.dishes.length);
+  const spicy = heat.filter(h => h >= 3).length, mild = heat.filter(h => h <= 2).length;
+  const [level, held] = spicy >= mild ? ['spicy', spicy] as const : ['mild', mild] as const;
+  return { orders: past.length,
+    cuisines: often(past.flatMap(o => o.cuisine ?? [])).filter(c => c.orders * 3 >= past.length).slice(0, 2),
+    ...(held >= least && held * 3 >= heat.length * 2 ? { spice: { level, orders: held } } : {}),
+    dishes: often(past.flatMap(o => [...new Set(o.dishes.map(d => foodName(d.name)))])).slice(0, 3) };
+}
+export const knows = (l: Learned) => !!(l.cuisines.length || l.spice || l.dishes.length);
+
+export function memoryService(db: NodePgDatabase, userId: string) {
+  const mine = eq(preferenceMemory.userId, userId);
+  const save = (data: { enabled?: boolean, since?: any }) => db.insert(preferenceMemory).values({ userId, ...data })
+    .onConflictDoUpdate({ target: preferenceMemory.userId, set: { ...data, updatedAt: sql`now()` } });
+  async function read(): Promise<Memory> {
+    const [row] = await db.select().from(preferenceMemory).where(mine);
+    const setting = { enabled: row?.enabled ?? true, since: row?.since ?? null };
+    // Switched off, the orders are not even read.
+    if (!setting.enabled) return { ...setting, ...nothing() };
+    // An order is delivered when its time has passed and nobody cancelled it, whether or not someone looked at it since.
+    const past = await db.select({ id: orders.id, cuisine: restaurants.cuisine }).from(orders)
+      .leftJoin(restaurants, sql`${restaurants.id} = ${orders.summary} -> 'restaurant' ->> 'id'`)
+      .where(and(eq(orders.userId, userId), isNull(orders.cancelled), sql`${orders.placed} + make_interval(secs => ${deliveredAfter}) <= clock_timestamp()`,
+        sql`${orders.placed} > coalesce((select ${preferenceMemory.since} from ${preferenceMemory} where ${mine}), '-infinity'::timestamptz)`))
+      .orderBy(desc(orders.placed), desc(orders.id)).limit(span);
+    const lines = past.length ? await db.select({ order: orderItems.orderId, detail: orderItems.detail }).from(orderItems).where(inArray(orderItems.orderId, past.map(o => o.id))) : [];
+    return { ...setting, ...derive(past.map(o => ({ cuisine: o.cuisine ?? undefined,
+      dishes: lines.filter(l => l.order === o.id).map(({ detail }) => ({ name: detail.name, spice: detail.spice_level })) }))) };
+  }
+  return {
+    read,
+    async enable(enabled: boolean) { await save({ enabled }); return read(); },
+    /** Orders placed until now never count again. The orders themselves stay in the history. */
+    async reset() { await save({ since: sql`clock_timestamp()` }); return read(); }
+  };
+}
+
+const fresh = / (?:(?:something|anything|somewhere) (?:new|different|else)|different|alag|naya|nay[ai]|not (?:my|the) usual|surprise|never (?:had|tried)|(?:ignore|forget|without|not like|dont use) (?:my )?(?:past|previous|old|earlier|usual|last|history|taste|preferences?|memory)) /;
+const feel = / (?:spic\w*|mild\w*|hot|chill?i\w*|bland|teekh\w*|tikh\w*|mirch\w*|light|halk[aei]|heavy|health\w*|sweet\w*|meeth[aei]|mithai|desserts?|plain|sad[aei]|stomach|pet|fever|bukhar|sick|bimar) /;
+
+export type Signals = Pick<Learned, 'cuisines' | 'spice' | 'dishes'>;
+/** What of the memory may count for this search. Whatever the person says now replaces what they usually do. */
+export function signals(l: Learned, query: Record<string, any>, message: string): Signals | undefined {
+  const text = ` ${clean(message)} `;
+  if (fresh.test(text) || query.mode && query.mode !== 'best_match' || query.restaurant || query.restaurant_id) return;
+  const heat = ['spice', 'min_spice', 'max_spice'].some(key => query[key] !== undefined) || feel.test(text);
+  const use: Signals = { cuisines: query.cuisine ? [] : l.cuisines, ...(l.spice && !heat ? { spice: l.spice } : {}),
+    dishes: l.dishes.filter(d => !query.dish || includesWords(d.name, words(query.dish))) };
+  return use.cuisines.length || use.spice || use.dishes.length ? use : undefined;
+}
+
+export type Why = { cuisine?: string, spice?: 'spicy' | 'mild', dish?: string };
+export const matching = (d: Dish, use: Signals): Why => {
+  const cuisine = use.cuisines.find(c => c.name === d.cuisine)?.name, dish = use.dishes.find(x => x.name.toLowerCase() === foodName(d.name).toLowerCase())?.name;
+  // As when learning: a dessert that is not hot is no sign of mild food.
+  const spice = use.spice && d.cuisine !== 'Desserts' && (use.spice.level === 'spicy' ? d.spice >= 3 : d.spice <= 2) ? use.spice.level : undefined;
+  return { ...(cuisine ? { cuisine } : {}), ...(spice ? { spice } : {}), ...(dish ? { dish } : {}) };
+};
+/** In the points of best_match, where ten are one star. All three together are less than a star and a half of ten, so a clearly better kitchen stays ahead. */
+const points = (w: Why) => (w.cuisine ? 6 : 0) + (w.spice ? 3 : 0) + (w.dish ? 5 : 0);
+
+/** The best of `pool` with that weight, one dish for each kitchen, and which of them are higher than in `usual`, the order without it. */
+export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number) {
+  const score = (d: Dish) => Math.round(10 * ((d.rating ?? 0) + (d.restaurant_rating ?? 0))) + points(matching(d, use));
+  const kitchens = new Set<string>();
+  const dishes = [...pool].sort((a, b) => score(b) - score(a) || (b.restaurant_rating ?? 0) - (a.restaurant_rating ?? 0) || (a.minutes ?? 0) - (b.minutes ?? 0) || a.price - b.price || a.id.localeCompare(b.id))
+    .filter(d => !kitchens.has(d.restaurant_id) && !!kitchens.add(d.restaurant_id)).slice(0, limit);
+  const raised = new Map<string, Why>();
+  dishes.forEach((d, i) => { const before = usual.findIndex(u => u.id === d.id), why = matching(d, use); if (points(why) && (before < 0 || i < before)) raised.set(d.id, why); });
+  return raised.size ? { dishes, raised } : undefined;
+}
+
+/** "What do you remember about me?" and "forget my taste". Only a question gets an answer here. Switching off and clearing stay on the profile page. */
+export function aboutMemory(message: string): 'show' | 'change' | undefined {
+  const text = ` ${clean(message)} `;
+  const taste = '(?:taste|tastes|preferences?|preference memory|food memory|food habits?|pasand)';
+  if (new RegExp(` (?:forget|delete|clear|reset|erase|wipe|remove|disable|turn off|switch off|stop) (?:\\w+ ){0,4}?(?:my ${taste}|preference memory|your memory|what you (?:\\w+ )?(?:know|knew|learne?d|learnt|remember\\w*)|(?:learning|remembering) (?:\\w+ )?(?:me|my)) | (?:meri|mera) (?:pasand|taste|preference) (?:bhool|bhul|hata|delete|reset)`).test(text)) return 'change';
+  if (new RegExp([` what (?:do|did|have|all do) you (?:know|remember|learne?d?|learnt|have) (?:\\w+ ){0,3}?(?:about|of|on|from) (?:me|my (?:${taste}|orders|past orders|order history)) $`, ` (?:show|see|tell)(?: me)? (?:my ${taste}|what you (?:know|remember|have learned|learned) about me) $`,
+    ' what (?:do i|food do i|dish do i) (?:usually|normally|often|like|always) (?:to )?(?:order|eat|have|get|like)? ?$', ` (?:what is|whats|what are) my (?:usual|usual orders?|${taste}) $`,
+    ' (?:mere|mujhe|meri|mera) (?:\\w+ ){0,3}?(?:kya pasand hai|baare (?:mein|me) kya (?:\\w+ ){0,2}?(?:jaante|jante|pata|yaad)\\w*|usual kya hai|pasand kya hai) '].join('|')).test(text)) return 'show';
+  return undefined;
+}

@@ -2,6 +2,7 @@ import express, { type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts, lifetime } from '../auth/service.js';
+import { memoryService } from '../genie/memory.js';
 import { limitChange, limitService, presentLimits } from '../commerce/limits.js';
 import { paise } from '../commerce/input.js';
 import { client, pace, setting } from '../middleware/pace.js';
@@ -41,7 +42,7 @@ export function accountRoutes(db?: NodePgDatabase) {
   const sessionToken = (req: express.Request) => req.headers.cookie?.split(';').map(s => s.trim()).find(s => s.startsWith(name + '='))?.slice(name.length + 1);
 
   router.use((req, res, next) => {
-    if (!['/eval/token', '/auth/signup', '/auth/login', '/auth/logout', '/auth/me', '/auth/guest', '/profile', '/limits', '/keys'].includes(req.path) && !/^\/keys\/[^/]+$/.test(req.path)) {
+    if (!['/eval/token', '/auth/signup', '/auth/login', '/auth/logout', '/auth/me', '/auth/guest', '/profile', '/limits', '/memory', '/keys'].includes(req.path) && !/^\/keys\/[^/]+$/.test(req.path)) {
       next('router');
       return;
     }
@@ -175,6 +176,13 @@ export function accountRoutes(db?: NodePgDatabase) {
     await limitService(db!, res.locals.user.id).change({ allergens: data.allergens, diet: data.diet, cap: money(data.max_total), each: money(data.max_dish_price) });
     res.json(await shown(res.locals.user.id));
   }));
+
+  // Only the signed-in person sees or changes what is remembered about them. There is no MCP tool for it.
+  router.get('/memory', authenticated, async (_, res) => { res.json(await memoryService(db!, res.locals.user.id).read()); });
+  router.patch('/memory', authenticated, validate(z.strictObject({ enabled: z.boolean() }), async ({ enabled }, res) => {
+    res.json(await memoryService(db!, res.locals.user.id).enable(enabled));
+  }));
+  router.delete('/memory', authenticated, async (_, res) => { res.json(await memoryService(db!, res.locals.user.id).reset()); });
 
   router.get('/keys', authenticated, async (_, res) => { res.json({ keys: await service!.keys.list(res.locals.user.id) }); });
   router.post('/keys', authenticated, validate(keyLabel, async ({ label }, res) => {

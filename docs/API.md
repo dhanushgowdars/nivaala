@@ -37,6 +37,9 @@ Errors use an error string with 400 invalid input, 401 invalid credentials or se
 | POST /api/auth/guest | `{"city","diet","allergens","budget"}`. 201 and a 24-hour session. `/api/auth/me` then has `email: null`. Signing up during the visit keeps the same user |
 | GET /api/limits | `{"saved":{…},"order":{"allergens":[],"diet"?,"max_total"?,"max_dish_price"?}}` |
 | PATCH /api/limits | Any of the `order` fields. `null` removes one, an array replaces the allergens. An amount above the profile budget is stored but has no effect, because the lower one always applies. Session cookie only |
+| GET /api/memory | `{"enabled":true,"since":null,"orders":3,"cuisines":[{"name":"South Indian","orders":3}],"spice"?:{"level":"mild","orders":3},"dishes":[{"name":"Masala Dosa","orders":2}]}`. What delivered orders say about taste (8C). Empty while it is off. Session cookie only, as for the next two |
+| PATCH /api/memory | `{"enabled":false}` or `true`. Returns the same shape |
+| DELETE /api/memory | Orders placed until now no longer count. They stay in the history. Returns the same shape |
 | GET /api/keys, POST /api/keys, DELETE /api/keys/:id | Access keys for `/mcp`. POST `{"label"}` returns the token once. 30 days, five at most. Deleting works on the next request |
 
 ## Mandatory evaluation access
@@ -180,6 +183,8 @@ GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting
 `kind` tells a client how to show a reply without reading its text: `options`, `question`, `refusal`, `cart`, `preview`, `order`, `cancelled`, `unavailable` or `answer`. `options` holds the listed dishes in the order shown, so "the first one" and a tapped card mean the same dish. `language` is `en` or `hi`. On a question, `asks` names the subject, such as `scope` (one dish or the whole order) or `replace` (another kitchen), so a client can offer the answers as buttons.
 
 `tradeoff` is present when limits hide the food that was named and a person may move one of them (Phase 8A). `choices` holds `id` (A to D), `say`, the `dish` and its `changes`: `limit` (price, time, rating or spice), `kind` (`order` for a limit of this order, `taste` for this search only), `from`, `to`, `by`, and `scope` when an amount is known to be for a dish or the order. `fixed` names what no choice moves: `diet`, `allergens` and the saved `budget`. To choose, send `say` as the next message. Any other message leaves the limits as they are. A search made only for this comparison has `compared: true` in `trace`.
+
+`memory` is present when past orders moved listed dishes up, or were asked about (8C). `says` is the sentence of `reply` that explains it, `dishes` the IDs that moved. Searches made for it have `remembered: true` in `trace`.
 
 `scope` is present when a message was not only about food. `outside`: nothing of it was. The reply says so, no tool runs except the `view_cart` every reply needs, and a list, an open question or a waiting preview stays as it was. A preview that is shown again keeps its old `expires_at`. `mixed`: the food part was handled and the rest left out, which the reply says.
 

@@ -21,8 +21,10 @@ async function clock(tx:DB) {
 }
 
 const milestones = ['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'];
+/** Seconds after which an order that was not cancelled has arrived. */
+export const deliveredAfter = 90;
 export function timeline(placed:Date,observed:Date,cancelled:Date|null) {
-  const history = [0,15,35,60,90].map((s,i)=>({
+  const history = [0,15,35,60,deliveredAfter].map((s,i)=>({
     status:milestones[i]!,at:new Date(+placed+s*1000)
   })).filter(event=>event.at<=(cancelled??observed));
   if(cancelled) history.push({status:'CANCELLED',at:cancelled});
@@ -42,7 +44,7 @@ async function reconcile(tx:DB,userId:string,id:string,cancel=false) {
   if(!row) return {code:'not_found',error:'Order not found'};
   const {placed} = row;
   let {observed,cancelled} = row;
-  if(!cancelled && +observed-+placed<90000) {
+  if(!cancelled && +observed-+placed<deliveredAfter*1000) {
     const now = await clock(tx);
     if(now>observed) observed=now;
     if(cancel && timeline(placed,observed,null).can_cancel) cancelled=observed;

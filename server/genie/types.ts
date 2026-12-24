@@ -62,7 +62,9 @@ export type PendingApproval = { sealed: string, stage: number, version: number, 
 
 export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number,
   /** Asked only to compare what a limit costs. It is not the search the person is looking at. */
-  compared?: true };
+  compared?: true,
+  /** Looked for more dishes that past orders speak for. The person's limits are the same as in the search before it. */
+  remembered?: true };
 
 export type Usage = {
   provider?: string, model?: string, model_calls: number, model_ms: number,
@@ -92,6 +94,8 @@ export type TurnResult = {
   tradeoff?: Tradeoff,
   /** outside: the message was not about food, so nothing was done. mixed: only its food part was handled. */
   scope?: 'outside' | 'mixed',
+  /** Past orders moved these listed dishes up, or were asked about. says is the sentence in the reply that explains it. */
+  memory?: { says: string, dishes: string[] },
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage

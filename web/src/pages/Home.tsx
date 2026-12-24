@@ -7,7 +7,7 @@ import { useGenie } from '../genie.tsx';
 import { FoodCard, Minutes, perKitchen, Stepper, Versus } from '../food.tsx';
 import { LimitsLine } from '../limits.tsx';
 import { By, Shopfront } from '../sign.tsx';
-import { useFoods, useLimits, useOrders, useProfile } from '../state.tsx';
+import { useFoods, useLimits, useProfile, useRemembered } from '../state.tsx';
 import { Failed, GenieMark, Icon, Loading, Photo, Rating, reveal, Skeleton, useMarker, useTitle, type IconName } from '../ui.tsx';
 import { useAddress, useSameIdeas } from '../trail.tsx';
 import { CUISINES, dishLink, foodName, inr, meal, plural, slug } from '../words.ts';
@@ -31,9 +31,9 @@ const along = <T,>(list: T[], now: T, choose: (next: T) => void, row: React.RefO
 
 /** The dish delivered most often, once it has arrived at least twice. Read from this person's own orders. */
 function useUsual() {
-  const { data } = useOrders();
+  const orders = useRemembered();
   const counts = new Map<string, { times: number, name: string }>();
-  for (const o of data?.orders ?? []) if (o.status === 'DELIVERED') for (const l of o.items) counts.set(l.dish_id, { times: (counts.get(l.dish_id)?.times ?? 0) + 1, name: l.name });
+  for (const o of orders) for (const l of o.items) counts.set(l.dish_id, { times: (counts.get(l.dish_id)?.times ?? 0) + 1, name: l.name });
   const [id, top] = [...counts].sort((a, b) => b[1].times - a[1].times)[0] ?? [];
   const known = !!top && top.times > 1;
   const { data: now } = useQuery({ queryKey: ['food', known ? slug(top.name) : '', id], queryFn: () => getFood(slug(top!.name), id), enabled: known });

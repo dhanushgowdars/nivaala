@@ -33,14 +33,15 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.4A | 24 | Readiness for the release, no model called: address and city checked on the server, limits and a marker for evaluation users, cleanup by hand, `/ready` checks the schema, migration and build rehearsed. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before. Not deployed. [Checklist](RELEASE.md). Accepted by the developer |
 | 8A | 24 | Trade-off chooser: which limits exclude each other, one real dish for each way out with its exact difference, and one press that moves that limit only. A time or rating limit has a button to take it back. Diet, allergens and the saved budget are never a choice. No model called, no migration, eight tools. TESTED on this computer on branch `p8-features` with targeted tests, see [CHANGELOG](CHANGELOG.md). Whole suites, Firefox and WebKit not run. Not deployed. Accepted by the developer as a local implementation |
 | 8B | 24 | An order followed inside Genie: every step pushed by the server to one card, with cancelling while it is possible and the simulation named. One connection for each order, no repeated step, right again after a lost connection or a reload, nothing after the end. No model called, no migration, eight tools. TESTED on this computer on branch `p8-features` with targeted tests, see [CHANGELOG](CHANGELOG.md). Firefox and WebKit not run. Not deployed. Waiting for the developer's review |
-| P8 integration | 24 | P7.3E, 8A and 8B on one branch, `p8-integration`, and Genie keeps to food: other subjects turned down, mixed messages split, interruptions leave the conversation, the cart and a waiting preview as they were and approve nothing. English and Hinglish. No model called, no migration, eight tools. 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. [CHANGELOG](CHANGELOG.md). Not measured with the real model. Not deployed. Waiting for the developer's review |
-| P7.4 | Needs approval | Production migrations 0006 and 0007, build command, push and release. [Checklist](RELEASE.md) |
-| P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
+| P8 integration | 24 | P7.3E, 8A and 8B on one branch, `p8-integration`, and Genie keeps to food: other subjects turned down, mixed messages split, interruptions leave the conversation, the cart and a waiting preview as they were and approve nothing. English and Hinglish. No model called, no migration, eight tools. 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. [CHANGELOG](CHANGELOG.md). Not measured with the real model. Not deployed. Accepted by the developer as a local implementation |
+| 8C | 24 | Preference memory: cuisine, heat and dishes from the person's own delivered orders, at least two that agree. It only moves food up in Genie's lists, says so with true counts, and can be read, switched off and cleared in the profile. What is asked for now, diet, allergens and budget come first. Never adds or orders. TESTED on this computer on branch `p8-integration` with targeted tests: 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped. No model called, eight tools, **migration 0008**. Whole suites, Firefox and WebKit not run. Not measured with the real model. Not deployed. [CHANGELOG](CHANGELOG.md). Waiting for the developer's review |
+| P7.4 | Needs approval | Production migrations 0006, 0007 and 0008, build command, push and release. [Checklist](RELEASE.md) |
+| P8 | 24 | Why this fits, eligible alternatives, tracking SSE and delivered-order memory are built (8A to 8C). Time ranking is open. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
 | P10 | 25 | Fresh checkout, deployment after idle, mobile tests, docs, backup and rollback commit. Freeze the tested revision by 8 PM. |
 | P11 | 26 | Rehearse twice, record optional video, review incognito access and links. Submit only after the one-attempt walkthrough rehearsal. Verify receipt. |
 
-Order after 8A and 8B, which are built and not released, none of it started: 8C preference memory a person can read and control, 8D Hinglish, voice and time-of-day suggestions, 8E group orders, weather and meal combinations, 9 an independent external MCP client and a rehearsal in the judges' way, 10 reliability and operations, 11 documents, demonstration, walkthrough and submission. The P9 row above keeps the evaluation, now P7.3.
+Order after 8A, 8B and 8C, which are built and not released, none of it started: 8D Hinglish, voice and time-of-day suggestions, 8E group orders, weather and meal combinations, 9 an independent external MCP client and a rehearsal in the judges' way, 10 reliability and operations, 11 documents, demonstration, walkthrough and submission. The P9 row above keeps the evaluation, now P7.3.
 
 ## Scope and cut order
 
@@ -169,7 +170,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 
 | Item | Kind |
 |---|---|
-| Migrations 0006 and 0007 and Render's build command must come before the push | Release blocker, steps in [RELEASE](RELEASE.md) |
+| Migrations 0006, 0007 and 0008 and Render's build command must come before the push | Release blocker, steps in [RELEASE](RELEASE.md) |
 | Since `b216713`, one order has run with a real model, on this computer | P7.2 once, and the 40 intents in P7.3 |
 | The four findings of P7.2 | Corrected and TESTED in correctness.test.mjs, conversation.test.mjs and correctness.spec.ts (P7.2B). A real model has not confirmed them |
 | The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marked every reply with a separate pattern and found none |
@@ -205,7 +206,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 
 | Item | Where |
 |---|---|
-| Migrations 0006 and 0007 on Neon | P7.4 |
+| Migrations 0006, 0007 and 0008 on Neon | P7.4 |
 | Render's build command | P7.4 |
 | Answer text streamed by Groq itself, and 13 real-model cases | Done in P7.3D. Text shown before the provider has finished was not seen |
 | Addresses are compared with the city in the browser only | Closed in P7.4A |
@@ -244,7 +245,7 @@ Checked on 23 December. The code for every row is on branch `p7-web`. The rows m
 | Live order status | Built: `/api/orders/:id/events`, shown inside Genie since 8B |
 | Serving the site and security headers | Built: `server/web.ts` |
 | Browser checks in CI | Job `browser` added. It has not run on GitHub yet |
-| Migrations 0006 and 0007 on Neon | **Open.** Two new tables, two new empty columns, no row changed. Must run before the new code is deployed |
+| Migrations 0006, 0007 and 0008 on Neon | **Open.** Three new tables, two new empty columns, no row changed. Must run before the new code is deployed |
 | Render build command | **Open.** `npm run build` now needs the development packages (Vite) at build time |
 
 ## Agent and bonus decisions after P2
@@ -289,7 +290,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | F5 Meal combinations | Optional, P8 | DEFERRED | One kitchen, total within limits, no serving claims | Decide after deploy |
 | Agent boundaries | Scoring, P6, P8 | TESTED in scope.test.mjs, scope.spec.ts, conversation, genie and consent tests | Off-topic, secrets and injected text redirected. Mixed messages keep their food part. An interruption approves and changes nothing | Off-topic and mixed messages, and injection kitchens, on the real model (P9) |
 | G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | Behind Render's proxy |
-| G2 Your usual | Signature, P7 | IMPLEMENTED from delivered orders only. "Order again" TESTED | Absent for new users, rechecked before adding | Browser test with several delivered orders |
+| G2 Preference memory and "Your usual" | Signature, P7, 8C | TESTED: memory.test.mjs, memory.spec.ts. From delivered orders only, "Order again" TESTED | Absent for new users, explained when it counts, off and reset by the person, no limit loosened, nothing added or ordered | Real model (P9) |
 | G3 Live tracking | Signature, P7, 8B | TESTED on the order page and inside Genie: tracking.test.mjs, tracking.spec.ts | Changes appear without a reload or a question, once, for the owner only | Behind Render's proxy |
 | Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |
 | Budget remaining | Signature, P7 | TESTED | Live, and shown once | — |

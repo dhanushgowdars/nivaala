@@ -7,7 +7,7 @@ Prepared on 24 December 2026. The migration and the build were rehearsed on this
 | Item | State | What to do |
 |---|---|---|
 | Real-model check | 1 of 13 cases executed | Finish [P7.3D](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d), or accept the release without it |
-| Migrations | Neon had 0000–0005 at the last release. New: 0006 creates `access_tokens` and `order_limits`. 0007 adds `users.evaluation_until` and `profiles.address_confirmed`, both empty, with one index and one constraint | Run both before the new code. The old code ignores them. The new code answers 503 on `/ready` without them |
+| Migrations | Neon had 0000–0005 at the last release. New: 0006 creates `access_tokens` and `order_limits`. 0007 adds `users.evaluation_until` and `profiles.address_confirmed`, both empty, with one index and one constraint. 0008 creates `preference_memory`, empty | Run all three before the new code. The old code ignores them. The new code answers 503 on `/ready` without them |
 | Build command on Render | Current value unknown. `npm run build` is now `tsc && vite build web` | Set `npm ci --include=dev && npm run build`. Rehearsed in an empty folder with `NODE_ENV=production` |
 | Start command | `npm start` | Check that it is set |
 | Node | `engines` allows 22.13 and later. Everything was tested on 24 | Set `NODE_VERSION=24` |
@@ -35,7 +35,7 @@ Render sets `PORT`, `RENDER` and `RENDER_GIT_COMMIT` itself. The direct Neon URL
 
 1. Note the live commit from `X-Release-Commit` on `/health` (expected `b216713`) and the row counts on Neon.
 2. Back up: a Neon branch from now, and a `pg_dump -Fc` over the direct URL. Restore the dump into a local database and compare the counts.
-3. Run `npm run db:migrate` with `DIRECT_DATABASE_URL` and `PGOPTIONS=-c lock_timeout=5000`, so it gives up instead of blocking the shop. If it fails, nothing was applied: read the message, then run it again. Run it a second time, it must change nothing. Check for 8 migrations, unchanged counts, and that the live site still works on the old code. Neon has not been tried with `PGOPTIONS`; if it refuses it, leave it out and choose a quiet moment.
+3. Run `npm run db:migrate` with `DIRECT_DATABASE_URL` and `PGOPTIONS=-c lock_timeout=5000`, so it gives up instead of blocking the shop. If it fails, nothing was applied: read the message, then run it again. Run it a second time, it must change nothing. Check for 9 migrations, unchanged counts, and that the live site still works on the old code. Neon has not been tried with `PGOPTIONS`; if it refuses it, leave it out and choose a quiet moment.
 4. Set the build command and `NODE_VERSION`.
 5. Merge into `main` and push without force. This deploys.
 6. Wait until `/health` names the new commit and `/ready` says `ready`.
@@ -47,6 +47,7 @@ On disposable databases, with the deployed release `b216713` built from Git and 
 - 0006 and 0007 took 0.7 s with 120 kitchens and 3,000 dishes. Every row of the 13 old tables was identical afterwards. A second run changed nothing.
 - The old release kept working during and after the migration, and after going back. It also continued a conversation written by the new one.
 - The new code before the migration: `/health` 200, `/ready` 503.
+- 0008 was rehearsed from 0007 on an empty local database: `/ready` failed before it and passed after it. It was not timed with the full catalogue or tried on a copy of Neon.
 - A failure inside 0007 rolled 0006 back with it. After removing the cause, the same command finished.
 - A lock held by someone else: with `lock_timeout` the migration gave up, and a later run worked.
 - The backup restored with identical rows. A clean installation has the same schema.
@@ -72,7 +73,7 @@ On disposable databases, with the deployed release `b216713` built from Git and 
 ## Going back
 
 1. In Render, redeploy the noted commit and set the old build command again.
-2. Leave migrations 0006 and 0007 in place. The old code ignores them, and removing them would delete stated limits, personal tokens and confirmations.
+2. Leave migrations 0006, 0007 and 0008 in place. The old code ignores them, and removing them would delete stated limits, personal tokens and confirmations.
 3. Use the backup only if data was damaged. It loses everything written since.
 
 The old release has no limit on `POST /api/eval/token` and does not mark its users, so users it makes are never cleaned up.

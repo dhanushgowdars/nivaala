@@ -1,4 +1,5 @@
 import type { Change, Choice, Tradeoff } from './tradeoffs.js';
+import type { Learned, Memory, Why } from './memory.js';
 import type { Dish } from './types.js';
 
 // Every reply that code writes, in the user's language. Prices, times, items and status come from tool results only.
@@ -49,8 +50,27 @@ export function replies(lang: Language) {
       default: return t('the only matches are ones you ruled out', 'jo match hain unhe aapne mana kiya hai');
     }
   };
+  /** Counts only, each one a number of this person's own delivered orders. */
+  const habits = (l: Pick<Learned, 'cuisines' | 'spice' | 'dishes'>) => [...l.cuisines.map(c => t(`${c.orders} ${c.orders === 1 ? 'was' : 'were'} ${short(c.name)}`, `${c.orders} ${short(c.name)} ke the`)),
+    ...(l.spice ? [t(`${l.spice.orders} were ${l.spice.level}`, `${l.spice.orders} ${l.spice.level === 'spicy' ? 'teekhe' : 'halke'} the`)] : []),
+    ...l.dishes.map(d => t(`${d.orders} had ${short(d.name)}`, `${d.orders} mein ${short(d.name)} tha`))];
+  const deliveries = (n: number) => t(`Of your last ${n} delivered orders, `, `Aapke pichle ${n} delivered orders mein `);
   return {
     lang, t, cart, option,
+    /** Why past orders moved some of the listed dishes up. Only what counted for these dishes is named. */
+    remembered(l: Learned, raised: { name: string, why: Why }[]) {
+      const used = { cuisines: l.cuisines.filter(c => raised.some(r => r.why.cuisine === c.name)), spice: raised.some(r => r.why.spice) ? l.spice : undefined, dishes: l.dishes.filter(d => raised.some(r => r.why.dish === d.name)) };
+      const which = spoken([...new Set(raised.map(r => short(r.name)))], and);
+      return deliveries(l.orders) + spoken(habits(used), and) + t(`, so I gave ${which} a little more weight. You can switch this off in your profile.`, `, isliye ${which} ko thoda zyada weight diya. Yeh profile mein band kar sakte ho.`);
+    },
+    memory(m: Memory, known: boolean) {
+      const rule = t('It only changes the order of my suggestions. What you ask for now, your diet, allergies and budget always come first. You can switch it off or clear it in your profile.',
+        'Isse sirf mere suggestions ka order badalta hai. Aap abhi jo bolo, aapki diet, allergies aur budget hamesha pehle hain. Profile mein ise band ya clear kar sakte ho.');
+      if (!m.enabled) return t('Preference memory is off, so your past orders change nothing here. You can switch it on in your profile.', 'Preference memory band hai, isliye purane orders se yahan kuch nahi badalta. Profile mein ise chalu kar sakte ho.');
+      if (!known) return t('I have not learned anything about your taste yet. That takes at least two delivered orders with something in common.', 'Maine abhi aapki pasand ke baare mein kuch nahi seekha. Uske liye kam se kam do delivered orders chahiye jinme kuch common ho.');
+      return `${deliveries(m.orders)}${spoken(habits(m), and)}. ${rule}`;
+    },
+    memoryPlace: t('Only you can do that, in your profile under “What Genie remembers”. I changed nothing.', 'Yeh sirf aap kar sakte ho, profile mein “What Genie remembers” ke neeche. Maine kuch nahi badla.'),
     options: (dishes: Dish[], lead = t('Here is what I found:', 'Yeh mila:')) => [lead, ...dishes.map(option)].join('\n'),
     which: (dishes: number) => dishes === 1 ? t('Shall I add it?', 'Add kar doon?') : t('Which one would you like?', 'Kaunsa chahiye?'),
     /** What was applied to a list, so the user can see why these dishes fit. */

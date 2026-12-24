@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
-import { api, ApiError, type AccessKey, type User } from '../api.ts';
+import { api, ApiError, type AccessKey, type Memory, type User } from '../api.ts';
 import { Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
 import { LimitFields, Mismatch, PlaceDialog, readLimits } from '../limits.tsx';
 import { fitting, pick, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
-import { become, useProfile, useRefresh, useUser } from '../state.tsx';
-import { Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
+import { become, useMemory, useProfile, useRefresh, useUser } from '../state.tsx';
+import { Dialog, Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
 import { CITIES, day, otherCity } from '../words.ts';
 
 const CityField = ({ value }: { value?: string }) => <label className="fl">City<select name="city" required defaultValue={value ?? ''}><option value="" disabled>Choose your city</option>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>;
@@ -107,12 +107,37 @@ export function ProfilePage() {
       }}><LimitFields from={profile} /><button className="btn go" disabled={busy}>Save food limits</button></form></section>
       <div><section><h2>Delivery</h2><p>{profile.address ? profile.address + ', ' : ''}{profile.city}</p><button className="link" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Change city or add an address'}</button></section>
         <section><h2>Genie</h2>{'speechSynthesis' in window && <><label className="tog"><input type="checkbox" checked={aloud} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voices. One marked online is spoken by its maker’s service, which then gets the text.</span></label><VoiceChoice /></>}<Link className="link" to="/genie">See conversations</Link></section>
+        <Remembered />
         <section><h2>Connected assistants</h2><p className="soft">{keys?.keys.length ? keys.keys.map(k => k.label).join(', ') : 'Order through another AI assistant, with the same limits.'}</p><Link className="link" to="/connect">{keys?.keys.length ? 'Manage access' : 'Connect an assistant'}</Link></section>
         <section><h2>Account</h2><button className="btn line" onClick={async () => {
           try { await api('auth/logout', {}); } catch (e) { if (!(e instanceof ApiError && e.status === 401)) return ui.warn('We could not sign you out. Try again.'); }
           become(null);
           void go('/welcome', { replace: true });
         }}>{guest ? 'End guest visit' : 'Sign out'}</button></section></div></div></>;
+}
+
+/** What Genie learned, in numbers the person can check against their orders, with the switch and the way to clear it. */
+function Remembered() {
+  const { data } = useMemory();
+  const q = useQueryClient();
+  const ui = useUi();
+  const [busy, setBusy] = useState(false);
+  // What was just pressed, shown until the server has answered.
+  const [want, setWant] = useState<boolean>();
+  const act = async (work: () => Promise<Memory>, done: string) => {
+    setBusy(true);
+    try { q.setQueryData(['memory'], await work()); ui.say(done); } catch { ui.warn('That was not saved. Try again.'); } finally { setBusy(false); setWant(undefined); }
+  };
+  if (!data) return null;
+  const of = (n: number) => `${n} of ${data.orders} delivered orders`;
+  const known = [...data.cuisines.map(c => [c.name, of(c.orders)]), ...(data.spice ? [[data.spice.level === 'spicy' ? 'Spicy food' : 'Mild food', of(data.spice.orders)]] : []), ...data.dishes.map(d => [d.name, of(d.orders)])];
+  const clear = () => ui.show(<Dialog title="Clear what Genie learned?" onClose={ui.close}><p>Orders placed until now will no longer count for suggestions. They stay in your order history. This cannot be undone.</p>
+    <div className="two"><button className="btn deep" onClick={() => { ui.close(); void act(() => api<Memory>('memory', undefined, 'DELETE'), 'Cleared. Genie starts learning again from your next orders.'); }}>Clear it</button><button className="btn line" onClick={ui.close}>Keep it</button></div></Dialog>);
+  return <section aria-labelledby="rem"><h2 id="rem">What Genie remembers</h2>
+    <label className="tog"><input type="checkbox" checked={want ?? data.enabled} disabled={busy} onChange={e => { const enabled = e.target.checked; setWant(enabled); void act(() => api<Memory>('memory', { enabled }, 'PATCH'), enabled ? 'Genie uses your delivered orders again.' : 'Off. Your past orders no longer count for suggestions.'); }} /><span><b>Learn from my delivered orders</b>Moves food you often order up in Genie’s suggestions. What you ask for and your food limits always come first.</span></label>
+    {data.enabled && (known.length ? <ul className="lims">{known.map(([name, count]) => <li key={name}><b>{name}</b><span>{count}</span></li>)}</ul> : <p className="soft">Nothing yet. It takes two delivered orders with something in common.</p>)}
+    {(!data.enabled || data.orders > 0) && <button className="link" disabled={busy} onClick={clear}>Clear what it learned</button>}
+    {!data.enabled && <p className="soft small">Your orders stay in your history. If you switch this on again, they count again unless you cleared them.</p>}</section>;
 }
 
 const lang = (code: string) => /^hi/i.test(code) ? 'Hindi' : /^en[-_]in/i.test(code) ? 'Indian English' : 'English';

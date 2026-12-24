@@ -1,6 +1,6 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { api, ApiError, getFoods, offline, type Cart, type Dish, type Edit, type Limits, type Order, type Profile, type User } from './api.ts';
+import { api, ApiError, getFoods, offline, type Cart, type Dish, type Edit, type Limits, type Memory, type Order, type Profile, type User } from './api.ts';
 import { OtherKitchen, OverLimit } from './refused.tsx';
 import { useUi } from './ui.tsx';
 import { foodName, problem } from './words.ts';
@@ -23,8 +23,14 @@ const mine = <T,>(key: string, path: string) => function useMine() {
 export const useProfile = mine<Profile>('profile', 'profile');
 export const useLimits = mine<Limits>('limits', 'limits');
 export const useOrders = mine<{ orders: Order[], total: number }>('orders', 'orders?limit=50');
+export const useMemory = mine<Memory>('memory', 'memory');
 const useCartQuery = mine<{ cart: Cart }>('cart', 'cart');
 export const useCart = () => useCartQuery().data?.cart;
+/** Delivered orders the page may draw on for ideas. None while memory is off or unknown, and none from before a reset. */
+export function useRemembered() {
+  const { data } = useOrders(), { data: memory } = useMemory();
+  return memory?.enabled ? (data?.orders ?? []).filter(o => o.status === 'DELIVERED' && (!memory.since || Date.parse(o.placed_at) > Date.parse(memory.since))) : [];
+}
 /** Everything that can be ordered now, within every limit. Shared by the pages that need it. */
 export const useFoods = () => { const { data: user } = useUser(); return useQuery({ queryKey: ['food', 'all', {}], queryFn: () => getFoods({}), enabled: !!user }).data?.foods; };
 

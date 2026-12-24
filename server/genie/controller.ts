@@ -5,6 +5,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
 import { limitService, sameLimits, type OrderLimits } from '../commerce/limits.js';
 import { includesWords, words } from '../commerce/text.js';
+import { report } from '../log.js';
 import { orderService } from '../orders/service.js';
 import { decide, inOrder, reasoned, strengths, truthful } from './choice.js';
 import { asksPraise, asksSafety } from './claims.js';
@@ -12,6 +13,7 @@ import { acknowledges, isApproval, isRefusal } from './consent.js';
 import type { conversationStore, Run } from './conversations.js';
 import { baseName, grounded, honest, imitatesPreview, mentioned } from './grounding.js';
 import { withCommerce, type Commerce } from './mcp.js';
+import { aboutMemory, favour, knows, memoryService, signals, type Memory, type Why } from './memory.js';
 import { converse, type config } from './provider.mjs';
 import { replies, saidAs } from './replies.js';
 import { raised, stated, stricter, tighten, violations } from './restrictions.js';
@@ -137,6 +139,9 @@ async function turn({ db, userId, turnId, message: full, run, store, seals, mode
   let cancelled = false;
   /** The choices written into this reply. They stay open for one message. */
   let offered: (Failure & { choices: Choice[] }) | undefined;
+  /** Dishes that past orders moved up in this turn, and why. Said only about those that the reply lists. */
+  let lifted = new Map<string, Why>();
+  let learned: Memory | undefined;
   const asked = state.asked;
   const { listed = false, bought = false } = state;
   delete state.asked;
@@ -145,18 +150,18 @@ async function turn({ db, userId, turnId, message: full, run, store, seals, mode
   const known = () => state.orders ?? (state.order ? [state.order] : []);
 
   /** The tools read the stored limits, so anything just said is stored first. */
-  async function call(name: string, args: Record<string, unknown> = {}, compared = false) {
+  async function call(name: string, args: Record<string, unknown> = {}, aim?: 'compared' | 'remembered') {
     await limits.save();
-    return commerceCall(name, args, compared);
+    return commerceCall(name, args, aim);
   }
-  async function commerceCall(name: string, args: Record<string, unknown> = {}, compared = false) {
+  async function commerceCall(name: string, args: Record<string, unknown> = {}, aim?: 'compared' | 'remembered') {
     const start = Date.now();
-    const label = compared ? say.t('Comparing what each limit costs', 'Dekh raha hoon kis limit se kya farak padta hai') : activity[name]?.[lang === 'hi' ? 1 : 0] ?? name;
+    const label = aim === 'compared' ? say.t('Comparing what each limit costs', 'Dekh raha hoon kis limit se kya farak padta hai') : aim ? say.t('Looking at your past orders too', 'Aapke purane orders bhi dekh raha hoon') : activity[name]?.[lang === 'hi' ? 1 : 0] ?? name;
     emit?.({ type: 'tool', tool: name, state: 'started', label });
     const finish = (ok: boolean, code?: string) => {
       const ms = Date.now() - start;
       // A placement carries a reference, so its arguments are never traced.
-      trace.push({ tool: name, ...(name === 'place_order' ? {} : { args }), ok, ...(code ? { code } : {}), ms, ...(compared ? { compared } : {}) });
+      trace.push({ tool: name, ...(name === 'place_order' ? {} : { args }), ok, ...(code ? { code } : {}), ms, ...(aim ? { [aim]: true } : {}) });
       emit?.({ type: 'tool', tool: name, state: 'done', label, ok, ...(code ? { code } : {}), ms });
     };
     try {
@@ -174,8 +179,10 @@ async function turn({ db, userId, turnId, message: full, run, store, seals, mode
   const fixed = (): Tradeoff['fixed'] => { const diet = stricter(saved.diet as Diet, state.restrictions.diet); return { ...(diet && diet !== 'nonveg' ? { diet } : {}), allergens: avoided(), budget: saved.budget }; };
   const done = (kind: TurnResult['kind'], reply: string): TurnResult => {
     if (offered) state.asked = { kind: 'tradeoff', name: offered.name, query: offered.query, subject: offered.subject, choices: offered.choices, under: standing(state, saved) };
+    const up = learned ? options.filter(d => lifted.has(d.id)) : [];
+    const memory = up.length ? { says: say.remembered(learned!, up.map(d => ({ name: d.name, why: lifted.get(d.id)! }))), dishes: up.map(d => d.id) } : undefined;
     return { kind, language: lang, ...(scope.kind === 'food' ? {} : { scope: scope.kind }),
-    reply: [...notices, reply].filter(Boolean).join('\n\n'), awaiting_approval: !!approval,
+    reply: [...notices, reply, memory?.says].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), awaiting_approval: !!approval,
     ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), ...(offered ? { tradeoff: { subject: offered.subject, choices: offered.choices, fixed: fixed() } } : {}), cart, ...(order ? { order } : {}), trace, usage };
   };
   const question = (next: Asked, text: string) => { state.asked = next; return { ...done('question', text), asks: next.kind }; };
@@ -522,12 +529,35 @@ async function turn({ db, userId, turnId, message: full, run, store, seals, mode
     }
     return { data, dishes };
   }
+  /** Past orders move some of the found dishes up. More dishes are looked up with the same query, which carries every limit, or a narrower one.
+      Nothing is hidden for good, added or ordered by this, and without it the search stands as it was. */
+  async function personal(usual: Dish[], limit = 5): Promise<Dish[]> {
+    const query = state.query!.args;
+    try {
+      learned ??= await memoryService(db, userId).read();
+      const use = signals(learned, query, message);
+      if (!use) return usual;
+      const { offset: _, ...same } = query;
+      const pool = new Map(usual.map(d => [d.id, d]));
+      const narrower = [...use.cuisines.length ? [{}] : [], ...use.spice ? [use.spice.level === 'spicy' ? { min_spice: 3 } : { max_spice: 2 }] : [], ...use.dishes.slice(0, 1).map(d => ({ dish: d.name.toLowerCase().slice(0, 100) }))];
+      for (const more of narrower) for (const item of (await call('search_restaurants', { ...same, ...more, limit: 50 }, 'remembered')).data.items ?? []) { const d = fromMatch(item); pool.set(d.id, d); }
+      const better = favour(usual, [...pool.values()], use, limit);
+      if (!better) return usual;
+      remember(state, better.dishes);
+      lifted = better.raised;
+      return better.dishes;
+    } catch (error) {
+      // Finding food must not depend on this.
+      report('memory_unavailable', error);
+      return usual;
+    }
+  }
   /** What each limit the person may move would cost, looked up once for a failed search. The searches change nothing. */
   async function compare(failed: Failure | undefined) {
     if (!failed || failed.choices || failed.explanation.reason !== 'limits') return;
     failed.choices = [];
     const found = await weigh(failed.near.map(n => n.dish), failed.query, state, async query => {
-      const { data } = await call(failed.name, { ...query, limit: 50 }, true);
+      const { data } = await call(failed.name, { ...query, limit: 50 }, 'compared');
       return data.error ? { items: [], near: [] } : { items: data.items.map(fromMatch), near: data.alternatives.map((a: any) => fromMatch(a.item)) };
     });
     failed.choices = found.map((c, i) => ({ id: 'ABCD'[i]!, say: say.adjust(c.changes), ...c }));
@@ -817,7 +847,8 @@ async function turn({ db, userId, turnId, message: full, run, store, seals, mode
         if (!reading.vague) return;
         const query = searchArguments({}, state, message);
         const { dishes } = await search('search_restaurants', { ...query, limit: 5 });
-        return dishes.length ? done('options', `${list(dishes, query)}\n${say.which(dishes.length)}`) : failure && unavailable(failure);
+        const best = dishes.length ? await personal(dishes) : dishes;
+        return best.length ? done('options', `${list(best, query)}\n${say.which(best.length)}`) : failure && unavailable(failure);
       }
       case 'checkout': return agrees(message) || approving ? checkout() : undefined;
       case 'quantity': case 'change':
@@ -977,6 +1008,12 @@ async function turn({ db, userId, turnId, message: full, run, store, seals, mode
     }
   }
 
+  const memory = aboutMemory(message);
+  if (memory === 'change' && single(message)) return done('answer', say.memoryPlace);
+  if (memory === 'show') {
+    const own = await memoryService(db, userId).read(), says = say.memory(own, knows(own));
+    return { ...done('answer', says), memory: { says, dishes: [] } };
+  }
   restaurantsNamed();
   const certain = (request && await existing()) ?? await answer() ?? await direct() ??
     // A yes with nothing waiting opens a preview. It never approves one the user has not seen.
@@ -1050,6 +1087,7 @@ async function turn({ db, userId, turnId, message: full, run, store, seals, mode
         // Some models repeat a search instead of answering. The next step then has to be an answer.
         if (reads.has(key)) { repeated = true; return { content: { code: 'already_done', error: 'You already have these results. Answer the user now' } }; }
         reads.add(key);
+        lifted = new Map();
         const wide = await search(name, query, query.dish ?? query.restaurant ?? query.cuisine ?? '');
         const { data } = wide;
         if (data.error) return { content: data };
@@ -1065,6 +1103,8 @@ async function turn({ db, userId, turnId, message: full, run, store, seals, mode
           const own = await checkFood(query);
           if (own.length) matches = own;
         }
+        // What the model read out of this message comes before what the person usually orders.
+        if (name === 'search_restaurants' && matches.length && !Object.keys(prefer).length) matches = await personal(matches);
         const dishes = name === 'search_restaurants' && matches.length ? await homeFirst(matches, query) : matches;
         if (dishes.length) found = dishes;
         return { content: { total: data.total, dishes: dishes.map(brief), next_offset: data.next_offset,

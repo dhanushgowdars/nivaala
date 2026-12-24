@@ -239,6 +239,26 @@ Until P7 a limit said to Genie lived in that conversation only, so browsing and 
 
 `server/commerce/limits.ts` combines them. An approval is bound to the limits it was checked against, so changing one ends an open preview. Amounts end when an order is placed. Diet and allergens stay until removed. Genie saves a limit before it runs any other tool, so a failure later in the turn cannot lose it.
 
+### Preference memory (8C)
+
+`server/genie/memory.ts` reads the person's newest 20 delivered orders each time it is needed: not cancelled, 90 seconds old, placed after the last reset. What it learns is never stored, so it cannot disagree with the orders or outlive them. `preference_memory` holds one row per user with the two decisions of that person, `enabled` and `since`. No row means on.
+
+| Learned | When | Weight in the list |
+|---|---|---|
+| Cuisine, at most two | In two orders or more, and a third of them | 6 |
+| Spicy or mild, by the average of an order. Desserts do not count | In two orders or more, and two thirds of them | 3 |
+| Dish, at most three | In two orders or more | 5 |
+
+The unit is that of `best_match`, where 10 is one star. All of it together is less than a star and a half of the ten that dish and kitchen can have, so a much better kitchen stays ahead. Every order counts once, whatever its quantities.
+
+**A signal, never a limit.** The normal search runs first. The same query is then asked again through MCP, with all its limits and once narrower for each signal, and the results are sorted with the weight. Dishes come only from those answers, so diet, allergens, the budget and what was asked for hold as in every search. If any of it fails, the first list stands.
+
+**What is said now comes first.** A named cuisine, dish or spice switches off that signal. A named kitchen, "cheapest", "fastest", "best rated" or "something different" switches off all of it, and so does a cuisine or spice the model read out of the message.
+
+**Explained.** When a listed dish stands higher than it would have, the reply says which orders did it, with their counts, and `memory` marks those dishes. When nothing moved, nothing is claimed. The model is told neither: the sentence is cut from the history it reads.
+
+**Control.** `/api/memory` takes the browser session only. In the chat Genie answers what it knows but switches and clears nothing. There is no MCP tool, so a connected assistant cannot read it. Nothing here writes to a cart or an order.
+
 ### Browser app (P7)
 
 One Node process serves the API, MCP and the built site. The page keeps no prices or rules of its own: after every change it shows the cart the server returned. A chat message has its own ID, so a lost connection repeats the same message and the server answers from its record. Conversations are read back from the server on reload.
@@ -288,6 +308,7 @@ erDiagram
   USERS ||--o{ EVALUATION_TOKENS : authorizes
   USERS ||--o{ CONVERSATIONS : holds
   CONVERSATIONS ||--o{ TURNS : contains
+  USERS ||--o| PREFERENCE_MEMORY : decides
   USERS ||--o| CARTS : owns
   CARTS ||--o{ CART_ITEMS : contains
   RESTAURANTS ||--o{ DISHES : offers

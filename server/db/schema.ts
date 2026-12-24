@@ -73,6 +73,15 @@ export const orderLimits = pgTable('order_limits', {
 }, t => [check('order_limit_amounts', sql`${t.cap} >= 0 and ${t.each} >= 0`)]);
 export const evaluationTokens = credentials('evaluation_tokens');
 
+/** What a person decided about the memory of their taste. What it learned is never stored, see server/genie/memory.ts. No row: on, and every order counts. */
+export const preferenceMemory = pgTable('preference_memory', {
+  userId: owner().primaryKey(),
+  enabled: boolean().notNull().default(true),
+  /** The last reset. Only orders placed after it count. */
+  since: timestamp({ withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+});
+
 
 export const restaurants = pgTable('restaurants', {
   id: text().primaryKey(), name: text().notNull(), city: city().notNull(),

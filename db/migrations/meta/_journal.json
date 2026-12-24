@@ -57,6 +57,13 @@
       "when": 1798114779483,
       "tag": "0007_readiness",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798127923260,
+      "tag": "0008_preference_memory",
+      "breakpoints": true
     }
   ]
 }

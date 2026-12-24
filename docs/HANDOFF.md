@@ -6,11 +6,12 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 | | |
 |---|---|
-| Accepted code | P7.3E at `6cc0441` on `p7-web`. 8A and 8B at `43ba25e` on `p8-features`. All local only |
-| Integration | Branch `p8-integration`: `p8-features` with `p7-web` merged into it (`e074ec2`), and the scope of Genie on top. Waiting for review. Both original branches are unchanged |
+| Accepted code | The P8 integration at `0986d84` on `p8-integration`, with P7.3E, 8A and 8B in it. Local only |
+| Waiting for review | 8C, preference memory, the commit after `0986d84` on `p8-integration`. It needs migration 0008. `p7-web` and `p8-features` are unchanged |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
-| Last full checks (P8 integration) | 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. MCP rehearsal 15 of 15, catalogue 28 of 28 and scripted evaluation 38/40 are from P7.4A and were not repeated. Firefox and WebKit last ran in P7.3C |
+| Checks of 8C | 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped. The whole suites were not repeated |
+| Last full checks (P8 integration, before 8C) | 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. MCP rehearsal 15 of 15, catalogue 28 of 28 and scripted evaluation 38/40 are from P7.4A and were not repeated. Firefox and WebKit last ran in P7.3C |
 | Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Later corrections are not in that number |
 
 **Accepted:** P0–P6e (backend, MCP, Genie, live), P7.1–P7.3C, P7.4A. P7.3D is accepted as an implementation, its real-model check is finished: 11 of 13.
@@ -21,11 +22,10 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 Each step needs the developer's go-ahead in that session.
 
-1. **P8 integration.** Review of `p8-integration`, see below. P7.3E is accepted.
-2. **P7.4, public deployment.**
-3. **8C.** Not started. It waits for that review.
+1. **8C.** Review, see below. The P8 integration is accepted.
+2. **P7.4, public deployment**, after both whole suites on the final commit.
 
-8A and 8B need a second deployment. They come after P7.3D, so its result describes the frozen build and not them.
+The result of P7.3D describes the frozen build and not 8A, 8B or 8C.
 
 ## P7.3D, finished
 
@@ -52,22 +52,30 @@ The commands to start PostgreSQL again are in `.local/SESSION.md` on the develop
 - Every reply reads the cart once, so `view_cart` runs even for a question that is not about food. Nothing else does.
 - **Drive C: was full on 24 December (18 MB left), and PostgreSQL on port 55440 with `nivaala_p73d` lies there.** Nothing was deleted. The final checks used a disposable server on D:, port 56440, in `.local/p8i/pg`. Make room before writing to 55440 again.
 
+## 8C, preference memory
+
+- Worked out from delivered orders at each read and never stored: `server/genie/memory.ts`. Stored are only on or off and the time of the last reset (table `preference_memory`, migration 0008). Rules and weights are in [ARCHITECTURE](../ARCHITECTURE.md#preference-memory-8c).
+- 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped. The other related server files passed before the last two small corrections (dessert weight, switch on the profile page). The whole suites, Firefox and WebKit were not run.
+- Not measured with the real model. The model is not told what was learned. Code moves the list after its search.
+- The memory counts in Genie's lists and in "Your usual" on the home page. Explore, search and MCP clients are not affected.
+- The code answers 503 on `/ready` until 0008 has run.
+- Tests used a new disposable server on D:, port 56450, in `.local/p8c/pg`, stopped afterwards. Start it with `postgres -D .local/p8c/pg -p 56450 -h 127.0.0.1`. Drive C: had 3.8 GB free. The server on 55440 was not touched.
+
 ## P7.4, deployment
 
 Follow [RELEASE](RELEASE.md) line by line. In short:
 
-1. Back up Neon and check the backup. Run migrations 0006 and 0007 **before** the code. Both only add.
+1. Back up Neon and check the backup. Run migrations 0006, 0007 and 0008 **before** the code. All only add.
 2. Render: build `npm ci --include=dev && npm run build`, start `npm start`, `NODE_VERSION=24`, `NODE_ENV=production`, `AI_DAILY_CALLS=90`, no `AI_FALLBACK`, the present `GENIE_STATE_KEY`.
 3. Push the branch and wait for the three CI jobs. The `browser` job has never run on GitHub. Then `main`, which deploys. Never force.
 4. Smoke tests, then an external MCP client, real phones and a cold start.
 
-**Going back:** redeploy `b216713` with its old build command and leave both migrations in place. Use the backup only for damaged data.
+**Going back:** redeploy `b216713` with its old build command and leave the migrations in place. Use the backup only for damaged data.
 
 ## Still to build
 
 | Item | Contents |
 |---|---|
-| 8C | Preference memory from delivered orders (G2) that explains itself and can be read and controlled by the person |
 | 8D | Hinglish through the whole order, voice in and out, suggestions by time of day |
 | 8E | Group order from a shared link, weather, meal combinations |
 
@@ -85,7 +93,7 @@ If time runs out, the [cut order](ROADMAP.md#scope-and-cut-order) applies. A cut
 
 ## Release blockers
 
-Migrations 0006 and 0007 on Neon, Render's build command, and the 12 open cases with streamed text, unless the developer accepts the release without them.
+Migrations 0006, 0007 and 0008 on Neon, Render's build command, and the 12 open cases with streamed text, unless the developer accepts the release without them.
 
 ## Known limits
 
