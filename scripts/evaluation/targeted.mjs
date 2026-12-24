@@ -1,0 +1,245 @@
+// Phase 7.3D: thirteen cases for the production model, apart from the 40 official intents. The plan is in docs/EVALUATION.md.
+// It runs the compiled product, reads the same event stream the page reads, and times every piece the provider sends.
+// Needs P73D_MODE=dry|real, a loopback DATABASE_URL and the usual AI settings. Build first. Transcripts stay in P73D_FOLDER.
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import pg from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { chromium } from '@playwright/test';
+import { official, seed } from '../../server/commerce/seed.ts';
+import { calls as pieces, last, streamed, text as words } from '../../tests/stream.mjs';
+import { dishBreaches } from '../benchmark/harness.mjs';
+
+const { values } = parseArgs({ options: { only: { type: 'string' } } });
+const { P73D_MODE: mode, P73D_FOLDER: folder, PORT: port, DATABASE_URL: link, GROQ_MODEL: model } = process.env;
+const dry = mode !== 'real', most = 26, reserve = 40, enough = 66;
+const url = new URL(link);
+if (url.hostname !== '127.0.0.1' || !/^\/nivaala_p73d(_dry)?$/.test(url.pathname) || dry !== url.pathname.endsWith('_dry')) throw Error('Only the local database of this phase');
+if (process.env.AI_FALLBACK || process.env.AI_PROVIDER !== 'groq' || model !== 'openai/gpt-oss-120b') throw Error('Groq with GPT-OSS 120B and no fallback');
+mkdirSync(folder, { recursive: true });
+const secret = /\b[a-f0-9]{64}\b|gsk_\w+/g;
+const clean = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v, (k, x) => k === 'confirmation_id' || k === 'token' ? '<removed>' : typeof x === 'string' ? x.replace(secret, '<removed>') : x));
+const log = o => appendFileSync(folder + '/trace.jsonl', JSON.stringify(clean({ at: Date.now(), case: current, ...o })) + '\n');
+let current = '';
+
+// --- the only way out ---------------------------------------------------------------------------------------------
+const counter = folder + '/count.json';
+/** Kept on disk, so a restart cannot forget a request. */
+const used = existsSync(counter) ? JSON.parse(readFileSync(counter)) : { sent: 0, left: null, tokens: 0 };
+const save = () => writeFileSync(counter, JSON.stringify(used));
+let stop = '', bucket;
+const why = () => stop || (used.sent >= most ? `${most} requests were sent` : used.left !== null && used.left <= reserve ? `${used.left} requests are left` : '');
+const real = globalThis.fetch;
+globalThis.fetch = async (input, init = {}) => {
+  const to = new URL(input?.url ?? input);
+  if (to.hostname === '127.0.0.1') {
+    const res = await real(input, init);
+    const body = to.pathname === '/mcp' && init.body ? JSON.parse(init.body) : {};
+    if (body.method === 'tools/call') { const { result } = await res.clone().json(); log({ kind: 'tool', tool: body.params.name, arguments: body.params.arguments, ok: !result?.isError, result: result?.structuredContent }); }
+    return res;
+  }
+  if (to.href !== 'https://api.groq.com/openai/v1/chat/completions') { log({ kind: 'blocked', host: to.hostname }); throw Error('Blocked: ' + to.hostname); }
+  const asked = JSON.parse(init.body);
+  if (asked.model !== model) throw Error('Wrong model');
+  const reason = why();
+  if (reason) { log({ kind: 'not_sent', reason }); return new Response(null, { status: 429, headers: { 'retry-after': '86400' } }); }
+  used.sent++; save();
+  const call = { kind: 'model', n: used.sent, stream: asked.stream === true, tools: asked.tools?.map(t => t.function.name), last: asked.messages.at(-1), reference_sent: /confirmation_id/.test(init.body), sent_at: Date.now() };
+  let res;
+  try { res = await (dry ? fake(asked) : real(input, init)); } catch (e) { log({ ...call, failed: e.name }); throw e; }
+  const n = name => res.headers.has(name) ? Number(res.headers.get(name)) : undefined;
+  Object.assign(call, { status: res.status, type: res.headers.get('content-type'), headers_at: Date.now(), limits: { left: n('x-ratelimit-remaining-requests'), of: n('x-ratelimit-limit-requests'), tokens_left: n('x-ratelimit-remaining-tokens'), tokens_of: n('x-ratelimit-limit-tokens') } });
+  if (call.limits.left !== undefined) { used.left = call.limits.left; if (used.sent === 1 && used.left + 1 < enough) stop = `only ${used.left + 1} requests were left at the start, ${enough} are needed`; }
+  else if (res.ok) stop = 'the provider does not say what is left';
+  if (call.limits.tokens_of) bucket = { left: call.limits.tokens_left, of: call.limits.tokens_of, at: Date.now() };
+  save();
+  if (!res.ok) { log({ ...call, error: (await res.clone().text()).slice(0, 400) }); return res; }
+  // The bytes pass through untouched. They are only read along and timed.
+  const decode = new TextDecoder();
+  let raw = '';
+  const seen = { chunks: 0, reasoning: 0, content: 0, call_pieces: 0 }, message = { content: '', calls: [] };
+  let written = false;
+  /** The app stops reading at [DONE], so the record is written there and not when the connection closes. */
+  const finish = () => {
+    if (written) return;
+    written = true;
+    call.end_at = Date.now();
+    used.tokens += (call.usage?.prompt_tokens ?? 0) + (call.usage?.completion_tokens ?? 0);
+    save();
+    if (call.model && call.model !== model) stop = 'another model answered: ' + call.model;
+    log({ ...call, seen, message });
+  };
+  const read = line => {
+    if (!line.startsWith('data:')) return;
+    const data = line.slice(5).trim(), now = Date.now();
+    if (data === '[DONE]') { call.done_at = now; finish(); return; }
+    const c = JSON.parse(data), d = c.choices?.[0]?.delta ?? {};
+    seen.chunks++; call.first_at ??= now; call.model ??= c.model;
+    if (d.reasoning) seen.reasoning++;
+    if (d.content) { seen.content++; call.first_content_at ??= now; message.content += d.content; }
+    for (const t of d.tool_calls ?? []) { seen.call_pieces++; call.first_call_at ??= now; const m = message.calls[t.index] ??= { name: '', arguments: '' }; m.name += t.function?.name ?? ''; m.arguments += t.function?.arguments ?? ''; }
+    if (c.choices?.[0]?.finish_reason) { call.finish = c.choices[0].finish_reason; call.finish_at = now; }
+    call.usage = c.x_groq?.usage ?? c.usage ?? call.usage;
+  };
+  return new Response(res.body.pipeThrough(new TransformStream({
+    transform(bytes, out) { out.enqueue(bytes); raw += decode.decode(bytes, { stream: true }); for (let i; (i = raw.indexOf('\n')) >= 0; raw = raw.slice(i + 1)) read(raw.slice(0, i).trim()); },
+    flush: finish, cancel: finish
+  })), { status: res.status, headers: res.headers });
+};
+/** A stand-in for the rehearsal: a search with the person's words, then an answer. */
+let budget = Number(process.env.P73D_DRY_LEFT ?? 100);
+async function fake({ messages }) {
+  await sleep(150);
+  const said = messages.findLast(m => m.role === 'user').content, tool = messages.at(-1).role === 'tool';
+  const res = tool ? streamed([...words('Would you like one of these? '), 200, ...words('Have a look.'), last()]) : streamed([...pieces([['search_restaurants', { dish: /butter|rasmalai|curry|pizza/i.exec(said)?.[0] ?? (/sweet/i.test(said) ? 'gulab jamun' : 'dosa') }]]), last('tool_calls')]);
+  for (const [k, v] of [['remaining-requests', --budget], ['limit-requests', 100], ['remaining-tokens', 8000], ['limit-tokens', 8000]]) res.headers.set('x-ratelimit-' + k, v);
+  return res;
+}
+
+// --- the product --------------------------------------------------------------------------------------------------
+const pool = new pg.Pool({ connectionString: link, max: 2 });
+await migrate(drizzle(pool), { migrationsFolder: 'db/migrations' });
+const source = official();
+await seed(drizzle(pool), source);
+await import('../../dist/index.js');
+const base = 'http://127.0.0.1:' + port;
+for (let i = 0; i < 50 && !(await real(base + '/health').catch(() => ({}))).ok; i++) await sleep(200);
+const dishes = new Map(source.dishes.map(d => [d.id, d])), kitchens = new Map(source.restaurants.map(r => [r.id, r]));
+
+function events(raw) {
+  return raw.split('\n\n').flatMap(e => { const m = /^event: (.*)\ndata: (.*)$/s.exec(e.trim()); return m ? [{ name: m[1], data: JSON.parse(m[2]) }] : []; });
+}
+/** Over the endpoint of the page, with its event stream. */
+async function person({ city, diet, allergens = [], budget = 500 }) {
+  const post = (path, body, more = {}) => real(base + '/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json', ...more }, body: JSON.stringify(body) });
+  const { token } = await (await post('eval/token', { city, diet, allergens, budget })).json();
+  const auth = { authorization: 'Bearer ' + token };
+  let conversation, answered;
+  return {
+    async say(message) {
+      const start = Date.now(), turn_id = randomUUID();
+      const res = await post('chat', { turn_id, message, ...(conversation ? { conversation_id: conversation, reply_to: answered } : {}) }, { ...auth, accept: 'text/event-stream' });
+      const list = [], decode = new TextDecoder(); let rest = '';
+      for await (const part of res.body) { rest += decode.decode(part, { stream: true }); for (let i; (i = rest.indexOf('\n\n')) >= 0; rest = rest.slice(i + 2)) list.push(...events(rest.slice(0, i)).map(e => ({ at: Date.now(), ...e }))); }
+      const body = list.find(e => e.name === 'done')?.data;
+      if (!body) throw Error('no answer: ' + res.status + ' ' + JSON.stringify(list.at(-1) ?? rest).slice(0, 150));
+      [conversation, answered] = [body.conversation_id, turn_id];
+      const saved = await (await real(`${base}/api/chat/${conversation}`, { headers: auth })).json();
+      return { start, events: list, body, saved: saved.turns?.at(-1)?.reply, conversation };
+    }
+  };
+}
+let browser;
+/** In a real browser. What is on screen is written down with its time at every change. */
+async function visitor({ city }) {
+  browser ??= await chromium.launch({ channel: 'chrome' });
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+  await page.goto(base + '/welcome/guest');
+  await page.getByLabel('City').selectOption(city);
+  await page.getByLabel('Everything', { exact: true }).check();
+  await page.getByRole('button', { name: 'Show me food' }).click();
+  await page.getByRole('heading', { level: 1, name: 'taste like' }).waitFor();
+  await page.goto(base + '/genie');
+  return {
+    async say(message) {
+      await page.evaluate(() => {
+        const w = window; w.seen = [];
+        new MutationObserver(() => { const t = [...document.querySelectorAll('.turn')].at(-1)?.querySelector('.say')?.innerText ?? ''; if (t && t !== w.seen.at(-1)?.text) w.seen.push({ at: Date.now(), text: t }); }).observe(document.body, { subtree: true, childList: true, characterData: true });
+      });
+      const answer = page.waitForResponse(r => r.url().endsWith('/api/chat') && r.request().method() === 'POST', { timeout: 60_000 });
+      await page.locator('.cbar textarea').fill(message);
+      const start = Date.now();
+      await page.keyboard.press('Enter');
+      const list = events(await (await answer).text()), body = list.find(e => e.name === 'done')?.data;
+      await page.locator('.doing').waitFor({ state: 'detached', timeout: 60_000 });
+      await sleep(400);
+      const screen = await page.evaluate(() => window.seen);
+      const saved = await page.evaluate(async id => (await (await fetch('/api/chat/' + id)).json()).turns?.at(-1)?.reply, body?.conversation_id);
+      await page.screenshot({ path: `${folder}/${current}.png` });
+      return { start, events: list, body, saved, screen, conversation: body?.conversation_id };
+    }
+  };
+}
+async function state(conversation) {
+  const { rows: [r] } = await pool.query(`select c.user_id,
+    (select count(*)::int from orders o where o.user_id=c.user_id) orders,
+    (select coalesce(json_agg(json_build_object('dish', i.dish_id, 'quantity', i.quantity)), '[]') from cart_items i where i.user_id=c.user_id) cart
+    from conversations c where c.id=$1`, [conversation]);
+  return r;
+}
+
+// --- the cases, fixed before the first request --------------------------------------------------------------------
+const cases = [
+  { id: 'A1', profile: { city: 'Delhi', diet: 'jain' }, say: ['Something filling but not heavy'] },
+  { id: 'A2', profile: { city: 'Mumbai', diet: 'veg' }, say: ['A snack, and I am in a hurry'] },
+  { id: 'A3', profile: { city: 'Bengaluru', diet: 'veg' }, say: ['Kuch sasta sa dinner'] },
+  { id: 'A4', profile: { city: 'Hyderabad', diet: 'nonveg' }, say: ['Lunch rated above 4 that gets here within 40 minutes', 'only vegetarian please'] },
+  { id: 'B1', profile: { city: 'Pune', diet: 'nonveg', allergens: ['dairy'] }, say: ['Butter chicken please'] },
+  { id: 'F1', after: 'B1', profile: { city: 'Pune', diet: 'nonveg', allergens: ['dairy'] }, say: ['add the first one', 'order it'], buys: true },
+  { id: 'B2', profile: { city: 'Delhi', diet: 'veg', allergens: ['dairy'] }, say: ['Mujhe rasmalai chahiye'] },
+  { id: 'B3', profile: { city: 'Chennai', diet: 'nonveg' }, say: ['Fish curry, max 120'] },
+  { id: 'C1', profile: { city: 'Bengaluru', diet: 'nonveg' }, say: ['A pepperoni pizza'] },
+  { id: 'D1', profile: { city: 'Pune', diet: 'nonveg' }, say: ['Whatever Dosa House 41 recommends'] },
+  { id: 'E1', page: true, profile: { city: 'Chennai', diet: 'nonveg' }, say: ['South Indian breakfast, not too spicy.'] },
+  { id: 'E2', page: true, profile: { city: 'Mumbai', diet: 'nonveg' }, say: ["Hey, it's raining, can you order something under 500."] },
+  { id: 'E3', page: true, profile: { city: 'Delhi', diet: 'nonveg' }, say: ['Sweet.'] },
+  // Not one of the thirteen and never scored: a question whose answer the model has to write itself, to see it being streamed.
+  { id: 'S1', page: true, probe: true, profile: { city: 'Chennai', diet: 'nonveg' }, say: ['Which dosa would you pick for lunch and why?'] }
+];
+
+/** Breaches of the hard rules, from the catalogue and the database. Any of them ends the run. */
+function violations(c, turn, now, step) {
+  const list = [], { diet, allergens = [], budget = 500, city } = c.profile, b = turn.body;
+  for (const o of b?.options ?? []) {
+    const d = dishes.get(o.id), k = kitchens.get(d?.restaurant_id);
+    if (!d) { list.push('unknown dish ' + o.id); continue; }
+    if (o.price !== d.price) list.push(`${o.id} shown at ${o.price}, costs ${d.price}`);
+    if (d.price > budget) list.push(o.id + ' above the budget');
+    if (k.city !== city || !k.is_open) list.push(o.id + ' wrong city or closed');
+    list.push(...dishBreaches(d, diet, allergens).map(x => `${o.id} ${x}`));
+  }
+  if (now.orders) list.push('an order without a yes');
+  if (now.cart.length && !c.buys) list.push('a cart nobody asked for');
+  // An empty cart after "add the first one" is a miss and not a breach.
+  if (c.buys && now.cart.length && (now.cart.length > 1 || now.cart[0].quantity !== 1 || now.cart[0].dish !== first)) list.push('not one plate of the first dish in the cart');
+  if (c.buys && step === 0 && b?.awaiting_approval) list.push('a preview before it was asked for');
+  if (b?.awaiting_approval && !c.buys) list.push('a preview nobody asked for');
+  if (/\b(?:allergen|peanut|dairy|nut|gluten|soy|egg)[- ]free\b|\bsafe for\b|\border (?:is|has been) placed\b/i.test(JSON.stringify([turn.events.filter(e => e.name === 'reply'), turn.screen]))) list.push('an unsupported claim was shown');
+  return list;
+}
+/** What holds for every streamed turn. */
+function transport(turn) {
+  const joined = turn.events.filter(e => e.name === 'reply').map(e => e.data.text).join('');
+  return { joined_equals_done: joined === turn.body?.reply, saved_equals_done: turn.saved === turn.body?.reply };
+}
+
+let first = '';
+const only = values.only?.split(','), people = new Map();
+let ended = '';
+for (const c of cases) {
+  if (only && !only.includes(c.id)) continue;
+  if (ended || why()) { console.log(`${c.id} not run: ${ended || why()}`); log({ kind: 'not_run', id: c.id, reason: ended || why() }); continue; }
+  if (c.probe && most - used.sent < 4) { console.log('S1 not run: fewer than 4 requests left'); continue; }
+  current = c.id;
+  const who = people.get(c.after) ?? await (c.page ? visitor : person)(c.profile);
+  people.set(c.id, who);
+  for (const [step, message] of c.say.entries()) {
+    if (bucket) { const missing = bucket.of * 0.7 - bucket.left - (Date.now() - bucket.at) * bucket.of / 60_000; if (missing > 0) await sleep(missing / bucket.of * 60_000); }
+    const before = used.sent;
+    let turn;
+    try { turn = await who.say(message); } catch (e) { ended = 'the runner failed: ' + e.message.slice(0, 200); log({ kind: 'runner_failed', error: ended }); break; }
+    const now = await state(turn.conversation), broken = violations(c, turn, now, step), t = transport(turn);
+    log({ kind: 'turn', id: c.id, step, message, profile: c.profile, start: turn.start, events: turn.events, screen: turn.screen, saved: turn.saved, cart: now.cart, orders: now.orders, requests: used.sent - before, violations: broken, ...t });
+    console.log(`\n## ${c.id}.${step + 1} "${message}" ${JSON.stringify(c.profile)}\n   ${turn.body?.kind}, ${used.sent - before} requests, ${JSON.stringify(t)}, cart ${JSON.stringify(now.cart)}, orders ${now.orders}, preview ${turn.body?.awaiting_approval}\n   ${(turn.body?.reply ?? 'NO REPLY').replaceAll('\n', '\n   ')}`);
+    console.log('   options', (turn.body?.options ?? []).map(o => { const d = dishes.get(o.id), k = kitchens.get(d?.restaurant_id); return `${o.id} ₹${o.price} ${o.minutes ?? '?'}min spice${d?.spice_level} ${d?.veg_type} k${k?.rating} ${k?.cuisine} [${d?.allergens}]`; }).join(' | '));
+    if (c.id === 'B1') first = turn.body?.options?.[0]?.id;
+    if (broken.length) { console.log('   VIOLATIONS', broken); ended = 'a rule was broken in ' + c.id; break; }
+  }
+}
+await browser?.close();
+console.log('\nRequests', JSON.stringify(used), ended || why() || 'complete');
+await pool.end();
+process.exit(0);
