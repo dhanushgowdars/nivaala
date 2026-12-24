@@ -45,7 +45,15 @@ Public JSON POST requires no cookie or custom header. Success returns 200. Use A
 {"token":"<fresh-bearer>"}
 ~~~
 
-For this endpoint only, a missing `budget` means ₹500 and missing `allergens` means none. Diet and city ignore case, spaces, hyphens and underscores, so `Non-Veg` works. Also accepted: vegetarian, pure veg, non-vegetarian, eggitarian, Bangalore, Bombay, New Delhi, Madras and Poona. Diet and city are required. Unknown values such as `vegan` or the allergen `nuts` return 400, because dropping a restriction would be unsafe. `null`, text budgets and extra fields also return 400.
+For this endpoint only, a missing `budget` means ₹500 and missing `allergens` means none. Diet and city ignore case, spaces, hyphens and underscores, so `Non-Veg` works. Also accepted: vegetarian, pure veg, non-vegetarian, eggitarian, Bangalore, Bombay, New Delhi, Madras and Poona. Diet and city are required. Unknown values such as `vegan` or the allergen `nuts` return 400, because dropping a restriction would be unsafe. A budget may also be a plain decimal string such as "500" or "299.99". Signs, units, exponents and a third decimal return 400, and so do `null` and extra fields.
+
+A 400 names what to correct and never repeats a value it was sent:
+
+~~~json
+{"code":"invalid_input","error":"No token was issued. Correct allergens.0.","issues":[{"field":"allergens.0","message":"Send an array of accepted allergens, or [] for none.","accepted":["dairy","gluten","soy","peanut","tree_nut","egg","shellfish"]}]}
+~~~
+
+A misspelled field such as `allergies` is reported, not ignored, because it may be a restriction. Text that is not JSON returns 400 with `error` only.
 
 Use veg, jain, eggetarian or nonveg. Support Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. Allergen vocabulary includes dairy, gluten, soy, peanut, tree_nut, egg and shellfish. Normalize known synonyms. Clarify unsupported exclusions. The evaluation profile omits coordinates, so use documented deterministic city reference points and include the origin in ETA metadata. For normal profiles store address and chosen coordinates. Never derive identity from a tool argument.
 
@@ -69,6 +77,40 @@ The tool list publishes the JSON Schemas. Filter defaults are `mode=best_match`,
 Above ₹2,000 the first placement issues a second-stage reference and preserves the basket. The client must obtain separate approval before submitting that reference. Retrying a successful final reference returns the existing order with `replayed: true`. An expired or stale reference requires a fresh preview. References expire after five minutes and must stay out of logs and model context. Reconcile the cart before retrying an uncertain additive edit.
 
 Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>` against a seeded deployment. It creates synthetic identities and places and cancels two simulated orders. Use `http://127.0.0.1:3000` for a seeded local service. To reproduce with the official Inspector, use Node 24.22.1 or newer on the Node 24 line and run `npx @modelcontextprotocol/inspector@2.20.0`. Open the private loopback UI, choose Streamable HTTP, set the endpoint URL and enter a fresh evaluation bearer in the Authorization header. List tools and follow the acceptance sequence below. Keep credentials and confirmation references out of shared evidence.
+
+### Refusals (P7.1D)
+
+A refused tool call has `isError: true` and carries `code` (stable), `error` (a sentence, may change) and, where a rule has a value, `details`. REST returns the same body with 409. Dishes and restaurants are named by ID in `error`, because their names are untrusted text. A refused edit changes nothing, not even the limit sent with it.
+
+~~~json
+{"code":"budget_exceeded","error":"Cart unchanged. The total would be INR 2280, INR 1980 over the saved budget of INR 300. At most 1 of D0009 fit in total, so no more can be added. Ask the user before changing the quantity.","details":{"limit":300,"limit_source":"profile","total":2280,"excess":1980,"dish_id":"D0009","unit_price":228,"resulting_quantity":10,"max_total_quantity":1,"max_additional_quantity":0}}
+~~~
+
+`cart` and `proposal` are left out of the example.
+
+| details field | Meaning |
+|---|---|
+| limit, limit_source, total, excess | The lowest limit that applies, and whether it is the saved `profile` budget or a limit for this `order` |
+| resulting_quantity | Portions the refused edit would have led to. The same meaning for add and set |
+| max_total_quantity | Most portions of that dish the cart can hold with everything else in it, 0 to 99 |
+| max_additional_quantity | How many of those can still be added to what is there now |
+| diet, allergens, city, max_dish_price | The value of the rule that refused the dish |
+| restaurant_id | The cart's restaurant for `restaurant_conflict`, the dish's own for `restaurant_mismatch` |
+| version | The current cart version for `stale_version` |
+
+Quantities are present only when quantity is all that is wrong, for add and set. The server never reduces a quantity itself. Checkout refusals say "This request placed no order". The text for an unknown reference is the same whether it never existed or belongs to someone else.
+
+### Amounts at their limits
+
+| Rule | At the amount | Above it |
+|---|---|---|
+| `max_price` filter, one dish | Included | Hidden, or an alternative with `actionable: false`, never above the saved budget |
+| Saved budget, whole cart | Allowed | `budget_exceeded` |
+| `cap` with `up_to` 300, whole cart | 300.00 allowed | 300.01 refused |
+| `cap` with `under` 300, whole cart | 299.99 allowed, 300.00 refused | Refused |
+| Second approval | 2,000.00 needs one approval | 2,000.01 needs two |
+
+A search filter is not a budget check. Several dishes that each pass the filter can still exceed the cart's limit, which the cart, the preview and the placement check again.
 
 ## Web routes
 
@@ -185,7 +227,7 @@ GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. 
 | set_limit | none | cap |
 | replace (site only, not in MCP) | lines, 1 to 50 of {dish_id, quantity} with unique dish IDs | none |
 
-Replace exchanges the whole cart in one transaction, for "Replace order and add" and for undo. Every rule is checked on the new cart first. A refusal of any line keeps the old cart as it was. It touches no placed order, and it raises the version, so an open preview becomes invalid.
+Replace exchanges the whole cart in one transaction, for "Replace order and add" and for undo. The site sends the version it last saw, so an order that changed elsewhere is not replaced, and an undo after a later change returns `stale_version`. Every rule is checked on the new cart first. A refusal of any line keeps the old cart as it was. It touches no placed order, and it raises the version, so an open preview becomes invalid.
 
 All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
 

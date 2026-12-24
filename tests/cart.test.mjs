@@ -81,6 +81,36 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
     }
     assert.equal((await call()).cart.version,before+1);
   });
+  await t.test('undo restores only an unchanged order, checks it again and leaves other people alone',async()=>{
+    const call=await client({budget:1000,allergens:[]}), other=await client();
+    const held=async()=>(await call()).cart.items.map(i=>[i.dish_id,i.quantity]);
+    const undo=version=>({operation:'replace',lines:[{dish_id:'D8000',quantity:2}],expected_version:version});
+    await other(add);
+    await call({...add,quantity:2});
+    const swapped=async()=>(await call({operation:'replace',lines:[{dish_id:'D8007',quantity:1}]})).cart.version;
+    assert.equal((await call(undo(await swapped()))).cart.total,200);
+    // Edited after the replacement, so the undo is out of date.
+    const old=await swapped();
+    await call({dish_id:'D8007'});
+    assert.equal((await call(undo(old),409)).code,'stale_version');
+    assert.deepEqual(await held(),[['D8007',2]]);
+    // Two answers to one version: exactly one wins, and the cart is one whole order, never a mix.
+    const {version}=(await call()).cart;
+    const race=await Promise.all([call(undo(version),null),call({operation:'replace',lines:[{dish_id:'D8001',quantity:3}],expected_version:version},null)]);
+    assert.equal(race.filter(x=>x.code==='stale_version').length,1);
+    assert.equal((await held()).length,1);
+    // The earlier order is no longer allowed: its kitchen closed. The current one stays.
+    await call({operation:'replace',lines:[{dish_id:'D8007',quantity:1}]});
+    await db.execute(sql.raw("update restaurants set is_open=false where id='R800'"));
+    try {assert.equal((await call(undo((await call()).cart.version),409)).code,'closed')}
+    finally {await db.execute(sql.raw("update restaurants set is_open=true where id='R800'"))}
+    // A failure while the lines are written undoes the whole exchange.
+    await db.execute(sql.raw("alter table cart_items add constraint test_replace_failure check (dish_id <> 'D8001') not valid"));
+    try {await call({operation:'replace',lines:[{dish_id:'D8000',quantity:1},{dish_id:'D8001',quantity:1}]},500)}
+    finally {await db.execute(sql.raw('alter table cart_items drop constraint test_replace_failure'))}
+    assert.deepEqual(await held(),[['D8007',1]]);
+    assert.deepEqual((await other()).cart.items.map(i=>[i.dish_id,i.quantity]),[['D8000',1]]);
+  });
   await t.test('inclusive comparative spice on discovery and menu',async()=>{
     for(const path of ['restaurants/R800/menu','dishes','restaurants']){
       const result=await request({},undefined,path+'?restaurant=Test%20cart&min_spice=0&max_spice=0');

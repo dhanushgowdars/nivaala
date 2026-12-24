@@ -5,9 +5,10 @@ import { carts, cartItems, profiles, dishes, restaurants } from '../db/schema.js
 import { evaluation } from '../auth/input.js';
 import { dishId, paise, restaurantId } from './input.js';
 import { presentLimits, readLimits, sameLimits, stricter, writeLimits, type OrderLimits } from './limits.js';
+import { describe, most, type Details } from './refusals.js';
 import { available, compatible } from './search.js';
 
-const quantity = z.int().min(1).max(99);
+const quantity = z.int().min(1).max(most);
 const revision = { expected_version: z.int32().nonnegative().optional() };
 const line = { ...revision, dish_id: dishId };
 const spending = z.strictObject({ mode:z.enum(['under','up_to']), amount:evaluation.shape.budget });
@@ -61,7 +62,7 @@ export function assess(lines:Lines, products:Map<string,Product>, profile:typeof
     if (!compatible(d,diet,[])) issues.push('diet');
     if (!compatible(d,'nonveg',avoided)) issues.push('allergen');
     if (limits.each!==undefined && d.price_paise>limits.each) issues.push('dish_limit');
-    if (!Number.isInteger(quantity) || quantity<1 || quantity>99) issues.push('quantity_limit');
+    if (!Number.isInteger(quantity) || quantity<1 || quantity>most) issues.push('quantity_limit');
     conflicts.push(...issues);
     const cost = quantity*d.price_paise;
     total += cost;
@@ -100,10 +101,11 @@ export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
 export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
   return db.transaction(async tx=>{
     const {current,profile,products,lines,previous,version,limits} = await lockedBasket(tx,userId,edit);
-    const reject = (code:string,error:string,proposal?:typeof current)=>({cart:current,code,error,proposal});
+    const reject = (code:string,error:string,proposal?:typeof current,details?:Details)=>
+      ({cart:current,code,error:'Cart unchanged. '+error,...(details && Object.keys(details).length?{details}:{}),proposal});
     if (!edit) return {cart:current};
     if (edit.expected_version!=null && edit.expected_version!==version)
-      return reject('stale_version','Refresh cart before editing');
+      return reject('stale_version',`It is now at version ${version}. Read it again before editing.`,undefined,{version});
     const next = new Map(lines);
     let cap = previous;
     let held = limits;
@@ -113,7 +115,7 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
     else if (stated!==null) cap = Math.min(previous ?? Infinity,stated);
     if (edit.operation==='clear') next.clear();
     else if (edit.operation==='replace') {
-      if (edit.lines.some(l=>!products.has(l.dish_id))) return reject('unknown_dish','Choose a listed dish');
+      if (edit.lines.some(l=>!products.has(l.dish_id))) return reject('unknown_dish','A dish ID is not listed.');
       next.clear();
       for (const l of edit.lines) next.set(l.dish_id,l.quantity);
     }
@@ -121,18 +123,18 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
     else {
       const id = edit.dish_id;
       const count = lines.get(id);
-      if (edit.operation!=='add' && !count) return reject('missing_line','Select an existing cart item');
+      if (edit.operation!=='add' && !count) return reject('missing_line',`${id} is not in the cart. Use add for a new dish.`);
       if (edit.operation==='remove') next.delete(id);
       else {
         const target = edit.operation==='swap'?edit.replacement_dish_id:id;
         const product = products.get(target);
-        if (!product) return reject('unknown_dish','Choose a listed dish');
+        if (!product) return reject('unknown_dish',`No dish has the ID ${target}. Take IDs from search_restaurants or get_menu.`);
         if ('restaurant_id' in edit && edit.restaurant_id && edit.restaurant_id!==product.restaurant.id)
-          return reject('restaurant_mismatch','That dish belongs to a different restaurant. Cart unchanged');
+          return reject('restaurant_mismatch',`${target} belongs to ${product.restaurant.id}, not ${edit.restaurant_id}.`,undefined,{dish_id:target,restaurant_id:product.restaurant.id});
         if (edit.operation==='swap') {
-          if (lines.has(target)) return reject('duplicate_target','Choose a different dish outside the cart');
+          if (lines.has(target)) return reject('duplicate_target',`${target} is already in the cart. Use set and remove instead.`);
           if (edit.less_spicy && product.dish.spice_level>=products.get(id)!.dish.spice_level)
-            return reject('not_milder','Choose a strictly milder dish');
+            return reject('not_milder',`${target} is not milder. Its spice level must be below ${products.get(id)!.dish.spice_level}.`);
           next.delete(id);
           next.set(target,count!);
         } else next.set(id,edit.operation==='add'?(count ?? 0)+edit.quantity:edit.quantity);
@@ -140,8 +142,11 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
     }
     if (!next.size) cap = null;
     const proposal = assess(next,products,profile,cap,version,held);
-    if (!proposal.valid && edit.operation!=='remove' && edit.operation!=='clear')
-      return reject(proposal.conflicts[0]!, 'Cart unchanged. Resolve listed conflicts before editing',proposal);
+    if (!proposal.valid && edit.operation!=='remove' && edit.operation!=='clear') {
+      const {error,details} = describe(proposal,{profile,limits:held,products},current.items[0]?.restaurant_id,
+        edit.operation==='add' || edit.operation==='set'?{id:edit.dish_id,before:lines.get(edit.dish_id) ?? 0}:undefined);
+      return reject(proposal.conflicts[0]!,error,proposal,details);
+    }
     if (cap===previous && sameLimits(held,limits) && lines.size===next.size && [...next].every(([id,n])=>lines.get(id)===n))
       return {cart:current};
 

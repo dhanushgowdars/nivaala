@@ -69,7 +69,7 @@ const order = z.strictObject({
   history: z.array(z.strictObject({ status, at: date }))
 });
 export const orderResult = z.strictObject({ order });
-export const confirmation = z.string().regex(/^[a-f0-9]{64}$/);
+export const confirmation = z.string().regex(/^[a-f0-9]{64}$/, 'Expected the confirmation_id from the latest preview_order or place_order result');
 export const previewResult = z.strictObject({
   code: z.literal('preview'), preview: basket.extend({ ...summary, profile_revision: count }),
   confirmation_id: confirmation, expires_at: date, stage: z.literal(1)
@@ -80,5 +80,14 @@ export const placementResult = z.union([
 ]);
 export const refusal = z.strictObject({
   code: text, error: text,
+  // The rule behind the refusal, for programs. Only the fields that apply are present. Amounts are INR.
+  details: z.strictObject({
+    limit: amount, limit_source: z.enum(['profile', 'order']), total: amount, excess: amount,
+    dish_id: dishId, unit_price: amount, resulting_quantity: count,
+    max_total_quantity: count.describe('Most portions of dish_id the whole cart can hold'),
+    max_additional_quantity: count.describe('How many of those can still be added to what the cart has now'),
+    max_dish_price: amount, diet: evaluation.shape.diet, allergens: z.array(text), city: evaluation.shape.city,
+    restaurant_id: restaurantId, version: count
+  }).partial().optional(),
   cart: basket.optional(), proposal: basket.optional(), order: order.optional()
 });

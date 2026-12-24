@@ -3,6 +3,7 @@ import {and,count,desc,eq,inArray,sql} from 'drizzle-orm';
 import type {NodePgDatabase as DB} from 'drizzle-orm/node-postgres';
 import {approvals,carts,cartItems,orderLimits,orders,orderItems} from '../db/schema.js';
 import {lockedBasket, type assess} from '../commerce/cart.js';
+import {describe,unplaced} from '../commerce/refusals.js';
 import {estimate} from '../commerce/search.js';
 
 
@@ -13,7 +14,6 @@ export type OrderSummary = {
 type Line = ReturnType<typeof assess>['items'][number];
 export type ItemDetail = Omit<Line,'unit_price'|'line_total'|'quantity'|'dish_id'>;
 const hash = (s:string)=>createHash('sha256').update(s).digest('hex');
-const conflict = (code:string)=>({code,error:'Checkout unavailable. Review cart and request a new preview.'});
 async function clock(tx:DB) {
   const result = await tx.execute(sql`select clock_timestamp() as instant`);
   return new Date(result.rows[0]!.instant as string);
@@ -49,12 +49,13 @@ async function reconcile(tx:DB,userId:string,id:string,cancel=false) {
   }
   const lines = await tx.select().from(orderItems).where(eq(orderItems.orderId,id)).orderBy(orderItems.dishId);
   const order = present({...row,observed,cancelled},lines);
-  if(cancel && !cancelled) return {code:'cancellation_unavailable',error:'Preparation already started',order};
+  if(cancel && !cancelled) return {code:'cancellation_unavailable',error:`The order is ${order.status} and was not cancelled. Cancelling is possible only before preparation starts.`,order};
   return {order};
 }
 
 export function orderService(db:DB,userId:string) {
   function checkout(reference?:string) {
+    const conflict = (code:string,reason?:string)=>unplaced(code,reference!==undefined,reason);
     return db.transaction(async tx=>{
       const {current,profile,products,version,previous,limits} = await lockedBasket(tx,userId);
       const revision = profile.revision;
@@ -73,7 +74,10 @@ export function orderService(db:DB,userId:string) {
         stage=pending.stage;
       }
       if(!current.items.length) return conflict('empty_cart');
-      if(!current.valid) return {...conflict(current.conflicts[0]!),cart:current};
+      if(!current.valid) {
+        const {error,details} = describe(current,{profile,limits,products});
+        return {...conflict(current.conflicts[0]!,error),details,cart:current};
+      }
       const selected = [...products.values()];
       const {restaurant:r} = selected[0]!;
       const eta = estimate(r,Math.max(...selected.map(p=>p.dish.prep_minutes)),{
