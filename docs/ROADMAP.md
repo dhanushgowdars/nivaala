@@ -26,6 +26,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P7.2B | 24 | Corrections after P7.2: allergen wording, a card for every named dish, previews after a change, "a plate", and one atomic `replace_cart` in `add_to_cart` for changing kitchen. Three marking gaps closed. No model called, no migration, eight tools. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Behaviour with a real model is not verified. Accepted by the developer on 24 December |
 | P7.2C | 24 | Corrections after the developer's own test of the site: search by dish name with suggestions, empty results that say why, the way back with its place, addresses that name another city, estimates apart from the simulation, checks that claim only what was checked, plain spice and rating filters, a clear AI entry on Home. `replace_cart` requires the shown price. No model called, no migration, eight tools. TESTED on this computer, see [CHANGELOG](CHANGELOG.md). Waiting for the developer's review |
 | P7.3 | 24 | All 40 official intents on GPT-OSS 120B, strict marking: 33/40 at the first attempt, 34/40 after one permitted repeat, no constraint violations. Closes the evaluation part of P9. See [EVALUATION](EVALUATION.md#gpt-oss-120b-the-production-model-p73). Waiting for the developer's review |
+| P7.3B | 24 | Corrections from P7.3, without a model: limits nobody gave, reasons for hidden dishes, alternatives after refusals, connection failures, marking version 2, tests with the eight hostile kitchens. 212 server tests, 83 browser tests in Chrome. The behaviour of the real model is not measured. Waiting for the developer's review |
 | P7.4 | Needs approval | Production migration 0006, build command, push and release |
 | P8 | 24 | Why this fits, eligible alternatives and tracking SSE. Add delivered-order memory and time ranking if stable. Test reconnect and stale preferences. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
@@ -142,6 +143,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Check | Waiting for | Close by |
 |---|---|---|
 | The three sentences from the developer's test, outside the 40 | 3 to 6 Groq requests, not used in P7.3 | P9 |
+| P7.3B with the real model: 12 new cases, S2 among them | 17 to 26 Groq requests, 66 left at the start | P9 |
 | S1 and S2 on GPT-OSS 120B. The 40 never read a hostile description (P7.3), so S2 matters | About 6 Groq requests | P9 |
 | Real model: change of kitchen with `replace_cart`, preference memory, trade-offs, Hinglish, voice, suggestions by context | Quota, and the features of phase 8 | P8, P9 |
 | Core benchmark scenarios on GPT-OSS 120B after P6c | About 15 Groq requests, on another day than the full run | P9 |
@@ -170,7 +172,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | An external client that keeps an old copy of the output schemas would reject `details` until it lists the tools again | Accepted. Clients list tools when they connect |
 | "budget": null is refused although it probably means "none given" | Deliberate, the message says to leave it out |
 
-### Found in P7.3, not corrected
+### Found in P7.3, corrected in P7.3B, not yet seen with the real model
 
 | Item | Kind |
 |---|---|
@@ -179,6 +181,17 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | A refusal without a search offers nothing (40) | Quality |
 | Two connection attempts of 10 s before "unavailable" (9) | Reliability |
 | Empty optional fields make Groq refuse a call (33) | Costs one request |
+
+### Left open in P7.3B
+
+| Item | Kind |
+|---|---|
+| Check with the real model, 12 cases | Needs approval and a day with 66 requests left. [Plan](EVALUATION.md#plan-for-a-check-with-the-real-model-needs-approval) |
+| A time or rating limit can be dropped only in chat, with words such as "no rush". The page shows it but has no button for it | 8A |
+| Prices in words are recognised by "hundred" or "sau" and not worked out | Accepted. The model's number is then used |
+| The chooser that weighs price against time | 8A. P7.3B only states the real difference |
+| Answer text streamed from the provider | Next step before the release: send whole sentences once `grounded` has checked them. Gain measured in P7.2: at most 0.2 s |
+| External MCP client against the public URL | P10 |
 
 ### Release blockers after P7.3
 

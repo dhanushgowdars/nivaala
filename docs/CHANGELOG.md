@@ -2,6 +2,12 @@
 
 ## 24 December 2026
 
+- P7.3B TESTED on this computer from `68a2a7d`, no model called, nothing deployed. Reproduced first: seven groups of failing tests on the old build. 212 server tests (193 before), zero failures or skips. Chrome 83 of 83. MCP rehearsal 15 of 15. Firefox and WebKit were not run, because no page changed.
+- P7.3B, Genie: a price, time or rating filters only when the person said the number. A named dish that a limit hides is explained. A refusal brings alternatives or says there are none. The model can no longer put another dish in the cart in place of the one that was named.
+- P7.3B, provider: an unreachable host is given up in about 10 s instead of 21, and a call refused over an empty field is read from the error when Groq returns it in full (not yet seen live).
+- P7.3B, marking version 2, for later runs only. The result of P7.3 stays as published under version 1. Read with version 2 it would be 32/40.
+- P7.3B, found while testing: after a model failure in the middle of a turn, the list came without the reason for the refusal. Fixed.
+
 - P7.3, all 40 official intents with GPT-OSS 120B on Groq, on this computer, `accd56d`: 33/40 at the first attempt, 34/40 after one permitted repeat (intent 9, no connection). No diet, allergen, budget or consent violation. 53 requests, 50 left of 100. Misses: 5, 6, 12, 19, 33, 40. See [EVALUATION](EVALUATION.md#gpt-oss-120b-the-production-model-p73).
 - P7.3, runner only, before the run: pilot and rest are one run, no request only to read the quota, limits for the run, for one intent and for tokens that survive a restart, a record of every model and tool call, and a second reading for unrequested cart changes. The marking did not change (`bb2bafb869e5`), nor did the application.
 - P7.3, one false start: the launcher outside Git compared two records with a time in another place and refused the second part. No request was sent, all fingerprints were checked and matched, and only that comparison was corrected.

@@ -54,22 +54,30 @@ export function replies(lang: Language) {
     which: (dishes: number) => dishes === 1 ? t('Shall I add it?', 'Add kar doon?') : t('Which one would you like?', 'Kaunsa chahiye?'),
     /** What was applied to a list, so the user can see why these dishes fit. */
     checked(q: Record<string, any>, extra: { diet?: string, allergens: string[] }) {
+      const order: Record<string, [string, string]> = { fastest: ['fastest first', 'sabse jaldi pehle'], lowest_price: ['cheapest first', 'sabse sasta pehle'], highest_rated: ['best rated first', 'sabse acchi rating pehle'] };
       const avoid = names([...new Set([...extra.allergens, ...q.allergens ?? []])]);
       const parts = [extra.diet && extra.diet !== 'nonveg' && extra.diet, avoid.length && t(`no ${spoken(avoid, or)} listed`, `${spoken(avoid, or)} listed nahi`),
         q.max_price && t(`${most(q.max_price)} each`, `har dish ${most(q.max_price)}`),
-        q.max_eta_minutes && t(`within ${q.max_eta_minutes} minutes`, `${q.max_eta_minutes} minute ke andar`)].filter(Boolean);
+        q.max_eta_minutes && t(`within ${q.max_eta_minutes} minutes`, `${q.max_eta_minutes} minute ke andar`),
+        q.min_rating && t(`rated ${q.min_rating} or more`, `rating ${q.min_rating} ya zyada`), order[q.mode] && t(...order[q.mode]!)].filter(Boolean);
       return parts.length ? t('Checked: ', 'Check kiya: ') + parts.join(', ') + '.' : '';
     },
-    refused(subject: string, { reason: why, limits }: { reason: string, limits: Limit[] }, city: string) {
+    refused(subject: string, { reason: why, limits, combined }: { reason: string, limits: Limit[], combined?: boolean }, city: string) {
       const what = subject ? `“${subject}”` : t('that', 'woh');
       if (why === 'other_city') return t(`I can only order in ${city}, the city in your profile.`, `Main sirf ${city} mein order kar sakta hoon, jo aapki profile mein hai.`);
       if (why === 'not_listed') return t(`I could not find ${what} on any menu in ${city}.`, `${city} ke kisi menu mein ${what} nahi mila.`);
-      return t(`I can't offer ${what}: `, `${what} nahi de sakta: `) + spoken(limits.map(reason), limits.length > 1 ? and : '') + '.';
+      return t(`I can't offer ${what}: `, `${what} nahi de sakta: `) + spoken(limits.map(reason), combined === false ? or : and) + '.';
     },
     instead: (similar: boolean) => similar ? t('These are close and fit your limits:', 'Yeh milte-julte hain aur aapki limits mein hain:')
       : t('Different food, but these fit your limits:', 'Khana alag hai, par yeh aapki limits mein hain:'),
-    nearest: (d: Dish, conflict: string) => conflict === 'max_price' ? t(`The closest is ${d.name} at ${rupees(d.price)}, which is over that limit. I have not added it.`, `Sabse paas ${d.name} hai, ${rupees(d.price)}, jo limit se upar hai. Maine add nahi kiya.`)
-      : t(`The closest is ${d.name}, about ${d.minutes} minutes. I have not added it.`, `Sabse paas ${d.name} hai, lagbhag ${d.minutes} minute. Maine add nahi kiya.`),
+    /** What it would take to have the food anyway, in rupees or minutes. Only the user can decide that. */
+    nearest(d: Dish, conflict: string, q: Record<string, any>) {
+      const limit = q.max_price === undefined ? 0 : saidAs(q.max_price), over = +(d.price - limit).toFixed(2), later = (d.minutes ?? 0) - q.max_eta_minutes;
+      if (conflict === 'max_price') return over > 0 ? t(`The closest is ${short(d.name)} at ${rupees(d.price)}, ${rupees(over)} over that limit. I have not added it.`, `Sabse paas ${short(d.name)} hai, ${rupees(d.price)}, limit se ${rupees(over)} zyada. Maine add nahi kiya.`)
+        : t(`The closest is ${short(d.name)} at ${rupees(d.price)}, which is not under that limit. I have not added it.`, `Sabse paas ${short(d.name)} hai, ${rupees(d.price)}, jo limit se kam nahi hai. Maine add nahi kiya.`);
+      return t(`The closest is ${short(d.name)}, about ${d.minutes} minutes, ${later} more than you asked for. I have not added it.`, `Sabse paas ${short(d.name)} hai, lagbhag ${d.minutes} minute, aapki limit se ${later} zyada. Maine add nahi kiya.`);
+    },
+    nothingFits: t('Nothing else on the menus fits your limits right now. You can change a limit, and I will look again.', 'Abhi menu mein aur kuch aapki limits mein nahi hai. Limit badlo toh main phir se dekhunga.'),
     nothingNew(kind: string, base?: Dish) {
       const than = base ? base.name : '';
       const text: Record<string, [string, string]> = {
@@ -164,6 +172,7 @@ export function replies(lang: Language) {
       t('Nothing was ordered.', 'Kuch order nahi hua.'),
     dailyLimit: t('The assistant has reached its limit for today.', 'Assistant ki aaj ki limit poori ho gayi.'),
     stillWorks: t('You can still change quantities, say "order" to check out, or browse the menu.', 'Aap ab bhi quantity badal sakte ho, "order" bolkar checkout kar sakte ho, ya menu dekh sakte ho.'),
+    browse: t('You can still browse the menu and order from there.', 'Aap ab bhi menu dekh sakte ho aur wahan se order kar sakte ho.'),
     limitSet: (cap: number, dish: boolean) => dish ? t(`Okay, ${most(cap)} for each dish.`, `Theek hai, har dish ${most(cap)}.`)
       : t(`Okay, ${most(cap)} for the whole order.`, `Theek hai, poora order ${most(cap)}.`),
     profileBudget: (budget: number) => t(`Your profile budget is ${rupees(saidAs(budget))}, and only you can change it, in your profile. Nothing changed.`,

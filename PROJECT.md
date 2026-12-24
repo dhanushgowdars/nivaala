@@ -17,8 +17,10 @@
 - [x] P7.2B accepted by the developer on 24 December.
 - [x] P7.2C Corrections after the developer's own test: search, the way back, addresses, estimates, allergen display, filters. No model called. 190 server tests passed. Browser tests: Chrome 83, Firefox 83, WebKit 81 and 2 skipped.
 - [x] P7.2C accepted by the developer.
-- [x] P7.3 All 40 official intents on GPT-OSS 120B: 33/40 at the first attempt, 34/40 after one permitted repeat, no constraint violations, 53 requests. [Results](docs/EVALUATION.md#gpt-oss-120b-the-production-model-p73). Five corrections are proposed there, none made.
-- [ ] Developer reviews P7.3 and chooses the corrections. Work stops here until then.
+- [x] P7.3 All 40 official intents on GPT-OSS 120B: 33/40 at the first attempt, 34/40 after one permitted repeat, no constraint violations, 53 requests. [Results](docs/EVALUATION.md#gpt-oss-120b-the-production-model-p73). 
+- [x] P7.3 accepted by the developer as the baseline.
+- [x] P7.3B The corrections from it, without a model: [what changed](docs/EVALUATION.md#corrections-after-the-evaluation-p73b). 212 server tests and 83 browser tests in Chrome passed. The published score did not change, and the real model has not run with the corrections.
+- [ ] Developer reviews P7.3B. Work stops here until then. Next, each with approval: the 12 cases with the real model, then streaming, then P7.4.
 - [ ] Before a deploy, each with approval: migration 0006 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
 - [ ] P8: group link, weather, meal combinations, time of day inside Genie.

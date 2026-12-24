@@ -1,0 +1,104 @@
+import { includesWords, wantsSweet, words } from '../commerce/text.js';
+import type { ConversationState } from './types.js';
+import { clean } from './understand.js';
+
+// A model fills in limits nobody asked for: a price, a time, a rating. As a filter such a guess hides food without a word.
+// So a number only limits a search when the person said that number, now or earlier for this order. Other guesses may
+// decide what comes first, never what is left out. Diet and allergens are not judged here: extra care there is kept.
+
+/** Time and rating limits the person gave, and an amount that is no strict limit ("around 200"). They last until the order is placed. */
+export type Wishes = { minutes?: number, rating?: number, price?: number };
+type Args = Record<string, any>;
+
+const values: Record<string, number> = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90, das: 10, pandrah: 15, bees: 20, tees: 30, chalis: 40, pachas: 50 };
+const count = `(\\d{1,3}|${Object.keys(values).join('|')})(?: (five))?`;
+const minutes = (text: string) => text
+  .replace(/ (?:half an hour|half hour|aadh[aei] ghant[aei]|adh[aei] ghant[aei]) /g, ' 30 minutes ').replace(/ (?:dedh ghant[aei]|one and a half hours?|1 5 hours?) /g, ' 90 minutes ')
+  .replace(/ (?:an|one|1|ek) (?:hour|ghant[aei]) /g, ' 60 minutes ').replace(/ (?:two|2|do) (?:hours|ghant[aei]) /g, ' 120 minutes ');
+const spaced = (message: string) => ' ' + clean(message) + ' ';
+
+/** Every duration in the message, and whether its wording makes it a limit. "In 40 minutes" alone may be about the person's day. */
+function durations(message: string) {
+  const text = minutes(spaced(message));
+  return [...text.matchAll(new RegExp(` ${count} ?(?:min|mins|minutes?|minat) `, 'g'))].map(m => {
+    const before = text.slice(0, m.index + 1), after = text.slice(m.index + m[0].length - 1);
+    const longer = / (?:over|above|after|least|since|(?<!no |not )more than|been|waiting|waited)(?: \w+)? $/.test(before) || /^ (?:ago|se zyada|se jyada|or more|baad) /.test(after);
+    const limit = !longer && (/ (?:within|under|below|less than|max|maximum|at most|up ?to|by|not? (?:more|longer) than)(?: the next)? $/.test(before) || /^ (?:tak|ke andar|se kam|se pehle|max|maximum|or less|or faster|delivery|mein (?:chahiye|chaiye|aa\w*|pahunch\w*|mil\w*)) /.test(after)
+      || / (?:in|mein) $/.test(before) && / (?:arriv\w*|deliver\w*|reach\w*|get here|be here) (?:\w+ ){0,3}$/.test(before.replace(/ in $/, ' ')));
+    return { value: (values[m[1]!] ?? Number(m[1])) + (m[2] ? 5 : 0), longer, limit };
+  });
+}
+const stars = (message: string) => {
+  const text = message.normalize('NFKC').toLowerCase();
+  const said = /\b(?:rated|ratings?|stars?)(?: (?:is|of|at least|above|over|minimum|min|more than|from))* ([1-5](?:\.\d)?)(?![\d.]*\s*(?:rs|₹|min))|\b([1-5](?:\.\d)?) ?(?:\+|plus|and above|or more|or higher)? ?(?:-? ?stars?|rating|rated)\b/.exec(text);
+  return said ? Number(said[1] ?? said[2]) : undefined;
+};
+
+/** Reads time and rating limits from the person's words. Only their words change or end one. */
+export function heard(old: Wishes | undefined, message: string): Wishes | undefined {
+  const next = { ...old };
+  const text = spaced(message);
+  const time = durations(message).filter(d => d.limit).map(d => d.value);
+  if (time.length) next.minutes = Math.min(...time);
+  else if (/ (?:no (?:rush|hurry)|not in a (?:rush|hurry)|(?:any|take your) time|whenever|(?:koi )?jaldi nahi\w*|time (?:does ?nt|does not|is not|is ?nt) (?:matter|important|an issue|a problem)|(?:does ?nt|does not) matter (?:how long|when)|ignore the time|forget the time) /.test(text)) delete next.minutes;
+  const rating = stars(message);
+  if (rating !== undefined) next.rating = rating;
+  else if (/ (?:any rating|ratings? (?:does ?nt|does not|do not|dont) matter|ignore the ratings?) /.test(text)) delete next.rating;
+  return Object.values(next).some(v => v !== undefined) ? next : undefined;
+}
+
+const amounts = (message: string) => [...message.normalize('NFKC').replaceAll(',', '').toLowerCase()
+  .replace(/\b\d+(?:\.\d+)?\s*(?:min\w*|hours?|hrs?|ghant\w*|km|kms|stars?|people|persons?|log|plates?|portions?)\b/g, ' ').matchAll(/\d{2,6}(?:\.\d{1,2})?/g)].map(m => Number(m[0]));
+const inWords = /\b(?:hundred|sau|thousand|hazaa?r)\b/i;
+const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+
+const quick = /\b(?:quick(?:ly|er|est)?|fast(?:er|est)?(?! food)|asap|urgent(?:ly)?|in a hurry|soon(?:est)?|turant|jaldi(?! nahi))\b(?<!not in a hurry)/i;
+const cheap = /\b(?:cheap(?:er|est)?|affordable|inexpensive|economical|low[- ]?(?:price|cost)\w*|(?:not|less) (?:too |very |so )?(?:expensive|costly)|sast[aei]\w*|kam (?:daam|price|paise))\b/i;
+const loved = /\b(?:(?:best|top|highest|highly|well|good)[- ]?(?:rated|ratings?|reviewed|reviews)|popular|sabse acch?[aei])\b/i;
+const taste = /\b(?:spic\w*|mild\w*|hot|chill?i\w*|bland|teekh\w*|tikh\w*|mirch\w*)\b/i;
+const comparing = { price: /\b(?:cheaper|less expensive|sast[aei]\w*|lower)\b/i, time: /\b(?:faster|quicker|sooner|jaldi)\b/i };
+
+/** Splits what the model asked for into what the person's words support and what is only the model's own idea. */
+export function supported(input: Args, state: ConversationState, message: string): { args: Args, prefer: Args, dropped: string[] } {
+  const args = { ...input };
+  const prefer: Args = {};
+  const dropped: string[] = [];
+  const wishes = state.wishes ?? {};
+  const shown = state.dishes.filter(d => state.shown?.includes(d.id));
+  const drop = (key: string) => { delete args[key]; dropped.push(key); };
+
+  const price = args.max_price as number | undefined;
+  if (price !== undefined) {
+    const said = amounts(message).some(n => near(n, price)) || inWords.test(message);
+    // "Cheaper than these" sets a limit without naming it. The prices on the list give it.
+    const compared = comparing.price.test(message) && shown.some(d => price <= d.price);
+    if (said) state.wishes = { ...wishes, price };
+    else if (!compared && !(wishes.price !== undefined && near(wishes.price, price))) drop('max_price');
+  }
+  const time = args.max_eta_minutes as number | undefined;
+  if (time !== undefined) {
+    const said = durations(message).some(d => !d.longer && near(d.value, time));
+    const compared = comparing.time.test(message) && shown.some(d => d.minutes !== undefined && time <= d.minutes);
+    if (said) state.wishes = { ...state.wishes, minutes: wishes.minutes === undefined ? time : Math.min(wishes.minutes, time) };
+    else if (!compared && wishes.minutes === undefined) drop('max_eta_minutes');
+    // Their own number replaces a tighter or a looser one from the model.
+    if (!compared && state.wishes?.minutes !== undefined) args.max_eta_minutes = state.wishes.minutes;
+  }
+  if (args.min_rating !== undefined && wishes.rating === undefined) drop('min_rating');
+
+  // "Quick" or "cheap" without a number asks for an order, not for a limit.
+  const mode = ([['fastest', quick], ['lowest_price', cheap], ['highest_rated', loved]] as const).filter(([, word]) => word.test(message));
+  if (mode.length === 1 && (args.mode ?? 'best_match') === 'best_match' && !(mode[0]![0] === 'fastest' && wishes.minutes !== undefined && !quick.test(message))) args.mode = mode[0]![0];
+
+  const before = state.query?.args ?? {};
+  if (args.cuisine) {
+    const said = words(message), kind = words(args.cuisine);
+    const named = kind.some(w => includesWords(said.join(' '), [w])) || /dessert|sweet/i.test(args.cuisine) && (wantsSweet(message) || /\b(?:sweets?|meeth[aei]|mithai)\b/i.test(message));
+    if (!named && before.cuisine !== args.cuisine) {
+      if (!args.dish) prefer.cuisine = args.cuisine;
+      drop('cuisine');
+    }
+  }
+  for (const key of ['min_spice', 'max_spice'] as const) if (args[key] !== undefined && !taste.test(message) && before[key] !== args[key]) { prefer[key] = args[key]; drop(key); }
+  return { args, prefer, dropped };
+}

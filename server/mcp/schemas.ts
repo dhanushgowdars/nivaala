@@ -34,7 +34,7 @@ export const searchResult = z.strictObject({
   })),
   // Present only when nothing matched.
   explanation: z.strictObject({
-    reason: z.enum(['limits', 'not_listed', 'other_city']), message: text, examples: z.array(text),
+    reason: z.enum(['limits', 'not_listed', 'other_city']), message: text, examples: z.array(text), combined: flag.optional(),
     limits: z.array(z.strictObject({
       limit: z.enum(['closed', 'allergen', 'diet', 'budget', 'max_price', 'max_eta_minutes', 'spice', 'rating', 'excluded']),
       source: z.enum(['profile', 'request', 'restaurant']), values: z.array(text)

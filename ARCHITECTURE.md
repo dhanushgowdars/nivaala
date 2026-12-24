@@ -35,7 +35,8 @@ server/genie/provider.mjs exports propose({messages, tools}, options). It accept
 | Situation | What happens |
 |---|---|
 | Outage, timeout, refused key, unknown model or rate limit | The second provider answers the same step. Without one, an outage is retried once and a wait of 12 s or less is waited out once |
-| Empty or malformed answer | The same provider gets one more try first |
+| Empty or malformed answer | The same provider gets one more try first. A call Groq refused over an empty field is read from the error instead, when the error holds it in full (P7.3B) |
+| No connection | `fetch` waits 10 s and cannot be told otherwise. After 2.5 s without an answer the host is checked, and after 2.5 s more the attempt ends (P7.3B) |
 | Rate limit or refused key | That provider rests for 1 to 10 minutes, so later messages do not wait for it |
 | Daily allowance used | Each provider has its own: `AI_DAILY_CALLS` and `AI_FALLBACK_DAILY_CALLS` (default 100). `turns.provider_calls` counts calls by provider |
 | Both fail | One plain reply with the current cart. Picks, quantities, checkout, approval and tracking need no model |
@@ -130,6 +131,22 @@ Respond in the user's language. Test transliteration variants, negative replies,
 **Fewer model calls.** A plain search ends after one model call, because code writes the list from the tool result. Picks, quantities, checkout, tracking and cancelling need none, so they also work when the model is down.
 
 **Refusals.** Commerce explains a failed search from the dishes that came closest. The model sees the saved diet, allergies, budget and city, never the address. If it turns food down without searching, code searches and reports the real reason.
+
+**Whose limit it is (P7.3B).** `support.ts` compares each search the model asks for with the person's words. For a price, a time or a rating the evidence is the number itself, not a phrase.
+
+| Kind | Where from | Effect |
+|---|---|---|
+| Saved diet, allergies, budget | Profile | Always holds, enforced in commerce |
+| Order limits: allergen, diet, amount for the order or a dish | The person's words, read by `restrictions.ts` | Hold for the order, on every path |
+| Time, rating, "around ₹200" | The person's words, kept as `wishes` in the conversation | Filter every search until the person changes or drops them, or the order is placed |
+| "Quick", "cheap", "well rated" | Words, or the model's `mode` | Sorting only |
+| "Cheaper than these" | The list on the screen | A limit below a price that is shown |
+| A cuisine or spice level the person did not name | The model | Its matches come first, the rest follows |
+| Any other price, time or rating | The model | Not used. The model is told so in the tool result |
+
+An allergen or a diet from the model is never dropped, because leaving out too much food is the safer mistake.
+
+**The food that was named (P7.3B).** `namedFood` takes the food out of the message. If the model's search does not cover those words, code looks them up too, through the same MCP tool and without a model call. What fits is shown. What a limit hides is explained. Words that no menu knows change nothing. While the named dish cannot be had, the model cannot put another in the cart: it becomes an offer.
 
 **Checked text.** Prices, times and claims in model text must match tool results. Unmatched sentences are removed. "Peanut-free" and its many variants, in English and Hinglish, become "no peanut listed", and only when the dishes meant have their allergens recorded and list none of them. Otherwise the sentence goes. Promises of safety, or that nothing touched the food in the kitchen, always go, and a note says what the menu cannot show. Warnings stay (`server/genie/claims.ts`). This works on known wording. It cannot catch every sentence, and it says nothing about whether food really is safe. A claimed order, cancellation or cart change that did not happen is replaced by the real state. This cannot catch every wrong statement, for example an opinion about taste.
 

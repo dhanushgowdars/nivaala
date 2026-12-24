@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
 import { limitService, sameLimits, type OrderLimits } from '../commerce/limits.js';
-import { words } from '../commerce/text.js';
+import { includesWords, words } from '../commerce/text.js';
 import { orderService } from '../orders/service.js';
 import { asksSafety } from './claims.js';
 import { acknowledges, isApproval, isRefusal } from './consent.js';
@@ -11,11 +11,12 @@ import { baseName, grounded, honest, imitatesPreview, mentioned } from './ground
 import { withCommerce, type Commerce } from './mcp.js';
 import { converse, type config } from './provider.mjs';
 import { replies, saidAs } from './replies.js';
-import { raised, stated, tighten, violations } from './restrictions.js';
+import { raised, stated, stricter, tighten, violations } from './restrictions.js';
 import type { Sealer } from './seal.js';
+import { heard, supported } from './support.js';
 import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
-import type { Asked, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
-import { aboutOrder, clean, foodWords, holdsBack, language, limitScope, missesQuantity, namesNumber, people, read, single, wantsAnswer, wantsOrder, type Change, type Pick } from './understand.js';
+import type { Asked, Diet, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
+import { aboutOrder, clean, holdsBack, language, limitScope, missesQuantity, namedFood, namesNumber, people, read, single, wantsAnswer, wantsOrder, type Change, type Pick } from './understand.js';
 
 const turnLimit = 45_000;
 const callLimit = 6;
@@ -182,7 +183,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     state.bought = true;
     // A spending limit belongs to one order, as in the cart service. Allergies and diet stay.
     for (const key of ['cap', 'each', 'unclear'] as const) delete state.restrictions[key];
-    for (const key of ['focus', 'replaced', 'swap', 'people'] as const) delete state[key];
+    for (const key of ['focus', 'replaced', 'swap', 'people', 'wishes'] as const) delete state[key];
     run.pending = null;
   }
   async function submit(reference: string) {
@@ -252,6 +253,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
 
   // Limits first, so they are saved even if everything after this fails.
   state.restrictions = tighten(state.restrictions, stated(message));
+  state.wishes = heard(state.wishes, message);
   const approving = isApproval(message);
   state.people = people(message) ?? state.people;
   if (run.pending?.placing && !run.journal.includes('place_order')) {
@@ -282,6 +284,9 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   let found: Dish[] = [];
   let failure: Failure | undefined;
   let misses = 0;
+  /** The food the user named, so a refusal and its reason are about that and not about the model's search words. */
+  const food = namedFood(message);
+  let foodChecked = false;
   let fromHome = '';
   const added = new Set<string>();
   let last: Outcome | undefined;
@@ -301,7 +306,7 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   }
   const list = (dishes: Dish[], query: Record<string, any>, fresh = true, lead?: string) => {
     show(dishes, fresh);
-    return [say.options(dishes, lead), say.checked(query, { diet: state.restrictions.diet ?? saved.diet, allergens: avoided() })].filter(Boolean).join('\n');
+    return [say.options(dishes, lead), say.checked(query, { diet: stricter(saved.diet as Diet, state.restrictions.diet, query.diet), allergens: avoided() })].filter(Boolean).join('\n');
   };
 
   async function edit(args: Edit & Record<string, any>): Promise<Outcome> {
@@ -442,16 +447,49 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     return { data, dishes };
   }
   /** Says why a search failed and what fits instead. Every part comes from the search result. */
-  function unavailable({ subject, explanation, suggestions, near, query }: Failure, extra = '') {
+  async function unavailable({ subject, explanation, suggestions, near, query }: Failure, extra = '') {
     const { dish: _, restaurant, cuisine, restaurant_id, ...kept } = query;
+    // Nothing similar. Look once for anything that keeps every limit, so a refusal is not a dead end.
+    const looked = !suggestions.length && explanation.reason !== 'other_city';
+    if (looked) {
+      suggestions = ((await call('search_restaurants', { ...kept, limit: 3 })).data.items ?? []).map(fromMatch);
+      remember(state, suggestions);
+    }
     const similar = suggestions.some((s: any) => s.basis === 'similar');
     const offers = suggestions.map(({ basis: __, ...d }: any) => d as Dish);
-    const text = [say.refused(subject, explanation, saved.city), ...near.slice(0, 1).map(n => say.nearest(n.dish, n.conflict)), extra];
+    // The model has not seen these dishes, so its own suggestions beside them would be a second list.
+    const text = [say.refused(subject, explanation, saved.city), ...near.slice(0, 1).map(n => say.nearest(n.dish, n.conflict, query)), offers.length ? '' : extra];
     if (offers.length) {
       text.push(list(offers, kept, true, say.instead(similar)), say.which(offers.length));
       state.query = { name: 'search_restaurants', args: kept, subject: '' };
-    } else if (!extra) text.push(say.whatElse);
+    } else if (looked) text.push(say.nothingFits);
+    else if (!extra) text.push(say.whatElse);
     return done('refusal', text.filter(Boolean).join('\n'));
+  }
+
+  /** True when these words cover the food the user named, so the search was about it. */
+  const covers = (text: string) => includesWords(text, words(food));
+  /** The refusal to show above other results. Food the user never mentioned was the model's idea and needs none. */
+  const why = () => failure && (failure.explanation.reason === 'limits' ? !failure.subject || words(failure.subject).some(w => includesWords(message, [w])) : covers(failure.subject))
+    ? say.refused(failure.subject, failure.explanation, saved.city) : '';
+  const instead = () => why() ? say.instead(found.some(d => words(food || failure!.subject).some(w => includesWords(d.name, [w])))) : undefined;
+  /** The model may shorten or change what the user named. Look the user's own words up as well: what fits is shown, and what a
+      limit holds back is explained. Words no menu knows prove nothing, so they change nothing. */
+  async function checkFood(query: Record<string, any>): Promise<Dish[]> {
+    foodChecked = true;
+    const { cuisine, restaurant, exclude_dish, ...rest } = query;
+    const own = { ...rest, dish: food };
+    const { data } = await call('search_restaurants', own);
+    if (data.error) return [];
+    const dishes: Dish[] = data.items.map(fromMatch);
+    remember(state, dishes);
+    if (dishes.length) { state.query = { name: 'search_restaurants', args: own, subject: food }; failure = undefined; }
+    else if (data.explanation?.reason === 'limits') {
+      const suggestions: Dish[] = data.suggestions.map((s: any) => ({ ...fromMatch(s.item), basis: s.basis }));
+      remember(state, suggestions);
+      failure = { subject: food, explanation: data.explanation, suggestions, name: 'search_restaurants', query: own, near: data.alternatives.map((a: any) => ({ conflict: a.conflict, dish: fromMatch(a.item) })) };
+    }
+    return dishes;
   }
 
   const lineNames = () => cart.items.map((i: any) => i.name);
@@ -781,6 +819,9 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const saidName = !!wanted && words(baseName(wanted.name)).some(w => w.length > 2 && spoken.has(w));
     if (onlyLooking(message) || (operation === 'add' && !acts(message) && !approving && !known_.has(id) && !(saidName && namesNumber(message))))
       return { content: { code: 'browsing', error: 'The user has not asked to add this. Cart unchanged. Show them the options' } };
+    // The dish the user named cannot be had. Another one in its place is an offer, and the user decides.
+    if (operation === 'add' && wanted && failure && food && covers(failure.subject) && !covers(wanted.name)) return { result: found.length
+      ? done('options', [why(), list(found, state.query!.args, true, instead()), say.which(found.length)].filter(Boolean).join('\n')) : await unavailable(failure) };
     if (operation === 'add' && wanted && !added.has(wanted.id) && state.people && !namesNumber(message)) return { result: await addListed(wanted.id) };
     const counted = operation === 'set' || (operation === 'add' && args.quantity > 1);
     if (counted && !namesNumber(message)) {
@@ -816,18 +857,34 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
   async function act(name: string, args: Record<string, any>): Promise<{ result?: TurnResult, content?: unknown }> {
     switch (name) {
       case 'search_restaurants': case 'get_menu': {
-        const query: Record<string, any> = { ...searchArguments(args, state, message), limit: name === 'get_menu' ? 10 : 5 };
+        const { args: asked, prefer, dropped } = supported(args, state, message);
+        const query: Record<string, any> = { ...searchArguments(asked, state, message), limit: name === 'get_menu' ? 10 : 5 };
+        if (query.city === saved.city) delete query.city;
         // The saved budget always applies, so repeating it as a search limit adds nothing.
         if (query.max_price >= saved.budget) delete query.max_price;
         const key = JSON.stringify([name, Object.entries(query).sort()]);
         // Some models repeat a search instead of answering. The next step then has to be an answer.
         if (reads.has(key)) { repeated = true; return { content: { code: 'already_done', error: 'You already have these results. Answer the user now' } }; }
         reads.add(key);
-        const { data, dishes: matches } = await search(name, query, query.dish ?? query.restaurant ?? query.cuisine ?? '');
+        const wide = await search(name, query, query.dish ?? query.restaurant ?? query.cuisine ?? '');
+        const { data } = wide;
         if (data.error) return { content: data };
+        let matches = wide.dishes;
+        // The model's own idea of a cuisine or a spice level comes first. It hides nothing.
+        if (matches.length && Object.keys(prefer).length) {
+          const first: Dish[] = ((await call(name, { ...query, ...prefer })).data.items ?? []).map(fromMatch);
+          remember(state, first);
+          matches = [...first, ...matches.filter(d => !first.some(f => f.id === d.id))].slice(0, query.limit);
+        }
+        if (food && !foodChecked && name === 'search_restaurants' && !query.restaurant && !covers([query.dish, query.cuisine, query.restaurant].filter(Boolean).join(' '))) {
+          const own = await checkFood(query);
+          if (own.length) matches = own;
+        }
         const dishes = name === 'search_restaurants' && matches.length ? await homeFirst(matches, query) : matches;
         if (dishes.length) found = dishes;
         return { content: { total: data.total, dishes: dishes.map(brief), next_offset: data.next_offset,
+          ...(dropped.length ? { not_applied: `${dropped.join(', ')}: the user did not ask for this` } : {}),
+          ...(failure && dishes.length && covers(failure.subject) ? { user_named: food, unavailable_because: failure.explanation.message } : {}),
           ...(data.restaurant && !data.restaurant.is_open ? { closed: true } : {}),
           ...(dishes.length ? {} : { why: data.explanation?.message, fits_instead: data.suggestions?.map((s: any) => brief(fromMatch(s.item))) }),
           ...(data.alternatives.length ? { over_a_limit: data.alternatives.map((a: any) =>
@@ -855,10 +912,10 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     const reading = names.every(n => ['search_restaurants', 'get_menu'].includes(n));
     if (reading && !single(message)) return;
     if (reading && found.length && plain && !ordering && !acts(message) && !namesNumber(message))
-      return done('options', [failure && say.refused(failure.subject, failure.explanation, saved.city), list(found, state.query!.args), asksSafety(message) && say.declared, fromHome && say.home(fromHome), say.which(found.length)].filter(Boolean).join('\n'));
+      return done('options', [why(), list(found, state.query!.args, true, instead()), asksSafety(message) && say.declared, fromHome && say.home(fromHome), say.which(found.length)].filter(Boolean).join('\n'));
     // Unknown words may be the model's own, so it can try once more.
     if (reading && failure && !found.length && misses > 1) return unavailable(failure);
-    const settledLimits = ['allergen', 'diet', 'budget', 'max_price', 'max_eta_minutes', 'closed'];
+    const settledLimits = ['allergen', 'diet', 'budget', 'max_price', 'max_eta_minutes', 'rating', 'closed'];
     if (reading && failure && !found.length && failure.explanation.reason === 'limits' &&
         failure.explanation.limits.every((l: any) => settledLimits.includes(l.limit) && (l.limit !== 'allergen' || l.source === 'profile' || l.values.every((v: string) => state.restrictions.allergens.includes(v)))))
       return unavailable(failure);
@@ -902,12 +959,12 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
     }
     if (!honest(raw, facts())) return done('cart', `${known().length ? say.noneChanged : say.noneOrdered} ${say.cart(cart)}`);
     // The model turned a food down without looking. Look, so the reason and the alternatives are real.
-    const food = !reads.size && !edited && /\b(?:can.?t|cannot|unable|sorry|unavailable|not available|don.?t have|avoid|allerg\w*|nahi|nahin)\b/i.test(raw) ? foodWords(message) : '';
-    if (food) {
+    if (food && !reads.size && !edited && /\b(?:can.?t|cannot|unable|sorry|unavailable|not available|don.?t have|avoid|allerg\w*|nahi|nahin)\b/i.test(raw)) {
       const query = searchArguments({ dish: food }, state, message);
       const { dishes } = await search('search_restaurants', { ...query, limit: 5 }, food);
       if (dishes.length) return done('options', `${list(dishes, query)}\n${say.which(dishes.length)}`);
-      if (failure?.explanation.reason === 'limits') return unavailable(failure);
+      // Words no menu knows may be about anything. It was food when the model turned it down as food.
+      if (failure && (failure.explanation.reason === 'limits' || words(food).some(w => includesWords(raw, [w])) && /\b(?:menu|allerg\w*|diet\w*|contains?|lists?|listed|jain|vegetarian|veg)\b/i.test(raw))) return unavailable(failure);
       failure = undefined;
     }
     // The refusal decides what comes next, not the model's own words about it. A dish it proposed is only added after a yes.
@@ -925,14 +982,14 @@ async function turn({ db, userId, turnId, message, run, store, seals, models, re
       // A reply that ignores real results is replaced by them. An honest explanation beside them is kept.
       const denies = / (?:nothing|no (?:match\w*|result\w*|dish\w*|option\w*)|not find|not found|nahi mil\w*|none) /.test(` ${clean(text)} `);
       const readable = [undefined, lang].includes(language(text));
-      return done('options', [failure && say.refused(failure.subject, failure.explanation, saved.city), !denies && readable && !named.length && text, list(found, state.query!.args), note, !(asks && readable) && say.which(found.length)].filter(Boolean).join('\n'));
+      return done('options', [why(), !denies && readable && !named.length && text, list(found, state.query!.args, true, instead()), note, !(asks && readable) && say.which(found.length)].filter(Boolean).join('\n'));
     }
     if (seen.length) show(seen);
     if (!text) return note ? done('answer', note) : done('cart', `${edited ? '' : say.noneChanged + ' '}${say.cart(cart)}`);
-    return done(asks && !seen.length ? 'question' : seen.length ? 'options' : 'answer', [text, note].filter(Boolean).join('\n'));
+    return done(asks && !seen.length ? 'question' : seen.length ? 'options' : 'answer', [seen.length && failure?.explanation.reason === 'limits' && why(), text, note].filter(Boolean).join('\n'));
   }
-  const fallback = (text: string) => found.length && !edited ? done('options', `${list(found, state.query!.args)}\n${say.which(found.length)}`)
-    : done('unavailable', `${text} ${say.cart(cart)}${cart.items.length || lastList.length ? ' ' + say.stillWorks : ''}`);
+  const fallback = (text: string) => found.length && !edited ? done('options', [why(), list(found, state.query!.args, true, instead()), say.which(found.length)].filter(Boolean).join('\n'))
+    : done('unavailable', `${text} ${say.cart(cart)} ${cart.items.length || lastList.length ? say.stillWorks : say.browse}`);
 
   const tools = modelTools(commerce.tools);
   if (!models.length) return fallback(say.unavailable(false));

@@ -136,6 +136,8 @@ Omit `conversation_id` and `reply_to` only on the first message. A message is 1 
 
 200 returns `conversation_id`, `turn_id`, `reply`, `awaiting_approval`, `cart`, `trace` (tool, arguments, outcome, milliseconds), `usage` (provider, model, calls, tokens, argument quality, failures) and, when relevant, `approval` {stage, expires_at, total} and `order`. Confirmation references are never returned. Repeating a `turn_id` returns the saved reply.
 
+A search made by Genie uses a price, time or rating only when the person gave that number, in this message or earlier for the same order. "Quick", "cheap" and "well rated" set the order of the list. `trace` shows the arguments that were really used (P7.3B).
+
 | Status and code | Meaning |
 |---|---|
 | 400 invalid_input | Unknown field, bad UUID, empty or long message |
@@ -178,7 +180,7 @@ When nothing matches, `search_restaurants`, `get_menu` and the REST catalogue al
 {"explanation":{"reason":"limits","message":"Matching dishes exist, but the closest ones list shellfish, which the stored profile avoids.","examples":["Prawn Curry (Combo)"],"limits":[{"limit":"allergen","source":"profile","values":["shellfish"]}]},"suggestions":[{"basis":"similar","item":{}}]}
 ~~~
 
-`reason` is `limits`, `not_listed` or `other_city`. `limit` is closed, allergen, diet, budget, max_price, max_eta_minutes, spice, rating or excluded. Only the limits that blocked the closest dishes are named, not the whole profile. `suggestions` keep every limit. Both fields are absent when something matches.
+`reason` is `limits`, `not_listed` or `other_city`. `limit` is closed, allergen, diet, budget, max_price, max_eta_minutes, spice, rating or excluded. Only the limits that blocked the closest dishes are named, not the whole profile. `suggestions` keep every limit. `combined`, present with two or more limits, is true when every one of them holds back the same dish, and false when each holds back another one (P7.3B). Both fields are absent when something matches.
 
 ## Acceptance sequence
 

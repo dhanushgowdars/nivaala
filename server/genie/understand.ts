@@ -151,6 +151,16 @@ export function foodWords(message: string) {
   return left.length && left.length < 5 ? left.join(' ') : '';
 }
 
+/** The one food a longer message names, with its limits set aside: "egg fried rice under 300, I am allergic to egg" gives
+ * "egg fried rice". Empty when no part, or more than one, reads as food. Only a search can tell whether it exists. */
+export function namedFood(message: string) {
+  const clauses = message.normalize('NFKC').toLowerCase().replace(/['’]/g, '').replace(/(?<=\d),(?=\d)/g, '').split(/[,.;!?\n]+|\s(?:but|lekin)\s|\s(?=(?:i am|im)\s)/);
+  const found = clauses.map(clause => clause.replace(/\s(?:without|bina|no|not)\s.*$/, '').split(/\s(?:with|for|within|under|below|around|about|upto|up to|less than|(?:that|which) (?=arriv|come|cost|is|are|has|have)|in|rated)\s|\s(?=(?:₹|rs\.? ?)?\d+ ?(?:rs|rupees?|min\w*|tak|se kam|ke andar)\b)/)
+    .map(part => foodWords(part.replace(/\b(\d{1,2}) (?=[a-z])/, ' ').replace(/\b(?:hey|hi|hello|looking|craving|light|healthy|vegetarian|vegan|jain|quick|cheap|tasty|fresh|spicy|mild|hot|teekh[aei]|sast[aei])\b/g, ' '))).find(Boolean)).filter(Boolean);
+  // "Veg food" names a diet, which has its own field. "Veg biryani" names a dish.
+  return found.length === 1 && found[0] !== 'veg' ? found[0]! : '';
+}
+
 function value(word: string) {
   const n = /^\d{1,4}$/.test(word) ? Number(word) : Object.hasOwn(counts, word) ? counts[word] : undefined;
   return n || undefined;

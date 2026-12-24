@@ -220,7 +220,8 @@ export function explain(rows: Row[], q: Filters, profile?: Profile) {
   }
   const found = [...limits.values()];
   const reason = otherCity ? 'other_city' as const : found.length ? 'limits' as const : 'not_listed' as const;
-  const explanation = { reason, limits: found,
+  // combined: every one of these limits holds back the same dish. Otherwise each holds back another one.
+  const explanation = { reason, limits: found, ...(found.length > 1 ? { combined: closest.every(x => x.by.length === found.length) } : {}),
     message: reason === 'other_city' ? 'Only the stored delivery city can be searched.'
       : reason === 'not_listed' ? 'No listed dish in the delivery city matches those words. Put price, time, spice and exclusions in their own fields.'
       : `Matching dishes exist, but the closest ones ${found.map(sentence).join(fewest > 1 ? ' and ' : ' or ')}.`,

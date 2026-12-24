@@ -9,14 +9,14 @@ export type ModelTool = { type: 'function', function: { name: string, descriptio
 // Controller-owned fields (limits, versions, order IDs) are left out, and so is search_restaurants.query,
 // which cannot tell a dish from a restaurant name.
 const offered: Record<string, string[]> = {
-  search_restaurants: ['dish', 'restaurant', 'cuisine', 'exclude_dish', 'exclude_cuisine', 'exclude_restaurants', 'exclude_dishes',
+  search_restaurants: ['city', 'dish', 'restaurant', 'cuisine', 'exclude_dish', 'exclude_cuisine', 'exclude_restaurants', 'exclude_dishes',
     'allergens', 'diet', 'max_price', 'min_rating', 'min_spice', 'max_spice', 'max_eta_minutes', 'mode'],
   get_menu: ['restaurant_id', 'dish', 'max_price', 'min_spice', 'max_spice', 'mode', 'offset'],
   add_to_cart: ['operation', 'dish_id', 'quantity', 'replacement_dish_id', 'less_spicy'],
   view_cart: [], preview_order: [], track_order: []
 };
 const descriptions: Record<string, string> = {
-  search_restaurants: 'Find dishes that fit the user. Use dish for food such as biryani, and restaurant only for a named restaurant.',
+  search_restaurants: 'Find dishes that fit the user. Use dish for food such as biryani, in the user\'s words, and restaurant only for a named restaurant. Give max_price, max_eta_minutes and min_rating only when the user said that number. For quick, cheap or well rated use mode.',
   get_menu: 'Read the dishes at one restaurant by its ID.',
   add_to_cart: 'Change the cart. add increases a dish, set replaces its quantity, swap exchanges it, remove deletes it, clear empties the cart. Use only dish IDs from search, menu or cart.',
   view_cart: 'Read the cart.',
@@ -89,6 +89,9 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
   if (diet || out.diet) out.diet = stricter(diet, out.diet as Diet | undefined);
   const most = Math.min(cap ?? Infinity, perDish ?? Infinity);
   if (Number.isFinite(most)) out.max_price = Math.min(most / 100, out.max_price ?? Infinity);
+  const { minutes, rating } = state.wishes ?? {};
+  if (minutes !== undefined) out.max_eta_minutes = Math.min(minutes, out.max_eta_minutes ?? Infinity);
+  if (rating !== undefined) out.min_rating = Math.max(rating, out.min_rating ?? 0);
   // A restaurant the user ruled out stays out, unless this search asks for it by name.
   const ruledOut = (state.rejected ?? []).map(r => r.id);
   if (ruledOut.length && !out.restaurant && !out.restaurant_id) out.exclude_restaurants = [...new Set([...ruledOut, ...out.exclude_restaurants ?? []])];

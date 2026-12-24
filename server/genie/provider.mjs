@@ -1,3 +1,4 @@
+import {connect} from 'node:net';
 import {normalizeArgs} from './normalize.mjs';
 // Server only. No order execution, client-supplied URLs or prompts in logs.
 export function config(provider,env=process.env){
@@ -29,26 +30,42 @@ export function configured(env=process.env){
   return {list,problems};
 }
 
+/** Whether a connection to the host can be opened at all. Nothing is sent over it. */
+export const reachable=(url,ms=2500)=>new Promise(done=>{
+  const {hostname,port}=new URL(url),socket=connect({host:hostname,port:Number(port)||443});
+  const end=ok=>{socket.destroy();done(ok);};
+  socket.setTimeout(ms,()=>end(false));
+  socket.once('connect',()=>end(true)).once('error',()=>end(false));
+});
+
 // One inference attempt. Never logs prompts, replies or credentials.
-async function infer(c,payload,send,signal,read){
+// fetch waits 10 s for a connection that never opens. Most answers take under 2 s, so after 2.5 s without one the host is
+// checked, and an attempt that cannot arrive ends there. A slow answer from a host that can be reached is waited for.
+async function infer(c,payload,send,signal,read,dial=send===fetch?reachable:undefined,patience=2500){
   const start=Date.now();
   const result=(status,extra={})=>({provider:c.provider,model:c.model,ms:Date.now()-start,status,...extra});
-  const limit=AbortSignal.timeout(15000);
+  const lost=new AbortController();
+  let answered=false;
+  const check=dial&&setTimeout(async()=>{if(!await dial(c.url)&&!answered)lost.abort();},patience);
   try{
-    const res=await send(c.url,{method:'POST',redirect:'error',signal:signal?AbortSignal.any([signal,limit]):limit,
+    const res=await send(c.url,{method:'POST',redirect:'error',signal:AbortSignal.any([lost.signal,AbortSignal.timeout(15000),...(signal?[signal]:[])]),
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},
       body:JSON.stringify({model:c.model,...payload})});
+    answered=true;
     if(!res.ok){
       // Groq rejects a call its model wrote badly. Asking again usually works, unlike other 400s.
-      const code=res.status===400?(await res.json().catch(()=>null))?.error?.code:'';
-      return result(code==='tool_use_failed'?'bad_generation':'http_'+res.status,{retry_after:res.headers.get('retry-after')});
+      const error=res.status===400?(await res.json().catch(()=>null))?.error:null;
+      const repaired=error?.code==='tool_use_failed'&&refused(error.failed_generation);
+      if(repaired){const step=read({choices:[{message:{role:'assistant',content:null,tool_calls:[repaired]}}]},{input:null,output:null},result);
+        if(step.calls?.[0]?.args)return step;}
+      return result(error?.code==='tool_use_failed'?'bad_generation':'http_'+res.status,{retry_after:res.headers.get('retry-after')});
     }
     const body=await res.json();
     const usage={input:body?.usage?.prompt_tokens??null,output:body?.usage?.completion_tokens??null};
     return read(body,usage,result);
   }catch(e){
-    return result(['TimeoutError','AbortError'].includes(e.name)?'timeout':e.name==='SyntaxError'?'invalid_response':'connection_error');
-  }
+    return result(lost.signal.aborted?'connection_error':['TimeoutError','AbortError'].includes(e.name)?'timeout':e.name==='SyntaxError'?'invalid_response':'connection_error');
+  }finally{clearTimeout(check);}
 }
 
 function request(c,{messages,tools},send){
@@ -102,12 +119,22 @@ function writtenCall(text){
   }catch{}
 }
 
+// Groq refuses a whole call over one null in an optional field and sends the call back in the error. It is read like
+// any other call, with the same checks. Anything but one complete call object is asked for again.
+function refused(text){
+  try{
+    const call=JSON.parse(text),{name}=call;
+    const args=typeof call.arguments==='string'?JSON.parse(call.arguments):call.arguments;
+    if(typeof name==='string'&&args&&typeof args==='object'&&!Array.isArray(args))return {function:{name,arguments:JSON.stringify(args)}};
+  }catch{}
+}
+
 // One step of a conversation: text, or tool calls the caller must still authorize and execute.
 // message is the provider's own assistant turn. Return it unchanged with the tool results,
 // because Gemini rejects a tool loop whose thought signatures (extra_content) were dropped.
 /** @param {{messages: any[], tools: any[], answer?: boolean}} input  answer asks for text instead of another call
- * @param {{env?: NodeJS.ProcessEnv, send?: typeof fetch, signal?: AbortSignal, use?: ReturnType<typeof config>}} [options]  use is an already checked provider */
-export async function converse({messages,tools,answer=false},{env=process.env,send=fetch,signal,use}={}){
+ * @param {{env?: NodeJS.ProcessEnv, send?: typeof fetch, signal?: AbortSignal, use?: ReturnType<typeof config>, dial?: (url: string) => Promise<boolean>, patience?: number}} [options]  use is an already checked provider */
+export async function converse({messages,tools,answer=false},{env=process.env,send=fetch,signal,use,dial,patience}={}){
   const c=use??config(env.AI_PROVIDER,env);
   return infer(c,{messages,tools,max_tokens:1024,...(answer?{tool_choice:'none'}:{})},send,signal,(body,usage,result)=>{
     const message=body?.choices?.[0]?.message;
@@ -124,7 +151,7 @@ export async function converse({messages,tools,answer=false},{env=process.env,se
     if(written)calls[0].converted=['written_call',...calls[0].converted];
     return result('calls',{...usage,calls,
       message:{...message,role:'assistant',content:written?'':message.content??'',tool_calls}});
-  });
+  },dial,patience);
 }
 
 // A maximum of two inference attempts. Only opt in for eligible, sanitized data.
