@@ -1,12 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { KeyboardEvent } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { getFood, getFoods, getKitchens, type Food, type Search } from '../api.ts';
-import { Window } from '../art.tsx';
+import { wall, Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
 import { FoodCard, Minutes, perKitchen, Stepper, Versus } from '../food.tsx';
 import { LimitsLine } from '../limits.tsx';
-import { By, Sign } from '../sign.tsx';
+import { By, Shopfront } from '../sign.tsx';
 import { useFoods, useLimits, useOrders, useProfile } from '../state.tsx';
 import { Failed, GenieMark, Icon, Loading, Photo, Rating, reveal, Skeleton, useMarker, useTitle, type IconName } from '../ui.tsx';
 import { useAddress, useSameIdeas } from '../trail.tsx';
@@ -117,7 +117,9 @@ export function Home() {
     {places.isPending ? null : top.length > 0 && <section className="near" aria-labelledby="hk"><div className="in"><div className="sh"><h2 id="hk">Kitchens open now</h2><Link className="link" to="/explore?show=kitchens">See all {kitchens.length}</Link></div><p className="soft note">Nearest first{kitchens.some(k => k.best.origin === 'city_reference') && ', measured from the city centre'}.</p><div className="kits">{top.map(k => <KitchenCard key={k.id} kitchen={k} />)}</div></div></section>}</>;
 }
 
-export const KitchenCard = ({ kitchen: k }: { kitchen: Awaited<ReturnType<typeof getKitchens>>['kitchens'][number] }) => <article className="kit">
-  <Link className="kt" to={'/restaurant/' + k.id} tabIndex={-1} aria-hidden="true"><Photo name={k.best.name} sizes="(max-width: 600px) 100vw, 340px" /></Link>
-  <div className="kb"><Sign id={k.id} name={k.name} size={68} /><h3><Link to={'/restaurant/' + k.id}>{k.name}</Link></h3><p className="facts"><Rating of={k.rating} what="Kitchen rated" /><span>{k.cuisine}</span><span className="mins"><Icon name="scooter" size={17} />{k.travel} min away</span></p>
-    <p className="try"><span>Try {foodName(k.best.name)}</span><b>{inr(k.best.price)}</b></p></div></article>;
+/** A kitchen is known by its own front, a dish by its photo, so the two lists never look alike. */
+export const KitchenCard = ({ kitchen: k }: { kitchen: Awaited<ReturnType<typeof getKitchens>>['kitchens'][number] }) => <article className="kit" style={{ '--wall': wall(k.cuisine) } as CSSProperties}>
+  <Link className="kt" to={'/restaurant/' + k.id} tabIndex={-1} aria-hidden="true"><Shopfront id={k.id} name={k.name} cuisine={k.cuisine} /></Link>
+  <div className="kb"><h3><Link to={'/restaurant/' + k.id}>{k.name}</Link></h3><p className="facts"><Rating of={k.rating} what="Kitchen rated" /><span>{k.cuisine}</span><span className="mins"><Icon name="scooter" size={17} />{k.travel} min away</span></p>
+    {k.menu && <p className="fit"><span>{plural(k.menu.dishes, 'dish fits', 'dishes fit')}</span><span>from <b>{inr(k.menu.from)}</b></span></p>}
+    <p className="try"><Photo name={k.best.name} sizes="48px" /><span>Try <Link to={dishLink(k.best)}>{foodName(k.best.name)}</Link></span><b>{inr(k.best.price)}</b></p></div></article>;

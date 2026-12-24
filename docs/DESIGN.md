@@ -36,6 +36,8 @@ Yrsa sets headings and dish names. Albert Sans sets everything else. Both are se
 
 The data has no logos, so every kitchen gets a drawn sign (`sign.tsx`): initials, the number in its name, one of 12 colour pairs and one of 5 awnings, always worked out from its ID. In the real data no two kitchens of a city share colours and awning. The same sign stands beside the name wherever a kitchen is named, and the kitchen's page shows it as a shop front. The footer says that Nivaala drew them and that they are not logos. A kitchen's rating always says "kitchen", a dish's rating does not.
 
+A kitchen is shown by its front and a dish by its photo (P7.3C). Kitchen cards on Home, in Explore and in search carry the same shop front, wall colour and pavement as the kitchen's page. Half of the fronts have the door on the left. Under it: name, kitchen rating, cuisine, travel time, how many dishes fit, the lowest price, and one dish to try with a photo of 48 px. The awning unrolls on the kitchen's page only. On hover the food in the window lifts, and nothing changes its size.
+
 ## Surfaces and actions
 
 - A section has its own ground: peacock, ivory or mint. White cards lie on it with one soft shadow. A stronger shadow means that something floats.

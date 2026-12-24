@@ -34,14 +34,19 @@ test('a kitchen has the same sign on every surface, and two kitchens never share
   const sign = (within: string) => page.locator(within).filter({ hasText: 'Udupi Corner' }).first().locator('.sg').first().evaluate(s => [...s.querySelectorAll('path,rect')].map(e => e.getAttribute('fill')).join());
   await page.goto('/explore?show=kitchens');
   await expect(page.locator('.kit')).toHaveCount(4);
-  const seen = await sign('.kit');
-  const all = await page.locator('.kit .sg').evaluateAll(list => list.map(s => s.innerHTML.replace(/ (id|clip-path)="[^"]*"/g, '')));
+  // The card and the kitchen's own page draw the same front.
+  const front = (within: string) => page.locator(within).filter({ hasText: 'Udupi Corner' }).first().locator('.shop').evaluate(s => s.innerHTML);
+  const shop = await front('.kit');
+  const all = await page.locator('.kit .shop').evaluateAll(list => list.map(s => s.innerHTML));
   expect(new Set(all).size).toBe(4);
   await page.goto('/dish/idli-sambar');
   await expect(page.locator('.maker')).toContainText('Udupi Corner');
-  expect(await sign('.maker')).toBe(seen);
+  const seen = await sign('.maker');
+  // The small sign has the colours of that front.
+  for (const colour of new Set(seen.split(','))) expect(shop).toContain(colour);
   await page.getByRole('link', { name: 'View restaurant' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Udupi Corner');
+  expect(await front('.rh')).toBe(shop);
   await call(page, 'cart/items', { dish_id: 'D9004' });
   await page.goto('/checkout');
   await expect(page.locator('.what .ofrom')).toContainText('Udupi Corner');

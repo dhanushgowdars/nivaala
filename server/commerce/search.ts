@@ -302,6 +302,18 @@ const place = { id: restaurants.id, name: restaurants.name, city: restaurants.ci
   cuisine: restaurants.cuisine, rating: restaurants.rating, is_open: restaurants.is_open,
   lat: restaurants.lat, lng: restaurants.lng };
 
+/** How many different dishes of each kitchen fit, and the lowest price among them. */
+function menus(items: Item[]) {
+  const out: Record<string,{ dishes: number, from: number }> = {};
+  const names = new Map<string,Set<string>>();
+  for (const { restaurant: { id }, dish } of items) {
+    const own = names.get(id) ?? new Set<string>();
+    names.set(id,own.add(foodName(dish.name)));
+    out[id] = { dishes: own.size, from: Math.min(dish.price,out[id]?.from ?? Infinity) };
+  }
+  return out;
+}
+
 export function catalogue(db: NodePgDatabase, profile?: Profile, limits?: OrderLimits) {
   async function details(id: string) {
     const [row] = await db.select(place).from(restaurants).where(and(eq(restaurants.id,id),
@@ -323,6 +335,12 @@ export function catalogue(db: NodePgDatabase, profile?: Profile, limits?: OrderL
   }
   return { details, searchDishes: (q: Filters) => search(q),
     search_restaurants: (q: Filters) => search(q,true),
+    /** The same list for the site's kitchen cards, with what each menu holds within the same limits and filters. */
+    async kitchens(asked: Filters) {
+      const given = limitSearch(asked,limits), open = await reader(profile?.city ?? given.city)(true), q = heat(open,given);
+      const found = recommend(open,q,profile,true);
+      return found.total ? { ...found, menus: menus(eligible(open,q,profile).items) } : search(asked,true);
+    },
     /** One entry per food name, because the same names appear in every size and kitchen. */
     async foods(asked: Filters) {
       const read = reader(profile?.city ?? asked.city);
@@ -347,7 +365,7 @@ export function catalogue(db: NodePgDatabase, profile?: Profile, limits?: OrderL
       const shown = { total: foods.length, foods };
       const called = new Map<string,Item>();
       if (by) for (const item of items) if (by.kitchen(item) !== undefined && !called.has(item.restaurant.id)) called.set(item.restaurant.id,item);
-      return { ...shown, ...(by ? { matched: by.named ? 'dish' as const : 'cuisine' as const, kitchens: [...called.values()].sort((a,b) => by.kitchen(a)!-by.kitchen(b)!) } : {}),
+      return { ...shown, ...(by ? { matched: by.named ? 'dish' as const : 'cuisine' as const, kitchens: [...called.values()].sort((a,b) => by.kitchen(a)!-by.kitchen(b)!), menus: menus(items) } : {}),
         ...(foods.length ? {} : empty(await read(),asked,given,heat(open,limitSearch(without(asked,choices),limits)),profile)) };
     },
     /** Every version of one food that can be ordered now, and what to have instead of the chosen one. */

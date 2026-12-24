@@ -70,11 +70,13 @@ export type Search = Record<string, string | number | undefined>;
 const query = (q: Search) => { const text = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString(); return text && '?' + text; };
 const instead = (data: Empty) => ({ why: data.explanation, suggestions: (data.suggestions ?? []).map(s => toDish(s.item)) });
 
-const toKitchen = (m: Match) => ({ ...m.restaurant, travel: m.evidence.eta.travel_minutes, best: toDish(m) });
+/** What fits on each menu, worked out by the server for the same limits and filters. */
+type Menus = Record<string, { dishes: number, from: number }>;
+const toKitchen = (menus: Menus = {}) => (m: Match) => ({ ...m.restaurant, travel: m.evidence.eta.travel_minutes, best: toDish(m), menu: menus[m.restaurant.id] });
 /** With words, `foods` are dishes of that name, or of that cuisine when no dish has it, and `kitchens` are kitchens of that name. */
 export async function getFoods(q: Search, signal?: AbortSignal) {
-  const data = await api<Empty & { total: number, matched?: 'dish' | 'cuisine', kitchens?: Match[], foods: (Omit<Food, 'best'> & { best: Match })[] }>('foods' + query(q), undefined, 'GET', signal);
-  return { ...instead(data), matched: data.matched, kitchens: (data.kitchens ?? []).map(toKitchen), foods: data.foods.map((f): Food => ({ ...f, best: toDish(f.best) })) };
+  const data = await api<Empty & { total: number, matched?: 'dish' | 'cuisine', kitchens?: Match[], menus?: Menus, foods: (Omit<Food, 'best'> & { best: Match })[] }>('foods' + query(q), undefined, 'GET', signal);
+  return { ...instead(data), matched: data.matched, kitchens: (data.kitchens ?? []).map(toKitchen(data.menus)), foods: data.foods.map((f): Food => ({ ...f, best: toDish(f.best) })) };
 }
 export async function getFood(slug: string, dish?: string) {
   const data = await api<Empty & { name: string, slug: string, allergens: string[], veg_type: Dish['veg_type'], items: Match[], chosen?: string,
@@ -85,8 +87,8 @@ export async function getFood(slug: string, dish?: string) {
     cheaper: other('cheaper'), milder: other('milder'), faster: other('faster') };
 }
 export async function getKitchens(q: Search) {
-  const data = await api<Found>('restaurants' + query({ limit: 50, ...q }));
-  return { ...instead(data), kitchens: data.items.map(toKitchen) };
+  const data = await api<Found & { menus?: Menus }>('restaurants' + query({ limit: 50, ...q }));
+  return { ...instead(data), kitchens: data.items.map(toKitchen(data.menus)) };
 }
 export async function getMenu(id: string) {
   const data = await api<Found & { restaurant: Place, deliverable: boolean, notice?: string }>(`restaurants/${encodeURIComponent(id)}/menu?limit=50`);

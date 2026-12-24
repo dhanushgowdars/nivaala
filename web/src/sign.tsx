@@ -12,7 +12,7 @@ export function look(id: string, name: string) {
   const n = Number(id.replace(/\D/g, '')) || 0;
   const [board, ink, trim, trim2] = boards[(n + Math.floor(n / 6)) % 12]!;
   const words = name.replace(/\d+/g, ' ').trim().split(/\s+/);
-  return { board, ink, trim, trim2, awning: n % 5, letters: words.slice(0, 2).map(w => w.slice(0, 1).toUpperCase()).join(''), number: name.match(/\d+$/)?.[0], word: words[0]?.toLowerCase() ?? '' };
+  return { board, ink, trim, trim2, awning: n % 5, flip: Math.floor(n / 6) % 2 === 1, letters: words.slice(0, 2).map(w => w.slice(0, 1).toUpperCase()).join(''), number: name.match(/\d+$/)?.[0], word: words[0]?.toLowerCase() ?? '' };
 }
 /** Five kinds of awning on a strip of any width. */
 function Awning({ kind, w, h, a, b }: { kind: number, w: number, h: number, a: string, b: string }) {
@@ -40,8 +40,8 @@ export function Shopfront({ id, name, cuisine }: { id: string, name: string, cui
   return <svg className="shop" viewBox="0 0 240 196" aria-hidden="true"><path d="M14 40h212v148H14Z" fill={k.board} /><path d="M14 40h212v10H14Z" fill="#0002" />
     <path d="M30 6h180a6 6 0 0 1 6 6v30H24V12a6 6 0 0 1 6-6Z" fill={k.board} stroke={k.trim} strokeWidth="4" /><text x={k.number ? 104 : 120} y="34" textAnchor="middle" fill={k.ink} className="mono" fontSize="29">{k.letters}{k.number && ' ' + k.number}</text>
     {k.number && <g transform="translate(152 13) scale(.95)"><path d={emblem[k.word] ?? emblem.biryani} fill={k.trim} /></g>}
-    <rect x="30" y="66" width="122" height="96" rx="5" fill="#fff8ea" /><g className="kf" transform="translate(34 58) scale(.78)"><Food cuisine={cuisine} /></g><path d="M24 158h134v9H24Z" fill={k.trim2} />
-    <rect x="168" y="76" width="44" height="112" rx="4" fill={k.trim} /><rect x="174" y="84" width="32" height="44" rx="3" fill="#fff8ea" /><circle cx="203" cy="142" r="3" fill={k.board} />
+    <g transform={k.flip ? 'translate(58 0)' : undefined}><rect x="30" y="66" width="122" height="96" rx="5" fill="#fff8ea" /><g transform="translate(34 58) scale(.78)"><g className="kf"><Food cuisine={cuisine} /></g></g><path d="M24 158h134v9H24Z" fill={k.trim2} /></g>
+    <g transform={k.flip ? 'translate(-140 0)' : undefined}><rect x="168" y="76" width="44" height="112" rx="4" fill={k.trim} /><rect x="174" y="84" width="32" height="44" rx="3" fill="#fff8ea" /><circle cx="203" cy="142" r="3" fill={k.board} /></g>
     <g transform="translate(6 46)" className="aw"><Awning kind={k.awning} w={228} h={28} a={k.trim} b={k.trim2} /></g><path d="M0 188h240v8H0Z" fill="#0d5e61" /></svg>;
 }
 /** Who cooks it: the sign and the name, linked to the kitchen. */

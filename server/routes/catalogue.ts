@@ -44,7 +44,7 @@ export function catalogueRoutes(db?: NodePgDatabase) {
     if (!service) return;
     const data = id ? (menu ? await service.get_menu(id,query.data) : await service.details(id))
       : /^\/dishes\/?$/i.test(req.path) ? await service.searchDishes(query.data)
-      : await service.search_restaurants(query.data);
+      : await service.kitchens(query.data);
     if (!data) res.status(404).json({ error: 'Restaurant not found' });
     else res.json(data);
   });

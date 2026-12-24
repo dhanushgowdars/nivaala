@@ -283,8 +283,8 @@ footer a:not(.brand){display:block;padding:7px 0;text-underline-offset:4px;text-
 .card{position:relative;background:#fff;border-radius:14px;box-shadow:var(--lift);display:flex;flex-direction:column;transition:transform var(--hover) var(--out)}
 /* The deeper shadow is already painted and only fades in, which costs nothing while it moves. */
 .card::after,.kit::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:var(--rise);opacity:0;transition:opacity var(--hover) var(--out);pointer-events:none}
-.card .ph img,.kt img{width:100%;height:100%;transition:transform var(--zoom) var(--out)}
-@media(hover:hover) and (pointer:fine){.card:hover,.kit:hover{transform:translateY(-5px)}.card:hover::after,.kit:hover::after{opacity:1}.card:hover .ph img,.kit:hover .kt img{transform:scale(1.06)}}
+.card .ph img{width:100%;height:100%;transition:transform var(--zoom) var(--out)}
+@media(hover:hover) and (pointer:fine){.card:hover,.kit:hover{transform:translateY(-5px)}.card:hover::after,.kit:hover::after{opacity:1}.card:hover .ph img{transform:scale(1.06)}.kit:hover .kf{transform:translateY(-5px) scale(1.05)}}
 @media(hover:none){.card:active,.kit:active{transform:scale(.985)}}
 .card .by{margin-top:10px}
 .card .more{margin-top:8px;padding-top:9px;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
@@ -368,14 +368,18 @@ footer a:not(.brand){display:block;padding:7px 0;text-underline-offset:4px;text-
 .near .note{margin-top:4px}
 .kits{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:22px}
 .kit{position:relative;background:#fff;border-radius:16px;box-shadow:var(--lift);display:flex;flex-direction:column;transition:transform var(--hover) var(--out)}
-.kt{display:block;aspect-ratio:16/10;border-radius:16px 16px 0 0;overflow:hidden;background:var(--mist)}
-.kb{position:relative;padding:14px 18px 16px;display:grid;gap:7px;flex:1;align-content:start}
-/* The sign hangs over the edge of the photo, like a board over a street. */
-.kb .sg{position:absolute;right:16px;top:-46px;box-shadow:0 0 0 4px #fff,0 6px 14px #2b2a1433;transition:transform var(--art) var(--spring);transform-origin:50% 0}
-@media(hover:hover) and (pointer:fine){.kit:hover .sg{transform:rotate(-4deg)}}
-.kit h3{font:600 27px/1.08 var(--serif);padding-right:74px}
-.try{margin-top:auto!important}
-.try{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:10px;margin-top:4px;color:var(--soft)}
+/* The same front, wall and pavement as at the top of the kitchen's own page. */
+.kt{position:relative;display:grid;place-items:end center;height:196px;border-radius:16px 16px 0 0;overflow:hidden;background:color-mix(in srgb,var(--wall) 42%,#fff)}
+.kt::before{content:'';position:absolute;inset:auto 0 0;height:7px;background:#0d5e61}
+.kt .shop{position:relative;width:214px;margin:0}
+.kt .aw{animation:none}
+.kb{padding:14px 18px 16px;display:grid;gap:7px;flex:1;grid-template-rows:auto auto auto 1fr}
+.kit h3{font:600 27px/1.08 var(--serif)}
+.fit{display:flex;justify-content:space-between;gap:12px}
+.fit b{font-variant-numeric:tabular-nums}
+.try{align-self:end}
+.try{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:10px;margin-top:4px;color:var(--soft)}
+.try img,.try .nophoto{width:48px;height:40px;border-radius:8px;object-fit:cover}
 .try b{color:var(--ink);font-variant-numeric:tabular-nums}
 
 /* Limits */
@@ -1211,4 +1215,4 @@ footer{padding:40px 0 32px}}
 .card .add{min-width:0}
 .lead{grid-template-columns:84px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
-.kf,.qa,.card,.kit,.card .ph img,.kt img,.street .kw,.kb .sg,.trade a{transform:none!important}}
+.kf,.qa,.card,.kit,.card .ph img,.street .kw,.trade a{transform:none!important}}
