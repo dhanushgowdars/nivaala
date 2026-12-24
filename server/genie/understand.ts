@@ -141,12 +141,15 @@ export function read(message: string): Reading {
   return out;
 }
 
+// Small words and small talk that no menu means: "sasta sa", "I am in a hurry", "which would you pick and why".
+const small = new Set(`sa si which pick why kyun kyu kyon how who its it is are was were has had been be that so too very little bit really bahut ekdum zara cheez cheezein type
+  jaisa jaisi jaise hurry rush quickly soon asap turant jaldi raining rain rainy barish weather gets here above filling`.split(/\s+/));
 /** The words of a food request that name the food: "I want prawn curry" gives "prawn curry". Empty when unsure. */
 export function foodWords(message: string) {
   const text = ' ' + clean(message) + ' ';
   // Limits and exclusions need their own fields, so such messages are not reduced to words.
   if (/ (?:no|not|without|dont|nahi|nahin|mat|bina|under|below|within|less|allergic|allergy|free|than|se kam) /.test(text) || /\d/.test(text)) return '';
-  const left = text.trim().split(' ').filter(word => value(word) === undefined && !filler.has(word) && !vague.has(word) && !pronoun.test(word) && !measure.test(word) &&
+  const left = text.trim().split(' ').filter(word => value(word) === undefined && !filler.has(word) && !vague.has(word) && !small.has(word) && !pronoun.test(word) && !measure.test(word) &&
     !quantityWord.test(word) && !verbs.some(([, pattern]) => pattern.test(word)));
   return left.length && left.length < 5 ? left.join(' ') : '';
 }
@@ -211,6 +214,13 @@ export const single = (message: string) => !joined.test((' ' + clean(message) + 
 
 /** A question that needs an answer in words, not only a list. */
 export const wantsAnswer = (message: string) => / (?:why|how|which|compare|comparison|difference|better|best|healthy|healthier|healthiest|explain|tell|versus|vs|kyun|kyu|kaise|kaunsa|kaunsi|konsa|konsi|behtar|enough|is it|does it|recommend\w*) /.test(' ' + clean(message) + ' ');
+
+const which = '(?:which|kaun\\w*|kons[aei])';
+/** The person leaves the choice to Genie: "which would you pick and why". A list alone does not answer that. */
+export const asksChoice = (message: string) => new RegExp([
+  `${which} (?:\\w+ ){0,6}?(?:(?:would|do|should|shall) (?:you|i|we)|(?:you|i|we) (?:would|should)) (?:\\w+ )?(?:pick|choose|get|order|have|eat|recommend|suggest|go|take|buy|try|prefer)`,
+  `${which} (?:\\w+ ){0,4}?(?:is|would be) (?:the |your )?best(?: \\w+){0,4}? (?:why|kyun?)`, 'what (?:do|would) you (?:\\w+ )?(?:recommend|suggest|pick|choose)', '(?:pick|choose|select|decide) (?:one|something|an? \\w+(?: \\w+)?) for (?:me|us)',
+  `${which} (?:\\w+ ){0,3}?(?:loon|lun|lu|lena|khaun|khau|mangaun|mangau|chunu|chunun|loge|chunoge)`].map(p => ` ${p} `).join('|')).test(` ${clean(message)} `);
 
 const words = / (?:hai|hain|hoon|karo|kardo|kar|karna|dikha\w*|mujhe|nahi|nahin|haan|chahiye|chaiye|wal[aei]|pehl[aei]\w*|dusr[aei]|doosr[aei]|teekh\w*|tikh\w*|kuch|koi|aur|mein|isko|usko|kya|kaun\w*|kahan|kitn\w*|lekin|mat|bhi|sast[aei]|jaldi|hata\w*|daal\w*|dalo|badl\w*|badal\w*|acch?a|bhook\w*|khana|mera|meri|thod[aei]|zyada|sirf|abhi|bas|teen|chaar|paanch|yeh?|woh?|se kam|ke andar|manga\w*|mangwa\w*|moongfali|batao|theek|ji|ek|ruko|chhod\w*) /g;
 const english = / (?:the|is|are|my|please|show|find|add|make|what|where|want|give|remove|order|cancel|something|with|without|under|for|cheaper|another|how|can|less|more|first|second|it|and|quantity) /g;

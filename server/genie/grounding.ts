@@ -49,17 +49,18 @@ export function grounded(text: string, facts: Facts, before = '') {
   let promised = false;
   const about = facts.about ?? facts.dishes;
   const chosen = mentioned(text, about);
-  // A dish name is not a claim, whatever words are in it.
-  const titles = [...new Set(facts.dishes.flatMap(d => [d.name, d.name.replace(/ \(.*/, '')]))].filter(Boolean).sort((a, b) => b.length - a.length);
+  // A name is not a claim, whatever words are in it.
+  const food = new Set(facts.dishes.flatMap(d => [d.name, d.name.replace(/ \(.*/, '')]).map(n => n.toLowerCase()));
+  const titles = [...new Set(facts.dishes.flatMap(d => [d.name, d.name.replace(/ \(.*/, ''), d.restaurant]))].filter(Boolean).sort((a, b) => b.length - a.length);
   const hidden = titles.length ? new RegExp(titles.map(escaped).join('|'), 'gi') : undefined;
   const claim = (s: string) => {
     const kept: string[] = [];
-    const masked = hidden ? s.replace(hidden, name => `\uE000${kept.push(name) - 1}\uE001`) : s;
+    const masked = hidden ? s.replace(hidden, name => `${food.has(name.toLowerCase()) ? '\uE000' : '\uE002'}${kept.push(name) - 1}\uE001`) : s;
     const own = mentioned(s, about);
     const result = fair(masked, own.length ? own : chosen.length ? chosen : about);
     if (result.promised) promised = true;
     if (result.text === undefined) { dropped = true; return ''; }
-    return result.text.replace(/\uE000(\d+)\uE001/g, (_, i) => kept[+i]!);
+    return result.text.replace(/[\uE000\uE002](\d+)\uE001/g, (_, i) => kept[+i]!);
   };
   const good = (s: string) => {
     const said = read(s);
@@ -74,11 +75,12 @@ export function grounded(text: string, facts: Facts, before = '') {
     if (!fine) dropped = true;
     return fine;
   };
-  const kept = text.split('\n').map(line => line.split(/(?<=[.!?])\s+(?=\S)/).reduce<string[]>((parts, part) => {
+  // A line that lost all it said goes, and does not leave a gap.
+  const kept = text.split('\n').flatMap(line => { const left = line.split(/(?<=[.!?])\s+(?=\S)/).reduce<string[]>((parts, part) => {
     // "1." is a list marker and "Rs." stands before its number. Neither ends a sentence.
     if (parts.length && /^\W*\d+\.$|\b(?:rs|inr)\.$/i.test(parts.at(-1)!)) parts[parts.length - 1] += ' ' + part; else parts.push(part);
     return parts;
-  }, []).filter(part => !part.trim() || good(part)).map(part => part.trim() ? claim(part) : part).filter((part, i, all) => part || all.length === 1).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }, []).filter(part => !part.trim() || good(part)).map(part => part.trim() ? claim(part) : part).filter((part, i, all) => part || all.length === 1).join(' '); return left.trim() || !line.trim() ? [left] : []; }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return { text: kept, dropped, ...(promised ? { promised } : {}), ...(mixed ? { mixed } : {}) };
 }
 

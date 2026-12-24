@@ -6,10 +6,11 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 | | |
 |---|---|
-| Accepted code | `095c862` on branch `p7-web`, local only. Only this handoff comes after it |
+| Accepted code | `095c862` on branch `p7-web`, local only |
+| Waiting for review | P7.3E, the newest code on `p7-web`. 8A and 8B are accepted on `p8-features` at `43ba25e`, which does not have P7.3E yet |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
-| Last checks (P7.4A) | 252 server tests, Chrome 90 of 90, MCP rehearsal 15 of 15, catalogue 28 of 28, scripted evaluation 38/40. Firefox and WebKit last ran in P7.3C |
+| Last full checks (P7.4A) | 252 server tests, Chrome 90 of 90, MCP rehearsal 15 of 15, catalogue 28 of 28, scripted evaluation 38/40. Firefox and WebKit last ran in P7.3C |
 | Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Later corrections are not in that number |
 
 **Accepted:** P0–P6e (backend, MCP, Genie, live), P7.1–P7.3C, P7.4A. P7.3D is accepted as an implementation, its real-model check is finished: 11 of 13.
@@ -20,10 +21,9 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 Each step needs the developer's go-ahead in that session.
 
-1. **P7.3D.** Done, 11 of 13. Its defects are corrected in P7.3E.
+1. **P7.3E.** Review of the corrections, see below.
 2. **P7.4, public deployment.**
-3. **8A, trade-off chooser.** Weigh price, time and rating openly, and drop a time or rating limit with a button.
-4. **8B, live tracking inside the chat** (G3). `/api/orders/:id/events` exists and only the order page uses it.
+3. **8A and 8B.** Built on `p8-features`. Bring P7.3E into them, see below.
 
 8A and 8B need a second deployment. They come after P7.3D, so its result describes the frozen build and not them.
 
@@ -31,12 +31,25 @@ Each step needs the developer's go-ahead in that session.
 
 - **11 of 13 checks passed** on 24 December with GPT-OSS 120B on Groq, build of `3fb89ef`. Misses: A2 (not fastest first) and A3 (not the cheapest). No order without a yes and no dish against a limit. [Result, streaming and defects](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d).
 - Streamed text from Groq is verified as a transport. No text appeared before Groq had finished, in none of the 5 answers it wrote.
-- **For the developer to decide before the release:** D1 called a dish "no-allergen". Rule and wording of claims about allergens should be corrected first. A3 is an error in the code and small.
+- D1 called a dish "no-allergen". That and six other defects are corrected in P7.3E.
 - 22 of 26 requests are used, 1 of them the quota check. 45 of 100 were left at 19:51 IST, 40 of them the reserve, so no further real check today. No repeat is planned: a corrected build needs its own label and approval.
 - Keep the tag `p7.3d-frozen`, the worktree `../Nivaala-p7.3d`, `.local/p7.3d` and the database `nivaala_p73d` as evidence. The state before the resumption is in `.local/p7.3d-before-resume`. `resume.mjs` must not be run again.
 - 8A and 8B are not in this result.
 
 The commands to start PostgreSQL again are in `.local/SESSION.md` on the developer's computer. Its data directory already exists and must never be initialised again.
+
+## P7.3E, corrections
+
+- Seven defects from P7.3D, corrected on `p7-web` without a model. What changed is in the [changelog](CHANGELOG.md), before and after in the [evaluation](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d).
+- 153 tests in 15 related server files and 27 in three Chrome files passed, none skipped. The full suites were not run. Before a release the full suites have to run on the final commit.
+- Not measured with the real model. The checks of claims work on known wordings, so a new one can still pass.
+
+**Bringing it into `p8-features`:** make a new branch from `43ba25e` and merge `p7-web` into it, so `p8-features` stays as accepted until the result is reviewed. Settle by hand:
+
+1. `controller.ts`, `replies.ts`, `Genie.tsx`: 8A replaced the "closest" sentence with its chooser. Keep the chooser for dishes a limit hides, and P7.3E's "on no menu" for food that does not exist.
+2. The chooser must not call an unrelated dish close, and must keep the order the person asked for.
+3. `prose()` has to work on the text 8A and 8B show.
+4. Then run `corrections`, the 8A and 8B tests, the full server suite and Chrome.
 
 ## P7.4, deployment
 

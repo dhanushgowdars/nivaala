@@ -3,9 +3,23 @@ import { ask, call, visit } from './helpers.ts';
 
 // Phase 7.2B: what a real model wrote and did on 24 December, played back by the scripted model.
 
+test('asked to choose, Genie names one dish and says why, and its card comes first', async ({ page, request }) => {
+  await visit(page);
+  const message = 'Which masala dosa would you pick for lunch and why?';
+  await request.post('/__test/model/script', { data: { message, search: { dish: 'masala dosa' }, text:
+    'Here are a few popular dosas:\n\n1. **Masala Dosa** – Dosa Point – ₹95  \n2. **Masala Dosa (Large)** – Udupi Corner – ₹170\n\nWhich one sounds good for your lunch?' } });
+  await ask(page, message);
+  const turn = page.locator('.turn').last();
+  await expect(turn.locator('.say')).toContainText(/I would pick Masala Dosa.* from .*: it is .* of the 2 I compared/);
+  await expect(turn).not.toContainText(/popular/i);
+  const picked = /I would pick (.*?) from/.exec(await turn.locator('.say').innerText())![1]!;
+  await expect(turn.locator('.lead h3')).toHaveText(picked);
+  expect(await turn.locator('.say').evaluate(e => e.textContent)).not.toMatch(/\n\s*\n/);
+});
+
 test('every dish Genie names has its own card, and an allergen is never called absent', async ({ page, request }) => {
   await visit(page, { avoid: ['Peanut'] });
-  const message = 'Which masala dosa is the best pick, and why?';
+  const message = 'Show me masala dosas and tell me how they differ';
   await request.post('/__test/model/script', { data: { message, search: { dish: 'masala dosa' }, text:
     'Here are fresh, peanut‑free picks:\n\n1. Masala Dosa (Large) – ₹170 – Udupi Corner\n2. Masala Dosa – ₹95 – Dosa Point\n\nAll completely safe for your allergy! Pick any you like.' } });
   await ask(page, message);
@@ -13,6 +27,8 @@ test('every dish Genie names has its own card, and an allergen is never called a
   await expect(turn).toContainText('Here are fresh picks with no peanut listed:');
   await expect(turn).toContainText('The menu only shows declared allergens');
   await expect(turn).not.toContainText(/peanut.free|safe/i);
+  // The cards replace the numbered lines, and no hole stays where those were.
+  expect(await turn.locator('.say').evaluate(e => e.textContent)).not.toMatch(/\n\s*\n/);
   // Real cards, in the order of the answer, with the price of the dish itself.
   await expect(turn.locator('a[href^="/dish/"]').filter({ hasText: /Dosa/ })).toHaveText(['Masala Dosa (Large)', 'Masala Dosa']);
   await expect(turn.locator('.rows')).toContainText('₹95');

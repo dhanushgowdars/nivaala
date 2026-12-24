@@ -337,7 +337,20 @@ S1, not scored: five dosas, no pick and no reason, and "popular" is not supporte
 
 **Quota.** One separate request at 19:47 IST, approved by the developer, asked only for the headers: 65 of 100 left after it. It is no case and counts towards the 26. Then 18 requests for the 12 cases and 2 for S1. With A1 that is 22 of 26 and 37,002 tokens. 45 were left at the end, above the reserve of 40.
 
-**Open defects:** order of a list the model writes itself; small words such as "sa", "hurry" or "its raining" searched as dish names; "no-allergen" passes the check of claims, and "popular" and "suggests" too; an unlisted dish with a price limit is explained by the price; a question for a pick and a reason gets a list; an empty gap on the page where list lines were taken out of the text (E2).
+**Defects found:** order of a list the model writes itself; small words such as "sa", "hurry" or "its raining" searched as dish names; "no-allergen" passes the check of claims, and "popular" and "suggests" too; an unlisted dish with a price limit is explained by the price; a question for a pick and a reason gets a list; an empty gap on the page where list lines were taken out of the text (E2).
+
+**Corrected in P7.3E, not measured again.** The result above stays 11 of 13, because it describes the frozen build. No request was sent for the corrections. The recorded calls and answers were played to the corrected build on the real catalogue:
+
+| Case | On the frozen build | Same recording, corrected build |
+|---|---|---|
+| A2 | 22, 42, then 16 minutes | 16, 19, 22, 23, 24 minutes |
+| A3 | Dishes with "Masala" from ₹184, called cheapest | ₹92, ₹100, ₹114, ₹124, ₹136 |
+| B3 | Explained by the price, "the closest" is Idli Sambar | Fish curry is on no menu. Fish Fry has "fish" in its name and is ₹199 over the limit. Nothing added |
+| D1 | "no-allergen", "suggests" | The kitchen's dish from the menu, and that the menu does not say what a kitchen recommends |
+| S1 | A list of "popular" dosas and a question | One dosa, rated highest of the 5 compared, with its price and time |
+| E2 | An empty gap above the cards | No gap (checked in Chrome with a scripted answer of that form) |
+
+This shows what the code does with these answers. A real model may write others. `tests/corrections.test.mjs` holds the general rules.
 
 Each runs once, on a frozen commit, and misses are published. The result is reported as "x of 13 checks" and never as a new score out of 40. A new full run would need its own label, about 55 requests and its own approval.
 
