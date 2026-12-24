@@ -1,12 +1,12 @@
 import { stricter } from '../commerce/limits.js';
 import { compatible } from '../commerce/search.js';
 import { replies, type Replies } from './replies.js';
-import { limitScope } from './understand.js';
+import { limitScope, perDish } from './understand.js';
 import type { Diet, Restrictions } from './types.js';
 
 // Reads limits straight from the user's words, so they hold even when the model omits them.
 // It only recognizes clear statements, and only ever tightens. Unrecognized wording is left to the model.
-const vocabulary: Record<string, string[]> = {
+export const vocabulary: Record<string, string[]> = {
   peanut: ['peanut', 'moongfali', 'mungfali', 'moongphali', 'mungphali', 'groundnut', 'singdana'], nut: ['peanut', 'tree_nut'],
   tree_nut: ['tree_nut'], cashew: ['tree_nut'], kaju: ['tree_nut'], almond: ['tree_nut'], badam: ['tree_nut'],
   walnut: ['tree_nut'], akhrot: ['tree_nut'], pista: ['tree_nut'], pistachio: ['tree_nut'],
@@ -68,20 +68,37 @@ function statedDiet(text: string): Diet | undefined {
     /\beggetarian\b/.test(words) ? 'eggetarian' : undefined);
 }
 
-function statedCap(text: string) {
+/** Every amount the text gives as a limit, and what it covers. Words straight after an amount decide for that amount alone. */
+function statedAmounts(text: string) {
   const money = text.replace(/\b\d+\s*(min|mins|minutes?|minat|km|kms|star|stars|people|log|persons?)\b/g, ' ');
   const amount = '(?:₹|rs\\.?|inr)?\\s*((?:\\d{1,3}(?:,\\d{2,3})+|\\d{2,7})(?:\\.\\d{1,2})?)(?:\\s*(?:/-|rs\\.?|rupees?|rupaye|rupay|inr))?';
-  const limits: number[] = [];
-  const read = (pattern: string, below: boolean) => {
-    for (const match of money.matchAll(new RegExp(pattern, 'g'))) {
-      limits.push(Math.round(Number(match[1]!.replaceAll(',', '')) * 100) - (below ? 1 : 0));
+  const limits = new Map<number, { paise: number, scope?: 'dish' | 'order' }>();
+  let rest = money;
+  const read = (pattern: string, below: boolean, bare = false) => {
+    for (const match of money.matchAll(new RegExp(pattern, 'dg'))) {
+      const at = match.indices![1]![0];
+      if (bare && limits.has(at)) continue;
+      const end = match.index + match[0].length;
+      const after = money.slice(end);
+      const own = new RegExp('^\\s*' + perDish).exec(after)?.[0];
+      const all = /^\s*(?:in total|in all|total|altogether|overall|for (?:the )?(?:whole|entire|full|everything)\b(?: order)?)/.exec(after)?.[0];
+      if (own || all) rest = rest.replace(money.slice(match.index, end) + (own ?? all), ' ');
+      const paise = Math.round(Number(match[1]!.replaceAll(',', '')) * 100) - (below ? 1 : 0);
+      if (paise > 0 && paise <= (limits.get(at)?.paise ?? Infinity)) limits.set(at, { paise, scope: own ? 'dish' : all ? 'order' : undefined });
     }
   };
   read('\\b(?:under|below|less than|cheaper than)\\s+' + amount, true);
   read(amount + '\\s*(?:se|ke)\\s*(?:kam|neeche|niche)\\b', true);
   read('\\b(?:up ?to|within|max(?:imum)?|at most|not more than|no more than|budget(?: is| of| hai)?)\\s+' + amount, false);
   read(amount + '\\s*(?:tak|ke andar|max|budget)\\b', false);
-  return limits.filter(n => n > 0).sort((a, b) => a - b)[0];
+  // "Dosa, 300 a plate" is a limit too. "It costs 300 a plate" and "above 300 a plate" are not.
+  if (!/^\s*(?:is|are|was|does|do|why|how|kya)\b/.test(money))
+    read('(?<!\\b(?:above|over|than|least|min|minimum|costs?|is|was|are|at|from|starting|exceeds?|its|priced|paid|pay)\\s*(?:₹|rs\\.?|inr)?\\s*)(?<![\\d.,])' + amount + '(?=\\s*' + perDish + '(?!\\s*(?:se (?:zyada|jyada|upar)|or more|and (?:above|up)|plus)))', false, true);
+  if (!/^\s*(?:is|are|was|does|do|why|how|what|kya)\b/.test(money))
+    read('(?<!\\b(?:above|over|than|least|min|minimum|costs?|is|was|are|at|exceeds?|its|paid|pay)\\s*(?:₹|rs\\.?|inr)?\\s*)(?<![\\d.,])' + amount + '(?=\\s*(?:in )?(?:total|all|altogether|overall)\\b)', false, true);
+  const scope = limitScope(rest);
+  const lowest = (kind: 'dish' | 'order') => [...limits.values()].filter(l => (l.scope ?? scope ?? 'order') === kind).map(l => l.paise).sort((a, b) => a - b)[0];
+  return { cap: lowest('order'), each: lowest('dish'), unclear: ![...limits.values()].some(l => l.scope === 'order') && scope !== 'order' || undefined };
 }
 
 export const none = (): Restrictions => ({ allergens: [], untracked: [] });
@@ -102,11 +119,10 @@ export function stated(message: string): Partial<Restrictions> {
   const text = message.normalize('NFKC').toLowerCase().replace(/['’]/g, '')
     // "No, egg fried rice" answers a question. It does not exclude egg.
     .replace(/^\s*(no|nahi|nahin)\s*[,.!]/, ' ');
-  const amount = statedCap(text);
-  const scope = limitScope(message);
+  const { cap, each, unclear } = statedAmounts(text);
   // "300 each" limits a dish. Without such words the amount limits the basket until the user says otherwise.
   return { allergens: statedAllergens(text), diet: statedDiet(text), untracked: untrackedAllergens(text),
-    ...(scope === 'dish' ? { cap: undefined, each: amount } : { cap: amount, unclear: scope !== 'order' || undefined }) };
+    cap, ...(each !== undefined ? { each } : {}), ...(cap !== undefined && unclear ? { unclear } : {}) };
 }
 
 /** A limit the user explicitly raised, such as "increase my limit to 600". Repeating a higher number is not enough. */
@@ -122,7 +138,7 @@ export const mentionsAvoidance = (message: string) =>
   /\b(no|not|without|avoid|allerg\w*|intoleran\w*|free|nahi|nahin|mat|bina|problem|cant|can't|dont|don't|except)\b/i.test(message);
 export const mentionsPrice = (message: string) =>
   /\b(under|below|less|max\w*|budget|kam|tak|andar|within|upto|up to|limit|hundred|sau|rs|rupees?|rupaye)\b|₹/i.test(message) &&
-  !/\b(each|per|apiece)\b/i.test(message);
+  limitScope(message) !== 'dish';
 
 type Line = { name: string, veg_type: string, jain_friendly: boolean, allergens: string[], unit_price?: number };
 /** Checks a basket with the shared commerce rule. Returns plain reasons, or nothing when it fits. */

@@ -96,7 +96,9 @@ export function read(message: string): Reading {
   }
   if (!choose(ordinals.filter(x => typeof x[1] === 'number'))) return out;
   const found = new Set<string>();
-  const all = text.trim().split(' ').filter(Boolean);
+  // "Make it one instead" is "make it one". With any other verb, "instead" exchanges a dish and the model reads it.
+  const instead = / instead /.test(text);
+  const all = text.trim().split(' ').filter(word => word && word !== 'instead');
   let vagueWords = 0;
   let unknown = 0;
   let last = '';
@@ -120,6 +122,7 @@ export function read(message: string): Reading {
   });
   // A real verb wins over the helper: "add karo" is add.
   out.verb = ['remove', 'order', 'add', 'change', 'set', 'show'].find(v => found.has(v));
+  if (instead && (out.verb !== 'set' || out.quantity === undefined || out.pick !== undefined || tags.size)) unknown++;
   out.previous = tags.has('previous');
   for (const tag of ['clear', 'view', 'done', 'checkout'] as const) out[tag] = tags.has(tag);
   const changes = (['skip', 'milder', 'spicier', 'cheaper', 'faster', 'another'] as const).filter(tag => tags.has(tag));
@@ -180,10 +183,13 @@ export function people(message: string) {
 }
 
 const ordering = / (?:order|buy|book|check ?out|preview|proceed|purchase|mangwa\w*|manga(?:o|na|ni|do)|bill|payment) /;
+const unwanted = / (?:dont|do not|not|mat|nahi|nahin|without|never) (?:\w+ )?(?:order|buy|book|check ?out)| (?:order|buy|book|check ?out|mangwa\w*) (?:\w+ )?(?:mat|nahi|nahin|na) /;
+/** "Make it one, but don't order yet." */
+export const holdsBack = (message: string) => unwanted.test(' ' + clean(message) + ' ') || / (?:wait|ruko|later|baad mein|not yet|abhi nahi) /.test(' ' + clean(message) + ' ');
 /** The user wants to check out, not only to change the cart. */
 export function wantsOrder(message: string) {
   const text = ' ' + clean(message) + ' ';
-  if (/ (?:dont|do not|not|mat|nahi|nahin|without|never) (?:\w+ )?(?:order|buy|book|check ?out)| (?:order|buy|book|check ?out|mangwa\w*) (?:\w+ )?(?:mat|nahi|nahin|na) /.test(text)) return false;
+  if (unwanted.test(text)) return false;
   // "Where is my order" is about an order, not a request for one.
   return ordering.test(text.replace(/ (?:my|mera|mere|the|last|previous|pichl[aei]) order(?: (?:ka|ki|ke|kahan|status|where|is|was))? /g, ' ')) || / (?:my|the|this|mera) order (?:now|kar\w*|please) $| place (?:my|the|this) order /.test(text);
 }
@@ -223,10 +229,15 @@ export function aboutOrder(message: string): OrderRequest {
 }
 
 const share = / (?:each|per (?:dish|plate|item|person|piece|portion)|apiece|har (?:ek|dish|plate|item)|ek (?:dish|plate|item) (?:ka|ke|ki)|(?:one|single) (?:dish|plate|item)|per head|dish) /;
+/** Straight after an amount, these words say it is for one dish: "300 a plate", "300 for each item". */
+const portion = '(?:plate|dish|item|piece|portion|serving)';
+export const perDish = `(?:/ ?(?:${portion}|person|head)|(?:for )?(?:an?|one|a single|one single|each|every|per) ${portion}|per (?:person|head)|(?:for )?each|apiece|har (?:ek|${portion})|(?:ki |ka )?(?:ek|prati) ${portion})s?\\b`;
+const amountEach = new RegExp(` \\d+(?: \\d{1,2})?(?: (?:rs|rupees?|rupaye|inr))? ${perDish}`);
 const whole = / (?:total|altogether|in all|overall|whole|entire|full order|for the order|pura|poora|pure|poore|sab (?:mila\w*|ka)|kul|everything|sabka) /;
 /** Whether a spending limit covers one dish or the whole order. Undefined when the user did not say.
  * "Order something under 300" does not say. As an answer to our question, "the order" does. */
 export function limitScope(message: string, answer = false): 'dish' | 'order' | undefined {
   const text = ' ' + clean(message) + ' ';
-  return whole.test(text) || answer && / (?:order|full) /.test(text) ? 'order' : share.test(text) ? 'dish' : undefined;
+  return whole.test(text) || answer && / (?:order|full) /.test(text) ? 'order'
+    : share.test(text) || amountEach.test(text) || answer && new RegExp(`^ (?:for )?an? ${portion} $`).test(text) ? 'dish' : undefined;
 }
