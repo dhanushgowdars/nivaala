@@ -1,3 +1,4 @@
+import { overstated } from './choice.js';
 import { fair } from './claims.js';
 import { amounts, duration, fits, type Mention, type Money, type Said } from './figures.js';
 import type { Dish } from './types.js';
@@ -12,16 +13,22 @@ export type Facts = {
   totals?: Money['totals'], left?: Money['left'], lines?: Money['lines'],
   /** The time of an order and minutes the person said. */
   minutes: number[],
+  /** True when a dish keeps every limit the person gave. */
+  meets?: (d: Dish) => boolean,
   edited: boolean, placed: boolean, cancelled: boolean
 };
 
 export const baseName = (name: string) => name.replace(/ \(.*/, '').toLowerCase();
+const questioning = /\?\W*$/;
 const denial = /\b(no|nothing|none|not|never|cannot|don't|doesn't|isn't|haven't|nahi|nahin|mat|without)\b|n['’]t\b/i;
 // Things Twiggy has no data for. Saying they are unknown is fine. Stating them is not.
 const unknown = /\b(minimum order|min order|delivery (?:fee|charges?)|free delivery|discounts?|coupons?|promo\w*|cashback|refund\w*|cash on delivery|\bcod\b|\bupi\b|loyalty|gst|taxes|calories|\bkcal\b)\b/i;
 const edit = /\b(added|removed|updated|swapped|replaced|changed (?:it|the|your)|cart mein (?:daal|add)|(?:add|daal|hata|update) (?:kar )?(?:diya|di|diye|gaya))\b/i;
 const placement = /\border\b[^.!?]{0,30}\b(?:is|has been|was|ho gaya|successfully|kar diya)\b[^.!?]{0,20}\b(?:placed|confirmed|place)\b|\border (?:place|confirm) (?:ho gaya|kar diya|ho chuka)/i;
 const cancellation = /\b(?:order|it)\b[^.!?]{0,30}\b(?:is|has been|was)\b[^.!?]{0,12}\bcancell?ed\b|\bcancel (?:ho gaya|kar diya)/i;
+
+/** "Fits all your limits", "within your time limit". */
+const keeping = /\b(?:fits?|meets?|match(?:es)?|respects?|satisf(?:y|ies)|keeps?|within|under)\b[^.!?]*\b(?:your|the|all|aapk[aei])\b[^.!?]*\b(?:limits?|constraints?|criteria|requirements?|conditions?|requests?|deadline|time)\b/i;
 
 /** Models copy earlier previews from the conversation. Only preview_order can really ask for approval. */
 export const imitatesPreview = (text: string) =>
@@ -57,6 +64,8 @@ export function grounded(text: string, facts: Facts, before = '') {
     const kept: string[] = [];
     const masked = hidden ? s.replace(hidden, name => `${food.has(name.toLowerCase()) ? '\uE000' : '\uE002'}${kept.push(name) - 1}\uE001`) : s;
     const own = mentioned(s, about);
+    const meant = own.length ? own : chosen.length === 1 ? chosen : [];
+    if (overstated(masked, meant, about) || facts.meets && !denial.test(masked) && !questioning.test(masked) && keeping.test(masked) && !(meant.length ? meant : about).every(facts.meets)) { dropped = true; return ''; }
     const result = fair(masked, own.length ? own : chosen.length ? chosen : about);
     if (result.promised) promised = true;
     if (result.text === undefined) { dropped = true; return ''; }
@@ -128,6 +137,11 @@ export function mentions(reply: string, dishes: Dish[], strict = false): Mention
       const prices = amounts(line);
       const priced = left.filter(d => prices.includes(d.price));
       if (priced.length) left = priced;
+    }
+    // "Veg Thali (Coastal) (Large)" has two parts in brackets, and a model may write the last one as "(Coastal) – Large".
+    if (left.length > 1) {
+      const next = line.split(/[₹\d]/)[0]!, sized = left.filter(d => { const last = / \(([^)]*)\)$/.exec(flat(d.name))?.[1]; return last && new RegExp(`^[^\\p{L}]*(?:\\([^)]*\\)[^\\p{L}]*)?${escaped(last)}(?![\\p{L}])`, 'u').test(next); });
+      if (sized.length) left = sized;
     }
     if (left.length > 1 && !size) {
       const plain = left.filter(d => !variant(d.name));

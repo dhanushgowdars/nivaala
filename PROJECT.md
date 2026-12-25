@@ -36,8 +36,9 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] 8C and 8D accepted by the developer on 25 December.
 - [x] REL-1, release check without a model: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. Migrations 0006 to 0008 rehearsed together. One correction, of allergen wording. Waiting for the developer's review.
 - [x] REL-1 accepted by the developer at `5447db9`.
-- [x] R1, real model on the candidate: 8 of 10 checks passed at the first attempt with GPT-OSS 120B, 17 requests, 29,498 tokens, no breach of diet, allergens, price, cart or consent. Misses R5 and R7. Waiting for the developer's review.
-- [ ] Next, each with approval: the time limit "in 20 minutes", push and CI, then the release by [RELEASE](docs/RELEASE.md).
+- [x] R1, real model on the candidate: 8 of 10 checks passed at the first attempt with GPT-OSS 120B, 17 requests, 29,498 tokens, no breach of diet, allergens, price, cart or consent. Misses R5 and R7.
+- [x] R1 accepted by the developer at `f02ab6c`. Its four defects are corrected: 389 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Scripted model only, no request to Groq. Waiting for the developer's review.
+- [ ] Next, each with approval: push and CI, then the release by [RELEASE](docs/RELEASE.md).
 - [ ] Before a deploy, each with approval: migrations 0006, 0007 and 0008 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
 - [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).

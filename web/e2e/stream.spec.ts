@@ -57,7 +57,7 @@ test('a reload or another page in the middle of an answer loses nothing and repe
   await visit(page);
   await page.goto('/genie');
   const words = 'which dosa would you suggest for a long day and why';
-  await plan(page, words, { dish: 'masala dosa' }, ['I would pick the Masala Dosa. It', 1500, ' is a classic lunch.']);
+  await plan(page, words, { dish: 'masala dosa' }, ['I would pick the Masala Dosa. It', 1500, ' is a good lunch.']);
   await send(page, words);
   await expect(page.locator('.say')).toHaveText('I would pick the Masala Dosa.');
   await page.locator('header a', { hasText: 'Orders' }).first().click();
@@ -65,7 +65,7 @@ test('a reload or another page in the middle of an answer loses nothing and repe
   await expect(page.locator('.say')).toContainText('I would pick the Masala Dosa.');
   await page.reload();
   await expect(page.locator('.turn')).toHaveCount(1, { timeout: 12_000 });
-  await expect(page.locator('.say')).toContainText('classic lunch');
+  await expect(page.locator('.say')).toContainText('good lunch');
   await expect(page.locator('.me')).toContainText(words);
 });
 
@@ -76,13 +76,13 @@ test('reading aloud says the finished answer once', async ({ page, browserName }
   await page.goto('/genie');
   await page.getByRole('button', { name: 'Read aloud' }).click();
   const words = 'which dosa would you have for breakfast and why';
-  await plan(page, words, { dish: 'masala dosa' }, ['I would pick the Masala Dosa. It', 900, ' is a classic breakfast.']);
+  await plan(page, words, { dish: 'masala dosa' }, ['I would pick the Masala Dosa. It', 900, ' is a good breakfast.']);
   const said = () => page.evaluate(() => ((window as any).said as string[]).join(' '));
   await send(page, words);
   await expect(page.locator('.say')).toHaveText('I would pick the Masala Dosa.');
   expect(await said()).toBe('');
   await expect(page.locator('.doing')).toHaveCount(0);
-  await expect.poll(said).toContain('classic breakfast');
+  await expect.poll(said).toContain('good breakfast');
   expect((await said()).split('I would pick').length).toBe(2);
 });
 

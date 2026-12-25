@@ -8,7 +8,7 @@ import { includesWords, words } from '../commerce/text.js';
 import { report } from '../log.js';
 import { orderService } from '../orders/service.js';
 import { suits, timeFor, timePoints, usual as usualFood, type Time } from './daytime.js';
-import { decide, inOrder, reasoned, strengths, truthful } from './choice.js';
+import { decide, equal, inOrder, inRank, reasoned, strengths, truthful, type Order } from './choice.js';
 import { asksPraise, asksSafety } from './claims.js';
 import { acknowledges, isApproval, isRefusal } from './consent.js';
 import type { conversationStore, Run } from './conversations.js';
@@ -23,9 +23,9 @@ import { releaser, type Releaser } from './streaming.js';
 import { heard, preference, supported } from './support.js';
 import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
 import { doubtful, keepToFood, parts } from './topic.js';
-import { lettered, picked as pickedChoice, relaxed, standing, takesBack, weigh, without, type Choice, type OpenTradeoff, type Tradeoff } from './tradeoffs.js';
+import { lettered, picked as pickedChoice, changes, relaxed, standing, takesBack, weigh, without, type Choice, type OpenTradeoff, type Tradeoff } from './tradeoffs.js';
 import type { Asked, Diet, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
-import { aboutOrder, asksChoice, clean, holdsBack, language, limitScope, missesQuantity, namedFood, namesNumber, people, read, single, wantsAnswer, wantsOrder, type Change, type Pick } from './understand.js';
+import { aboutOrder, asksChoice, clean, comparing, holdsBack, language, limitScope, missesQuantity, namedFood, namesNumber, people, ranking, read, single, wantsAnswer, wantsOrder, type Change, type Pick } from './understand.js';
 
 const turnLimit = 45_000;
 const callLimit = 6;
@@ -184,14 +184,17 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   const saved = await accounts(db).read(userId) as { diet: string, allergens: string[], budget: number, city: string };
   const context = (stage: number) => [run.id, userId, stage].join(':');
   const fixed = (): Tradeoff['fixed'] => { const diet = stricter(saved.diet as Diet, state.restrictions.diet); return { ...(diet && diet !== 'nonveg' ? { diet } : {}), allergens: avoided(), budget: saved.budget }; };
+  /** Dishes that share the last place of a ranking with the listed ones, and what to say about them. */
+  let tie: { ids: string[], says: string } | undefined;
   const done = (kind: TurnResult['kind'], reply: string): TurnResult => {
     if (offered) state.asked = { kind: 'tradeoff', name: offered.name, query: offered.query, subject: offered.subject, choices: offered.choices, under: standing(state, saved) };
     const up = learned ? options.filter(d => lifted.has(d.id)) : [];
     const memory = up.length ? { says: say.remembered(learned!, up.map(d => ({ name: d.name, why: lifted.get(d.id)! }))), dishes: up.map(d => d.id) } : undefined;
     const now = timed ? options.filter(d => timed!.ids.includes(d.id)) : [];
     const daytime = now.length ? { meal: timed!.time.meal, says: say.timely(timed!.time, saved.city, now.map(d => d.name)), dishes: now.map(d => d.id) } : undefined;
+    const more = tie && options.length === tie.ids.length && options.every(d => tie!.ids.includes(d.id)) && tie.says;
     return { kind, language: lang, ...(scope.kind === 'food' ? {} : { scope: scope.kind }),
-    reply: [...notices, reply, memory?.says, daytime?.says].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), ...(daytime ? { daytime } : {}), awaiting_approval: !!approval,
+    reply: [...notices, reply, more, memory?.says, daytime?.says].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), ...(daytime ? { daytime } : {}), awaiting_approval: !!approval,
     ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), ...(offered ? { tradeoff: { subject: offered.subject, choices: offered.choices, fixed: fixed() } } : {}), cart, ...(order ? { order } : {}), trace, usage };
   };
   const question = (next: Asked, text: string) => { state.asked = next; return { ...done('question', text), asks: next.kind }; };
@@ -716,6 +719,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const { mode, ...rest } = state.query!.args;
     return [why(), say.pick(pick, strengths(pick, found, matters), found.length), list([pick, ...found.filter(d => d !== pick)], pick === found[0] ? state.query!.args : rest, true, say.compared)];
   }
+  /** The differences between the listed dishes, when that was the question and no true answer of the model is left. */
+  const contrast = () => comparing(message) && found.length > 1 && say.contrast(found);
   const praiseNote = () => asksPraise(message) && say.noPraise;
 
   const lineNames = () => cart.items.map((i: any) => i.name);
@@ -1098,6 +1103,18 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return [...here, ...matches.filter(d => !here.some(h => h.id === d.id))].slice(0, 5);
   }
 
+  /** The best dishes by price, time or rating, not the best one of each kitchen. A dish among the first `count` is on the menu of one of the
+      first `count` kitchens, so only those are read, with the same limits. */
+  async function foremost(matches: Dish[], name: string, order: Order, count: number) {
+    const { restaurant_id: _, restaurant: __, ...query } = state.query!.args;
+    const menus = name === 'get_menu' ? [] : await Promise.all(matches.slice(0, count).map(d => call('get_menu', { ...query, restaurant_id: d.restaurant_id, limit: count + 1 })));
+    const all = inRank([...new Map([...matches, ...menus.flatMap(m => (m.data.items ?? []).map(fromMatch) as Dish[])].map(d => [d.id, d])).values()], order);
+    const first = all.slice(0, count);
+    remember(state, first);
+    if (all[count] && equal(all[count]!, first.at(-1)!, order)) tie = { ids: first.map(d => d.id), says: say.tied(order, first.at(-1)!) };
+    return first;
+  }
+
   async function act(name: string, args: Record<string, any>): Promise<{ result?: TurnResult, content?: unknown }> {
     switch (name) {
       case 'search_restaurants': case 'get_menu': {
@@ -1112,6 +1129,10 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
         reads.add(key);
         lifted = new Map();
         timed = undefined;
+        tie = undefined;
+        // One more than fits a list, so a tie for its last place is seen.
+        const top = ranking(message), exact = top && query.mode === top.order && !query.offset ? top.order : undefined, most = top?.count ?? 5;
+        if (exact) query.limit = Math.max(query.limit, 6);
         const wide = await search(name, query, query.dish ?? query.restaurant ?? query.cuisine ?? '');
         const { data } = wide;
         if (data.error) return { content: data };
@@ -1127,6 +1148,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
           const own = await checkFood(query);
           if (own.length) matches = own;
         }
+        if (exact && matches.length) matches = await foremost(matches, name, exact, most);
         // What the model read out of this message comes before what the person usually orders.
         if (name === 'search_restaurants' && matches.length && !Object.keys(prefer).length) matches = await personal(matches);
         const dishes = name === 'search_restaurants' && matches.length ? await homeFirst(matches, query) : matches;
@@ -1161,7 +1183,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const reading = names.every(n => ['search_restaurants', 'get_menu'].includes(n));
     if (reading && found.length && blocked()) await compare(failure);
     if (reading && !single(message)) return;
-    if (reading && found.length && plain && !ordering && !acts(message) && !namesNumber(message))
+    if (reading && found.length && plain && !ordering && !acts(message) && (!namesNumber(message) || ranking(message)?.count))
       return done('options', [why(), list(found, state.query!.args, true, instead()), asksSafety(message) && say.declared, praiseNote(), fromHome && say.home(fromHome), say.which(found.length)].filter(Boolean).join('\n'));
     // Unknown words may be the model's own, so it can try once more.
     if (reading && failure && !found.length && misses > 1) return unavailable(failure);
@@ -1201,7 +1223,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return { dishes: [...state.dishes, ...inHand], about: found.length ? found : [...lastList, ...inHand],
       amounts: also([cart.budget, saved.budget, cap && cap / 100, each && each / 100, state.query?.args.max_price, ...said]),
       totals: also([cart.total, order?.total]), left: also([cart.remaining]), lines: lines.map((i: any) => ({ id: i.dish_id, quantity: i.quantity })),
-      minutes: [order?.eta.minutes, ...said].filter(n => n !== undefined), edited, placed: known().length > 0, cancelled };
+      minutes: [order?.eta.minutes, ...said].filter(n => n !== undefined), edited, placed: known().length > 0, cancelled,
+      meets: (d: Dish) => changes(d, { ...(state.wishes?.minutes === undefined ? {} : { max_eta_minutes: state.wishes.minutes }), ...(state.wishes?.rating === undefined ? {} : { min_rating: state.wishes.rating }) }, state).length === 0 };
   };
   /** Sentences of the current answer that the person can already see. They stay: whatever follows is added after them. */
   let early: Releaser | undefined;
@@ -1265,14 +1288,19 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     // Neither may it bring another order than the one the user asked for.
     const entries = text.match(/^\s*\d+[.)]\s/gm)?.length ?? 0;
     const sorted = !matters || state.query?.args.mode !== matters || inOrder(named, found, matters);
-    const seen = entries > named.length || mixed && mentioned(raw, found).length > 1 || !sorted ? [] : named;
+    // "Compare the two cheapest" is answered when both are named, not one of them beside a dearer dish.
+    const wanted = asksChoice(message) ? 0 : ranking(message)?.count ? found.length : comparing(message) ? Math.min(2, found.length) : 0;
+    const seen = named.length < wanted || entries > named.length || mixed && mentioned(raw, found).length > 1 || !sorted ? [] : named;
     if (asksChoice(message) && found.length && !edited) {
       const own = !entries ? seen[0] : undefined;
       if (!own || decide(found, matters, own) !== own || !truthful(text, own, found)) {
         if (shown && !apart) keep();
-        return done('options', [...chosen(named.length === 1 ? named[0] : undefined), note, say.which(found.length)].filter(Boolean).join('\n'));
+        // Its choice may stand in a sentence that is gone because the reason was untrue.
+        const meant = named.length || !dropped ? named : mentioned(raw, found);
+        return done('options', [...chosen(meant.length === 1 ? meant[0] : undefined), note, say.which(found.length)].filter(Boolean).join('\n'));
       }
-      if (!reasoned(`${shown} ${text}`)) {
+      // A reason that could not be proved is gone, so the recorded ones take its place.
+      if (dropped || !reasoned(`${shown} ${text}`)) {
         show(seen);
         return done('options', [why(), text, say.pick(own, strengths(own, found, matters), found.length, true), note].filter(Boolean).join('\n'));
       }
@@ -1284,8 +1312,9 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       if (shown && !apart && (denies || !readable || named.length)) keep();
       // "Let me know if you want it" is about a sentence that is gone.
       const lost = dropped && /\b(?:it|this|that|them|these|isko|ise|yeh?)\b/i.test(text);
-      const kept = !denies && readable && !named.length && !lost && text;
-      return done('options', [why(), kept, list(found, state.query!.args, true, instead()), note, !(kept && asks) && say.which(found.length)].filter(Boolean).join('\n'));
+      // Prices of its own would make it a second list.
+      const kept = !denies && readable && !named.length && !lost && (text.match(/₹/g)?.length ?? 0) < 2 && text;
+      return done('options', [why(), kept, list(found, state.query!.args, true, instead()), contrast(), note, !(kept && asks) && say.which(found.length)].filter(Boolean).join('\n'));
     }
     if (seen.length) show(seen);
     if (!text) return note || apart ? done('answer', note) : done('cart', `${edited ? '' : say.noneChanged + ' '}${say.cart(cart)}`);
@@ -1294,7 +1323,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   const fallback = async (text: string) => {
     if (!found.length || edited) return done('unavailable', `${text} ${say.cart(cart)} ${cart.items.length || lastList.length ? say.stillWorks : say.browse}`);
     if (blocked()) await compare(failure);
-    return done('options', [...asksChoice(message) ? chosen() : [why(), list(found, state.query!.args, true, instead())], say.which(found.length)].filter(Boolean).join('\n'));
+    return done('options', [...asksChoice(message) ? chosen() : [why(), list(found, state.query!.args, true, instead()), contrast()], say.which(found.length)].filter(Boolean).join('\n'));
   };
 
   const tools = modelTools(commerce.tools);

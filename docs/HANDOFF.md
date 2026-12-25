@@ -6,13 +6,13 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 | | |
 |---|---|
-| Release candidate | `p8-integration`, code at `7d62d7a`, documents after it. Contains P7.1 to P7.4A, 8A, 8B, 8C, 8D.1, 8D.2 and 8D.3. Local only |
+| Release candidate | `p8-integration`, code and documents in the last commit (corrections after R1). Contains P7.1 to P7.4A, 8A, 8B, 8C, 8D.1, 8D.2 and 8D.3. Local only |
 | Accepted | All of that at the local level. 8C and 8D on 25 December, and the integrated release check at `5447db9` |
-| Waiting for review | The real-model check R1: 8 of 10 checks passed at the first attempt with GPT-OSS 120B, 17 requests, 29,498 tokens, no breach of diet, allergens, price, cart or consent. Misses R5 and R7. One defect to correct before the release: "in 20 minutes" is not read as a limit. [Result](EVALUATION.md#release-check-and-plan-for-the-real-model-25-december) |
+| Waiting for review | The corrections of the four defects of R1. The result of R1 is accepted at `f02ab6c` and stays 8 of 10. [What changed](EVALUATION.md#release-check-and-plan-for-the-real-model-25-december) |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
-| Last full checks | Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. The steps of all three CI jobs passed in a fresh clone without the dataset: 367 server tests, 2 skipped because they need it |
-| Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Of an earlier build, like the 11 of 13 of P7.3D. The candidate itself: R1, 8 of 10 |
+| Last full checks | After the corrections, 25 December: 389 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Scripted model only, no request to Groq. Not repeated there: Firefox, WebKit, MCP rehearsal, catalogue audit, scripted evaluation, CI steps in a clone. Before them: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. The steps of all three CI jobs passed in a fresh clone without the dataset: 367 server tests, 2 skipped because they need it |
+| Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Of an earlier build, like the 11 of 13 of P7.3D. The candidate before the corrections: R1, 8 of 10 |
 
 **Accepted:** P0–P6e (backend, MCP, Genie, live), P7.1–P7.3C, P7.4A. P7.3D is accepted as an implementation, its real-model check is finished: 11 of 13.
 
@@ -22,7 +22,7 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 Each step needs the developer's go-ahead in that session.
 
-1. **Correct the lost time limit** ("in 20 minutes"), without a model, with tests first. The [other three defects](EVALUATION.md#release-check-and-plan-for-the-real-model-25-december) are for the developer to decide. After a change of code both whole suites run again.
+1. **Review the corrections** after R1. No further correction round is planned before the release.
 2. **Push the branch, pull request, CI.** Commands in [RELEASE](RELEASE.md#release-in-this-order).
 3. **Neon and Render, merge, smoke tests**, then voice and layout on real phones: [list](#voice-checks-by-hand).
 4. **8E and the other intelligent features**, in the order of the [roadmap](ROADMAP.md#remaining-work).
@@ -96,6 +96,13 @@ Only a person with the device can do these. None of them has been done.
 
 Keep `.local/r1m`: raw trace, screenshots, dump and `freeze.json`, fingerprints in `.local/r1m-evidence.sha256`. The run is finished and must not be repeated under this label. 83 of 100 requests were left at 10:57 IST on 25 December. The runner is `scripts/evaluation/targeted.mjs --plan r1`.
 
+## Corrections after R1
+
+- Time: `heard()` in `server/genie/support.ts`. Reasons: `overstated()` in `choice.ts` and the lists in `claims.ts`. Ranking: `ranking()` in `understand.ts` and `foremost()` in the controller. Words that are no food: `talk` in `understand.ts`. New wordings go into the tables of `tests/genuine.test.mjs` first.
+- A ranking reads up to five menus over MCP (`get_menu`) after the search. No tool and no API field changed.
+- Known limits: "in about 20 minutes" and a bare "20 minutes" are no strict limit, but the model may use them. Ten or more of the cheapest are shown as five.
+- Logs, the replay and the scripts are in `.local/r2`. The database server is the one in `.local/r1/pg`, port 56460, stopped.
+
 ## Evidence database
 
 Recovered and verified on 25 December. Everything is on D: under `.local/evidence-db`, ignored by Git.
@@ -141,7 +148,7 @@ If time runs out, the [cut order](ROADMAP.md#scope-and-cut-order) applies. A cut
 
 ## Release blockers
 
-"In 20 minutes" is not read as a time limit, and the reply says the limits hold (R1). Before the merge: green CI, migrations 0006, 0007 and 0008 on Neon with a restored backup, Render's build command. The candidate was measured in R1, before the correction of the time limit.
+None known in the code. Before the merge: green CI, migrations 0006, 0007 and 0008 on Neon with a restored backup, Render's build command. The real model was measured in R1, before the last corrections.
 
 ## Known limits
 

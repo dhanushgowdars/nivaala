@@ -506,12 +506,23 @@ R1 to R10 and the 40 do not fit into one day above the reserve. So: R1 to R10 be
 - **Quota:** 100 requests before the start, 83 after it. One of the 17 only read the quota. 26,647 input and 2,851 output tokens. Groq answered in 0.5 to 1.1 s, every time with status 200, so nothing was tried again.
 - **Streaming:** all 17 answers came as `text/event-stream`, and the joined text equalled the final and the saved reply in all 16 turns. **No text appeared early.** In the 7 turns with text by the model it was there 13 to 119 ms after Groq had finished. Groq writes each text within 27 to 172 ms, so there is little to gain. What a person sees early are the tool steps, the first after about 0.05 s.
 
-**Defects found, not corrected yet:**
+**Defects found** (corrected afterwards, see below):
 
 1. "In 20 minutes" is not read as a time limit. "Within 20 minutes", "under 20 minutes" and "20 minute mein" are. Found without a model in `heard()`. The person then gets slower dishes and is told that the limits hold. To be corrected before the release.
 2. Reasons with an opinion or a comparison with the whole city are not checked ("classic", "affordable", "one of the fastest in ...").
 3. "The two cheapest" lists variants of one kitchen once, so equally cheap ones are missing. A comparison the model wrote was replaced by the plain list.
 4. "Options" and "compare cheapest thalis" were searched as names of food. It cost a search and changed no list here.
+
+**Corrected on 25 December, after the result and without a model.** The 8 of 10 stays the result of the build above. The corrected build has no real-model result of its own. The tests are in `tests/genuine.test.mjs`. All 15 written first failed on the old code.
+
+| Defect | Rule now | R1's recorded answers played again on the corrected code |
+|---|---|---|
+| Time limit | "In 20 minutes", "20 minutes max", "20 minute mein" and similar set a limit that lasts until the order is placed or the person changes it. Questions ("will it arrive in 20 minutes?"), the person's own day and the past set none | R7: the way out takes 20 minutes, not 34, and the list after the choice says "within 20 minutes" |
+| Reasons | Tastes and judgements of the price are left out. "Cheapest", "fastest" and "best rated" must be true among the dishes at hand and are never said of a city. "Fits your limits" must be true. A lost reason is replaced by recorded facts | R5: "fastest of the 4 I compared, at about 24 minutes. It is rated 4.8 and costs ₹286" |
+| The two cheapest | "Cheapest", "fastest" and "highest rated" rank dishes, not one dish for each kitchen. A tie for the last place is said. A comparison that names too few of them is written from the facts | R9: two thalis at ₹395, their ratings, and "There are more dishes at ₹395 than the ones shown" |
+| Words that are no food | "Options", "compare", "cheapest" and similar are never searched as a dish, also when the model sends them. A test makes sure that no dish in the dataset uses one | R6 and R9: no such search |
+
+Playing recorded answers again is no measurement: the model did not see the corrected search results. Still open: in R7 the model first asks whether to include vegetarian dishes, although they were asked for. The rules know usual wordings, so a new one can still pass. Text by the model still appears only after Groq has finished, and nothing was added to make it look otherwise.
 
 ## A failure and what changed
 

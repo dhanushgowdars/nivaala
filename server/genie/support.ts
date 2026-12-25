@@ -2,7 +2,7 @@ import { includesWords, wantsSweet, words } from '../commerce/text.js';
 import type { Order } from './choice.js';
 import { plain, respell } from './spelling.js';
 import type { ConversationState } from './types.js';
-import { clean } from './understand.js';
+import { clean, foodOnly, ranking } from './understand.js';
 
 // A model fills in limits nobody asked for: a price, a time, a rating. As a filter such a guess hides food without a word.
 // So a number only limits a search when the person said that number, now or earlier for this order. Other guesses may
@@ -19,17 +19,33 @@ const minutes = (text: string) => text
   .replace(/ (?:an|one|1|ek) (?:hour|ghant[aei]) /g, ' 60 minutes ').replace(/ (?:two|2|do) (?:hours|ghant[aei]) /g, ' 120 minutes ');
 const spaced = (message: string) => ' ' + clean(message) + ' ';
 
-/** Every duration in the message, and whether its wording makes it a limit. "In 40 minutes" alone may be about the person's day. */
-function durations(message: string) {
-  const text = minutes(spaced(message));
+/** "Will it arrive in 20 minutes?" and "kitna time lagega" ask about food already named. They set no deadline. */
+const asking = (text: string) => /^ (?:(?:so|and|but|ok|okay|hey|genie|acch?a|to|toh) )*(?:will|would|does|do|did|is|are|can|could) (?:it(?! be possible)|this|that|they|these|those|the|my|our) /.test(text)
+  || / (?:how (?:long|soon|fast|much time|many min\w*)|when (?:will|does|can|is)|kitn[aei] (?:time|der|samay|min\w*)|kab) /.test(text)
+  || / (?:yeh?|woh?|order|delivery|pehl[aei]\w*|d(?:oo|u)sr[aei]\w*) /.test(text) && / \w*(?:eg[aei]|sakt[aei]) (?:hai |kya |na )*$/.test(text);
+const wanting = / (?:want|need|get|give|like|bring|send|find|show|deliver\w*|arriv\w*|order|food|chahiye|chaiye|mangwa\w*|manga\w*|bhej\w*|khana|mil\w*) /;
+const elsewhere = / (?:leav\w*|meeting|class|train|flight|bus|movie|match|exam|shift|nikal\w*|ghar|jaa?na|remind\w*|ask|tell|call|wait) /;
+/** "I will be home in 40 minutes" is about the person's day, "order it in 20 minutes" about a later moment, "it came in 20 minutes" about the past. */
+const otherwise = (text: string, before: string, after: string) => {
+  const plain = text.replace(/ (?:(?:want|need|have|got) to|get (?:home|back|out|there)) /g, ' ');
+  return / (?:took|arrived|reached|came|last time|yesterday) | order (?:it|this|that|them) /.test(text) || / (?:not|never|nahi) (?:in )?$/.test(before)
+    || !wanting.test(plain) && (elsewhere.test(plain) || / (?:i|im|ill|ive|we|well|main|mai|hum) /.test(before) || /^ (?:i|im|ill|we|well) /.test(after));
+};
+/** The parts between commas of every sentence, and whether they belong to a question about the time. "20 minutes, max" is one part. */
+const parts = (message: string) => message.split(/[.!?;\n]+(?=\s|$)/).flatMap(sentence => sentence.split(/,(?=\s)(?!\s*(?:max\w*|tops|at (?:the )?most|or less)\b)/)
+  .map(part => ({ part, asks: asking(spaced(part)) || asking(spaced(sentence)) && !wanting.test(spaced(part)) })));
+
+/** Every duration in the message, and whether its wording makes it a limit. */
+const durations = (message: string) => parts(message).flatMap(({ part, asks }) => {
+  const text = minutes(spaced(part));
   return [...text.matchAll(new RegExp(` ${count} ?(?:min|mins|minutes?|minat) `, 'g'))].map(m => {
     const before = text.slice(0, m.index + 1), after = text.slice(m.index + m[0].length - 1);
     const longer = !/^ se zyada (?:nahi|na|mat) /.test(after) && (/ (?:over|above|after|least|since|(?<!no |not )more than|been|waiting|waited)(?: \w+)? $/.test(before) || /^ (?:ago|se zyada|se jyada|or more|baad) /.test(after));
-    const limit = !longer && (/ (?:within|under|below|less than|max|maximum|at most|up ?to|by|not? (?:more|longer) than)(?: the next)? $| zyada se zyada $/.test(before) || /^ (?:se zyada (?:nahi|na|mat)|tak|ke andar|se kam|se pehle|max|maximum|or less|or faster|delivery|(?:mein|me) (?:chahiye|aa\w*|pahunch\w*|mil\w*|de do|la do)) /.test(after)
-      || / (?:in|mein) $/.test(before) && / (?:arriv\w*|deliver\w*|reach\w*|get here|be here) (?:\w+ ){0,3}$/.test(before.replace(/ in $/, ' ')));
-    return { value: (values[m[1]!] ?? Number(m[1])) + (m[2] ? 5 : 0), longer, limit };
+    const limit = !longer && (/ (?:within|under|below|less than|max|maximum|limit|deadline|at (?:the )?most|up ?to|by|not? (?:more|longer|later) than)(?: the next)? $| zyada se zyada $/.test(before) || /^ (?:se zyada (?:nahi|na|mat)|tak|ke (?:andar|under|bhitar|bheetar)|se kam|se pehle|max|maximum|(?:ka |ki )?(?:limit|deadline)|tops|at (?:the )?(?:most|max)|or (?:less|under|faster)|delivery|(?:mein|me) (?:chahiye|aa\w*|pahunch\w*|mil\w*|de do|la do)) /.test(after)
+      || (/ in (?:the next )?(?:\d+ (?:to )?)?$/.test(before) || /^ (?:mein|me|main|mai) (?!nahi|mat)/.test(after)) && !otherwise(text, before, after));
+    return { value: (values[m[1]!] ?? Number(m[1])) + (m[2] ? 5 : 0), longer, asks, limit: limit && !asks };
   });
-}
+});
 const stars = (message: string) => {
   const text = message.normalize('NFKC').toLowerCase();
   const said = /\b(?:rated|ratings?|stars?)(?: (?:is|of|at least|above|over|minimum|min|more than|from))* ([1-5](?:\.\d)?)(?![\d.]*\s*(?:rs|₹|min))|\b([1-5](?:\.\d)?) ?(?:\+|plus|and above|or more|or higher)? ?(?:-? ?stars?|rating|rated)\b/.exec(text);
@@ -87,7 +103,7 @@ export function supported(input: Args, state: ConversationState, text: string): 
   }
   const time = args.max_eta_minutes as number | undefined;
   if (time !== undefined) {
-    const said = durations(message).some(d => !d.longer && near(d.value, time));
+    const said = durations(message).some(d => !d.longer && !d.asks && near(d.value, time));
     const compared = comparing.time.test(message) && shown.some(d => d.minutes !== undefined && time <= d.minutes);
     if (said) state.wishes = { ...state.wishes, minutes: wishes.minutes === undefined ? time : Math.min(wishes.minutes, time) };
     else if (!compared && wishes.minutes === undefined) drop('max_eta_minutes');
@@ -98,8 +114,10 @@ export function supported(input: Args, state: ConversationState, text: string): 
 
   // "Quick" or "cheap" without a number asks for an order, not for a limit.
   // It decides, whatever order the model had in mind.
-  args.mode = preference(message) ?? args.mode;
+  args.mode = ranking(message)?.order ?? preference(message) ?? args.mode;
   if (args.mode === undefined) delete args.mode;
+  // "Options" and "cheapest" are how people talk. As the name of a dish they find nothing, or the wrong thing.
+  if (args.dish) { args.dish = foodOnly(args.dish); if (!args.dish) delete args.dish; }
 
   const before = state.query?.args ?? {};
   if (args.cuisine) {

@@ -1,3 +1,4 @@
+import type { Order } from './choice.js';
 import { digits, plain, respell } from './spelling.js';
 
 // Reads short, common messages without a model. Every word must be understood, so an unknown word
@@ -150,6 +151,11 @@ const small = new Set(`sa si which pick why kyun kyu kyon how who its it is are 
   khani khati khata mila milega milegi milta chalega chalegi ho hona hoon main mai hum raha rahi rahe man mann dil dono teeno jagah upar neeche garma garam thanda thandi chatpata masaledar mehnga mehenga mehnge mahanga na aa aaye jaye
   kitna kitne kitni aadhe adhe aadha adha ghante ghanta minute minutes min hour hours paise paisa rupaye rupees
   jaisa jaisi jaise hurry rush quickly soon asap turant jaldi raining rain rainy barish weather gets here above filling`.split(/\s+/));
+/** Words about the conversation or about a ranking. No dish on the menus is called that, which a test checks against the dataset. */
+export const talk = new Set(`option options choice choices suggestion suggestions idea ideas recommendation recommendations pick picks result results list lists compare comparing comparison difference versus vs
+  cheapest fastest quickest highest lowest rated price prices priced available availability tonight evening any more few couple have sabse`.split(/\s+/));
+/** The words of a dish without those. */
+export const foodOnly = (dish: string) => { const all = dish.trim().split(/\s+/), left = all.filter(w => !talk.has(w.toLowerCase())); return left.length === all.length ? dish : left.some(w => !vague.has(w.toLowerCase())) ? left.join(' ') : ''; };
 const contentWords = (text: string) => text.trim().split(' ').filter(word => word && value(word) === undefined && !filler.has(word) && !vague.has(word) && !small.has(word) && !pronoun.test(word) && !measure.test(word) &&
   !quantityWord.test(word) && !verbs.some(([, pattern]) => pattern.test(word)));
 /** Whether a message holds any word or bare number beyond wishes, helpers and limits. The weather is a subject of its own. */
@@ -164,8 +170,8 @@ export function foodWords(message: string) {
   const text = ' ' + digits(clean(message)).replace(/\bhalk[aei] phulk[aei]\b/g, '') + ' ';
   // Limits and exclusions need their own fields, so such messages are not reduced to words.
   if (/ (?:no|not|without|dont|nahi|nahin|mat|bina|under|below|within|less|allergic|allergy|free|than|se kam) /.test(text) || /\d/.test(text)) return '';
-  const left = contentWords(text);
-  return left.length && left.length < 5 ? left.join(' ') : '';
+  const all = contentWords(text), left = all.filter(w => !talk.has(w));
+  return left.length && all.length < 5 ? left.join(' ') : '';
 }
 
 /** The one food a longer message names, with its limits set aside: "egg fried rice under 300, I am allergic to egg" gives
@@ -190,6 +196,21 @@ export function missesQuantity(message: string) {
   return words.some(w => quantityWord.test(w)) && words.some(w => /^(?:change|update|modify|edit|adjust|badal\w*|badl\w*|increase|decrease|reduce|badha\w*|ghata\w*|kam|zyada|jyada|less|more|different|alag)$/.test(w))
     && !namesNumber(message);
 }
+
+const most: [Order, string][] = [['lowest_price', '(?:cheapest|least expensive|lowest priced?|sabse (?:sast[aei]\\w*|kam (?:daam|price|paise)\\w*))'],
+  ['fastest', '(?:fastest|quickest|soonest|sabse (?:jaldi|tez|fast))'], ['highest_rated', '(?:(?:highest|best|top) rat(?:ed|ings?)|sabse acch?[aei] rating\\w*)']];
+/** The one thing the person wants the very best of, and how many: "the two cheapest", "top 3 fastest", "sabse sasti do". */
+export function ranking(message: string): { order: Order, count?: number } | undefined {
+  const text = (' ' + digits(clean(message)) + ' ').replace(helper, ' $1');
+  const said = most.filter(([, words]) => new RegExp(` ${words} `).test(text));
+  if (said.length !== 1) return;
+  const [order, words] = said[0]!;
+  const m = new RegExp(` (${number}) (?:of )?(?:the |my )?${words} | ${words} (?:wal[aei] )?(${number})(?! ${unit} | ?\\d) `).exec(text);
+  const count = m ? value((m[1] ?? m[2])!) : undefined;
+  return { order, ...(count && count > 1 && count <= 5 ? { count } : {}) };
+}
+/** The person wants to see how dishes differ. */
+export const comparing = (message: string) => / (?:compare|comparing|comparison|difference|differ|versus|vs|fark|tulna) /.test(' ' + clean(message) + ' ');
 
 /** A number that can be a quantity. Prices and minutes do not count. */
 export function namesNumber(message: string) {
@@ -233,7 +254,7 @@ const which = '(?:which|kaun\\w*|kons[aei])';
 /** The person leaves the choice to Genie: "which would you pick and why". A list alone does not answer that. */
 export const asksChoice = (message: string) => new RegExp([
   `${which} (?:\\w+ ){0,6}?(?:(?:would|do|should|shall) (?:you|i|we)|(?:you|i|we) (?:would|should)) (?:\\w+ )?(?:pick|choose|get|order|have|eat|recommend|suggest|go|take|buy|try|prefer)`,
-  `${which} (?:\\w+ ){0,4}?(?:is|would be) (?:the |your )?best(?: \\w+){0,4}? (?:why|kyun?)`, 'what (?:do|would) you (?:\\w+ )?(?:recommend|suggest|pick|choose)', '(?:pick|choose|select|decide) (?:one|something|an? \\w+(?: \\w+)?) for (?:me|us)',
+  `${which} (?:\\w+ ){0,4}?(?:is|would be) (?:the |your )?best(?: \\w+){0,4}? (?:why|kyun?)`, 'what (?:do|would) you (?:\\w+ )?(?:recommend|suggest|pick|choose)', '(?:pick|choose|select|decide) (?:one|something|an? \\w+(?: \\w+)?) for (?:me|us)', '(?:pick|choose|select) (?:one|an?) (?:\\w+ ){1,8}?(?:why|kyun?)',
   `${which} (?:\\w+ ){0,3}?(?:loon|lun|lu|lena|khaun|khau|mangaun|mangau|chunu|chunun|loge|chunoge)`].map(p => ` ${p} `).join('|')).test(` ${clean(message)} `);
 
 const words = / (?:hai|hain|hoon|karo|kardo|kar|karna|dikha\w*|mujhe|nahi|nahin|haan|chahiye|chaiye|wal[aei]|pehl[aei]\w*|dusr[aei]|doosr[aei]|teekh\w*|tikh\w*|kuch|koi|aur|mein|isko|usko|kya|kaun\w*|kahan|kitn\w*|lekin|mat|bhi|sast[aei]|jaldi|hata\w*|daal\w*|dalo|badl\w*|badal\w*|acch?a|bhook\w*|khana|mera|meri|thod[aei]|zyada|sirf|abhi|bas|teen|chaar|paanch|yeh?|woh?|se kam|ke andar|manga\w*|mangwa\w*|moongfali|batao|theek|ji|ek|ruko|chhod\w*|de|laga|lagi|bhej\w*|kab|tak|a+yeg\w*|badha\w*|ghata\w*|gaya|raha|rahi|rahe|hua|kyun|kyu|hum|tum\w*|wapas|rehne|is(?:me|se|ka|ki|ke)|us(?:me|se|ka|ki|ke)|ise|mileg\w*|chaleg\w*|bina|sabse|itna|paise|rupaye|yaar|zara|jagah|se|ke) /g;

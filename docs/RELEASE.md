@@ -6,8 +6,8 @@ For the branch **`p8-integration`**, not the older `p7-web`, which is contained 
 
 | Item | State | What to do |
 |---|---|---|
-| Candidate | The newest commit of `p8-integration`. Code last changed in `7d62d7a` | Freeze it. After any change of code: both whole suites again |
-| Real model | Measured on 25 December: 8 of 10 ([R1](EVALUATION.md#release-check-and-plan-for-the-real-model-25-december)) | Correct "in 20 minutes" first. That changes code, so the row above applies |
+| Candidate | The newest commit of `p8-integration`. Code last changed by the corrections after R1 (25 December) | Freeze it. After any change of code: both whole suites again |
+| Real model | Measured on 25 December: 8 of 10 ([R1](EVALUATION.md#release-check-and-plan-for-the-real-model-25-december)) | The four defects are corrected since, tested without a model (389 server tests passed, none skipped, and 113 of 113 in Chrome) |
 | `main` | At `b216713` and an ancestor of the branch, so there is nothing to resolve. Not protected | Merge only through the pull request |
 | CI | The `browser` job has never run on GitHub. The steps of all three passed here in a fresh clone without the dataset, on Windows and PostgreSQL 18 (GitHub: Linux and 17) | Wait for all three jobs, for the push and for the pull request |
 | Does the branch deploy? | By our notes Render deploys `main` only. GitHub shows no deployment for any branch. **Preview environments: unknown** | Before the push, look in Render: branch is `main`, pull request previews are off |

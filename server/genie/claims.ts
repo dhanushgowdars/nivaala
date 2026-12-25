@@ -50,8 +50,10 @@ const harmless = new Set(['hassle', 'worry', 'stress', 'guilt', 'trouble', 'crue
 // Nobody's opinion is in the data: not what sells, not what is known, not what a kitchen thinks of its food. In text to check,
 // a dish name is \uE000n\uE001 and a restaurant name \uE002n\uE001, see grounding.ts.
 const acclaim = '(?:popular|famous|renowned|celebrated|trending|iconic|legendary|beloved|signature|well[- ](?:known|loved)|(?:much|most)[- ]loved|(?:best|top)[- ]?selling|must[- ]try|award[- ]winning)';
+// Nor is a taste or a judgement of the price. What a dish costs and how it compares can be said instead.
+const judged = '(?:classic|affordable|economical|inexpensive|(?:budget|pocket|wallet)[- ]friendly|reasonably[- ]priced|authentic|delicious|tasty|yummy|flavou?rful|mouth[- ]?watering|scrumptious|comforting|hearty|kifayati|mazedaa?r|lajawaa?b|swadisht)';
 const crowd = '(?:\uE002\\d+\uE001|\\b(?:restaurants?|kitchens?|chefs?|cooks?|locals|customers|diners|foodies|regulars|people|everyone|everybody|they))';
-const praise = [new RegExp(`\\b${acclaim}\\b`, 'gi'), /\bbest[- ]?sellers?\b|\bmost[- ]ordered\b|\bcrowd[- ]pleas\w+|\bknown for\b|\bspecialit(?:y|ies)\b|\bspecialt(?:y|ies)\b/gi,
+const praise = [new RegExp(`\\b(?:${acclaim}|${judged})\\b`, 'gi'), /\b(?:(?:great|good|best|excellent|amazing) (?:value|deal)|value for money)\b/gi, /\bbest[- ]?sellers?\b|\bmost[- ]ordered\b|\bcrowd[- ]pleas\w+|\bknown for\b|\bspecialit(?:y|ies)\b|\bspecialt(?:y|ies)\b/gi,
   /\b(?:highly|widely|often) recommended\b|\brecommended by (?!me\b)/gi, /(?<!\b(?:your|my|aapk[aei]) (?:\w+ )?)\bfavou?rites?\b/gi, /\b(?:chef|house)(?:'?s)?[- ](?:special|picks?|choice|recommend\w*|suggest\w*)/gi,
   new RegExp(`${crowd}[*_]*(?: (?:would|also|all|really|highly|always|usually|often|here|itself|strongly|especially))* (?:suggest|recommend|love|adore|rave|swear|endorse|favou?r|prefer)(?:s|es)?\\b`, 'gi'),
   new RegExp(`${crowd}[*_]*'s? (?:own |top |daily )?(?:recommend\\w*|suggest\\w*|picks?|choice|special)\\b`, 'gi'), /\uE002\d+\uE001[*_]* (?:\w+ )?(?:recommend|suggest) kart\w+/gi,
@@ -121,7 +123,7 @@ export function fair(sentence: string, about: Checked[]): { text?: string, promi
   // Meat eaters can eat anything, so this says nothing true about a dish and hides its own mark.
   if (/\bnon-?veg(?:etarian)?[- ]friendly\b/i.test(text)) wrong = true;
   const opinion = (at: number) => !question && !doubted(lead(text, at)) && !requested(lead(text, at));
-  text = text.replace(re(`(?<!\\b(?:most|the|its|their|our|this|that) )(\\ban? )?\\b(?:(?:very|really|so) )?${acclaim} (?!(?:and|or|for|in|with|among|amongst|here|at|by|as|on|because|since|too|hai|hain)\\b)(?=([a-z\uE000]))`), (...all) =>
+  text = text.replace(re(`(?<!\\b(?:most|the|its|their|our|this|that) )(\\ban? )?\\b(?:(?:very|really|so) )?(?:${acclaim}|${judged}) (?!(?:and|or|for|in|with|among|amongst|here|at|by|as|on|because|since|too|hai|hain)\\b)(?=([a-z\uE000]))`), (...all) =>
     opinion(all.at(-2)) ? all[1] ? (/[aeiou]/i.test(all[2]) ? 'an ' : 'a ') : '' : all[0]);
   if (praise.some(pattern => [...text.matchAll(pattern)].some(m => opinion(m.index)))) wrong = true;
   const promised = promises.some(pattern => [...text.matchAll(pattern)].some(m =>

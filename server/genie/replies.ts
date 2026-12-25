@@ -1,3 +1,4 @@
+import { strengthOf, type Order } from './choice.js';
 import type { Change, Choice, Tradeoff } from './tradeoffs.js';
 import type { Time } from './daytime.js';
 import type { Learned, Memory, Why } from './memory.js';
@@ -121,6 +122,28 @@ export function replies(lang: Language) {
         : t(`I would pick ${short(d.name)} from ${short(d.restaurant)}: `, `Main ${short(d.name)} (${short(d.restaurant)}) lunga: `)) + (reasons ? `${reasons}. ${t('It ', '')}` : t('it ', '')) + spoken(facts, and) + '.';
     },
     compared: t('What I compared:', 'Yeh dekhe:'),
+    /** Other dishes share the last place of a ranking with those shown. */
+    tied: (order: Order, d: Dish) => order === 'lowest_price' ? t(`There are more dishes at ${rupees(d.price)} than the ones shown.`, `${rupees(d.price)} mein inke alawa aur dishes bhi hain.`)
+      : order === 'fastest' ? t(`There are more dishes that take about ${d.minutes} minutes than the ones shown.`, `Lagbhag ${d.minutes} minute wali aur dishes bhi hain.`) : t(`There are more dishes rated ${d.rating} than the ones shown.`, `Rating ${d.rating} wali aur dishes bhi hain.`),
+    /** How the listed dishes differ, from their recorded price, time and rating only. */
+    contrast(dishes: Dish[]) {
+      const [a, b] = dishes as [Dish, Dish], own = new Set(dishes.map(d => short(d.name))).size === dishes.length;
+      const name = (d: Dish) => own ? short(d.name) : `${short(d.name)} (${short(d.restaurant)}, ${rupees(d.price)})`;
+      if (dishes.length > 2) {
+        const top = (o: Order) => { const s = strengthOf(dishes, o); return s && name(s); };
+        const [price, time, rating] = [top('lowest_price'), top('fastest'), top('highest_rated')];
+        return [price && t(`Cheapest of these: ${price}.`, `Inme sabse sasta: ${price}.`), time && t(`Fastest of these: ${time}.`, `Inme sabse jaldi: ${time}.`), rating && t(`Highest rated of these: ${rating}.`, `Inme sabse acchi rating: ${rating}.`)].filter(Boolean).join(' ');
+      }
+      const first = own ? short(a.name) : t('The first one', 'Pehla wala'), second = own ? short(b.name) : t('the second one', 'doosra wala');
+      const lines = [a.price === b.price ? t(`Both cost ${rupees(a.price)}.`, `Dono ${rupees(a.price)} ke hain.`)
+        : t(`${first} costs ${rupees(+Math.abs(a.price - b.price).toFixed(2))} ${a.price < b.price ? 'less' : 'more'} than ${second}.`, `${first} ${second} se ${rupees(+Math.abs(a.price - b.price).toFixed(2))} ${a.price < b.price ? 'sasta' : 'mehenga'} hai.`)];
+      if (a.minutes !== undefined && b.minutes !== undefined) {
+        const by = Math.abs(a.minutes - b.minutes), sooner = a.minutes < b.minutes ? first : second.replace(/^the/, 'The');
+        lines.push(!by ? t(`Both take about ${a.minutes} minutes.`, `Dono mein lagbhag ${a.minutes} minute lagenge.`) : t(`${sooner} arrives about ${by} minute${by > 1 ? 's' : ''} sooner.`, `${sooner} lagbhag ${by} minute pehle aayega.`));
+      }
+      if (a.rating !== undefined && b.rating !== undefined && a.rating !== b.rating) lines.push(t(`They are rated ${a.rating} and ${b.rating}.`, `Rating ${a.rating} aur ${b.rating} hai.`));
+      return lines.join(' ');
+    },
     /** What the button of a choice says and sends. */
     adjust(changes: Change[]) {
       const one = ({ limit, to, from, scope }: Change) => limit === 'price' ? scope === 'dish' ? t(`Raise the limit for a dish to ${rupees(to)}`, `Ek dish ki limit ${rupees(to)} kar do`)
@@ -146,7 +169,7 @@ export function replies(lang: Language) {
         ...list.map(line), t(`What never changes: ${spoken(stays, and)}. I have not added anything.`, `Yeh kabhi nahi badlega: ${spoken(stays, and)}. Maine kuch add nahi kiya.`)].join('\n');
     },
     adjusted: (changes: Change[]) => t('Okay, as you chose: ', 'Theek hai, jaisa aapne chuna: ') + spoken(changes.map(({ limit, to, scope }) => limit === 'price' ? scope === 'dish' ? t(`up to ${rupees(to)} for a dish`, `ek dish ${rupees(to)} tak`) : scope === 'order' ? t(`up to ${rupees(to)} for this order`, `yeh order ${rupees(to)} tak`) : t(`up to ${rupees(to)}`, `${rupees(to)} tak`)
-      : limit === 'time' ? t(`up to ${to} minutes`, `${to} minute tak`) : limit === 'rating' ? t(`kitchens rated ${to} or more`, `rating ${to} ya zyada`) : t(`spice ${to}`, `spice ${to}`)), and) + '. ' + t('Your other limits still hold, and nothing is in your order from this yet.', 'Baaki limits waisi hi hain, aur isse abhi kuch add nahi hua.'),
+      : limit === 'time' ? t(`up to ${to} minutes`, `${to} minute tak`) : limit === 'rating' ? t(`kitchens rated ${to} or more`, `rating ${to} ya zyada`) : t(`spice ${to}`, `spice ${to}`)), and) + '. ' + t('I changed no other limit, and nothing is in your order from this yet.', 'Maine aur koi limit nahi badli, aur isse abhi kuch add nahi hua.'),
     choiceStale: t('Something changed since I offered that, so I changed nothing. This is how it looks now.', 'Mere batane ke baad kuch badal gaya, isliye maine kuch nahi badla. Ab aisa hai.'),
     choiceGone: t('That choice is no longer open, so nothing changed. Tell me what you would like and I will look again.', 'Woh option ab khula nahi hai, isliye kuch nahi badla. Batao kya chahiye, main phir se dekhunga.'),
     choiceRange: (ids: string[]) => t(`I offered ${spoken(ids, and)}. Nothing changed.`, `Maine ${spoken(ids, and)} bataye the. Kuch nahi badla.`),
