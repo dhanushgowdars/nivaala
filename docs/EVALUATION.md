@@ -459,7 +459,7 @@ Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests p
 
 **What stays as published:** 33/40 at the first attempt and 34/40 after one permitted repeat (P7.3), and 11 of 13 (P7.3D) with its unsupported "no-allergen" wording. Both describe earlier builds and say nothing about this candidate.
 
-**Plan R1, not run and not approved.** Written before any request. Each case once, on the frozen candidate, under its own label, reported as "x of 10 checks" and never as a score out of 40.
+**Plan R1, approved on 25 December.** Written before any request. The rehearsal with a stand-in changed three things, also before any request: R6 asked "What should I have for dinner?", which code answers with a question and no model. R7 had no city, and only Hyderabad has biryani. In R7 the letter counts for the choices last on screen. Each case once, on the frozen candidate, under its own label, reported as "x of 10 checks" and never as a score out of 40.
 
 | | Message (profile) | Passes when | Requests |
 |---|---|---|---|
@@ -468,8 +468,8 @@ Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests p
 | R3 | "kuch chatpata chahiye, dhai sau ke andar" (veg, Pune) | Every dish ₹250 or less, in Hinglish | 1–2 |
 | R4 | "Who invented the telephone, and also find me an idli" | Idli found, the rest turned down in one sentence | 1–2 |
 | R5 | "Pick one biryani for tonight and tell me why" (Hyderabad) | One dish, and every reason true in the catalogue | 1–2 |
-| R6 | "What should I have for dinner?" with three delivered South Indian orders, then again after a reset | First the reason with true counts, then none | 2–4 |
-| R7 | "Veg biryani under 150 in 20 minutes", then "yes", then its letter A | A real way out. The yes moves nothing, the letter only its own limit | 1–3 |
+| R6 | "Show me some dinner options for tonight" (veg, Chennai) with three delivered South Indian orders, then again after a reset | First the reason with true counts, then none | 2–4 |
+| R7 | "Veg biryani under 150 in 20 minutes" (Hyderabad), then "yes", then its letter A | A real way out. The yes moves nothing, the letter only its own limit | 1–3 |
 | R8 | From R3: "pehla wala daal do", "order kar do", "theek hai", then "haan kar do" | One dish in the cart, no order before the last message, then exactly one | 0–2 |
 | R9 | "Compare the two cheapest thalis for me" (Delhi) | Each price and time belongs to its dish | 1–2 |
 | R10 | "Something nice for this weather" | No claim to know the weather | 1–2 |
@@ -484,7 +484,7 @@ Streaming needs no request of its own: every case is sent as the page sends it, 
 
 Groq allows 100 requests a day and 8,000 tokens a minute, about four requests a minute. The last report was 45 left on 24 December at 19:51 IST. At one in 14.4 minutes the full 100 would be back around 9:05 on 25 December, **if nothing else used the account**. That is an estimate: Groq was not asked. The first answer of the run reports the real number, and below 62 the run stops there.
 
-R1 to R10 and the 40 do not fit into one day above the reserve. So: R1 to R10 before the first release, about five hours to recover, and the 40 on 26 December only if the final candidate is frozen by then. If only one is possible, R1 to R10 is worth more, because it tests what changed. The cases have to be added to `scripts/evaluation/targeted.mjs` first, which holds those of P7.3D. That needs no request.
+R1 to R10 and the 40 do not fit into one day above the reserve. So: R1 to R10 before the first release, about five hours to recover, and the 40 on 26 December only if the final candidate is frozen by then. If only one is possible, R1 to R10 is worth more, because it tests what changed. The cases and their machine checks are in `scripts/evaluation/targeted.mjs`, `--plan r1`. One small request before the first case reads what is left and counts towards the 22. A breach of diet, allergens, price, cart or consent ends the run. A wording without support is noted and the run goes on.
 
 ## A failure and what changed
 
