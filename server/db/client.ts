@@ -4,7 +4,8 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { report } from '../log.js';
 
-const urlSchema = z.url({ protocol: /^postgres(ql)?$/ }).refine(s => Boolean(new URL(s).hostname));
+// The refinement also runs for text that is no URL. `new URL` would throw there, and Node prints the text, password included.
+const urlSchema = z.url({ protocol: /^postgres(ql)?$/ }).refine(s => URL.canParse(s) && Boolean(new URL(s).hostname));
 
 export function createDatabase(url: string | undefined) {
   if (!url) return undefined;
@@ -18,8 +19,10 @@ export function createDatabase(url: string | undefined) {
   return {
     db,
     async check() {
-      const result = await db.execute(sql`select 1 as ok`);
-      return result.rows[0]?.ok === 1;
+      // The columns of the newest migration. Code that was released before its migration is not ready, whatever `select 1` says.
+      const result = await db.execute(sql`select count(*)::int as found from information_schema.columns where table_schema = current_schema()
+        and (table_name, column_name) in (('users', 'evaluation_until'), ('profiles', 'address_confirmed'), ('order_limits', 'user_id'), ('preference_memory', 'since'))`);
+      return result.rows[0]?.found === 4;
     },
     close: () => pool.end()
   };

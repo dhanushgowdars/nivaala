@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx server/index.ts",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p web",
+    "build": "tsc && vite build web",
     "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/index.js",
     "test": "node --import tsx --test",
     "evaluate": "npm run build && node --env-file-if-exists=.env --import tsx scripts/evaluation/run.mjs",
@@ -17,11 +17,15 @@
     "smoke:genie": "node scripts/smoke-genie.mjs",
     "probe": "node --env-file-if-exists=.env scripts/probe.mjs",
     "audit:data": "node scripts/audit-data.mjs",
+    "audit:catalogue": "node scripts/audit-catalogue.mjs",
     "status": "node scripts/status.mjs",
     "db:seed": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/seed.mjs",
+    "db:cleanup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import tsx scripts/cleanup-evaluation.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs migrate",
-    "check:neon": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-neon.mjs"
+    "check:neon": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/check-neon.mjs",
+    "dev:web": "vite web",
+    "test:e2e": "playwright test -c web/playwright.config.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
@@ -32,12 +36,22 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@neon/config": "^1.18.1",
+    "@playwright/test": "^1.66.1",
+    "@tanstack/react-query": "^5.108.9",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "drizzle-kit": "^0.31.11",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
     "tsx": "^4.23.16",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5"
   }
 }

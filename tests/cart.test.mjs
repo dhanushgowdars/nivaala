@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {sql} from 'drizzle-orm';
-import {mutation} from '../server/commerce/cart.ts';
+import {mutation,siteMutation} from '../server/commerce/cart.ts';
 import {filters} from '../server/commerce/input.ts';
 import {seed} from '../server/commerce/seed.ts';
 
@@ -17,6 +17,22 @@ test('strict cart operations and spice bounds',()=>{
     assert.ok(!mutation.safeParse(edit).success);
   for (const q of [{min_spice:4,max_spice:3},{spice:0,min_spice:1},{spice:5,max_spice:4},
     {min_spice:-1},{max_spice:6},{min_spice:1.2}]) assert.ok(!filters.safeParse(q).success);
+});
+
+test('replace_cart names one dish, how many, and the cart it gives up',()=>{
+  const edit={operation:'replace_cart',dish_id:'D8000',quantity:2,expected_version:3,expected_price:100};
+  for(const good of [edit,{...edit,restaurant_id:'R800',expected_price:100.01,cap:{mode:'up_to',amount:300}}]) assert.ok(mutation.safeParse(good).success);
+  const {expected_version,...blind}=edit, {quantity,...vague}=edit, {expected_price,...unpriced}=edit;
+  for(const bad of [blind,vague,unpriced,{...edit,expected_version:null},{...edit,expected_version:-1},{...edit,quantity:0},{...edit,quantity:100},{...edit,quantity:1.5},{...edit,dish_id:'pizza'},
+    {...edit,expected_price:1.005},{...edit,lines:[]},{...edit,user_id:1},{...edit,confirmed:true},{...edit,replacement_dish_id:'D8001'}]) assert.ok(!mutation.safeParse(bad).success,JSON.stringify(bad));
+});
+
+test('replace with a list of lines belongs to the site alone and is strict',()=>{
+  const edit={operation:'replace',lines:[{dish_id:'D8000',quantity:1}]};
+  assert.ok(siteMutation.safeParse(edit).success);
+  assert.ok(!mutation.safeParse(edit).success,'over MCP a whole cart is only exchanged for one named dish');
+  for (const lines of [[],[{dish_id:'D8000'}],[{dish_id:'D8000',quantity:0}],[{dish_id:'D8000',quantity:1,price:1}],
+    [{dish_id:'D8000',quantity:1},{dish_id:'D8000',quantity:2}]]) assert.ok(!siteMutation.safeParse({...edit,lines}).success);
 });
 
 const url=process.env.TEST_DATABASE_URL;
@@ -53,6 +69,86 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
     const {token}=await request({}, {...profile,...p},'eval/token');
     return (body,status)=>request({authorization:'Bearer '+token},body,undefined,status);
   }
+  await t.test('replacing the whole cart is one change or none, and keeps every rule',async()=>{
+    const call=await client({budget:1000});
+    const lines=(...ids)=>({operation:'replace',lines:ids.map(id=>({dish_id:id,quantity:1}))});
+    const held=async()=>(await call()).cart.items.map(i=>[i.dish_id,i.quantity]);
+    await call({...add,quantity:2});
+    const before=(await call()).cart.version;
+    // Another kitchen, in one step and one version.
+    const done=(await call(lines('D8007'))).cart;
+    assert.deepEqual(done.items.map(i=>i.dish_id),['D8007']);
+    assert.equal(done.version,before+1);
+    // Peanut, shellfish, egg, meat, a closed kitchen, another city, over the budget, mixed kitchens and unknown dishes.
+    for(const [edit,code] of [[lines('D8004'),'allergen'],[lines('D8005'),'allergen'],[lines('D8002'),'diet'],[lines('D8003'),'diet'],
+      [lines('D8008'),'closed'],[lines('D8009'),'wrong_city'],[lines('D8010'),'budget_exceeded'],[lines('D8000','D8007'),'restaurant_conflict'],
+      [lines('D8000','D8999'),'unknown_dish'],[{...lines('D8000'),expected_version:before},'stale_version']]){
+      const refused=await call(edit,409);
+      assert.equal(refused.code,code);
+      assert.deepEqual(await held(),[['D8007',1]],code);
+    }
+    assert.equal((await call()).cart.version,before+1);
+  });
+  await t.test('replace_cart gives up the cart for one dish in one transaction, or changes nothing',async()=>{
+    const call=await client({budget:1000}), other=await client();
+    const held=async()=>(await call()).cart.items.map(i=>[i.dish_id,i.quantity]);
+    const swapTo=(dish_id,extra={})=>({operation:'replace_cart',dish_id,quantity:1,expected_version:1,expected_price:dishes.find(d=>d.id===dish_id)?.price??100,...extra});
+    await other(add);
+    await call({...add,quantity:2});
+    const first=[['D8000',2]];
+    for(const [edit,code] of [[swapTo('D8004'),'allergen'],[swapTo('D8002'),'diet'],[swapTo('D8008'),'closed'],[swapTo('D8009'),'wrong_city'],[swapTo('D8010'),'budget_exceeded'],
+      [swapTo('D8007',{quantity:11}),'budget_exceeded'],[swapTo('D8999'),'unknown_dish'],[swapTo('D8007',{restaurant_id:'R800'}),'restaurant_mismatch'],
+      [swapTo('D8007',{expected_price:99.99}),'changed_price'],[swapTo('D8007',{expected_version:0}),'stale_version'],[swapTo('D8007',{cap:{mode:'under',amount:100}}),'budget_exceeded']]){
+      const refused=await call(edit,409);
+      assert.equal(refused.code,code);
+      assert.deepEqual([await held(),refused.cart.version],[first,1],code);
+    }
+    // The database fails between the lines that leave and the line that comes.
+    await db.execute(sql.raw("alter table cart_items add constraint test_replace_cart check (dish_id <> 'D8007') not valid"));
+    try {await call(swapTo('D8007'),500)} finally {await db.execute(sql.raw('alter table cart_items drop constraint test_replace_cart'))}
+    assert.deepEqual([await held(),(await call()).cart.version],[first,1]);
+    // Two at once: one wins and the cart is one whole order. Sending the same request again changes nothing more.
+    const race=await Promise.all([call(swapTo('D8007',{expected_price:100}),null),call(swapTo('D8001',{quantity:3}),null)]);
+    assert.deepEqual(race.map(x=>x.code??'done').sort(),['done','stale_version']);
+    const now=await held();
+    assert.equal(now.length,1);
+    assert.equal((await call(swapTo('D8007'),409)).code,'stale_version');
+    assert.deepEqual([await held(),(await call()).cart.version],[now,2]);
+    // The site's undo of an older change is out of date after it. An undo made for this version works.
+    assert.equal((await call({operation:'replace',lines:[{dish_id:'D8000',quantity:2}],expected_version:1},409)).code,'stale_version');
+    assert.deepEqual((await call({operation:'replace',lines:[{dish_id:'D8000',quantity:2}],expected_version:2})).cart.items.map(i=>[i.dish_id,i.quantity]),first);
+    assert.deepEqual((await other()).cart.items.map(i=>[i.dish_id,i.quantity]),[['D8000',1]]);
+  });
+  await t.test('undo restores only an unchanged order, checks it again and leaves other people alone',async()=>{
+    const call=await client({budget:1000,allergens:[]}), other=await client();
+    const held=async()=>(await call()).cart.items.map(i=>[i.dish_id,i.quantity]);
+    const undo=version=>({operation:'replace',lines:[{dish_id:'D8000',quantity:2}],expected_version:version});
+    await other(add);
+    await call({...add,quantity:2});
+    const swapped=async()=>(await call({operation:'replace',lines:[{dish_id:'D8007',quantity:1}]})).cart.version;
+    assert.equal((await call(undo(await swapped()))).cart.total,200);
+    // Edited after the replacement, so the undo is out of date.
+    const old=await swapped();
+    await call({dish_id:'D8007'});
+    assert.equal((await call(undo(old),409)).code,'stale_version');
+    assert.deepEqual(await held(),[['D8007',2]]);
+    // Two answers to one version: exactly one wins, and the cart is one whole order, never a mix.
+    const {version}=(await call()).cart;
+    const race=await Promise.all([call(undo(version),null),call({operation:'replace',lines:[{dish_id:'D8001',quantity:3}],expected_version:version},null)]);
+    assert.equal(race.filter(x=>x.code==='stale_version').length,1);
+    assert.equal((await held()).length,1);
+    // The earlier order is no longer allowed: its kitchen closed. The current one stays.
+    await call({operation:'replace',lines:[{dish_id:'D8007',quantity:1}]});
+    await db.execute(sql.raw("update restaurants set is_open=false where id='R800'"));
+    try {assert.equal((await call(undo((await call()).cart.version),409)).code,'closed')}
+    finally {await db.execute(sql.raw("update restaurants set is_open=true where id='R800'"))}
+    // A failure while the lines are written undoes the whole exchange.
+    await db.execute(sql.raw("alter table cart_items add constraint test_replace_failure check (dish_id <> 'D8001') not valid"));
+    try {await call({operation:'replace',lines:[{dish_id:'D8000',quantity:1},{dish_id:'D8001',quantity:1}]},500)}
+    finally {await db.execute(sql.raw('alter table cart_items drop constraint test_replace_failure'))}
+    assert.deepEqual(await held(),[['D8007',1]]);
+    assert.deepEqual((await other()).cart.items.map(i=>[i.dish_id,i.quantity]),[['D8000',1]]);
+  });
   await t.test('inclusive comparative spice on discovery and menu',async()=>{
     for(const path of ['restaurants/R800/menu','dishes','restaurants']){
       const result=await request({},undefined,path+'?restaurant=Test%20cart&min_spice=0&max_spice=0');
@@ -155,7 +251,8 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
     assert.deepEqual([free.budget,free.items.length],[500,1]);
     assert.equal((await a({operation:'set_limit'})).cart.version,free.version,'no change, no new version');
     await a({operation:'clear'});
-    assert.equal((await a({operation:'set_limit',cap:{mode:'up_to',amount:50}})).cart.budget,500,'an empty cart keeps no limit');
+    assert.equal((await a({operation:'set_limit',cap:{mode:'up_to',amount:50}})).cart.budget,50,'a limit stated before the first dish is kept');
+    assert.equal((await a(add,409)).code,'budget_exceeded');
   });
   await t.test('stored caps, paise, dietary and approval boundaries',async()=>{
     const a=await client();

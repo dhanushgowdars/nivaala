@@ -35,7 +35,8 @@ server/genie/provider.mjs exports propose({messages, tools}, options). It accept
 | Situation | What happens |
 |---|---|
 | Outage, timeout, refused key, unknown model or rate limit | The second provider answers the same step. Without one, an outage is retried once and a wait of 12 s or less is waited out once |
-| Empty or malformed answer | The same provider gets one more try first |
+| Empty or malformed answer | The same provider gets one more try first. A call Groq refused over an empty field is read from the error instead, when the error holds it in full (P7.3B) |
+| No connection | `fetch` waits 10 s and cannot be told otherwise. After 2.5 s without an answer the host is checked, and after 2.5 s more the attempt ends (P7.3B) |
 | Rate limit or refused key | That provider rests for 1 to 10 minutes, so later messages do not wait for it |
 | Daily allowance used | Each provider has its own: `AI_DAILY_CALLS` and `AI_FALLBACK_DAILY_CALLS` (default 100). `turns.provider_calls` counts calls by provider |
 | Both fail | One plain reply with the current cart. Picks, quantities, checkout, approval and tracking need no model |
@@ -73,6 +74,12 @@ Preview returns a scoped, expiring, single-use confirmation_id for the exact val
 
 Revalidate under a database lock and create one order atomically. Check wrong user, expired or changed preview, duplicate submit and lost responses. Derive PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED from stored events or timestamps. Allow cancellation only under a documented early-state rule. Prevent progression after cancellation. Verify restart and reconnect.
 
+**Following an order in Genie (Phase 8B).** The steps are the ones above, read from the order's own times. Nothing new is stored, no message is written and no model is called.
+
+- `GET /api/orders/:id/events` reads the order of the signed-in person every 1.5 seconds and sends a step once. An order of someone else answers like one that does not exist. Before each step the session or token is checked again. It ends with the order.
+- `web/src/live.ts` keeps one connection and one copy of each order for the whole page. Of two copies the one with more steps counts, so repeated and late answers change nothing. While the connection is down the order is read every 4 seconds, and never again after its end.
+- Only the newest reply about an order shows its card. Open orders that no reply is about stand below the conversation. The page learns of those from the list of orders, which it reads when Genie opens, on focus and after a reply, so an order placed by another MCP client appears then and not at once.
+
 ### P6 · English and Hinglish
 
 Keep typed intent separate from permission to execute. Persist active item, constraints, pending action, cart version and order. Use actual authenticated MCP tools. Clarify one uncertainty at a time. The model cannot mark its own proposed order as approved.
@@ -96,9 +103,13 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | server/routes/chat.ts | Authentication, input, rate limit and status mapping |
 | server/genie/conversations.ts | Turn records, ownership, lease, journal and saved replies |
 | server/genie/controller.ts | Tool loop, approvals, recovery and all order and preview text |
+| server/genie/daytime.ts | The hour in the delivery city, the meal it means or the person names, and which food suits it |
+| server/genie/spelling.ts | One spelling for common Hinglish words, and amounts in words as digits, before any rule reads them |
 | server/genie/understand.ts | Reads short English and Hinglish messages: picks, quantities, comparisons, ordering and cancelling |
 | server/genie/replies.ts | Every reply that code writes, in English and Hinglish |
 | server/genie/grounding.ts | Checks facts and claims in text the model wrote |
+| server/genie/figures.ts | Checks that each price and time belongs to the dish it is said about |
+| server/genie/streaming.ts | Decides which sentences may be shown before the answer is complete |
 | server/genie/consent.ts | Decides whether a whole message is an approval |
 | server/genie/restrictions.ts | Reads stated allergies, diet and limits, and checks baskets with the shared `compatible` rule |
 | server/genie/tools.ts | Tools and fields the model may see, search argument repair |
@@ -131,11 +142,71 @@ Respond in the user's language. Test transliteration variants, negative replies,
 
 **Refusals.** Commerce explains a failed search from the dishes that came closest. The model sees the saved diet, allergies, budget and city, never the address. If it turns food down without searching, code searches and reports the real reason.
 
-**Checked text.** Prices, times and claims in model text must match tool results. Unmatched sentences are removed. A claimed order, cancellation or cart change that did not happen is replaced by the real state. This cannot catch every wrong statement, for example an opinion about taste.
+**Whose limit it is (P7.3B).** `support.ts` compares each search the model asks for with the person's words. For a price, a time or a rating the evidence is the number itself, not a phrase.
 
-**Budget words.** "300 each" limits a dish. "300 for the whole order" limits the order. A bare "300 se kam" limits the order until the user answers which one was meant. The saved budget always applies. Only the user can change it, through PATCH /api/profile with a browser session. No MCP tool writes it, and Genie says so instead of agreeing. Adding a dish can only tighten a cart limit. After such an answer Genie replaces the limit with `set_limit`, one transaction that leaves every line in place (P6d). Before P6d it emptied the cart and added the lines again, so an interruption could lose food. If the change is refused or its answer is lost, Genie reads the cart and keeps the old limit unless the new one is really stored.
+| Kind | Where from | Effect |
+|---|---|---|
+| Saved diet, allergies, budget | Profile | Always holds, enforced in commerce |
+| Order limits: allergen, diet, amount for the order or a dish | The person's words, read by `restrictions.ts` | Hold for the order, on every path |
+| Time, rating, "around ₹200" | The person's words, kept as `wishes` in the conversation | Filter every search until the person changes or drops them, or the order is placed |
+| "Quick", "cheap", "well rated" | Words, or the model's `mode` when the words name none or several | Sorting only. What the person said also decides over the model's own list (P7.3E) |
+| "Cheaper than these" | The list on the screen | A limit below a price that is shown |
+| A cuisine or spice level the person did not name | The model | Its matches come first, the rest follows. Not when sorted by speed, price or rating |
+| Any other price, time or rating | The model | Not used. The model is told so in the tool result |
 
-**Streaming.** Tool events are live. Text is sent after it is checked and saved, because showing raw model text could show a fake preview before code catches it.
+An allergen or a diet from the model is never dropped, because leaving out too much food is the safer mistake.
+
+**The food that was named (P7.3B).** `namedFood` takes the food out of the message. If the model's search does not cover those words, code looks them up too, through the same MCP tool and without a model call. What fits is shown. What a limit hides is explained. Words that no menu knows change nothing. While the named dish cannot be had, the model cannot put another in the cart: it becomes an offer.
+
+**What is not about food (P8 integration).** `topic.ts` reads a message clause by clause, before the model does. Subject words alone decide nothing: a clause is left out when it asks for another subject, names no food, and the subject is not just the occasion ("snacks for the cricket match"). Dish and restaurant names from the catalogue count as food. Requests to write a poem or a program, to reveal the instructions or to ignore them are left out always.
+
+| Message | What happens |
+|---|---|
+| Nothing about food, known wording | No model call. The conversation is put back as it was before the message. A waiting preview returns only with its old end, the same cart and a seal that opens, and is named again |
+| Food and something else | Only the food part goes on, in the person's own words. The model never reads the rest. A "yes" beside another subject approves nothing |
+| Wording no rule settles | The model gets it with the tools and all their limits. Its text is checked sentence by sentence, and what is not about food goes. Nothing is streamed early. If the model did not itself turn the question down, a waiting preview is cancelled, as after any other message |
+| Any | Sentences that repeat Genie's instructions or internal names are removed |
+
+These rules only leave out. They give no permission, so a wrong reading can cost an answer but not place an order or loosen a limit.
+
+**When limits exclude each other (Phase 8A).** `tradeoffs.ts` works on the failed search of the named food. It asks the same MCP search again without one limit, and takes the dish that is the smallest step beyond it. Two limits are combined only when no single one is enough. Every difference is arithmetic on that dish.
+
+| Kind | What it is | Can a choice move it |
+|---|---|---|
+| Fixed | Saved diet, allergens and budget, and a diet or an allergen said for this order | Never. The searches keep them, so no such dish is ever a choice |
+| For this order | Amount for the order or a dish, time, rating | Yes, up to exactly the figure that was shown |
+| For this search | Spice, "around ₹200" | Yes, and nothing is stored as a limit |
+
+The choices are open for one message. Only the full sentence of a button, or its letter ("option a"), chooses. "Yes", "ok" and a number never do. Before anything moves, code compares the limits with those of the offer and repeats the search. If a limit, the dish, its price or its time changed, nothing moves and the choices are shown again as they are now. Moving an amount uses `set_limit` and the same order limits as before. The dish is then an ordinary offer: adding it, and approving the order, stay separate steps. The model takes no part in this and has no tool for it. No new MCP tool, no migration.
+
+**Checked text.** Prices, times and claims in model text must match tool results. Unmatched sentences are removed. "Peanut-free" and its many variants, in English and Hinglish, become "no peanut listed", and only when the dishes meant have their allergens recorded and list none of them. Otherwise the sentence goes. Promises of safety, or that nothing touched the food in the kitchen, always go, and a note says what the menu cannot show. Warnings stay (`server/genie/claims.ts`). This works on known wording. It cannot catch every sentence, and it says nothing about whether food really is safe. A claimed order, cancellation or cart change that did not happen is replaced by the real state. This cannot catch every wrong statement, for example an opinion about taste.
+
+**What no data says (P7.3E).** The catalogue has no sales, fame or opinions of a kitchen. Sentences that claim them are removed, or lose the word when it only decorates ("a few popular dosas"). Asked for it, Genie says that the menu does not tell. Like the allergen check, this knows many wordings and not all.
+
+**A choice with a reason (P7.3E).** "Which would you pick and why" needs one dish and a recorded fact. The model's own choice stays when its reason holds. Otherwise `choice.ts` names the best of the found dishes by what the person said matters, or by rating, and says what it is best at among those compared.
+
+**Named dishes.** A card belongs to a dish the tools returned. Names are matched whole, longest first, then by size, restaurant and price in the same line. If two dishes still fit, none is guessed. If a numbered list has an entry without a dish, code writes the list from the results instead (P7.2B).
+
+**Changing an open preview.** Any message but a plain yes cancels it. If that preview could still be approved and the message changes the cart, Genie shows a new preview at the first approval. An expired or outdated one does not come back, and neither does one the user refused. Looking around, or "don't order yet", opens nothing (P7.2B).
+
+**Budget words.** "300 each" or "300 a plate" limits a dish. Each amount in a sentence is read with the words straight after it. "300 for the whole order" limits the order. A bare "300 se kam" limits the order until the user answers which one was meant. The saved budget always applies. Only the user can change it, through PATCH /api/profile with a browser session. No MCP tool writes it, and Genie says so instead of agreeing. Adding a dish can only tighten a cart limit. After such an answer Genie replaces the limit with `set_limit`, one transaction that leaves every line in place (P6d). Before P6d it emptied the cart and added the lines again, so an interruption could lose food. If the change is refused or its answer is lost, Genie reads the cart and keeps the old limit unless the new one is really stored.
+
+**Streaming (P7.3C).** For the page, every request to Groq asks for a stream. Tool events are live, and checked sentences of the answer appear while the model is still writing. Tested with scripted streams in the form Groq documents. P7.3D saw it with Groq: whole and correctly joined, but no text appeared before Groq had finished.
+
+| Step | What happens |
+|---|---|
+| `provider.mjs`, `assemble` | Reads `chat.completion.chunk` lines. Pieces of a call are joined by `index`. Nothing counts without a `finish_reason`, so a call that was cut off is never read. `reasoning` goes back to the provider only. Usage comes from `x_groq` in the last chunk |
+| `streaming.ts`, `releaser` | Lets a sentence out when the next one has begun and `standsAlone` says that it is true without any other |
+| `controller.ts`, `listen` | Allows this only in turns where nothing can replace the answer: no cart change, order, preview, refusal or open question |
+| `chat.ts`, `finish` | The rest follows once the turn is saved. The saved reply always begins with what was shown |
+
+What may go out early is one known dish with its own price and time, a question, or a greeting. The first sentence that is anything else ends the early part, and the rest waits for the checks of the whole answer. These always wait: allergens, diet, health and ingredients, every negation, comparisons, orders and the cart, offers and fees, lists, "Yes." and "No.", unknown names, two prices in one sentence, and the whole answer when the message asks about allergens or safety. Lists written by code come in one piece, because the search is complete by then. A short name that several kitchens share, such as "Masala Dosa" in the real catalogue, waits too. The instructions ask the model for the full name with its restaurant. How often it does that decides how often text comes early, and P7.3D has to measure it.
+
+**Prices and times (P7.3D).** Every figure in a sentence is first read as what it is: a dish price, several plates, a total, a limit, what is left, or a difference. A dish price has to be the price of the dish it stands with, found by name, size and kitchen from the tool results. "It costs" means the dish of the sentence before, as long as that sentence was kept. A number the person said is only ever a limit. When a sentence fails it is left out, and when an answer about several dishes mixes them up, the list written from the results replaces it. Early sentences go through the same check, and an early greeting or question may not claim anything.
+
+If a later sentence fails, only what was not shown is replaced. If the provider breaks off after something was shown, Genie says so and does not ask again. The turn has `partial: true`. If nothing was shown, it asks once more, as before.
+
+Requests without `Accept: text/event-stream`, such as the evaluation, send the provider the same request as before. Only Groq is asked for a stream, because only its format was checked. In P7.2 writing took 0.05 to 0.20 s of a request, so the gain with GPT-OSS 120B is small for short answers.
 
 **Daily limit.** `AI_DAILY_CALLS` reserves each model call in PostgreSQL before it is made. Retries, crashes and other processes on the same database count. It uses a rolling 24 hours. It cannot see calls made elsewhere with the same provider account.
 
@@ -158,9 +229,72 @@ Stream actual tools and readable replies. Reconnect order status via SSE. Derive
 
 Signature interaction: a small “Why this fits” receipt attached to a real dish shows listed allergen checks, spend remaining, spice and ETA arithmetic. On an impossible edit show the exact conflict and preserve the old cart. Suggest only independently validated options. Never relax an allergy. A separate “Show actions” view reveals redacted tool names, timing and outcome. No fabricated activity or hidden model reasoning.
 
+### Order limits (P7)
+
+Until P7 a limit said to Genie lived in that conversation only, so browsing and checkout did not know it. Three kinds of wishes are now separate:
+
+| Kind | Stored in | Who can loosen it | Effect |
+|---|---|---|---|
+| Saved profile: diet, allergens, budget | `profiles` | The person, in the profile | Always applies |
+| This order: diet, allergens, total, per dish | `order_limits`, one row per user | Diet and allergens: the person, on the site. Amounts: also in chat or MCP, never above the profile | Tightens the profile on search, menus, cart, preview and approval, for REST, MCP and Genie |
+| Taste: spice, cuisine, time, sort | The request | Anyone | Orders and filters results. Never blocks an order |
+
+`server/commerce/limits.ts` combines them. An approval is bound to the limits it was checked against, so changing one ends an open preview. Amounts end when an order is placed. Diet and allergens stay until removed. Genie saves a limit before it runs any other tool, so a failure later in the turn cannot lose it.
+
+### Preference memory (8C)
+
+`server/genie/memory.ts` reads the person's newest 20 delivered orders each time it is needed: not cancelled, 90 seconds old, placed after the last reset. What it learns is never stored, so it cannot disagree with the orders or outlive them. `preference_memory` holds one row per user with the two decisions of that person, `enabled` and `since`. No row means on.
+
+| Learned | When | Weight in the list |
+|---|---|---|
+| Cuisine, at most two | In two orders or more, and a third of them | 6 |
+| Spicy or mild, by the average of an order. Desserts do not count | In two orders or more, and two thirds of them | 3 |
+| Dish, at most three | In two orders or more | 5 |
+
+The unit is that of `best_match`, where 10 is one star. All of it together is less than a star and a half of the ten that dish and kitchen can have, so a much better kitchen stays ahead. Every order counts once, whatever its quantities.
+
+**A signal, never a limit.** The normal search runs first. The same query is then asked again through MCP, with all its limits and once narrower for each signal, and the results are sorted with the weight. Dishes come only from those answers, so diet, allergens, the budget and what was asked for hold as in every search. If any of it fails, the first list stands.
+
+**What is said now comes first.** A named cuisine, dish or spice switches off that signal. A named kitchen, "cheapest", "fastest", "best rated" or "something different" switches off all of it, and so does a cuisine or spice the model read out of the message.
+
+**Explained.** When a listed dish stands higher than it would have, the reply says which orders did it, with their counts, and `memory` marks those dishes. When nothing moved, nothing is claimed. The model is told neither: the sentence is cut from the history it reads.
+
+**Control.** `/api/memory` takes the browser session only. In the chat Genie answers what it knows but switches and clears nothing. There is no MCP tool, so a connected assistant cannot read it. Nothing here writes to a cart or an order.
+
+### Time of day (8D.3)
+
+`server/genie/daytime.ts` reads the hour from the time zone of the delivery city, not from the server or the device. All six cities keep Indian time. Breakfast is 5 to 11, lunch 11 to 16, evening snacks 16 to 19, dinner 19 to 23, and the rest is late night. A meal the person names replaces the clock.
+
+**The same way as habits.** The normal search runs first. The same query is then asked again through MCP with all its limits: once for the best dish of every kitchen and twice for typical foods of that meal. Food that suits the meal gets 4 points of `best_match`, 10 when the meal was named, or 6 when it was named and habits count too, so all of a person's habits together stay ahead. Ten points are one star.
+
+**A signal, never a limit.** Nothing is hidden, and diet, allergens, budget and closed kitchens hold as in every search. A named dish or kitchen, an order by price, speed or rating, "light", "sweet" and an upset stomach leave the clock out.
+
+**Explained only when it counted.** The list is compared with the one that habits alone would give. Only a dish that stands higher because of the time is named, in `daytime`.
+
+**What it does not know.** The menus have no field for a meal, so "suits breakfast" is a rule of this file over dish names. Availability is the catalogue's `is_open`. Its `open_hours` text is neither used nor quoted, because the two disagree at some hours and only `is_open` is the rule of the store.
+
+It costs three more searches for an open question, about 50 ms together on this computer. Every one stands in `trace` with `timed: true`.
+
+### Voice (8D.2)
+
+The browser turns speech into text (`web/src/voice.tsx`) and reads replies out (`web/src/speech.ts`). The server gets text only, through the same `POST /api/chat`, so every limit and the consent rules are the same.
+
+- Words can be sent only after listening has ended, and only by a press. They can be changed first.
+- When a part was not final, the browser gave a low confidence, or the recording broke off, the message carries `unsure: true`. The server then takes no yes from it: a waiting preview stays and asks again, another open question stays open, and "cancel my order" asks first. Words the person changed by hand count as typed.
+- The microphone closes after 30 seconds, when the page goes to the background and when the window closes. While it is open nothing is read out.
+- Only finished replies are read, never text that is still arriving.
+
+### Browser app (P7)
+
+One Node process serves the API, MCP and the built site. The page keeps no prices or rules of its own: after every change it shows the cart the server returned. A chat message has its own ID, so a lost connection repeats the same message and the server answers from its record. Conversations are read back from the server on reload.
+
+Search terms, filters and tabs live in the address. A change starts from the address at that moment and not from the last drawn page, so quick changes do not undo each other. The browser's own scroll restoring is off, because it acts before lists have loaded. The site keeps a height for each history entry in `sessionStorage` and holds it until every part of the page has loaded, or the person scrolls (`web/src/trail.tsx`).
+
+A guest is an ordinary user without an email. Signing up adds the email and password to that user, which keeps the cart and orders, and ends the guest session. Access keys are stored as digests and are refused as browser sessions.
+
 ## Planned engineering choices
 
-Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, TypeScript, Tailwind, CSS tokens, Lucide and optional Motion. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Try Neon for PostgreSQL and one HTTPS Node service serving built assets, REST, SSE and /mcp. Host choice is open pending idle and streaming tests. No model training or vector database is needed.
+Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, React Router, TanStack Query and plain CSS with tokens. Tailwind and Motion were planned and not needed. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Try Neon for PostgreSQL and one HTTPS Node service serving built assets, REST, SSE and /mcp. Host choice is open pending idle and streaming tests. No model training or vector database is needed.
 
 | Location | Responsibility |
 |---|---|
@@ -169,8 +303,10 @@ Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs u
 | server/mcp | Official SDK transport, request authentication, commerce adapters and result schemas |
 | server/genie | Provider switch, normalization, controller and conversation state |
 | db/migrations, server/commerce/seed.ts and scripts/seed.mjs | Schema lifecycle and catalogue upserts |
-| web/src | Design tokens only today. React application in P7 |
-| tests, scripts/evaluation and scripts/benchmark | Offline fixtures, database integration, MCP client checks and official case runner. Browser tests in P7 |
+| server/web.ts | Security headers, built site and page fallback |
+| web/src | React application. `api.ts` calls, `state.tsx` server data, `genie.tsx` streamed conversation, `pages/` screens |
+| tests, scripts/evaluation and scripts/benchmark | Offline fixtures, database integration, MCP client checks and official case runner |
+| web/e2e | Browser tests on the compiled product with a scripted model |
 
 ## Implemented identity boundary
 
@@ -178,7 +314,13 @@ server/routes/accounts.ts validates HTTP requests. server/auth/service.ts owns t
 
 Node crypto scrypt-v1 uses a random 32-byte salt and N=32768, r=8, p=3. Password checks use timingSafeEqual. Independent 32-byte random session and evaluation secrets are indexed by SHA-256 digest with user and expiry indexes. Logout deletes the session. Profile patches atomically increment revision. Same-origin JSON mutations require a custom header and no cross-origin permissions. The public evaluation route ignores cookies. Keep CORS closed.
 
-Signup and login share five attempts per normalized email per fixed minute and four concurrent requests per process. A multi-instance rollout needs shared limits. Expired credentials are rejected on read. Schedule retention and public evaluation abuse controls before wider rollout.
+Signup and login share five attempts per normalized email per fixed minute and four concurrent requests per process. A multi-instance rollout needs shared limits. Expired credentials are rejected on read.
+
+**Limits of the open token endpoint (P7.4A).** `server/middleware/pace.ts` keeps a refilling bucket for each client and one for all. On Render, Express trusts exactly one proxy, so the client is the last entry of `X-Forwarded-For`. Entries before it are the caller's own words. If Render puts more than one address of its own there, many people share one bucket: too strict, never open to forgery. The `forwarded` number in the log line `evaluation_limited` shows it, and the setting can then be raised. See [API](docs/API.md#mandatory-evaluation-access).
+
+**Evaluation users (P7.4A).** `users.evaluation_until` is set only by `POST /api/eval/token`, and a database constraint refuses it for anybody with an email. `server/auth/cleanup.ts` looks at no one else. It removes a user 7 days after the token ended (2 at least, because the daily count of model calls reads the turns of the last 24 hours) and only without a session, a personal key, a valid token, a running answer, or an order or message of the last 2 days. It locks 200 users at a time, skips those in use, and asks every condition again in the delete itself. Profile, cart, orders and conversations go with the user through foreign keys. `npm run db:cleanup` counts, and deletes only with `--delete --expect <count>`. Nothing starts it by itself. Guests and evaluation users from before migration 0007 cannot be told apart, so neither is ever removed.
+
+**Address and city (P7.4A).** One function in `server/auth/place.ts` serves the server and the page. A confirmation is a digest of city and address in `profiles.address_confirmed`, so it ends by itself when either changes. Saving asks, and checkout asks again for addresses that are older than the rule.
 
 ## Storage and future trust boundaries
 
@@ -191,6 +333,7 @@ erDiagram
   USERS ||--o{ EVALUATION_TOKENS : authorizes
   USERS ||--o{ CONVERSATIONS : holds
   CONVERSATIONS ||--o{ TURNS : contains
+  USERS ||--o| PREFERENCE_MEMORY : decides
   USERS ||--o| CARTS : owns
   CARTS ||--o{ CART_ITEMS : contains
   RESTAURANTS ||--o{ DISHES : offers
@@ -201,6 +344,22 @@ erDiagram
 ~~~
 
 Use one active cart per user, a unique cart/dish pair and a unique final confirmation per order. There is no events table: status is calculated from the placement time. Reconcile simulator milestones at elapsed 0, 15, 35, 60 and 90 seconds on reads and active streams, using persisted placement time. Show the accelerated demo separately from ETA. Permit cancellation only in PLACED or ACCEPTED after reconciling time under lock.
+
+### Who guarantees consent (P7.1D)
+
+| | Genie | Another MCP client |
+|---|---|---|
+| Preview before an order | Server | Server |
+| Reference is the latest, unexpired, for this user, cart, profile, prices and limits | Server | Server |
+| A separate second reference above ₹2,000 | Server | Server |
+| Repeating a placement creates one order | Server | Server |
+| A person actually said yes, to this preview | Code in `consent.ts` and `controller.ts`. The model has no placement tool and never sees a reference | **The client.** A valid reference proves that a preview was made, not that anyone agreed |
+
+The same split holds for giving up a cart with `replace_cart`. In Genie the question names the dish, the number and the price, and the yes counts for exactly these and for the cart as it was. The operation is hidden from the model and refused if it tries. For another client, the version it sends proves only that the cart did not change.
+
+The server cannot see the conversation in another client. Its tool instructions tell that client to ask, and nothing more can be promised.
+
+**Changing kitchen in chat.** After a yes, Genie makes one MCP call, `replace_cart`, with the version and price from its question (P7.2B). The server checks everything again and exchanges both in one transaction, or keeps the old cart. If the cart or the price changed, Genie asks again about the new state. Genie never empties a cart to make room: a `clear` or a removal of the last dish that the model proposes for that purpose is refused and leads to the same question, or to a swap. The site's `replace` runs in the same transaction code.
 
 ## Controller workflow
 

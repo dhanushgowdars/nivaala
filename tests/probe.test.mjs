@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {config,converse,propose} from '../server/genie/provider.mjs';
+import {once} from 'node:events';
+import {createServer} from 'node:net';
+import {config,converse,propose,reachable} from '../server/genie/provider.mjs';
 import {score,attempt} from '../scripts/probe.mjs';
 const call=(name,args)=>({function:{name,arguments:args}});
 const body=(...tool_calls)=>({choices:[{message:{tool_calls}}]});
@@ -74,4 +76,26 @@ test('conversation steps return text, validated calls or errors without executin
     assert.equal((await ask({content:text})).status,'text');
   const down=await converse({messages:[],tools},{env:{...cfg,AI_FALLBACK:'mistral',MISTRAL_API_KEY:'x'},send:async()=>new Response(null,{status:503})});
   assert.equal(down.status,'http_503');assert.equal(down.provider,'gemini');
+});
+
+test('a host that cannot be reached is given up early, a slow answer is not',async()=>{
+  const cfg={AI_PROVIDER:'groq',GROQ_API_KEY:'x'},input={messages:[],tools:[]};
+  const hang=(_url,{signal})=>new Promise((_,fail)=>signal.addEventListener('abort',()=>fail(signal.reason)));
+  const lost=await converse(input,{env:cfg,send:hang,dial:async()=>false,patience:20});
+  assert.equal(lost.status,'connection_error');
+  assert.ok(lost.ms<2000);
+  let asked=0;
+  const slow=async()=>{await new Promise(r=>setTimeout(r,120));return Response.json({choices:[{message:{content:'Here.'}}]});};
+  assert.equal((await converse(input,{env:cfg,send:slow,dial:async()=>{asked++;return true;},patience:20})).text,'Here.');
+  assert.equal(asked,1);
+  assert.equal((await converse(input,{env:cfg,send:async()=>Response.json({choices:[{message:{content:'Now.'}}]}),dial:async()=>{asked++;return false;},patience:20})).text,'Now.');
+  await new Promise(r=>setTimeout(r,60));
+  assert.equal(asked,1,'a quick answer is never checked');
+  const server=createServer().listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const {port}=server.address();
+  assert.equal(await reachable('http://127.0.0.1:'+port),true);
+  server.close();
+  await once(server,'close');
+  assert.equal(await reachable('http://127.0.0.1:'+port),false);
 });

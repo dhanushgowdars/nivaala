@@ -3,8 +3,8 @@ import { city } from '../db/schema.js';
 import { allergen, evaluation } from '../auth/input.js';
 const name = z.string().min(1).regex(/^[^\x00]+$/);
 const rating = z.number().min(0).max(5);
-export const restaurantId = z.string().regex(/^R\d{3}$/);
-export const dishId = z.string().regex(/^D\d{4}$/);
+export const restaurantId = z.string().regex(/^R\d{3}$/, 'Expected a restaurant ID such as R001');
+export const dishId = z.string().regex(/^D\d{4}$/, 'Expected a dish ID such as D0001');
 const restaurant = z.strictObject({
   id: restaurantId, name, city: z.enum(city.enumValues), cuisine: name, description: name,
   lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180),

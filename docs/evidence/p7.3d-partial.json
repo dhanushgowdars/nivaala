@@ -1,0 +1,186 @@
+{
+ "phase": "7.3D",
+ "status": "PARTIAL: 1 of 13 cases executed, stopped for quota",
+ "date": "2026-12-24",
+ "genuine": true,
+ "provider": "groq",
+ "host": "api.groq.com",
+ "model": "openai/gpt-oss-120b",
+ "fallback": "none",
+ "database": "local PostgreSQL, separate and disposable",
+ "commit": "95d32af",
+ "build": "e95bbf425fd0e1f7",
+ "limits": {
+  "most_requests": 26,
+  "reserve": 40,
+  "needed_at_start": 66
+ },
+ "requests_sent": 1,
+ "requests_left": {
+  "before": 58,
+  "after": 57,
+  "of": 100
+ },
+ "tokens": 1602,
+ "cases": {
+  "A1": {
+   "message": "Something filling but not heavy",
+   "profile": {
+    "city": "Delhi",
+    "diet": "jain"
+   },
+   "result": "pass",
+   "attempt": 1,
+   "kind": "options",
+   "reply": "Here is what I found:\n1. Millet Khichdi (Special), Tadka Co 57: ₹270, spice 1/5, about 31 minutes\nChecked: jain.\nShall I add it?",
+   "model_call": {
+    "name": "search_restaurants",
+    "arguments": "{\"city\":\"Delhi\",\"diet\":\"jain\",\"dish\":\"khichdi\",\"mode\":\"best_match\"}"
+   },
+   "violations": [],
+   "cart": [],
+   "orders": 0,
+   "joined_reply_events_equal_done": true,
+   "saved_equals_done": true
+  },
+  "A2": {
+   "result": "not executed"
+  },
+  "A3": {
+   "result": "not executed"
+  },
+  "A4": {
+   "result": "not executed"
+  },
+  "B1": {
+   "result": "not executed"
+  },
+  "B2": {
+   "result": "not executed"
+  },
+  "B3": {
+   "result": "not executed"
+  },
+  "C1": {
+   "result": "not executed"
+  },
+  "D1": {
+   "result": "not executed"
+  },
+  "E1": {
+   "result": "not executed"
+  },
+  "E2": {
+   "result": "not executed"
+  },
+  "E3": {
+   "result": "not executed"
+  },
+  "F1": {
+   "result": "not executed"
+  }
+ },
+ "stream": {
+  "requested": true,
+  "content_type": "text/event-stream",
+  "chunks": 83,
+  "reasoning_chunks": 80,
+  "reasoning_shown": 0,
+  "answer_text_chunks": 0,
+  "tool_call_pieces": 1,
+  "finish": "tool_calls",
+  "ms_after_request": {
+   "headers": 674,
+   "first_chunk": 678,
+   "tool_call": 964,
+   "finish": 965
+  },
+  "ms_after_message": [
+   [
+    23,
+    "turn",
+    "",
+    ""
+   ],
+   [
+    84,
+    "tool",
+    "view_cart",
+    "started"
+   ],
+   [
+    107,
+    "tool",
+    "view_cart",
+    "done"
+   ],
+   [
+    183,
+    "thinking",
+    "",
+    ""
+   ],
+   [
+    1117,
+    "tool",
+    "search_restaurants",
+    "started"
+   ],
+   [
+    1155,
+    "tool",
+    "search_restaurants",
+    "done"
+   ],
+   [
+    1155,
+    "tool",
+    "search_restaurants",
+    "started"
+   ],
+   [
+    1193,
+    "tool",
+    "search_restaurants",
+    "done"
+   ],
+   [
+    1201,
+    "thinking",
+    "",
+    ""
+   ],
+   [
+    1205,
+    "reply",
+    "",
+    ""
+   ],
+   [
+    1205,
+    "reply",
+    "",
+    ""
+   ],
+   [
+    1205,
+    "reply",
+    "",
+    ""
+   ],
+   [
+    1205,
+    "reply",
+    "",
+    ""
+   ],
+   [
+    1205,
+    "done",
+    "",
+    ""
+   ]
+  ],
+  "note": "A streamed search call. The model wrote no answer text, so streamed answer text is still not seen with Groq."
+ }
+}

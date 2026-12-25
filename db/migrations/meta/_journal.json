@@ -43,6 +43,27 @@
       "when": 1797965848752,
       "tag": "0005_provider_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798008760423,
+      "tag": "0006_order_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798114779483,
+      "tag": "0007_readiness",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798127923260,
+      "tag": "0008_preference_memory",
+      "breakpoints": true
     }
   ]
 }

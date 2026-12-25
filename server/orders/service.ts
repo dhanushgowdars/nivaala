@@ -1,8 +1,10 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {and,count,desc,eq,inArray,sql} from 'drizzle-orm';
 import type {NodePgDatabase as DB} from 'drizzle-orm/node-postgres';
-import {approvals,carts,cartItems,orders,orderItems} from '../db/schema.js';
+import {approvals,carts,cartItems,orderLimits,orders,orderItems} from '../db/schema.js';
+import {openQuestion} from '../auth/service.js';
 import {lockedBasket, type assess} from '../commerce/cart.js';
+import {describe,unplaced} from '../commerce/refusals.js';
 import {estimate} from '../commerce/search.js';
 
 
@@ -13,15 +15,16 @@ export type OrderSummary = {
 type Line = ReturnType<typeof assess>['items'][number];
 export type ItemDetail = Omit<Line,'unit_price'|'line_total'|'quantity'|'dish_id'>;
 const hash = (s:string)=>createHash('sha256').update(s).digest('hex');
-const conflict = (code:string)=>({code,error:'Checkout unavailable. Review cart and request a new preview.'});
 async function clock(tx:DB) {
   const result = await tx.execute(sql`select clock_timestamp() as instant`);
   return new Date(result.rows[0]!.instant as string);
 }
 
 const milestones = ['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'];
+/** Seconds after which an order that was not cancelled has arrived. */
+export const deliveredAfter = 90;
 export function timeline(placed:Date,observed:Date,cancelled:Date|null) {
-  const history = [0,15,35,60,90].map((s,i)=>({
+  const history = [0,15,35,60,deliveredAfter].map((s,i)=>({
     status:milestones[i]!,at:new Date(+placed+s*1000)
   })).filter(event=>event.at<=(cancelled??observed));
   if(cancelled) history.push({status:'CANCELLED',at:cancelled});
@@ -41,7 +44,7 @@ async function reconcile(tx:DB,userId:string,id:string,cancel=false) {
   if(!row) return {code:'not_found',error:'Order not found'};
   const {placed} = row;
   let {observed,cancelled} = row;
-  if(!cancelled && +observed-+placed<90000) {
+  if(!cancelled && +observed-+placed<deliveredAfter*1000) {
     const now = await clock(tx);
     if(now>observed) observed=now;
     if(cancel && timeline(placed,observed,null).can_cancel) cancelled=observed;
@@ -49,14 +52,15 @@ async function reconcile(tx:DB,userId:string,id:string,cancel=false) {
   }
   const lines = await tx.select().from(orderItems).where(eq(orderItems.orderId,id)).orderBy(orderItems.dishId);
   const order = present({...row,observed,cancelled},lines);
-  if(cancel && !cancelled) return {code:'cancellation_unavailable',error:'Preparation already started',order};
+  if(cancel && !cancelled) return {code:'cancellation_unavailable',error:`The order is ${order.status} and was not cancelled. Cancelling is possible only before preparation starts.`,order};
   return {order};
 }
 
 export function orderService(db:DB,userId:string) {
   function checkout(reference?:string) {
+    const conflict = (code:string,reason?:string)=>unplaced(code,reference!==undefined,reason);
     return db.transaction(async tx=>{
-      const {current,profile,products,version,previous} = await lockedBasket(tx,userId);
+      const {current,profile,products,version,previous,limits} = await lockedBasket(tx,userId);
       const revision = profile.revision;
       const digest = reference===undefined ? null : hash(reference);
       let stage = 1;
@@ -73,7 +77,12 @@ export function orderService(db:DB,userId:string) {
         stage=pending.stage;
       }
       if(!current.items.length) return conflict('empty_cart');
-      if(!current.valid) return {...conflict(current.conflicts[0]!),cart:current};
+      if(!current.valid) {
+        const {error,details} = describe(current,{profile,limits,products});
+        return {...conflict(current.conflicts[0]!,error),details,cart:current};
+      }
+      // Saving asks already. This stops addresses saved before that rule, and every client that skips the website.
+      if(openQuestion(profile)) return conflict('address_city');
       const selected = [...products.values()];
       const {restaurant:r} = selected[0]!;
       const eta = estimate(r,Math.max(...selected.map(p=>p.dish.prep_minutes)),{
@@ -81,7 +90,7 @@ export function orderService(db:DB,userId:string) {
       });
       const summary = {restaurant:{id:r.id,name:r.name},destination:{city:profile.city,source:eta.origin},eta};
       const preview = {...current,...summary,profile_revision:revision};
-      const binding = (step:number)=>hash(JSON.stringify([step,preview,profile,previous]));
+      const binding = (step:number)=>hash(JSON.stringify([step,preview,profile,previous,limits]));
       const now = await clock(tx);
       if(pending && now>=pending.expires) return conflict('expired_confirmation');
       if(pending && (pending.binding!==binding(stage) || (stage===2 && !current.additional_approval_required)))
@@ -105,6 +114,8 @@ export function orderService(db:DB,userId:string) {
       })));
       await tx.delete(cartItems).where(eq(cartItems.userId,userId));
       await tx.update(carts).set({version:version+1,cap:null,updatedAt:now}).where(eq(carts.userId,userId));
+      // A spending limit belongs to one order. A stated diet or allergy stays until the person removes it.
+      await tx.update(orderLimits).set({cap:null,each:null,updatedAt:now}).where(eq(orderLimits.userId,userId));
       return reconcile(tx,userId,order!.id);
     });
   }

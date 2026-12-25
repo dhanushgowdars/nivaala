@@ -1,3 +1,6 @@
+import type { Meal } from './daytime.js';
+import type { OpenTradeoff, Tradeoff } from './tradeoffs.js';
+
 export type Diet = 'veg' | 'jain' | 'eggetarian' | 'nonveg';
 
 /** Limits the user stated in this conversation. They only ever tighten the stored profile. */
@@ -16,21 +19,30 @@ export type Restrictions = {
 
 export type Dish = {
   id: string, name: string, restaurant_id: string, restaurant: string, price: number,
-  spice: number, veg_type: string, jain_friendly: boolean, allergens: string[], minutes?: number
+  spice: number, veg_type: string, jain_friendly: boolean, allergens: string[], minutes?: number,
+  /** For display. Older conversations do not have them. */
+  prep?: number, travel?: number, rating?: number, cuisine?: string, restaurant_rating?: number
 };
 
-export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear' | 'set_limit', dish_id?: string, quantity?: number, replacement_dish_id?: string };
+export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear' | 'set_limit' | 'replace_cart', dish_id?: string, quantity?: number, replacement_dish_id?: string,
+  restaurant_id?: string, expected_version?: number, expected_price?: number };
 
 /** What Genie last asked. It applies to the next message only. It can never stand for approval of an order. */
 export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
   { kind: 'quantity' | 'change' | 'more' | 'previous', dish_id: string } |
   { kind: 'portions', dish_id: string, order?: boolean } |
   { kind: 'which', ids: string[], edit: Edit, order?: boolean } |
-  { kind: 'scope' | 'replace', edit: Edit, order?: boolean } |
-  { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] };
+  { kind: 'scope', edit: Edit, order?: boolean } |
+  /** version is the cart the user would give up, price what one plate cost when asked. A yes counts for exactly these. */
+  { kind: 'replace', edit: Edit, order?: boolean, version?: number, price?: number } |
+  { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] } |
+  /** Which limit gives way. Only naming one of the choices answers it. */
+  { kind: 'tradeoff' } & OpenTradeoff;
 
 // Fields after dishes are optional because older conversations do not have them.
 export type ConversationState = {
+  /** Limits are shared with the cart since P7. Older conversations bring theirs along once. */
+  shared?: boolean,
   restrictions: Restrictions, dishes: Dish[], order?: string,
   orders?: string[], language?: 'en' | 'hi', asked?: Asked,
   /** The last list the user saw, in that order, and every dish shown for the same search. */
@@ -42,12 +54,20 @@ export type ConversationState = {
   focus?: string, replaced?: string, swap?: string,
   rejected?: { id: string, name: string }[],
   /** "For two" says who eats, not how many plates. Kept until a quantity is settled. */
-  people?: number
+  people?: number,
+  /** Time, rating and loose price wishes the user put a number on. See support.ts. */
+  wishes?: { minutes?: number, rating?: number, price?: number, diet?: 'veg' }
 };
 
 export type PendingApproval = { sealed: string, stage: number, version: number, expires: string, placing?: boolean };
 
-export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number };
+export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number,
+  /** Asked only to compare what a limit costs. It is not the search the person is looking at. */
+  compared?: true,
+  /** Looked for more dishes that past orders speak for. The person's limits are the same as in the search before it. */
+  remembered?: true,
+  /** Looked for more dishes that suit the time of day, within the same limits. */
+  timed?: true };
 
 export type Usage = {
   provider?: string, model?: string, model_calls: number, model_ms: number,
@@ -59,14 +79,28 @@ export type Usage = {
   rejections?: string[]
 };
 
-export type TurnEvent = { type: 'thinking' } | { type: 'tool', tool: string, state: 'started' | 'done', label: string, ok?: boolean, code?: string, ms?: number };
+export type TurnEvent = { type: 'thinking' } |
+  /** Checked text of the reply, before the reply is complete. The saved reply always begins with it. */
+  { type: 'reply', text: string } | { type: 'tool', tool: string, state: 'started' | 'done', label: string, ok?: boolean, code?: string, ms?: number };
 
 export type TurnResult = {
   /** What the reply is, so a client can choose how to show it without reading the text. */
   kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer',
   language: 'en' | 'hi',
+  /** The model's answer broke off. What it had said was checked and kept, and the reply says that it is not complete. */
+  partial?: true,
   /** Dishes the reply lists, in the same order. */
   options?: Dish[],
+  /** On a question, what it is about, so a client can offer the answers as buttons. */
+  asks?: string,
+  /** The limits exclude each other. What each way out costs, and what never changes. */
+  tradeoff?: Tradeoff,
+  /** outside: the message was not about food, so nothing was done. mixed: only its food part was handled. */
+  scope?: 'outside' | 'mixed',
+  /** Past orders moved these listed dishes up, or were asked about. says is the sentence in the reply that explains it. */
+  memory?: { says: string, dishes: string[] },
+  /** The meal it is time for, or that was named, moved these listed dishes up. says is the sentence in the reply that explains it. */
+  daytime?: { meal: Meal, says: string, dishes: string[] },
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage

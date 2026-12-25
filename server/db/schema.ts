@@ -12,7 +12,12 @@ export const users = pgTable('users', {
   id: uuid().defaultRandom().primaryKey(),
   email: text().unique(),
   passwordHash: text('password_hash'),
+  /** Set only for users of POST /api/eval/token: when their token ends. Cleanup looks at nobody else, see server/auth/cleanup.ts. */
+  evaluationUntil: timestamp('evaluation_until', { withTimezone: true })
 }, t => [
+  // The database itself refuses to mark a customer account as disposable.
+  check('evaluation_has_no_account', sql`${t.evaluationUntil} is null or ${t.email} is null`),
+  index('evaluation_users').on(t.evaluationUntil).where(sql`${t.evaluationUntil} is not null`),
   check('credentials_pair', sql`(${t.email} is null) = (${t.passwordHash} is null)`),
   check('canonical_email', sql`${t.email} = lower(trim(${t.email}))`)
 ]);
@@ -22,6 +27,8 @@ const owner = () => uuid('user_id').notNull().references(() => users.id, { onDel
 export const profiles = pgTable('profiles', {
   userId: owner().primaryKey(),
   address: text(),
+  /** Digest of the city and address that the person said belong together although the address names another city. */
+  addressConfirmed: text('address_confirmed'),
   city: city().notNull(),
   latitude: doublePrecision().notNull(),
   longitude: doublePrecision().notNull(),
@@ -44,7 +51,36 @@ function credentials(name: 'sessions' | 'evaluation_tokens') {
 }
 
 export const sessions = credentials('sessions');
+
+/** Keys a person creates for their own MCP client. Only the digest is stored. */
+export const accessTokens = pgTable('access_tokens', {
+  id: uuid().defaultRandom().primaryKey(),
+  digest: text().notNull().unique(),
+  userId: owner(),
+  label: text().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+}, t => [index().on(t.userId), check('access_token_label', sql`length(trim(${t.label})) between 1 and 40`)]);
+
+/** Limits for the current order, on top of the profile. See server/commerce/limits.ts. */
+export const orderLimits = pgTable('order_limits', {
+  userId: owner().primaryKey(),
+  allergens: text().array().notNull(),
+  diet: diet(),
+  cap: integer('cap_paise'),
+  each: integer('each_paise'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+}, t => [check('order_limit_amounts', sql`${t.cap} >= 0 and ${t.each} >= 0`)]);
 export const evaluationTokens = credentials('evaluation_tokens');
+
+/** What a person decided about the memory of their taste. What it learned is never stored, see server/genie/memory.ts. No row: on, and every order counts. */
+export const preferenceMemory = pgTable('preference_memory', {
+  userId: owner().primaryKey(),
+  enabled: boolean().notNull().default(true),
+  /** The last reset. Only orders placed after it count. */
+  since: timestamp({ withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+});
 
 
 export const restaurants = pgTable('restaurants', {

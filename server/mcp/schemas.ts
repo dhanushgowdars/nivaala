@@ -34,7 +34,7 @@ export const searchResult = z.strictObject({
   })),
   // Present only when nothing matched.
   explanation: z.strictObject({
-    reason: z.enum(['limits', 'not_listed', 'other_city']), message: text, examples: z.array(text),
+    reason: z.enum(['limits', 'not_listed', 'other_city']), message: text, examples: z.array(text), combined: flag.optional(),
     limits: z.array(z.strictObject({
       limit: z.enum(['closed', 'allergen', 'diet', 'budget', 'max_price', 'max_eta_minutes', 'spice', 'rating', 'excluded']),
       source: z.enum(['profile', 'request', 'restaurant']), values: z.array(text)
@@ -52,7 +52,10 @@ const line = z.strictObject({
 });
 const basket = z.strictObject({
   items: z.array(line), version: count, total: amount, budget: amount, remaining: amount,
-  excess: amount, valid: flag, conflicts: z.array(text), additional_approval_required: flag
+  excess: amount, valid: flag, conflicts: z.array(text), additional_approval_required: flag,
+  // Limits the person stated for this order, on top of the saved profile. Absent when there are none.
+  order_limits: z.strictObject({ allergens: z.array(text), diet: evaluation.shape.diet.optional(),
+    max_total: amount.optional(), max_dish_price: amount.optional() }).optional()
 });
 export const cartResult = z.strictObject({ cart: basket });
 const summary = {
@@ -66,7 +69,7 @@ const order = z.strictObject({
   history: z.array(z.strictObject({ status, at: date }))
 });
 export const orderResult = z.strictObject({ order });
-export const confirmation = z.string().regex(/^[a-f0-9]{64}$/);
+export const confirmation = z.string().regex(/^[a-f0-9]{64}$/, 'Expected the confirmation_id from the latest preview_order or place_order result');
 export const previewResult = z.strictObject({
   code: z.literal('preview'), preview: basket.extend({ ...summary, profile_revision: count }),
   confirmation_id: confirmation, expires_at: date, stage: z.literal(1)
@@ -77,5 +80,14 @@ export const placementResult = z.union([
 ]);
 export const refusal = z.strictObject({
   code: text, error: text,
+  // The rule behind the refusal, for programs. Only the fields that apply are present. Amounts are INR.
+  details: z.strictObject({
+    limit: amount, limit_source: z.enum(['profile', 'order']), total: amount, excess: amount,
+    dish_id: dishId, unit_price: amount, resulting_quantity: count,
+    max_total_quantity: count.describe('Most portions of dish_id the whole cart can hold'),
+    max_additional_quantity: count.describe('How many of those can still be added to what the cart has now'),
+    max_dish_price: amount, diet: evaluation.shape.diet, allergens: z.array(text), city: evaluation.shape.city,
+    restaurant_id: restaurantId, version: count
+  }).partial().optional(),
   cart: basket.optional(), proposal: basket.optional(), order: order.optional()
 });

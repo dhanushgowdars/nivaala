@@ -1,6 +1,53 @@
 # Nivaala · Twiggy Genie | Start here
 
-## Current checkpoint · 23 December 2026 IST
+New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what must not be touched.
+
+## Current checkpoint · 25 December 2026 IST
+
+**Release candidate on `p8-integration`: TESTED on this computer, not deployed.** P7 was built on branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
+
+- [x] P7.1 A limit said in chat holds in browsing, cart, preview, approval and MCP (`order_limits`, migration 0006).
+- [x] P7.2 Guest visits, access keys, dish comparison, live order events, security headers.
+- [x] P7.3 All 15 pages, wired to real data. A new visitor starts empty.
+- [x] P7.4 153 server tests and 21 browser tests passed, zero failures or skips, on PostgreSQL 18 and Chrome.
+- [x] P7.5 Refinement ("Phase 7.1"): Genie, approval, tracking, home, comparison, sign in, motion. 153 server tests and 38 browser tests passed, zero failures or skips.
+- [x] P7.6 Redesign ("Phase 7.1B"): kitchen windows, five-part home, new Explore, dish and kitchen pages, panels that open on request, limit wording, seven new photos. 155 server tests and 50 browser tests passed, zero failures or skips.
+- [x] P7.7 Final refinement ("Phase 7.1C"): motion, kitchen signs, version choice, comparison links, safe replacing, Genie ideas and voice, checkout and tracking. 160 server tests and 62 browser tests passed, zero failures or skips. Also run in Firefox and WebKit.
+- [x] P7.8 MCP contract, refusals and final regression ("Phase 7.1D"), from `597e06e`. 167 server tests passed. Browser tests: Chrome 63, Firefox 63, WebKit 61 and 2 skipped. Changed: `server/commerce/refusals.ts` (new), cart, orders, evaluation input, Genie's change of kitchen, undo on the site.
+- [x] Browser order with the production model (P7.2 in the [roadmap](docs/ROADMAP.md)), once, on this computer. The order was correct, the whole a partial pass. Its four findings are in [EVALUATION](docs/EVALUATION.md#one-browser-order-on-the-production-model-p72).
+- [x] P7.2B Those findings and the atomic change of kitchen, corrected without a model. 185 server tests passed. Browser tests: Chrome 65, Firefox 65, WebKit 63 and 2 skipped. Behaviour with a real model is not verified.
+- [x] P7.2B accepted by the developer on 24 December.
+- [x] P7.2C Corrections after the developer's own test: search, the way back, addresses, estimates, allergen display, filters. No model called. 190 server tests passed. Browser tests: Chrome 83, Firefox 83, WebKit 81 and 2 skipped.
+- [x] P7.2C accepted by the developer.
+- [x] P7.3 All 40 official intents on GPT-OSS 120B: 33/40 at the first attempt, 34/40 after one permitted repeat, no constraint violations, 53 requests. [Results](docs/EVALUATION.md#gpt-oss-120b-the-production-model-p73). 
+- [x] P7.3 accepted by the developer as the baseline.
+- [x] P7.3B The corrections from it, without a model: [what changed](docs/EVALUATION.md#corrections-after-the-evaluation-p73b). 212 server tests and 83 browser tests in Chrome passed. The published score did not change, and the real model has not run with the corrections.
+- [x] P7.3B accepted by the developer.
+- [x] P7.3C Answer text streamed in checked sentences, kitchen cards with their shop front, local database recovered without loss. No model called. 229 server tests passed. Browser tests: Chrome 89 of 89. The 36 affected ones: Firefox 36, WebKit 33, one of its three misses without speech there, two timing misses that the build before also has. Streaming with Groq itself is not verified.
+- [x] P7.3D, correction: a price or a time in Genie's answer must be that of the dish it is said about. 241 server tests passed.
+- [x] P7.3D, real model: 11 of 13 checks passed on 24 December, A2 and A3 missed, no order without a yes. One reply called a dish "no-allergen".
+- [x] P7.3E Corrections of the seven defects from P7.3D, no model called. 153 tests in 15 related server files and 27 in three Chrome files passed, none skipped. The full suites were not run. Not measured with the real model. Accepted by the developer.
+- [x] P8 integration on `p8-integration`: P7.3E, 8A and 8B together, and Genie keeps to food. No model called. 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. Accepted by the developer.
+- [x] 8C Preference memory from delivered orders, explained and controlled by the person. No model called, migration 0008. 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped. The whole suites were not run. Waiting for the developer's review.
+- [x] 8D.1 Hinglish through the whole order, rules in code only. 246 server tests in 23 related files passed, 18 of them new, none skipped. Browser tests and whole suites not run. Not measured with the real model. Accepted by the developer.
+- [x] 8D.2 Voice and 8D.3 time of day, no model called, no migration. 258 server tests in 22 related files passed, 30 of them new, none skipped. Chrome: 61 tests in ten related files passed, 8 of them new. The new voice tests also passed in Firefox and WebKit. Microphone and voices were stand-ins. The whole suites were not run. Waiting for the developer's review.
+- [x] P7.4A Readiness for the release, without a model: address and city on the server, limits for `POST /api/eval/token`, cleanup of its users by hand, migration 0007, rehearsals of migration and build. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before.
+- [x] P7.4A accepted by the developer on 24 December.
+- [x] 8C and 8D accepted by the developer on 25 December.
+- [x] REL-1, release check without a model: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. Migrations 0006 to 0008 rehearsed together. One correction, of allergen wording. Waiting for the developer's review.
+- [x] REL-1 accepted by the developer at `5447db9`.
+- [x] R1, real model on the candidate: 8 of 10 checks passed at the first attempt with GPT-OSS 120B, 17 requests, 29,498 tokens, no breach of diet, allergens, price, cart or consent. Misses R5 and R7.
+- [x] R1 accepted by the developer at `f02ab6c`. Its four defects are corrected.
+- [x] R1b, retest with the real model: 4 of 4. One lost constraint found and corrected: 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed.
+- [x] R1c, vegetarian gate with the real model: not passed, a choice was lost after a bare "yes". Corrected: 403 server tests passed, none skipped, and 113 of 113 in Chrome. Gate R1d then passed, all six messages.
+- [x] Pull request 1 green in CI. Neon backed up read-only, restored and compared row for row.
+- [ ] Then, with approval: the production release by [RELEASE](docs/RELEASE.md).
+- [x] Migrations 0006, 0007 and 0008 on Neon, 25 December. Old rows identical, the old release works with them.
+- [ ] Before a deploy, each with approval: Render's build command and settings, merge into `main`.
+- [ ] Real phone and microphone.
+- [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).
+
+### P6e
 
 **P6e backend readiness: LIVE VERIFIED** on `5878c54`, from verified baseline `58f90ce`. An independent audit found 14 gaps (N1 to N14) that earlier tests missed. See [release evidence](docs/CHANGELOG.md).
 
@@ -10,10 +57,8 @@
 - [x] P6e.4 "For two" is asked about and marked. The 38/40 keeps its old rules, with the limit disclosed.
 - [x] P6e.5 Provider switch tested with scripted failures and one real Gemini conversation.
 - [ ] Production fallback stays off. The free Gemini terms forbid personal data. Cloudflare's terms fit, but its model is not qualified.
-- [ ] N6, personal MCP tokens, is planned for P7.
+- [x] N6, personal MCP tokens, built in P7.
 - [ ] Hosting is decided in P10.
-
-**Next: the frontend design review.** Do not write P7 code before it.
 
 ## Previous checkpoint · 22 December 2026 IST
 
@@ -25,13 +70,13 @@
 - [x] P6d.4 All 40 intents on Gemini 3.5 Flash-Lite: 38/40, no violations. Misses are 5 and 6.
 - [x] P6d.5 123 passed, zero failures or skips on PostgreSQL 18. Both CI jobs passed.
 - [x] `AI_DAILY_CALLS=90` set on Render by the developer.
-- [ ] Pilot and all 40 intents on GPT-OSS 120B. Commands are in EVALUATION. About 50 calls.
+- [x] Pilot and all 40 intents on GPT-OSS 120B (P7.3).
 - [x] "I want prawn curry" on Render with the production model (P6e).
 - [x] Developer decided on 22 December: the profile budget stays a hard ceiling. Users may edit it in their profile. The AI never raises or bypasses it.
 - [x] P6d.6 Follow-up: Genie answered "up to ₹5000" to a user with a ₹500 profile. The ceiling still held, but the reply was false. It now says that only the user can change the budget. 124 passed, zero failures or skips.
 - [x] P6d.7 Every open check and P7 dependency is in one place in the roadmap.
 
-Before P7 read [Phase 7 dependencies](docs/ROADMAP.md#phase-7-dependencies), [DESIGN](docs/DESIGN.md) and the [feature checklist](docs/ROADMAP.md#feature-checklist). Open checks are in [one list](docs/ROADMAP.md#outstanding-checks). GPT-OSS 120B stays the production model.
+Read [Phase 7 dependencies](docs/ROADMAP.md#phase-7-dependencies), [DESIGN](docs/DESIGN.md) and the [feature checklist](docs/ROADMAP.md#feature-checklist). Open checks are in [one list](docs/ROADMAP.md#outstanding-checks). GPT-OSS 120B stays the production model.
 
 **P6c LIVE VERIFIED in part**, implementation release `a4e255b23ad607766eba6dcc7a0f1a6dfc30997e` from verified baseline `0d0bdea`. One real-model Hinglish order, tracking and cancellation passed on Render on `9cfaf9e`. The last fix is tested but not seen with a real model, because Groq's daily requests ran out. See [evidence and limits](docs/CHANGELOG.md).
 

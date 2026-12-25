@@ -1,0 +1,107 @@
+/** The browser's view of the public API in docs/API.md. Prices, totals, limits and statuses always come from here. */
+export type Diet = 'veg' | 'jain' | 'eggetarian' | 'nonveg';
+export type City = 'Bengaluru' | 'Mumbai' | 'Delhi' | 'Hyderabad' | 'Chennai' | 'Pune';
+export type User = { id: string, email: string | null };
+export type Profile = { city: City, address: string | null, latitude: number, longitude: number, diet: Diet, allergens: string[], budget: number,
+  /** Another city that the saved address names, until the person says that the address is right. */
+  address_names?: { name: string, served: boolean } };
+export type OrderLimits = { allergens: string[], diet?: Diet, max_total?: number, max_dish_price?: number };
+export type Limits = { saved: Pick<Profile, 'city' | 'diet' | 'allergens' | 'budget'>, order: OrderLimits };
+
+/** One dish from one kitchen. Search, menus and Genie all use this shape on screen. */
+export type Dish = {
+  id: string, name: string, restaurant_id: string, restaurant: string, price: number, spice: number, veg_type: 'veg' | 'egg' | 'nonveg',
+  jain_friendly: boolean, allergens: string[], minutes?: number, prep?: number, travel?: number, rating?: number, cuisine?: string, restaurant_rating?: number,
+  /** Whether travel is measured from the person's own point or from the centre of the city. */
+  origin?: string
+};
+type Place = { id: string, name: string, city: City, cuisine: string, rating: number, is_open: boolean };
+type Match = { restaurant: Place, dish: Omit<Dish, 'restaurant' | 'restaurant_id' | 'spice'> & { spice_level: number, rating: number },
+  evidence: { eta: { prep_minutes: number, travel_minutes: number, minutes: number, distance_km: number, origin: string } } };
+/** Why nothing is shown. `clear` names the filters of the page that are in the way, never a diet, an allergy or a budget. */
+export type WhyNot = { reason: string, message: string, limits: { limit: string, source: string, values: string[] }[], examples?: string[], clear?: string[], found?: number };
+type Empty = { explanation?: WhyNot, suggestions?: { item: Match }[] };
+type Found = Empty & { total: number, items: Match[] };
+export type Food = { name: string, slug: string, versions: number, kitchens: number, from: number, fastest: number, best: Dish };
+
+export type Line = { dish_id: string, name: string, restaurant_id: string, restaurant_name: string, quantity: number, unit_price: number, line_total: number,
+  veg_type: Dish['veg_type'], spice_level: number, allergens: string[], conflicts: string[] };
+export type Cart = { items: Line[], version: number, total: number, budget: number, remaining: number, excess: number, valid: boolean, conflicts: string[],
+  additional_approval_required: boolean, order_limits?: OrderLimits };
+type Eta = { origin: 'profile' | 'city_reference', minutes: number, prep_minutes: number, travel_minutes: number };
+export type Preview = { preview: Cart & { restaurant: { id: string, name: string }, destination: { city: City, source: string }, eta: Eta },
+  confirmation_id: string, expires_at: string, stage: 1 | 2, code: string };
+export type Status = 'PLACED' | 'ACCEPTED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
+export type Order = { order_id: string, restaurant: { id: string, name: string }, destination: { city: City }, eta: Eta, items: Line[], total: number,
+  placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, history: { status: Status, at: string }[] };
+export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dish_id?: string, quantity?: number, replacement_dish_id?: string, expected_version?: number } |
+  { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number };
+/** What the server worked out from this person's delivered orders. Empty while it is switched off. */
+export type Memory = { enabled: boolean, since: string | null, orders: number, cuisines: { name: string, orders: number }[], spice?: { level: 'spicy' | 'mild', orders: number }, dishes: { name: string, orders: number }[] };
+export type AccessKey = { id: string, label: string, createdAt: string, expiresAt: string };
+
+export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number, compared?: true, remembered?: true, timed?: true };
+/** Limits of one order that exclude each other. Each choice names the limit that would move, and by how much. */
+export type Change = { limit: 'price' | 'time' | 'rating' | 'spice', kind: 'order' | 'taste', from: number, to: number, by: number, scope?: 'dish' | 'order' };
+export type Tradeoff = { subject: string, choices: { id: string, say: string, dish: Dish, changes: Change[] }[], fixed: { diet?: Diet, allergens: string[], budget: number } };
+export type Reply = {
+  reply: string, kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer', asks?: string, language: 'en' | 'hi',
+  /** Past orders counted in this list. `says` is the sentence of the reply that explains how. */
+  memory?: { says: string, dishes: string[] },
+  /** The meal it is time for, or that was named, counted in this list. */
+  daytime?: { meal: string, says: string, dishes: string[] },
+  tradeoff?: Tradeoff, options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
+};
+export type Conversation = { conversation_id: string, title: string, updated_at: string };
+export type Past = { conversation_id: string, last_turn: string | null, busy: boolean, awaiting_approval: boolean,
+  turns: (Reply & { turn_id: string, message: string, at: string })[] };
+
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly body: { code?: string, error?: string, cart?: Cart, proposal?: Cart, [key: string]: unknown }) {
+    super(body.error ?? 'Something went wrong');
+  }
+  get code() { return this.body.code; }
+}
+/** The server could not be reached, so nothing is known about the result. */
+export const offline = (error: unknown) => !(error instanceof ApiError) || error.status >= 502;
+
+export async function api<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', signal?: AbortSignal): Promise<T> {
+  const res = await fetch('/api/' + path, { method, credentials: 'same-origin', signal,
+    headers: method === 'GET' ? {} : { 'X-Nivaala': '1', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = res.headers.get('content-type')?.includes('json') ? await res.json() : undefined;
+  if (!res.ok) throw new ApiError(res.status, data ?? {});
+  return data as T;
+}
+
+export const toDish = ({ restaurant, dish, evidence: { eta } }: Match): Dish => ({ id: dish.id, name: dish.name, restaurant_id: restaurant.id, restaurant: restaurant.name,
+  price: dish.price, spice: dish.spice_level, veg_type: dish.veg_type, jain_friendly: dish.jain_friendly, allergens: dish.allergens, rating: dish.rating,
+  minutes: eta.minutes, prep: eta.prep_minutes, travel: eta.travel_minutes, origin: eta.origin, cuisine: restaurant.cuisine, restaurant_rating: restaurant.rating });
+export type Search = Record<string, string | number | undefined>;
+const query = (q: Search) => { const text = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString(); return text && '?' + text; };
+const instead = (data: Empty) => ({ why: data.explanation, suggestions: (data.suggestions ?? []).map(s => toDish(s.item)) });
+
+/** What fits on each menu, worked out by the server for the same limits and filters. */
+type Menus = Record<string, { dishes: number, from: number }>;
+const toKitchen = (menus: Menus = {}) => (m: Match) => ({ ...m.restaurant, travel: m.evidence.eta.travel_minutes, best: toDish(m), menu: menus[m.restaurant.id] });
+/** With words, `foods` are dishes of that name, or of that cuisine when no dish has it, and `kitchens` are kitchens of that name. */
+export async function getFoods(q: Search, signal?: AbortSignal) {
+  const data = await api<Empty & { total: number, matched?: 'dish' | 'cuisine', kitchens?: Match[], menus?: Menus, foods: (Omit<Food, 'best'> & { best: Match })[] }>('foods' + query(q), undefined, 'GET', signal);
+  return { ...instead(data), matched: data.matched, kitchens: (data.kitchens ?? []).map(toKitchen(data.menus)), foods: data.foods.map((f): Food => ({ ...f, best: toDish(f.best) })) };
+}
+export async function getFood(slug: string, dish?: string) {
+  const data = await api<Empty & { name: string, slug: string, allergens: string[], veg_type: Dish['veg_type'], items: Match[], chosen?: string,
+    instead?: Partial<Record<'cheaper' | 'milder' | 'faster', Match>> }>(`foods/${encodeURIComponent(slug)}` + query({ dish }));
+  const items = data.items.map(toDish);
+  const other = (key: 'cheaper' | 'milder' | 'faster') => data.instead?.[key] && toDish(data.instead[key]);
+  return { ...instead(data), name: data.name, slug: data.slug, allergens: data.allergens, veg_type: data.veg_type, items, chosen: items.find(i => i.id === data.chosen),
+    cheaper: other('cheaper'), milder: other('milder'), faster: other('faster') };
+}
+export async function getKitchens(q: Search) {
+  const data = await api<Found & { menus?: Menus }>('restaurants' + query({ limit: 50, ...q }));
+  return { ...instead(data), kitchens: data.items.map(toKitchen(data.menus)) };
+}
+export async function getMenu(id: string) {
+  const data = await api<Found & { restaurant: Place, deliverable: boolean, notice?: string }>(`restaurants/${encodeURIComponent(id)}/menu?limit=50`);
+  return { ...instead(data), restaurant: data.restaurant, notice: data.notice, total: data.total, dishes: data.items.map(toDish) };
+}

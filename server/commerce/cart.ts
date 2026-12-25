@@ -4,9 +4,11 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { carts, cartItems, profiles, dishes, restaurants } from '../db/schema.js';
 import { evaluation } from '../auth/input.js';
 import { dishId, paise, restaurantId } from './input.js';
+import { presentLimits, readLimits, sameLimits, stricter, writeLimits, type OrderLimits } from './limits.js';
+import { describe, most, type Details } from './refusals.js';
 import { available, compatible } from './search.js';
 
-const quantity = z.int().min(1).max(99);
+const quantity = z.int().min(1).max(most);
 const revision = { expected_version: z.int32().nonnegative().optional() };
 const line = { ...revision, dish_id: dishId };
 const spending = z.strictObject({ mode:z.enum(['under','up_to']), amount:evaluation.shape.budget });
@@ -19,28 +21,39 @@ export const mutation = z.union([
     less_spicy:z.boolean().optional()}),
   z.strictObject({...line, operation:z.literal('remove')}),
   z.strictObject({...revision, operation:z.literal('clear')}),
+  // Destroys every other line, so the version is required and nothing about the new line is assumed.
+  z.strictObject({...constrained, ...from, operation:z.literal('replace_cart'), quantity, expected_version:z.int32().nonnegative(),
+    expected_price:evaluation.shape.budget}),
   z.strictObject({...revision, operation:z.literal('set_limit'), cap:spending.optional()})
 ]);
-export type Edit = z.infer<typeof mutation>;
+/** Only for the site's own route: the whole cart is exchanged in one transaction, or stays exactly as it was. */
+export const siteMutation = z.union([mutation,
+  z.strictObject({...revision, operation:z.literal('replace'), lines:z.array(z.strictObject({dish_id:dishId,quantity})).min(1).max(50)
+    .refine(all => new Set(all.map(l=>l.dish_id)).size===all.length)})]);
+export type Edit = z.infer<typeof siteMutation>;
 // Published to MCP clients, because some model APIs reject unions at the root of a tool schema.
 // mutation above still decides which fields each operation accepts.
 export const editFields = z.strictObject({
-  operation: z.enum(['add','set','swap','remove','clear','set_limit']).default('add')
-    .describe('add increases quantity, set replaces it, swap exchanges one dish for another, remove deletes a dish, clear empties the cart, set_limit replaces the spending limit the user stated and changes no dish'),
-  dish_id: dishId.optional().describe('Dish ID from search or menu. Required to add, set, swap or remove. For swap, the dish now in the cart.'),
-  restaurant_id: restaurantId.optional().describe('Optional check for add and set: the restaurant this dish belongs to. The edit is refused if it does not match.'),
-  quantity: quantity.optional().describe('add: portions to add, default 1. set: new total, required. Omit for the other operations.'),
+  operation: z.enum(['add','set','swap','remove','clear','set_limit','replace_cart']).default('add')
+    .describe('add increases quantity, set replaces it, swap exchanges one dish for another, remove deletes a dish, clear empties the cart, set_limit replaces the spending limit the user stated and changes no dish, replace_cart deletes every dish in the cart and puts this one in, as one change that happens fully or not at all. Use replace_cart only after the user agreed to lose the current cart for this dish and quantity'),
+  dish_id: dishId.optional().describe('Dish ID from search or menu. Required to add, set, swap, remove or replace_cart. For swap, the dish now in the cart.'),
+  restaurant_id: restaurantId.optional().describe('Optional check for add, set and replace_cart: the restaurant this dish belongs to. The edit is refused if it does not match.'),
+  quantity: quantity.optional().describe('add: portions to add, default 1. set: new total, required. replace_cart: portions in the new cart, required. Omit for the other operations.'),
   replacement_dish_id: dishId.optional().describe('swap only, required: the new dish ID. Quantity is kept.'),
   less_spicy: z.boolean().optional().describe('swap only: true rejects a replacement that is not milder'),
-  cap: spending.optional().describe('Spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it. add, set and swap can only lower it. set_limit replaces it, or removes it when omitted. Use set_limit only when the user changes their own limit. The stored budget always applies.'),
-  expected_version: revision.expected_version.describe('Cart version last read. The edit is refused if the cart changed since.')
+  cap: spending.optional().describe('Spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it. add, set, swap and replace_cart can only lower it. set_limit replaces it, or removes it when omitted. Use set_limit only when the user changes their own limit. The stored budget always applies.'),
+  expected_version: revision.expected_version.describe('Cart version last read. The edit is refused if the cart changed since. Required for replace_cart. It protects against a changed cart and does not show that the user agreed.'),
+  expected_price: evaluation.shape.budget.optional().describe('Required for replace_cart and not used otherwise: the price of one portion in INR that the user was shown. The edit is refused if it changed.')
 });
 type Product = { dish:typeof dishes.$inferSelect, restaurant:Omit<typeof restaurants.$inferSelect,'description'> };
 type Lines = Map<string,number>;
 
 export function assess(lines:Lines, products:Map<string,Product>, profile:typeof profiles.$inferSelect,
-                       cap:number|null, version:number) {
-  const limit = Math.min(profile.budgetPaise, cap ?? Infinity);
+                       cap:number|null, version:number, limits:OrderLimits) {
+  const limit = Math.min(profile.budgetPaise, cap ?? Infinity, limits.cap ?? Infinity);
+  const diet = stricter(profile.diet,limits.diet)!;
+  const avoided = [...profile.allergens,...limits.allergens];
+  const stated = presentLimits(limits);
   let total = 0;
   const conflicts:string[] = [];
   const places = new Set<string>();
@@ -50,9 +63,10 @@ export function assess(lines:Lines, products:Map<string,Product>, profile:typeof
     const issues:string[] = [];
     if (!available(r)) issues.push('closed');
     if (profile.city !== r.city) issues.push('wrong_city');
-    if (!compatible(d,profile.diet,[])) issues.push('diet');
-    if (!compatible(d,'nonveg',profile.allergens)) issues.push('allergen');
-    if (!Number.isInteger(quantity) || quantity<1 || quantity>99) issues.push('quantity_limit');
+    if (!compatible(d,diet,[])) issues.push('diet');
+    if (!compatible(d,'nonveg',avoided)) issues.push('allergen');
+    if (limits.each!==undefined && d.price_paise>limits.each) issues.push('dish_limit');
+    if (!Number.isInteger(quantity) || quantity<1 || quantity>most) issues.push('quantity_limit');
     conflicts.push(...issues);
     const cost = quantity*d.price_paise;
     total += cost;
@@ -64,7 +78,7 @@ export function assess(lines:Lines, products:Map<string,Product>, profile:typeof
   if (total>limit) conflicts.push('budget_exceeded');
   return {items, version, total:total/100, budget:limit/100, remaining:(limit-total)/100,
     excess:Math.max(0,total-limit)/100, valid:!conflicts.length, conflicts:[...new Set(conflicts)],
-    additional_approval_required:total>200000};
+    additional_approval_required:total>200000, ...(stated?{order_limits:stated}:{})};
 }
 
 export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
@@ -77,57 +91,76 @@ export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
     const rows = await tx.select().from(cartItems).where(eq(cartItems.userId,userId));
     const lines:Lines = new Map(rows.map(row=>[row.dishId,row.quantity]));
     const ids = [...lines.keys()];
-    if (edit && edit.operation!=='clear' && edit.operation!=='set_limit') ids.push(edit.operation==='swap'?edit.replacement_dish_id:edit.dish_id);
+    if (edit?.operation==='replace') ids.push(...edit.lines.map(l=>l.dish_id));
+    else if (edit && edit.operation!=='clear' && edit.operation!=='set_limit') ids.push(edit.operation==='swap'?edit.replacement_dish_id:edit.dish_id);
     const {description,...restaurant} = getTableColumns(restaurants);
     const products = new Map((await tx.select({dish:dishes,restaurant}).from(dishes)
       .innerJoin(restaurants,eq(dishes.restaurant_id,restaurants.id))
       .where(inArray(dishes.id,ids)).orderBy(dishes.id).for('share')).map(p=>[p.dish.id,p]));
-    const current = assess(lines,products,profile,previous,version);
-    return {current,profile,products,lines,previous,version};
+    const limits = await readLimits(tx,userId);
+    const current = assess(lines,products,profile,previous,version,limits);
+    return {current,profile,products,lines,previous,version,limits};
 }
 
 export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
   return db.transaction(async tx=>{
-    const {current,profile,products,lines,previous,version} = await lockedBasket(tx,userId,edit);
-    const reject = (code:string,error:string,proposal?:typeof current)=>({cart:current,code,error,proposal});
+    const {current,profile,products,lines,previous,version,limits} = await lockedBasket(tx,userId,edit);
+    const reject = (code:string,error:string,proposal?:typeof current,details?:Details)=>
+      ({cart:current,code,error:'Cart unchanged. '+error,...(details && Object.keys(details).length?{details}:{}),proposal});
     if (!edit) return {cart:current};
     if (edit.expected_version!=null && edit.expected_version!==version)
-      return reject('stale_version','Refresh cart before editing');
+      return reject('stale_version',`It is now at version ${version}. Read it again before editing.`,undefined,{version});
     const next = new Map(lines);
     let cap = previous;
+    let held = limits;
     const stated = 'cap' in edit && edit.cap ? paise(edit.cap.amount)-(edit.cap.mode==='under'?1:0) : null;
     // One transaction, so a changed limit never needs the lines to be removed and added again.
-    if (edit.operation==='set_limit') cap = stated;
+    if (edit.operation==='set_limit') { cap = stated; held = {...limits,cap:stated ?? undefined}; }
     else if (stated!==null) cap = Math.min(previous ?? Infinity,stated);
     if (edit.operation==='clear') next.clear();
+    else if (edit.operation==='replace') {
+      if (edit.lines.some(l=>!products.has(l.dish_id))) return reject('unknown_dish','A dish ID is not listed.');
+      next.clear();
+      for (const l of edit.lines) next.set(l.dish_id,l.quantity);
+    }
     else if (edit.operation==='set_limit') { /* lines stay as they are */ }
     else {
       const id = edit.dish_id;
       const count = lines.get(id);
-      if (edit.operation!=='add' && !count) return reject('missing_line','Select an existing cart item');
+      if (edit.operation!=='add' && edit.operation!=='replace_cart' && !count) return reject('missing_line',`${id} is not in the cart. Use add for a new dish.`);
       if (edit.operation==='remove') next.delete(id);
       else {
         const target = edit.operation==='swap'?edit.replacement_dish_id:id;
         const product = products.get(target);
-        if (!product) return reject('unknown_dish','Choose a listed dish');
+        if (!product) return reject('unknown_dish',`No dish has the ID ${target}. Take IDs from search_restaurants or get_menu.`);
         if ('restaurant_id' in edit && edit.restaurant_id && edit.restaurant_id!==product.restaurant.id)
-          return reject('restaurant_mismatch','That dish belongs to a different restaurant. Cart unchanged');
-        if (edit.operation==='swap') {
-          if (lines.has(target)) return reject('duplicate_target','Choose a different dish outside the cart');
+          return reject('restaurant_mismatch',`${target} belongs to ${product.restaurant.id}, not ${edit.restaurant_id}.`,undefined,{dish_id:target,restaurant_id:product.restaurant.id});
+        if (edit.operation==='replace_cart') {
+          if (paise(edit.expected_price)!==product.dish.price_paise)
+            return reject('changed_price',`${target} now costs INR ${product.dish.price_paise/100}. Tell the user the new price and ask again.`,undefined,{dish_id:target,unit_price:product.dish.price_paise/100});
+          next.clear();
+          next.set(id,edit.quantity);
+        } else if (edit.operation==='swap') {
+          if (lines.has(target)) return reject('duplicate_target',`${target} is already in the cart. Use set and remove instead.`);
           if (edit.less_spicy && product.dish.spice_level>=products.get(id)!.dish.spice_level)
-            return reject('not_milder','Choose a strictly milder dish');
+            return reject('not_milder',`${target} is not milder. Its spice level must be below ${products.get(id)!.dish.spice_level}.`);
           next.delete(id);
           next.set(target,count!);
         } else next.set(id,edit.operation==='add'?(count ?? 0)+edit.quantity:edit.quantity);
       }
     }
     if (!next.size) cap = null;
-    const proposal = assess(next,products,profile,cap,version);
-    if (!proposal.valid && edit.operation!=='remove' && edit.operation!=='clear')
-      return reject(proposal.conflicts[0]!, 'Cart unchanged. Resolve listed conflicts before editing',proposal);
-    if (cap===previous && lines.size===next.size && [...next].every(([id,n])=>lines.get(id)===n))
+    const proposal = assess(next,products,profile,cap,version,held);
+    if (!proposal.valid && edit.operation!=='remove' && edit.operation!=='clear') {
+      const {error,details} = describe(proposal,{profile,limits:held,products},current.items[0]?.restaurant_id,
+        edit.operation==='add' || edit.operation==='set'?{id:edit.dish_id,before:lines.get(edit.dish_id) ?? 0}
+          :edit.operation==='replace_cart'?{id:edit.dish_id,before:0}:undefined);
+      return reject(proposal.conflicts[0]!,error,proposal,details);
+    }
+    if (cap===previous && sameLimits(held,limits) && lines.size===next.size && [...next].every(([id,n])=>lines.get(id)===n))
       return {cart:current};
 
+    if (!sameLimits(held,limits)) await writeLimits(tx,userId,held);
     const updatedAt = new Date();
     const change = {version:version+1,cap,updatedAt};
     await tx.insert(carts).values({userId,...change}).onConflictDoUpdate({target:carts.userId,set:change});

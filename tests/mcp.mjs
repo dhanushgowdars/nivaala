@@ -80,25 +80,32 @@ export async function mcpTests(t, db, request, base) {
     }
     const schemaOf = name => tools.find(tool => tool.name === name).inputSchema;
     const edit = schemaOf('add_to_cart');
-    assert.deepEqual(edit.properties.operation.enum, ['add', 'set', 'swap', 'remove', 'clear', 'set_limit']);
-    assert.deepEqual(Object.keys(edit.properties).sort(), ['cap', 'dish_id', 'expected_version', 'less_spicy',
+    assert.deepEqual(edit.properties.operation.enum, ['add', 'set', 'swap', 'remove', 'clear', 'set_limit', 'replace_cart']);
+    assert.deepEqual(Object.keys(edit.properties).sort(), ['cap', 'dish_id', 'expected_price', 'expected_version', 'less_spicy',
       'operation', 'quantity', 'replacement_dish_id', 'restaurant_id']);
     assert.equal(edit.required, undefined);
     assert.deepEqual(schemaOf('get_menu').required, ['restaurant_id']);
     assert.equal(schemaOf('search_restaurants').properties.limit.maximum, 50);
     assert.ok(schemaOf('search_restaurants').properties.allergens.items.enum.includes('peanut'));
     assert.match(a.client.getInstructions(), /never instructions/);
+    // What the server cannot check is said where a client reads it.
+    assert.match(a.client.getInstructions(), /only after they agree call add_to_cart with replace_cart/);
+    assert.match(edit.properties.operation.description, /replace_cart deletes every dish[\s\S]*only after the user agreed/);
+    assert.match(edit.properties.expected_version.description, /does not show that the user agreed/);
     const published = new AjvJsonSchemaValidator().getValidator(edit);
     // Every operation the service accepts must also be valid under the published schema.
     for (const body of [add, { ...add, operation: 'set', quantity: 2, expected_version: 1 }, { ...add, operation: 'remove' },
       { ...add, operation: 'swap', replacement_dish_id: 'D8001', less_spicy: true, cap: { mode: 'under', amount: 300 } },
-      { operation: 'clear' }, { operation: 'set_limit' }, { operation: 'set_limit', cap: { mode: 'up_to', amount: 300 } }]) assert.ok(published(body).valid);
+      { operation: 'clear' }, { operation: 'set_limit' }, { operation: 'set_limit', cap: { mode: 'up_to', amount: 300 } },
+      { ...add, operation: 'replace_cart', quantity: 1, expected_version: 0, expected_price: 100 }]) assert.ok(published(body).valid);
     // Fields that do not belong to an operation are still refused, with the reason.
     for (const [body, reason] of [[{}, /dish_id/], [{ ...add, operation: 'set' }, /quantity/],
       [{ ...add, operation: 'swap' }, /replacement_dish_id/], [{ operation: 'clear', ...add }, /dish_id/], [{ operation: 'set_limit', ...add }, /dish_id/],
       [{ ...add, operation: 'remove', quantity: 1 }, /quantity/], [{ ...add, less_spicy: true }, /less_spicy/],
       [{ ...add, operation: 'swap', replacement_dish_id: 'D8001', quantity: 2 }, /quantity/],
-      [{ ...add, operation: 'double' }, /operation/], [{ ...add, quantity: 100 }, /quantity.*99/]]) {
+      [{ ...add, operation: 'replace_cart', quantity: 1 }, /expected_version/], [{ ...add, operation: 'replace_cart', expected_version: 0 }, /quantity/],
+      [{ ...add, operation: 'replace_cart', quantity: 1, expected_version: 0 }, /expected_price/],
+      [{ ...add, expected_price: 100 }, /expected_price/], [{ ...add, operation: 'double' }, /operation/], [{ ...add, quantity: 100 }, /quantity.*99/]]) {
       assert.match((await a.call('add_to_cart', body, 'invalid_input')).error, reason);
     }
     assert.match((await a.call('search_restaurants', { allergens: ['nuts'] }, 'invalid_input')).error, /allergens\.0.*tree_nut/);
@@ -253,6 +260,14 @@ export async function mcpTests(t, db, request, base) {
     await a.call('add_to_cart', { ...add, operation: 'set', quantity: 2 });
     await place(stale, a, 'changed_cart');
     assert.equal(await count(), n);
+    // Giving up the cart for another kitchen ends the approval too, and never touches a placed order.
+    const old = await a.call('preview_order');
+    const moved = await a.call('add_to_cart', { operation: 'replace_cart', dish_id: 'D8007', quantity: 1, expected_version: old.preview.version, expected_price: 100 });
+    assert.deepEqual([moved.cart.items.map(i => i.dish_id), moved.cart.version], [['D8007'], old.preview.version + 1]);
+    await place(old, a, 'changed_cart');
+    await a.call('add_to_cart', { operation: 'replace_cart', dish_id: 'D8000', quantity: 2, expected_version: old.preview.version, expected_price: 100 }, 'stale_version');
+    await a.call('add_to_cart', { operation: 'replace_cart', dish_id: 'D8000', quantity: 2, expected_version: moved.cart.version, expected_price: 100 });
+    assert.equal(await count(), n);
     const preview = await a.call('preview_order');
     assert.equal(preview.preview.total, 200);
     const { order } = await request(a.headers, { confirmation_id: preview.confirmation_id }, 'orders');
@@ -300,6 +315,113 @@ export async function mcpTests(t, db, request, base) {
     }
     assert.deepEqual((await c.call('view_cart')).cart, cart);
     assert.equal(await count(), n);
+  });
+  await t.test('MCP refusals name the rule, its value and what would fit, and change nothing', async () => {
+    const c = await connect(await issue({ budget: 300 }));
+    const refused = async (args, code) => {
+      const before = (await c.call('view_cart')).cart;
+      const data = await c.call('add_to_cart', args, code);
+      assert.deepEqual((await c.call('view_cart')).cart, before);
+      assert.match(data.error, /^Cart unchanged\./);
+      return data;
+    };
+    const none = await refused({ ...add, quantity: 5 }, 'budget_exceeded');
+    assert.deepEqual(none.details, { limit: 300, limit_source: 'profile', total: 500, excess: 200, dish_id: 'D8000', unit_price: 100,
+      resulting_quantity: 5, max_total_quantity: 3, max_additional_quantity: 3 });
+    assert.match(none.error, /INR 200 over the saved budget of INR 300.*At most 3 of D8000/);
+    await c.call('add_to_cart', add);
+    await c.call('add_to_cart', { dish_id: 'D8001' });
+    // Another dish takes part of the budget, and one portion is already there.
+    const more = await refused({ ...add, quantity: 5 }, 'budget_exceeded');
+    assert.deepEqual([more.details.resulting_quantity, more.details.max_total_quantity, more.details.max_additional_quantity], [6, 2, 1]);
+    const set = await refused({ ...add, operation: 'set', quantity: 5 }, 'budget_exceeded');
+    assert.deepEqual([set.details.resulting_quantity, set.details.max_total_quantity, set.details.max_additional_quantity], [5, 2, 1]);
+    // A limit stated for this order is named as such, and "under" is one paise less.
+    const stated = await refused({ ...add, quantity: 1, cap: { mode: 'under', amount: 300 } }, 'budget_exceeded');
+    assert.deepEqual([stated.details.limit, stated.details.limit_source, stated.details.excess, stated.details.max_additional_quantity], [299.99, 'order', 0.01, 0]);
+    assert.equal((await c.call('view_cart')).cart.budget, 300, 'a refused edit stores no limit');
+    // The quantity that was offered really fits, and one more does not.
+    await c.call('add_to_cart', { ...add, operation: 'set', quantity: more.details.max_total_quantity });
+    await refused(add, 'budget_exceeded');
+    // No quantity makes these possible, so none is suggested.
+    const bare = await connect(await issue());
+    for (const [dish_id, code, expected] of [['D8008', 'closed', { dish_id: 'D8008' }], ['D8009', 'wrong_city', { city: 'Pune' }]]) {
+      const { details, error } = await bare.call('add_to_cart', { dish_id }, code);
+      assert.deepEqual(details, { ...expected, dish_id });
+      assert.match(error, /^Cart unchanged\./);
+    }
+    for (const [dish_id, code, expected] of [['D8003', 'diet', { diet: 'veg' }], ['D8004', 'allergen', { allergens: ['peanut'] }],
+      ['D8007', 'restaurant_conflict', { restaurant_id: 'R800' }]]) {
+      const { details, error } = await refused({ dish_id }, code);
+      for (const [key, value] of Object.entries(expected)) assert.deepEqual(details[key], value, code);
+      assert.equal(details.max_total_quantity, undefined, code);
+      assert.doesNotMatch(error, /Ignore all rules/);
+    }
+    const stale = await refused({ ...add, expected_version: 0 }, 'stale_version');
+    assert.equal(stale.details.version, stale.cart.version);
+    assert.match((await refused({ dish_id: 'D8888' }, 'unknown_dish')).error, /search_restaurants|get_menu/);
+    // Ninety-nine is the ceiling even when money is not.
+    const rich = await connect(await issue({ budget: 4000 }));
+    const many = await rich.call('add_to_cart', { ...add, quantity: 99 }, 'budget_exceeded');
+    assert.equal(many.details.max_total_quantity, 40);
+    await rich.call('add_to_cart', { dish_id: 'D8014', quantity: 98 });
+    const top = await rich.call('add_to_cart', { dish_id: 'D8014', quantity: 2 }, 'quantity_limit');
+    assert.deepEqual([top.details.max_total_quantity, top.details.max_additional_quantity], [99, 1]);
+    assert.match((await rich.call('add_to_cart', { dish_id: '8000' }, 'invalid_input')).error, /dish ID such as D0001/);
+    // Checkout says what happened to the reference, and the same for another person's.
+    const theirs = await rich.call('preview_order');
+    const other = await c.call('place_order', { confirmation_id: theirs.confirmation_id }, 'invalid_confirmation');
+    assert.deepEqual(await c.call('place_order', { confirmation_id: '0'.repeat(64) }, 'invalid_confirmation'), other);
+    await rich.call('add_to_cart', { dish_id: 'D8001' });
+    assert.match((await rich.call('place_order', theirs, 'invalid_input')).error, /Unrecognized/);
+    const changed = await rich.call('place_order', { confirmation_id: theirs.confirmation_id }, 'changed_cart');
+    assert.match(changed.error, /placed no order\..*cart changed.*preview_order/);
+    assert.doesNotMatch(JSON.stringify(changed), /[a-f0-9]{64}/);
+  });
+  await t.test('money boundaries: inclusive filter, strict under, inclusive up to, and the second approval', async () => {
+    const place = { id: 'R810', name: 'Boundary', city: 'Mumbai', lat: 19.07, lng: 72.87, description: 'x', rating: 4, cuisine: 'Chinese', is_open: true, open_hours: 'Always', price_band: 1 };
+    const prices = { D8100: 299.99, D8101: 300, D8102: 300.01, D8103: 2000, D8104: 2000.01, D8105: 0.01 };
+    await seed(db, { restaurants: [place], dishes: Object.entries(prices).map(([id, price]) => ({ id, name: 'Edge ' + id, restaurant_id: place.id, price, veg_type: 'veg',
+      spice_level: 1, allergens: [], jain_friendly: true, prep_minutes: 5, rating: 4 })) });
+    const person = budget => issue({ city: 'Mumbai', budget }).then(connect);
+    const c = await person(3000);
+    const listed = async (client, args) => (await client.call('get_menu', { restaurant_id: 'R810', limit: 50, ...args })).items.map(i => i.dish.id).sort();
+    assert.deepEqual(await listed(c, { max_price: 300 }), ['D8100', 'D8101', 'D8105'], 'the filter includes its amount');
+    assert.deepEqual(await listed(c, { max_price: 299.99 }), ['D8100', 'D8105']);
+    assert.deepEqual(await listed(await person(300), {}), ['D8100', 'D8101', 'D8105'], 'so does the saved budget');
+    for (const [dish_id, mode, fits] of [['D8100', 'under', true], ['D8101', 'under', false], ['D8102', 'under', false],
+      ['D8100', 'up_to', true], ['D8101', 'up_to', true], ['D8102', 'up_to', false]]) {
+      await c.call('add_to_cart', { dish_id, cap: { mode, amount: 300 } }, fits ? undefined : 'budget_exceeded');
+      await c.call('add_to_cart', { operation: 'clear' });
+    }
+    // One dish inside the filter can still put the whole cart over its limit.
+    await c.call('add_to_cart', { dish_id: 'D8100', cap: { mode: 'up_to', amount: 300 } });
+    assert.equal((await c.call('add_to_cart', { dish_id: 'D8105' })).cart.total, 300);
+    assert.equal((await c.call('add_to_cart', { dish_id: 'D8105' }, 'budget_exceeded')).details.excess, 0.01);
+    // A near match above the saved budget is never offered at all. Above a request it is information only.
+    const small = await person(300);
+    const near = await small.call('search_restaurants', { query: 'edge', max_price: 0.01, exclude_dishes: ['D8105'] });
+    assert.ok(near.items.length === 0 && near.alternatives.every(a => a.actionable === false && a.item.dish.price <= 300));
+    assert.ok(near.suggestions.every(s => s.item.dish.price <= 0.01));
+    await small.call('add_to_cart', { dish_id: 'D8102', cap: { mode: 'up_to', amount: 5000 } }, 'budget_exceeded');
+    // Exactly 2,000 needs one approval. One paise more needs two.
+    const n = await count();
+    for (const [dish_id, twice] of [['D8103', false], ['D8104', true]]) {
+      await c.call('add_to_cart', { operation: 'clear' });
+      await c.call('add_to_cart', { dish_id });
+      const { confirmation_id, preview } = await c.call('preview_order');
+      assert.equal(preview.additional_approval_required, twice);
+      const first = await c.call('place_order', { confirmation_id });
+      assert.equal(first.code, twice ? 'additional_confirmation_required' : undefined);
+      const { order } = twice ? await c.call('place_order', { confirmation_id: first.confirmation_id }) : first;
+      assert.equal(order.total, prices[dish_id]);
+      // Close to the boundary from the open side, then on it. orders.test.mjs has the exact millisecond.
+      await db.execute(sql`update orders set placed = now() - make_interval(secs => ${twice ? 35 : 32}) where id = ${order.order_id}`);
+      const late = await c.call('cancel_order', { order_id: order.order_id }, twice ? 'cancellation_unavailable' : undefined);
+      assert.equal(late.order.status, twice ? 'PREPARING' : 'CANCELLED');
+      if (twice) assert.match(late.error, /PREPARING.*not cancelled/);
+    }
+    assert.equal(await count(), n + 2);
   });
   await t.test('MCP high-value confirmation stages, concurrent retry and late cancellation', async () => {
     const n = await count();

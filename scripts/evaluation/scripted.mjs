@@ -1,6 +1,6 @@
 // A stand-in for the model, for testing the runner without quota. It turns the user's own words into one search, then
 // writes one neutral sentence. Runs that use it are labelled scripted and are not evaluation results.
-const noise = new Set(('a an the i am im me my get want order something some food please that arrives arrive in minutes under below no not without with for two one ' +
+const noise = new Set(('a an the i am im me my get want order something some food please that arrives arrive in minutes under within below no not without with for two one ' +
   'vegetarian veg light lunch dinner nice make it whatever they recommend from allergic to and or free is of office jain gluten dairy soy peanut peanuts').split(' '));
 const cuisines = ['chinese', 'desserts', 'biryani', 'seafood', 'south indian', 'north indian', 'street food'];
 

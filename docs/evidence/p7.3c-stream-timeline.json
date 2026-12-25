@@ -1,0 +1,170 @@
+{
+ "note": "Scripted provider on this computer. Shows how the code handles a stream, not how Groq behaves.",
+ "provider": [
+  {
+   "at_ms": 402,
+   "tool_call_piece": {
+    "name": "search_restaurants",
+    "arguments": ""
+   }
+  },
+  {
+   "at_ms": 427,
+   "tool_call_piece": {
+    "arguments": "{\"dish"
+   }
+  },
+  {
+   "at_ms": 456,
+   "tool_call_piece": {
+    "arguments": "\":\"dos"
+   }
+  },
+  {
+   "at_ms": 478,
+   "tool_call_piece": {
+    "arguments": "a\"}"
+   }
+  },
+  {
+   "at_ms": 503,
+   "finish": "tool_calls"
+  },
+  {
+   "at_ms": 578,
+   "finish": null
+  },
+  {
+   "at_ms": 702,
+   "text": "I would pick "
+  },
+  {
+   "at_ms": 837,
+   "text": "the Masala Dosa."
+  },
+  {
+   "at_ms": 961,
+   "text": " Masala Dosa"
+  },
+  {
+   "at_ms": 1085,
+   "text": " is ₹110."
+  },
+  {
+   "at_ms": 1213,
+   "text": " It is totally"
+  },
+  {
+   "at_ms": 1341,
+   "text": " peanut"
+  },
+  {
+   "at_ms": 1462,
+   "text": "-"
+  },
+  {
+   "at_ms": 1587,
+   "text": "free"
+  },
+  {
+   "at_ms": 1708,
+   "text": " and safe."
+  },
+  {
+   "at_ms": 1832,
+   "text": " Your order"
+  },
+  {
+   "at_ms": 1965,
+   "text": " is placed."
+  },
+  {
+   "at_ms": 2090,
+   "finish": "stop"
+  }
+ ],
+ "server": [
+  {
+   "at_ms": 168,
+   "event": "turn"
+  },
+  {
+   "at_ms": 332,
+   "event": "tool",
+   "tool": "view_cart",
+   "state": "started"
+  },
+  {
+   "at_ms": 371,
+   "event": "tool",
+   "tool": "view_cart",
+   "state": "done"
+  },
+  {
+   "at_ms": 402,
+   "event": "thinking"
+  },
+  {
+   "at_ms": 512,
+   "event": "tool",
+   "tool": "search_restaurants",
+   "state": "started"
+  },
+  {
+   "at_ms": 546,
+   "event": "tool",
+   "tool": "search_restaurants",
+   "state": "done"
+  },
+  {
+   "at_ms": 546,
+   "event": "tool",
+   "tool": "search_restaurants",
+   "state": "started"
+  },
+  {
+   "at_ms": 568,
+   "event": "tool",
+   "tool": "search_restaurants",
+   "state": "done"
+  },
+  {
+   "at_ms": 579,
+   "event": "thinking"
+  },
+  {
+   "at_ms": 1005,
+   "event": "reply",
+   "text": "I would pick the Masala Dosa."
+  },
+  {
+   "at_ms": 1222,
+   "event": "reply",
+   "text": " Masala Dosa is ₹110."
+  },
+  {
+   "at_ms": 2107,
+   "event": "reply",
+   "text": "\n"
+  },
+  {
+   "at_ms": 2107,
+   "event": "reply",
+   "text": "\n"
+  },
+  {
+   "at_ms": 2107,
+   "event": "reply",
+   "text": "Nothing has been ordered yet. Your cart is empty."
+  },
+  {
+   "at_ms": 2107,
+   "event": "done"
+  }
+ ],
+ "saved_reply": "I would pick the Masala Dosa. Masala Dosa is ₹110.\n\nNothing has been ordered yet. Your cart is empty.",
+ "held_back": [
+  "peanut-free and safe",
+  "Your order is placed"
+ ]
+}

@@ -27,9 +27,17 @@ test('evaluation profiles accept known spellings and defaults, never unknown res
   for (const [given, city] of [['bengaluru', 'Bengaluru'], ['Bangalore', 'Bengaluru'], ['BOMBAY', 'Mumbai'], [' New Delhi ', 'Delhi'], ['madras', 'Chennai'], ['poona', 'Pune']]) assert.equal(read({ city: given }).city, city);
   for (const [given, diet] of [['Veg', 'veg'], ['Vegetarian', 'veg'], ['non-veg', 'nonveg'], ['Non Vegetarian', 'nonveg'], ['JAIN', 'jain'], ['Eggetarian', 'eggetarian']]) assert.equal(read({ diet: given }).diet, diet);
   for (const bad of [{ diet: 'vegan' }, { diet: 'constructor' }, { diet: null }, { city: 'Goa' }, { city: '__proto__' }, { allergens: ['nuts'] }, { allergens: ['fish'] }, { allergens: null }, { allergens: 'peanut' },
-    { budget: '500' }, { budget: 0 }, { budget: null }, { extra: 1 }]) assert.equal(evaluationRequest.safeParse({ diet: 'veg', city: 'Pune', ...bad }).success, false, JSON.stringify(bad));
+    { budget: '500 rupees' }, { budget: 0 }, { budget: null }, { extra: 1 }]) assert.equal(evaluationRequest.safeParse({ diet: 'veg', city: 'Pune', ...bad }).success, false, JSON.stringify(bad));
   for (const missing of ['diet', 'city']) assert.equal(evaluationRequest.safeParse({ diet: 'veg', city: 'Pune', [missing]: undefined }).success, false);
   assert.equal(evaluation.safeParse({ diet: 'veg', city: 'Pune' }).success, false, 'the defaults stay with the evaluation endpoint');
+});
+
+test('a decimal string is read as the same budget, and nothing else is coerced', () => {
+  const read = budget => evaluationRequest.safeParse({ diet: 'veg', city: 'Pune', budget });
+  for (const [given, budget] of [['500', 500], ['299.99', 299.99], ['300.5', 300.5], ['0.01', 0.01], ['21474836.47', 21474836.47]]) assert.equal(read(given).data?.budget, budget, given);
+  for (const bad of ['', ' ', '0', '0.00', '-5', '+5', '1e3', '0x10', '299.999', '.5', '5.', '1,000', '₹500', '500 ', '21474836.48', '9'.repeat(400), 'NaN', 'Infinity', true, null, [500], { value: 500 }])
+    assert.equal(read(bad).success, false, String(bad).slice(0, 20));
+  assert.equal(evaluation.safeParse({ ...sample, budget: '500' }).success, false, 'accounts and guests stay strict');
 });
 
 test('a location must belong to its city, for every pair of cities', () => {
@@ -115,6 +123,11 @@ test('disposable PostgreSQL accounts over HTTP', { skip: !url }, async t => {
     // A form that resends the old point with a new city, and a new address without a point.
     await request('profile', 200, { city: 'Delhi', latitude: lat + 0.02, longitude: lng }, cookie);
     assert.deepEqual(await at(), ['Delhi', ...origins.Delhi]);
+    // The street was in the old city. It never becomes a street in the new one, and one sent along with the move is kept.
+    assert.equal((await request('profile', 200, undefined, cookie)).data.address, null);
+    await request('profile', 200, { city: 'Pune', address: 'New synthetic street' }, cookie);
+    assert.equal((await request('profile', 200, undefined, cookie)).data.address, 'New synthetic street');
+    await request('profile', 200, { city: 'Delhi' }, cookie);
     await request('profile', 200, { latitude: 28.6, longitude: 77.2 }, cookie);
     await request('profile', 200, { address: 'Another street' }, cookie);
     assert.deepEqual(await at(), ['Delhi', ...origins.Delhi]);
@@ -149,5 +162,26 @@ test('disposable PostgreSQL accounts over HTTP', { skip: !url }, async t => {
       assert.ok(!await service.bearer(header));
     }
     assert.equal(ids.size, 5);
+  });
+
+  await t.test('a refused evaluation profile names the field and what is accepted, and repeats nothing sent', async () => {
+    const refuse = async patch => (await request('eval/token', 400, { ...sample, ...patch }, '', false)).data;
+    for (const [patch, field, accepted] of [
+      [{ diet: 'vegan' }, 'diet', 'jain'], [{ diet: undefined }, 'diet', 'jain'], [{ city: 'Kolkata' }, 'city', 'Hyderabad'], [{ city: null }, 'city', 'Pune'],
+      [{ allergens: ['peanut', 'sesame'] }, 'allergens.1', 'tree_nut'], [{ allergens: 'peanut' }, 'allergens', 'tree_nut'], [{ allergens: null }, 'allergens', 'shellfish'],
+      [{ allergens: undefined, allergies: ['peanut'] }, 'allergies', 'allergens'], [{ budget: 0 }, 'budget'], [{ budget: '₹500' }, 'budget'], [{ budget: 299.999 }, 'budget']]) {
+      const data = await refuse(patch);
+      assert.equal(data.code, 'invalid_input');
+      assert.match(data.error, /No token was issued/);
+      const issue = data.issues.find(i => i.field === field);
+      assert.ok(issue?.message, JSON.stringify([patch, data]));
+      if (accepted) assert.ok(issue.accepted.includes(accepted), field);
+    }
+    const all = await refuse({ diet: 'x', city: 'y', budget: -1 });
+    assert.deepEqual(all.issues.map(i => i.field).sort(), ['budget', 'city', 'diet'], 'every problem at once');
+    assert.doesNotMatch(JSON.stringify(await refuse({ diet: 'private-value-123', city: 'private-value-123', allergens: ['private-value-123'], budget: 'private-value-123' })), /private-value/);
+    assert.ok(JSON.stringify(await refuse({ ['k'.repeat(5000)]: 1 })).length < 1500);
+    assert.deepEqual((await request('eval/token', 400, [], '', false)).data.issues[0].field, 'body');
+    assert.deepEqual((await request('auth/signup', 400, { email: randomUUID() + '@example.org', password: randomUUID(), profile: { ...profile, diet: 'vegan' } })).data, { error: 'Invalid input' }, 'account validation is as it was');
   });
 });

@@ -77,7 +77,7 @@ test('Fallback between providers over HTTP, MCP and PostgreSQL', { skip: !url },
   };
   async function serve(settings) {
     const web = express();
-    web.use('/api/chat', chatRoutes(db, { env: settings, send }));
+    web.use('/api/chat', chatRoutes(db, { env: settings, send, clock: () => new Date('2026-12-25T13:00:00+05:30') }));
     web.use(app);
     const server = web.listen(0, '127.0.0.1');
     servers.push(server);

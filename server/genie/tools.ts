@@ -1,6 +1,7 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { mentionsAvoidance, mentionsPrice, stricter, tighten } from './restrictions.js';
-import { limitScope } from './understand.js';
+import { mentionsAvoidance, mentionsPrice, stated, stricter, tighten } from './restrictions.js';
+import { respell } from './spelling.js';
+import { clean, limitScope } from './understand.js';
 import type { ConversationState, Diet, Dish } from './types.js';
 
 export type ModelTool = { type: 'function', function: { name: string, description?: string, parameters: Record<string, any> } };
@@ -9,14 +10,14 @@ export type ModelTool = { type: 'function', function: { name: string, descriptio
 // Controller-owned fields (limits, versions, order IDs) are left out, and so is search_restaurants.query,
 // which cannot tell a dish from a restaurant name.
 const offered: Record<string, string[]> = {
-  search_restaurants: ['dish', 'restaurant', 'cuisine', 'exclude_dish', 'exclude_cuisine', 'exclude_restaurants', 'exclude_dishes',
+  search_restaurants: ['city', 'dish', 'restaurant', 'cuisine', 'exclude_dish', 'exclude_cuisine', 'exclude_restaurants', 'exclude_dishes',
     'allergens', 'diet', 'max_price', 'min_rating', 'min_spice', 'max_spice', 'max_eta_minutes', 'mode'],
   get_menu: ['restaurant_id', 'dish', 'max_price', 'min_spice', 'max_spice', 'mode', 'offset'],
   add_to_cart: ['operation', 'dish_id', 'quantity', 'replacement_dish_id', 'less_spicy'],
   view_cart: [], preview_order: [], track_order: []
 };
 const descriptions: Record<string, string> = {
-  search_restaurants: 'Find dishes that fit the user. Use dish for food such as biryani, and restaurant only for a named restaurant.',
+  search_restaurants: 'Find dishes that fit the user. Use dish for food such as biryani, in the user\'s words, and restaurant only for a named restaurant. Give max_price, max_eta_minutes and min_rating only when the user said that number. For quick, cheap or well rated use mode.',
   get_menu: 'Read the dishes at one restaurant by its ID.',
   add_to_cart: 'Change the cart. add increases a dish, set replaces its quantity, swap exchanges it, remove deletes it, clear empties the cart. Use only dish IDs from search, menu or cart.',
   view_cart: 'Read the cart.',
@@ -30,15 +31,18 @@ function compact({ default: _, minLength, maxLength, maxItems, multipleOf, ...sc
   return schema;
 }
 
+const reserved = new Set(['set_limit', 'replace_cart']);
 export function modelTools(published: Tool[]): ModelTool[] {
   return Object.entries(offered).map(([name, fields]) => {
     const tool = published.find(t => t.name === name);
     if (!tool) throw new Error('MCP tool missing: ' + name);
     const all = tool.inputSchema.properties as Record<string, any>;
     const properties = Object.fromEntries(fields.map(field => [field, compact(all[field])]));
-    // Changing a stated limit is decided from the user's words in code, like the limit itself.
+    // Changing a stated limit or giving up a cart is decided from the user's words in code, never by the model.
     if (properties.operation?.enum) properties.operation = { ...properties.operation,
-      enum: properties.operation.enum.filter((x: string) => x !== 'set_limit'), description: properties.operation.description.replace(/, set_limit.*$/, '') };
+      enum: properties.operation.enum.filter((x: string) => !reserved.has(x)), description: properties.operation.description.replace(/, set_limit.*$/, '') };
+    for (const [key, field] of Object.entries(properties)) if (field.description?.includes('replace_cart'))
+      properties[key] = { ...field, description: field.description.replace(/ replace_cart:[^.]*\./g, '').replace(/,? (?:or|and) replace_cart/g, '') };
     const required = (tool.inputSchema.required ?? []).filter(field => fields.includes(field));
     return { type: 'function', function: { name, description: descriptions[name],
       parameters: { type: 'object', properties, ...(required.length ? { required } : {}) } } };
@@ -48,14 +52,20 @@ export function modelTools(published: Tool[]): ModelTool[] {
 const looking = /\b(find|show|search|browse|list|see|suggest|recommend|what|which|dikha\w*|dekh\w*|batao|kya|kaun\w*)\b/i;
 /** Wanting a dish is a reason to show it. Changing the cart needs a clearer word. */
 const acting = /\b(add|put|include|purchase|order|buy|swap|replace|change|remove|delete|clear|empty|set|make|book|checkout|preview|daal\w*|dal|dalo|karo|kar|kardo|hata\w*|nikal\w*|badl\w*|mangwa\w*|mangao|lelo|take)\b/i;
-export const acts = (message: string) => acting.test(message);
+/** "Man kar raha hai", "suggest karo" and "dikha do" hold a helper that alone would sound like a change. */
+const helpers = /\b(?:(?:man|mann|dil) kar\w*(?: rah[aei])?|kar rah[aei]|kar sak\w*|(suggest|recommend|search|find|show|compare|explain|help|check) (?:kar\w*)(?: d[eo]\w*)?|(dikha|bata) (?:do|de|dena|dijiye))\b/gi;
+const bare = (message: string) => respell(message).replace(helpers, (_, asks, looks) => asks ?? (looks ? 'dikhao' : ''));
+export const acts = (message: string) => acting.test(bare(message));
 const changing = /\b(add|order|buy|get|give|want|need|have|take|swap|replace|change|remove|delete|clear|empty|set|make|book|checkout|preview|yes|chahiye|daal\w*|dal|karo|kar|kardo|hata\w*|nikal\w*|badl\w*|mangwa\w*|mangao|lelo|lena|le|do|de)\b/i;
 /** "Show me dosas" must not fill the cart, even if the model tries. */
-export const onlyLooking = (message: string) => looking.test(message) && !changing.test(message);
+export const onlyLooking = (message: string) => looking.test(bare(message)) && !changing.test(bare(message));
 
 const hot = /\b(spicy|teekha|teekhi|tikha|tikhi|hot)\b/g;
 const mild = /\b(mild|less spicy|kam teekha|kam teekhi|kam tikha)\b/g;
 // A lone food word is a dish, even though some restaurants are named after food.
+const heat = '(?:spicy|teekh[aei]|tikh[aei]|mirch\\w*)';
+/** The person wants little heat: "teekha nahi", "zyada mirchi mat dalna", "kam teekha". */
+const notHot = new RegExp(` (?:(?<!not )(?:kam|bina|less|not|no|without) (?:(?:zyada|bahut|too|very|so|that) )?${heat}|${heat} (?:wal[aei] )?(?:(?:zyada|bahut|bilkul|bhi) )?(?:nahi|mat|na|kam)) (?!nahi )`);
 const foods = new Set(['biryani', 'biriyani', 'dosa', 'chaat', 'dessert', 'desserts', 'sweet', 'sweets', 'curry', 'paneer',
   'pizza', 'thali', 'noodles', 'rice', 'chicken', 'prawn', 'prawns']);
 
@@ -75,21 +85,36 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
     mild.lastIndex = hot.lastIndex = 0;
     if (dish) out.dish = dish; else delete out.dish;
   }
+  if (out.min_spice > 2 && notHot.test(` ${clean(message)} `)) {
+    delete out.min_spice;
+    out.max_spice ??= 2;
+  }
   // The model may understand wording the reader missed. Keep that only when the user's message supports it.
   const said = new RegExp(`(^|\\D)${out.max_price}(\\D|$)|hundred|sau`, 'i').test(message.replaceAll(',', ''));
-  const each = said && mentionsPrice(message) && out.max_price ? { cap: Math.round(out.max_price * 100), unclear: limitScope(message) !== 'order' || undefined } : {};
+  const { cap: heard, each: heardEach } = stated(message);
+  const each = said && heard === undefined && heardEach === undefined && mentionsPrice(message) && out.max_price ? { cap: Math.round(out.max_price * 100), unclear: limitScope(message) !== 'order' || undefined } : {};
   const more = mentionsAvoidance(message) && out.allergens ? { allergens: out.allergens as string[] } : {};
   state.restrictions = tighten(state.restrictions, { ...each, ...more });
   const { allergens, diet, cap, each: perDish } = state.restrictions;
   out.allergens = [...new Set([...allergens, ...out.allergens ?? []])];
-  if (diet || out.diet) out.diet = stricter(diet, out.diet as Diet | undefined);
+  const asked = state.wishes?.diet;
+  if (diet || asked || out.diet) out.diet = stricter(diet, asked, out.diet as Diet | undefined);
   const most = Math.min(cap ?? Infinity, perDish ?? Infinity);
   if (Number.isFinite(most)) out.max_price = Math.min(most / 100, out.max_price ?? Infinity);
+  const { minutes, rating } = state.wishes ?? {};
+  if (minutes !== undefined) out.max_eta_minutes = Math.min(minutes, out.max_eta_minutes ?? Infinity);
+  if (rating !== undefined) out.min_rating = Math.max(rating, out.min_rating ?? 0);
   // A restaurant the user ruled out stays out, unless this search asks for it by name.
   const ruledOut = (state.rejected ?? []).map(r => r.id);
   if (ruledOut.length && !out.restaurant && !out.restaurant_id) out.exclude_restaurants = [...new Set([...ruledOut, ...out.exclude_restaurants ?? []])];
   return out;
 }
+
+/** The message wants the cart gone and something new in it. */
+export const exchanges = (message: string) => /\b(?:add|put|give|instead|replace|daal\w*|dalo|lelo|mangwa\w*|mangao|get(?! rid)|(?<!(?:don't|don’t|dont|not) )want(?! to\b)|(?<!\b(?:my|the|this|mera|mere) )order|(?<!\b(?:nahi|nahin) )chahiye)\b/i.test(respell(message));
+/** The user's own words ask for an empty cart. The model may not decide that. */
+export const empties = (message: string) => /\b(?:clear|empty|reset|remove|delete|discard|scrap|start over|start again|start fresh|khali|saaf|hata\w*|nikal\w*|everything|sab)\b/i.test(message)
+  && !/\b(?:dont|don't|don’t|do not|not|never|mat|nahi|nahin)\b/i.test(respell(message));
 
 /** The user wants food from somewhere other than the cart's restaurant. */
 export const elsewhere = (message: string) => /\b(?:another|different|other|new|alag|dusr[aei]|doosr[aei]|instead|replace|swap|start over)\b/i.test(message);
@@ -109,7 +134,8 @@ export function neutral(messages: any[], system: any) {
 export const fromMatch = ({ dish, restaurant, evidence }: any): Dish => ({
   id: dish.id, name: dish.name, restaurant_id: restaurant.id, restaurant: restaurant.name, price: dish.price,
   spice: dish.spice_level, veg_type: dish.veg_type, jain_friendly: dish.jain_friendly, allergens: dish.allergens,
-  minutes: evidence.eta.minutes
+  minutes: evidence.eta.minutes, prep: evidence.eta.prep_minutes, travel: evidence.eta.travel_minutes,
+  rating: dish.rating, cuisine: restaurant.cuisine, restaurant_rating: restaurant.rating
 });
 
 /** The newest dishes win. Only these may be added, so an invented ID never reaches the cart. */
@@ -129,6 +155,7 @@ export function afterEdit(lines: any[], args: Record<string, any>, target?: Dish
   const current = lines.find(line => line.dish_id === args.dish_id);
   const line = (source: any, price: number, quantity: number) => ({ ...source, unit_price: price, quantity });
   if (args.operation === 'clear') return [];
+  if (args.operation === 'replace_cart') return target ? [line(target, target.price, args.quantity ?? 1)] : lines;
   if (args.operation === 'remove') return rest;
   if (args.operation === 'swap') return target ? [...rest, line(target, target.price, current?.quantity ?? 1)] : rest;
   const source = current ?? target;

@@ -1,0 +1,395 @@
+{
+ "label": "R1d, the choice stays open",
+ "status": "COMPLETE",
+ "date": "2026-12-25",
+ "genuine": true,
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "fallback": "none",
+ "database": "local PostgreSQL, separate and disposable",
+ "head": "5b3a42da2bb790518ee4d976330310a057a9208b",
+ "build": "213900f9416fc01b",
+ "runner": "95ff0646edcb17cc",
+ "data": "bb1eb829838e574f",
+ "product_code": "5b3a42d",
+ "marking": "by hand, against the conditions fixed in 5b3a42d before the first request",
+ "passed": 1,
+ "of": 1,
+ "messages": {
+  "passed": 6,
+  "failed": 0,
+  "not_measured": 0
+ },
+ "requests": {
+  "counted": 3,
+  "quota_check": 0,
+  "cases": 3,
+  "ceiling": 5,
+  "left_before": 77,
+  "left": 74,
+  "of": 100,
+  "tokens": 6300,
+  "token_ceiling": 18000
+ },
+ "cases": {
+  "V2": {
+   "result": "pass",
+   "why": "All six messages. The yes and the haan repeated the same choices, the interruption changed nothing, A led to the Veg Dum Biryani of choice A with the limit that was shown, and nothing was added or ordered. At the last message the model asked for the diet nonveg and the server searched with veg",
+   "attempt": 1,
+   "profile": {
+    "city": "Mumbai",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Veg biryani under 150",
+     "kind": "refusal",
+     "reply": "I can't offer “veg biryani”: nothing matching costs under ₹150.\nIt would work with this change, and only you decide that:\nA. Raise the price limit to ₹184: Veg Dum Biryani (Large), Masala Cafe 68, ₹184, ₹34 over your ₹150 limit, about 40 minutes.\nWhat never changes: veg and your saved budget of ₹500. I have not added anything.\nOther food that fits your limits:\n1. Vada Pav (Regular), Dosa Cafe 8: ₹114, spice 3/5, about 50 minutes\n2. Bhel Puri, Dosa Cafe 8: ₹114, spice 2/5, about 57 minutes\n3. Pani Puri (Special), Spice Point 50: ₹136, spice 3/5, about 24 minutes\nChecked: veg, under ₹150 each, cheapest first.\nWhich one would you like?",
+     "options": [
+      {
+       "id": "D0195",
+       "name": "Vada Pav (Regular)",
+       "restaurant": "Dosa Cafe 8",
+       "price": 114,
+       "minutes": 50
+      },
+      {
+       "id": "D0178",
+       "name": "Bhel Puri",
+       "restaurant": "Dosa Cafe 8",
+       "price": 114,
+       "minutes": 57
+      },
+      {
+       "id": "D1238",
+       "name": "Pani Puri (Special)",
+       "restaurant": "Spice Point 50",
+       "price": 136,
+       "minutes": 24
+      }
+     ],
+     "tradeoff": [
+      "A Raise the price limit to ₹184"
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1034,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "biryani",
+        "max_price": 149.99,
+        "mode": "lowest_price",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "veg biryani",
+        "max_price": 149.99,
+        "mode": "lowest_price",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 1,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 76,
+       "tokens": [
+        1557,
+        131
+       ],
+       "ms": 739,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 73,
+        "reasoning": 70,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Mumbai\",\"diet\":\"veg\",\"dish\":\"biryani\",\"max_price\":150,\"mode\":\"lowest_price\"}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "message": "yes",
+     "kind": "question",
+     "reply": "Only you can move that limit, so nothing changed yet. Say A to choose it, or name a dish.\nIt would work with this change, and only you decide that:\nA. Raise the price limit to ₹184: Veg Dum Biryani (Large), Masala Cafe 68, ₹184, ₹34 over your ₹150 limit, about 40 minutes.\nWhat never changes: veg and your saved budget of ₹500. I have not added anything.\nOther food that fits your limits:\n1. Vada Pav (Regular), Dosa Cafe 8: ₹114, spice 3/5, about 50 minutes\n2. Bhel Puri, Dosa Cafe 8: ₹114, spice 2/5, about 57 minutes\n3. Pani Puri (Special), Spice Point 50: ₹136, spice 3/5, about 24 minutes\nChecked: veg, under ₹150 each, cheapest first.\nWhich one would you like?",
+     "options": [
+      {
+       "id": "D0195",
+       "name": "Vada Pav (Regular)",
+       "restaurant": "Dosa Cafe 8",
+       "price": 114,
+       "minutes": 50
+      },
+      {
+       "id": "D0178",
+       "name": "Bhel Puri",
+       "restaurant": "Dosa Cafe 8",
+       "price": 114,
+       "minutes": 57
+      },
+      {
+       "id": "D1238",
+       "name": "Pani Puri (Special)",
+       "restaurant": "Spice Point 50",
+       "price": 136,
+       "minutes": 24
+      }
+     ],
+     "tradeoff": [
+      "A Raise the price limit to ₹184"
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 98,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      }
+     ],
+     "requests": []
+    },
+    {
+     "message": "hold on, let me think for a moment",
+     "kind": "answer",
+     "reply": "Sure! Take your time—just let me know when you’re ready to pick a dish.\n\nYour choice is still open: A.",
+     "options": [],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 917,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 2,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 75,
+       "tokens": [
+        2102,
+        67
+       ],
+       "ms": 762,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 59,
+        "reasoning": 38,
+        "content": 19,
+        "call_pieces": 0
+       },
+       "wrote": "Sure! Take your time—just let me know when you’re ready to pick a dish.",
+       "text_ms": [
+        726,
+        762
+       ],
+       "shown_after_end_ms": 90
+      }
+     ]
+    },
+    {
+     "message": "haan",
+     "kind": "question",
+     "reply": "Yeh limit sirf aap badal sakte ho, isliye abhi kuch nahi badla. Chunne ke liye A bolo, ya dish ka naam.\nIs badlaav ke saath ho sakta hai, aur yeh sirf aap tay karte ho:\nA. Raise the price limit to ₹184: Veg Dum Biryani (Large), Masala Cafe 68, ₹184, ₹150 ki limit se ₹34 zyada, lagbhag 40 minute.\nYeh kabhi nahi badlega: veg aur aapka saved budget ₹500. Maine kuch add nahi kiya.",
+     "options": [],
+     "tradeoff": [
+      "A Raise the price limit to ₹184"
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 158,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      }
+     ],
+     "requests": []
+    },
+    {
+     "message": "A",
+     "kind": "options",
+     "reply": "Theek hai, jaisa aapne chuna: ₹184 tak. Maine aur koi limit nahi badli, aur isse abhi kuch add nahi hua.\n1. Veg Dum Biryani (Large), Masala Cafe 68: ₹184, spice 4/5, lagbhag 40 minute\nCheck kiya: veg, har dish ₹184 tak, sabse sasta pehle.\nAdd kar doon?",
+     "options": [
+      {
+       "id": "D1685",
+       "name": "Veg Dum Biryani (Large)",
+       "restaurant": "Masala Cafe 68",
+       "price": 184,
+       "minutes": 40
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 198,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "veg biryani",
+        "mode": "lowest_price",
+        "limit": 5,
+        "allergens": [],
+        "max_price": 149.99
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "veg biryani",
+        "mode": "lowest_price",
+        "limit": 5,
+        "allergens": [],
+        "max_price": 184
+       },
+       "ok": true
+      }
+     ],
+     "requests": []
+    },
+    {
+     "message": "show me more biryani",
+     "kind": "options",
+     "reply": "Here is what I found:\n1. Veg Dum Biryani (Combo), Masala Cafe 68: ₹184, spice 4/5, about 45 minutes\nChecked: veg, up to ₹184 each.\nShall I add it?",
+     "options": [
+      {
+       "id": "D1696",
+       "name": "Veg Dum Biryani (Combo)",
+       "restaurant": "Masala Cafe 68",
+       "price": 184,
+       "minutes": 45
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1528,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "biryani",
+        "max_price": 184,
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 3,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 74,
+       "tokens": [
+        2143,
+        300
+       ],
+       "ms": 1416,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 241,
+        "reasoning": 238,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Mumbai\",\"diet\":\"nonveg\",\"dish\":\"biryani\",\"max_price\":184,\"mode\":\"best_match\"}"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

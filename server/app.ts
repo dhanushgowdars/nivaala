@@ -10,10 +10,14 @@ import { handleError, notFound } from './middleware/errors.js';
 import { mcpRoutes } from './mcp/http.js';
 import { chatRoutes } from './routes/chat.js';
 import { correlate } from './log.js';
+import { secured, site } from './web.js';
 
 export const app = express();
 app.disable('x-powered-by');
+// Only the entry that Render's own proxy added is believed. A client can write any others, and could count as many people.
+if (process.env.RENDER) app.set('trust proxy', 1);
 app.use(correlate);
+app.use(secured);
 app.use(healthRouter);
 app.get('/ready', readiness(database?.check));
 app.use('/api', accountRoutes(database?.db));
@@ -22,5 +26,6 @@ app.use('/api/cart', cartRoutes(database?.db));
 app.use('/api/orders',orderRoutes(database?.db));
 app.use('/api/chat', chatRoutes(database?.db));
 app.use('/mcp', mcpRoutes(database?.db));
+app.use(site());
 app.use(notFound);
 app.use(handleError);

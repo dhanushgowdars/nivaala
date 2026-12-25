@@ -31,14 +31,32 @@ export const evaluationRequest = evaluation.extend({
   diet: z.string().max(40).transform(value => known(diets, letters(value))).pipe(evaluation.shape.diet),
   city: z.string().max(40).transform(value => known(cities, letters(value))).pipe(evaluation.shape.city),
   allergens: evaluation.shape.allergens.default([]),
-  budget: evaluation.shape.budget.default(defaultBudget)
+  // "500" and "299.99" can only mean one amount, and the MCP filters already read them. No signs, exponents or units.
+  budget: z.union([z.number(), z.string().max(11).regex(/^\d+(\.\d{1,2})?$/).transform(Number)]).pipe(evaluation.shape.budget).default(defaultBudget)
 });
+
+/** What to correct in a refused evaluation profile. Names fields and accepted values, and never repeats a value it was sent. */
+export function evaluationIssues(error: z.ZodError) {
+  const fields = Object.keys(evaluation.shape);
+  const help: Record<string, { message: string, accepted?: readonly string[] }> = {
+    diet: { message: 'Required. Send one accepted diet.', accepted: diet.enumValues },
+    city: { message: 'Required. Send one accepted city.', accepted: city.enumValues },
+    allergens: { message: 'Send an array of accepted allergens, or [] for none.', accepted: allergen.out.options },
+    budget: { message: `Send an amount in INR above 0 with at most two decimals. Leave it out for ${defaultBudget}.` }
+  };
+  const found = error.issues.flatMap(issue => issue.code === 'unrecognized_keys'
+    ? issue.keys.map(key => ({ field: key.slice(0, 40), message: 'Unknown field. Nothing is ignored, in case it is a restriction.', accepted: fields }))
+    : [{ field: issue.path.join('.') || 'body', ...(help[String(issue.path[0])] ?? { message: 'Send a JSON object.', accepted: fields }) }]);
+  return found.filter(({ field }, i) => found.findIndex(other => other.field === field) === i).slice(0, 8);
+}
 
 const together = (data: { latitude?: number, longitude?: number }) => (data.latitude === undefined) === (data.longitude === undefined);
 const account = evaluation.extend({
   address: z.string().trim().min(1).max(500).regex(/^[^\x00]+$/),
   latitude: z.number().min(-90).max(90).optional(),
-  longitude: z.number().min(-180).max(180).optional()
+  longitude: z.number().min(-180).max(180).optional(),
+  /** The person was asked and says that an address naming another city is right. */
+  address_confirmed: z.literal(true).optional()
 });
 /** Coordinates are optional. Without them the city reference point is used and ETAs say they are approximate. */
 export const profile = account.refine(together);
@@ -58,4 +76,7 @@ export const login = z.strictObject({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   password: z.string().min(12).max(256)
 });
+/** What a visitor tells us before the first search. Nothing is assumed for them. */
+export const guestProfile = evaluation;
+export const keyLabel = z.strictObject({ label: z.string().trim().min(1).max(40).regex(/^[^\x00-\x1f]+$/) });
 export const signup = login.extend({ profile });

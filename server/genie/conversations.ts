@@ -9,15 +9,23 @@ export type Run = {
   id: string, lease: string, state: ConversationState, pending: PendingApproval | null,
   history: { message: string, reply: string }[], journal: string[],
   /** This message cancelled a preview that was waiting for approval. */
-  cancelled: boolean
+  cancelled: boolean,
+  /** That preview, so a change to it can be told from a change made while browsing. It can no longer be approved. */
+  was?: { version: number, expires: string },
+  /** The same preview, sealed. Only a message that turns out not to be about food puts it back, unchanged. */
+  dropped?: PendingApproval
 };
 type Begin = { kind: 'run', run: Run } | { kind: 'replay', id: string, result: TurnResult } |
   { kind: 'not_found' | 'busy' | 'turn_conflict' } | { kind: 'stale_reply', last_turn: string | null };
 
 // Longer than a turn may run, so a live turn never loses its lease to a retry.
 const lease = sql`now() + interval '90 seconds'`;
-const recent = (db: NodePgDatabase, id: string, limit: number) => db.select().from(turns)
-  .where(and(eq(turns.conversationId, id), sql`${turns.result} is not null`)).orderBy(desc(turns.createdAt)).limit(limit);
+const recent = (db: NodePgDatabase, id: string, limit: number, food = false) => db.select().from(turns)
+  .where(and(eq(turns.conversationId, id), sql`${turns.result} is not null`, food ? sql`coalesce(${turns.result} ->> 'scope', '') <> 'outside'` : undefined)).orderBy(desc(turns.createdAt)).limit(limit);
+
+/** What past orders say about a person is for them only. The model reads the reply without it, and nothing of it outlives a reset there.
+    What the hour did is left out too: at the next message it may be another. */
+const forget = ({ reply, memory, daytime }: TurnResult) => [memory, daytime].reduce((text, why) => why ? text.replace(why.says, '').trim() || 'Okay.' : text, reply);
 
 export function conversationStore(db: NodePgDatabase, userId: string) {
   async function begin(input: Incoming, keeps: boolean, retry = true): Promise<Begin> {
@@ -51,9 +59,11 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
         await tx.update(conversations).set({ pending, lease: token, leaseUntil: lease, updatedAt: sql`now()` })
           .where(eq(conversations.id, id));
         if (!turn) await tx.insert(turns).values({ userId, id: input.turn_id, conversationId: id, message: input.message, journal: [] });
-        const history = (await recent(tx, id, 4)).reverse().map(t => ({ message: t.message, reply: t.result!.reply }));
+        // Questions about other things would push the food out of the four messages the model sees.
+        const history = (await recent(tx, id, 4, true)).reverse().map(t => ({ message: t.message, reply: forget(t.result!) }));
         return { kind: 'run', run: { id, lease: token, state: row.state, pending, history, journal: turn?.journal ?? [],
-          cancelled: !!row.pending && !pending } };
+          cancelled: !!row.pending && !pending,
+          ...(row.pending && !pending ? { was: { version: row.pending.version, expires: row.pending.expires }, dropped: row.pending } : {}) } };
       });
     } catch (error: any) {
       // Two first messages with one turn_id. The loser rolled back, so look again.
@@ -98,8 +108,8 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
       return { conversation_id: id, last_turn: row.lastTurn, busy: row.busy,
         awaiting_approval: !!row.pending && Date.parse(row.pending.expires) > Date.now(),
         turns: items.map(({ id, message, createdAt, result }) => {
-          const { reply, kind, language, options, approval, order } = result!;
-          return { turn_id: id, message, reply, at: createdAt, kind, language, options, approval, order };
+          const { reply, kind, asks, language, options, approval, order, tradeoff, memory, daytime } = result!;
+          return { turn_id: id, message, reply, at: createdAt, kind, asks, language, options, approval, order, tradeoff, memory, daytime };
         }) };
     },
     /** Reserves one model call before it is made, so retries, crashes and other processes on this database all count.

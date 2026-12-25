@@ -1,0 +1,177 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { api, ApiError, type AccessKey, type Memory, type User } from '../api.ts';
+import { Window } from '../art.tsx';
+import { useGenie } from '../genie.tsx';
+import { LimitFields, Mismatch, PlaceDialog, readLimits } from '../limits.tsx';
+import { fitting, pick, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
+import { become, useMemory, useProfile, useRefresh, useUser } from '../state.tsx';
+import { Dialog, Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
+import { CITIES, day, otherCity } from '../words.ts';
+
+const CityField = ({ value }: { value?: string }) => <label className="fl">City<select name="city" required defaultValue={value ?? ''}><option value="" disabled>Choose your city</option>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>;
+const Welcome = ({ children }: { children: ReactNode }) => <div className="wel"><div className="wp"><Link className="brand" to="/welcome"><Logo /><span>nivaala</span></Link>
+  <div className="pitch"><p className="q">“Kuch teekha, 300 tak”</p><p>Say it like that. Genie finds the food, shows why it fits, and waits for your yes.</p></div>
+  <div className="street few" aria-hidden="true">{['Biryani', 'South Indian', 'Desserts', 'Chinese'].map(c => <Window key={c} cuisine={c} />)}</div></div><main id="main" tabIndex={-1}>{children}</main></div>;
+
+function useEnter() {
+  const go = useNavigate();
+  const [q] = useSearchParams();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const enter = (path: string, read: (form: FormData) => unknown, words: Record<number, string>) => async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const user = await api<User>(path, read(new FormData(e.currentTarget)));
+      become(user);
+      const to = q.get('next');
+      void go(to?.startsWith('/') && !to.startsWith('//') ? to : '/', { replace: true });
+    } catch (e) {
+      setError(e instanceof ApiError ? words[e.status] ?? 'Check the details and try again.' : 'We could not reach the server. Try again.');
+      setBusy(false);
+    }
+  };
+  return { enter, busy, error: error && <p className="alert" role="alert"><b>{error}</b></p>, next: q.size ? '?' + q : '' };
+}
+const Credentials = ({ fresh }: { fresh?: boolean }) => <><label className="fl">Email<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
+  <Password fresh={fresh} /></>;
+function Password({ fresh }: { fresh?: boolean }) {
+  const [shown, show] = useState(false);
+  return <div className="fl"><label htmlFor="password">Password</label><span className="pw"><input id="password" name="password" type={shown ? 'text' : 'password'} required minLength={12} maxLength={256} autoCapitalize="none" spellCheck={false} aria-describedby={fresh ? 'pwh' : undefined} autoComplete={fresh ? 'new-password' : 'current-password'} />
+    <button type="button" aria-pressed={shown} aria-label="Show password" onClick={() => show(!shown)}><Icon name={shown ? 'hide' : 'eye'} size={20} /></button></span>{fresh && <small id="pwh">At least 12 characters</small>}</div>;
+}
+
+export function SignIn() {
+  useTitle('Welcome');
+  const { enter, busy, error, next } = useEnter();
+  const { data: user } = useUser();
+  if (user?.email) return <Navigate to="/" replace />;
+  return <Welcome><h1>Welcome to Nivaala</h1><p className="lede">Say what you feel like eating, in English or Hinglish. You approve every order.</p><Link className="btn go wide" to={'/welcome/guest' + next}>Try as a guest</Link><p className="soft small">No email needed. Your visit lasts 24 hours.</p><p className="or"><span>or sign in</span></p>
+    <form className="form" onSubmit={enter('auth/login', f => ({ email: f.get('email'), password: f.get('password') }), { 401: 'That email and password do not match.', 429: 'Too many tries. Wait a minute.' })}><Credentials />{error}<button className="btn deep wide" disabled={busy}>Sign in</button></form>
+    <p>New here? <Link className="link" to={'/welcome/new' + next}>Create an account</Link></p></Welcome>;
+}
+export function Guest() {
+  useTitle('Start as a guest');
+  const { enter, busy, error, next } = useEnter();
+  const { data: user } = useUser();
+  if (user) return <Navigate to="/" replace />;
+  return <Welcome><h1>A few things before you eat</h1><p className="lede">Nivaala hides everything that does not fit. You can change these at any time.</p>
+    <form className="form" onSubmit={enter('auth/guest', f => ({ city: f.get('city'), ...readLimits(f) }), { 429: 'Many people are starting right now. Try again in a minute.' })}><CityField /><LimitFields start />{error}<button className="btn go wide" disabled={busy}>Show me food</button></form>
+    <p><Link className="link" to={'/welcome' + next}>Back to sign in</Link></p></Welcome>;
+}
+export function SignUp() {
+  useTitle('Create your account');
+  const { enter, busy, error, next } = useEnter();
+  const { data: user, isPending } = useUser();
+  const { data: profile } = useProfile();
+  const [place, setPlace] = useState<{ address: string, city: string }>();
+  const form = useRef<HTMLFormElement>(null), found = place && otherCity(place.address, place.city);
+  /** The address and city the person said belong together. */
+  const kept = useRef('');
+  if (user?.email) return <Navigate to="/" replace />;
+  if (isPending || (user && !profile)) return <Welcome><Loading /></Welcome>;
+  return <Welcome><h1>Create your account</h1><p className="lede">{user ? 'Your order, conversations and limits from this visit are kept.' : 'Your food limits and orders are saved for next time.'}</p>
+    <form className="form" ref={form} onSubmitCapture={e => {
+      // An address that names another city is asked about once, before anything is created.
+      const { address, city } = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+      if (!otherCity(address, city!) || kept.current === city + '|' + address) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPlace({ address: address!, city: city! });
+    }} onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { city: f.get('city'), address: f.get('address'), ...(kept.current === f.get('city') + '|' + f.get('address') ? { address_confirmed: true } : {}), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
+      <Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onKeep={() => { kept.current = place.city + '|' + place.address; setPlace(undefined); form.current?.requestSubmit(); }} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
+    {!user && <p>Already have an account? <Link className="link" to={'/welcome' + next}>Sign in</Link></p>}</Welcome>;
+}
+
+export function ProfilePage() {
+  useTitle('Profile');
+  const { data: user } = useUser();
+  const { data: profile } = useProfile();
+  const { speak: aloud, setSpeak } = useGenie();
+  const { data: keys } = useKeys();
+  const ui = useUi();
+  const go = useNavigate();
+  const refresh = useRefresh();
+  const [busy, setBusy] = useState(false);
+  if (!profile || !user) return <Loading what="Reading your profile" />;
+  const guest = !user.email;
+  return <><h1>{guest ? 'Your guest profile' : 'Your profile'}</h1><p className="lede">{guest ? 'A guest visit lasts 24 hours.' : user.email}</p>{guest && <Link className="btn deep" to="/welcome/new">Create an account to keep it</Link>}
+    <div className="pf"><section><h2>Food limits</h2><p className="soft">Dishes that break these are never shown, added or ordered, here, through Genie or by a connected assistant.</p>
+      <form className="form" key={JSON.stringify(profile)} onSubmit={async e => {
+        e.preventDefault();
+        setBusy(true);
+        try { await api('profile', readLimits(new FormData(e.currentTarget)), 'PATCH'); await refresh(); ui.say('Saved. Your limits now apply everywhere.'); } catch { ui.warn('That was not saved. Try again.'); } finally { setBusy(false); }
+      }}><LimitFields from={profile} /><button className="btn go" disabled={busy}>Save food limits</button></form></section>
+      <div><section><h2>Delivery</h2><p>{profile.address ? profile.address + ', ' : ''}{profile.city}</p><button className="link" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Change city or add an address'}</button></section>
+        <section><h2>Genie</h2>{'speechSynthesis' in window && <><label className="tog"><input type="checkbox" checked={aloud} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voices. One marked online is spoken by its maker’s service, which then gets the text.</span></label><VoiceChoice /></>}<Link className="link" to="/genie">See conversations</Link></section>
+        <Remembered />
+        <section><h2>Connected assistants</h2><p className="soft">{keys?.keys.length ? keys.keys.map(k => k.label).join(', ') : 'Order through another AI assistant, with the same limits.'}</p><Link className="link" to="/connect">{keys?.keys.length ? 'Manage access' : 'Connect an assistant'}</Link></section>
+        <section><h2>Account</h2><button className="btn line" onClick={async () => {
+          try { await api('auth/logout', {}); } catch (e) { if (!(e instanceof ApiError && e.status === 401)) return ui.warn('We could not sign you out. Try again.'); }
+          become(null);
+          void go('/welcome', { replace: true });
+        }}>{guest ? 'End guest visit' : 'Sign out'}</button></section></div></div></>;
+}
+
+/** What Genie learned, in numbers the person can check against their orders, with the switch and the way to clear it. */
+function Remembered() {
+  const { data } = useMemory();
+  const q = useQueryClient();
+  const ui = useUi();
+  const [busy, setBusy] = useState(false);
+  // What was just pressed, shown until the server has answered.
+  const [want, setWant] = useState<boolean>();
+  const act = async (work: () => Promise<Memory>, done: string) => {
+    setBusy(true);
+    try { q.setQueryData(['memory'], await work()); ui.say(done); } catch { ui.warn('That was not saved. Try again.'); } finally { setBusy(false); setWant(undefined); }
+  };
+  if (!data) return null;
+  const of = (n: number) => `${n} of ${data.orders} delivered orders`;
+  const known = [...data.cuisines.map(c => [c.name, of(c.orders)]), ...(data.spice ? [[data.spice.level === 'spicy' ? 'Spicy food' : 'Mild food', of(data.spice.orders)]] : []), ...data.dishes.map(d => [d.name, of(d.orders)])];
+  const clear = () => ui.show(<Dialog title="Clear what Genie learned?" onClose={ui.close}><p>Orders placed until now will no longer count for suggestions. They stay in your order history. This cannot be undone.</p>
+    <div className="two"><button className="btn deep" onClick={() => { ui.close(); void act(() => api<Memory>('memory', undefined, 'DELETE'), 'Cleared. Genie starts learning again from your next orders.'); }}>Clear it</button><button className="btn line" onClick={ui.close}>Keep it</button></div></Dialog>);
+  return <section aria-labelledby="rem"><h2 id="rem">What Genie remembers</h2>
+    <label className="tog"><input type="checkbox" checked={want ?? data.enabled} disabled={busy} onChange={e => { const enabled = e.target.checked; setWant(enabled); void act(() => api<Memory>('memory', { enabled }, 'PATCH'), enabled ? 'Genie uses your delivered orders again.' : 'Off. Your past orders no longer count for suggestions.'); }} /><span><b>Learn from my delivered orders</b>Moves food you often order up in Genie’s suggestions. What you ask for and your food limits always come first.</span></label>
+    {data.enabled && (known.length ? <ul className="lims">{known.map(([name, count]) => <li key={name}><b>{name}</b><span>{count}</span></li>)}</ul> : <p className="soft">Nothing yet. It takes two delivered orders with something in common.</p>)}
+    {(!data.enabled || data.orders > 0) && <button className="link" disabled={busy} onClick={clear}>Clear what it learned</button>}
+    {!data.enabled && <p className="soft small">Your orders stay in your history. If you switch this on again, they count again unless you cleared them.</p>}</section>;
+}
+
+const lang = (code: string) => /^hi/i.test(code) ? 'Hindi' : /^en[-_]in/i.test(code) ? 'Indian English' : 'English';
+/** The voices differ from device to device, so the list is what this browser offers, and a missing choice falls back and says so. */
+function VoiceChoice() {
+  const all = useVoices(), voices = fitting(all);
+  const [name, setName] = useState(() => savedVoice() ?? '');
+  if (!all.length) return <p className="soft small">This browser has not offered any voices yet.</p>;
+  const auto = pick(all, 'en'), lost = !!name && !all.some(v => v.name === name), now = pick(all, 'en', name);
+  return <div className="voc"><label className="fl">Voice<select value={lost ? '' : name} onChange={e => { setName(e.target.value); saveVoice(e.target.value); }}><option value="">Automatic{auto ? `: ${auto.name.replace(/ - .*/, '')}` : ''}</option>{voices.map(v => <option key={v.voiceURI} value={v.name}>{v.name.replace(/ - .*/, '')}, {lang(v.lang)}{v.localService === false && ', online'}</option>)}</select></label>
+    <button type="button" className="btn line" onClick={() => void speak(/^hi/i.test(now?.lang ?? '') ? 'नमस्ते, मैं जिनी हूँ। आज क्या खाना है?' : 'Namaste, this is Genie. Butter Chicken is ₹286, about 33 minutes away.', 'en', name)}><Icon name="sound" size={18} />Listen</button>
+    {lost && <p className="soft small">The voice you chose is not on this device, so {auto ? auto.name.replace(/ - .*/, '') : 'the browser’s own'} is used here.</p>}</div>;
+}
+const useKeys = () => useQuery({ queryKey: ['keys'], queryFn: () => api<{ keys: AccessKey[] }>('keys') });
+export function Connect() {
+  useTitle('Connect an assistant');
+  const { data } = useKeys();
+  const q = useQueryClient();
+  const ui = useUi();
+  const [made, setMade] = useState<AccessKey & { token: string }>();
+  const [busy, setBusy] = useState(false);
+  const address = location.origin + '/mcp';
+  const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); ui.say(`${what} copied.`); } catch { ui.warn('Copying is blocked here. Select the text instead.'); } };
+  return <><h1>Order from another AI assistant</h1><p className="lede">Use an assistant that supports remote MCP servers with an access key. Your diet, allergies and budget still apply, and every order needs a preview first. The assistant confirms orders for you, so connect only one you trust.</p>
+    <ol className="con"><li><h2>Name the assistant</h2><form className="inl" onSubmit={async e => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      setBusy(true);
+      try { setMade(await api<AccessKey & { token: string }>('keys', { label: new FormData(form).get('label') })); form.reset(); void q.invalidateQueries({ queryKey: ['keys'] }); }
+      catch (e) { ui.warn(e instanceof ApiError && e.status === 409 ? 'You already have five keys. Remove one first.' : 'The key was not created. Try again.'); } finally { setBusy(false); }
+    }}><label className="fl">Name<input name="label" required maxLength={40} placeholder="Laptop assistant" /></label><button className="btn go" disabled={busy}>Create access key</button></form></li>
+      <li><h2>Copy the address and key</h2>{made ? <><dl className="key"><dt>Address</dt><dd><code>{address}</code><button className="link" onClick={() => copy(address, 'Address')}>Copy</button></dd><dt>Key</dt><dd><code>{made.token}</code><button className="link" onClick={() => copy(made.token, 'Key')}>Copy</button></dd></dl>
+        <p className="alert"><b>This key is shown once.</b> Anyone who has it can use your cart and order for you. Send it as a Bearer token, and remove it below when you are done.</p></> : <p className="soft">Your key appears here after step 1.</p>}</li>
+      <li><h2>Ask it for food</h2><p>Try “Find me a vegetarian dinner under ₹300 on Nivaala.”</p></li></ol>
+    <section><h2>Assistants with access</h2>{data?.keys.length ? <ul className="keys">{data.keys.map(k => <li key={k.id}><div><b>{k.label}</b><p className="soft">Added {day(k.createdAt).toLowerCase()}, works until {new Date(k.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}</p></div>
+      <button className="btn line" onClick={async () => { try { await api('keys/' + k.id, undefined, 'DELETE'); if (made?.id === k.id) setMade(undefined); ui.say(`${k.label} no longer has access.`); } catch { ui.warn('It was not removed. Try again.'); } void q.invalidateQueries({ queryKey: ['keys'] }); }}>Remove<span className="sr"> {k.label}</span></button></li>)}</ul> : <p className="soft">None yet.</p>}</section></>;
+}

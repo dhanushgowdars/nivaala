@@ -68,7 +68,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
   async function serve(settings = env) {
     const web = express();
     web.use('/mcp', express.json(), faulty);
-    web.use('/api/chat', chatRoutes(db, { env: settings, send }));
+    web.use('/api/chat', chatRoutes(db, { env: settings, send, clock: () => new Date('2026-12-25T13:00:00+05:30') }));
     web.use(app);
     const server = web.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -260,7 +260,9 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     await jain.request('cart/items', { operation: 'clear' });
     await jain.request('cart/items', { dish_id: 'D8001' });
     assert.equal((await jain.say('order')).awaiting_approval, true);
-    await jain.request('cart/items', { dish_id: 'D8000' });
+    // Other clients now refuse it too, because the limit is stored for the order and not only in the chat.
+    assert.equal((await jain.request('cart/items', { dish_id: 'D8000' })).body.code, 'diet');
+    await rows(sql`insert into cart_items (user_id, dish_id, quantity) select user_id, 'D8000', 1 from conversations where id = ${jain.conversation}`);
     assert.match((await jain.say('yes')).reply, /did not place the order[\s\S]*not jain/);
     assert.equal(await jain.orders(), 0);
   });
@@ -281,6 +283,23 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
       await user.say('yes');
       assert.equal(await user.orders(), 1);
     }
+  });
+
+  await t.test('a yes with a change in it is a change, at both approvals', async () => {
+    for (const dish of ['D8000', 'D8012']) for (const message of ['Yes, but make it two', 'Yes, but make it two.', 'Haan, lekin quantity badlo.', 'Actually, change the item.', 'Yes. No, wait', 'confirm but not the dosa', 'haan par ek aur add karo']) {
+      const user = await ready({ budget: 9000 }, dish);
+      if (dish === 'D8012') assert.equal((await user.say('yes')).approval.stage, 2);
+      steps = Array(4).fill({ text: 'Okay.' });
+      const { status, body } = await user.post(user.body(message));
+      assert.equal(status, 200);
+      user.accept(body);
+      assert.equal(await user.orders(), 0, message);
+      const [{ pending }] = await rows(sql`select pending from conversations where id = ${user.conversation}`);
+      // Nothing left over from the old approval. A new preview, if one is shown, is a new question at stage 1.
+      assert.ok(pending === null || body.approval?.stage === 1, message);
+      assert.ok(!body.trace.some(x => x.tool === 'place_order'), message);
+    }
+    steps = [];
   });
 
   await t.test('two amounts, two stages and parallel approvals', async () => {
@@ -442,7 +461,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
       const raise = await open();
       drop = { name: 'add_to_cart', times: 1, before: true };
       assert.match((await raise.say('raise my limit to 300')).reply, /could not change/);
-      assert.match((await raise.say('make it two')).reply, /149.99/, 'the old limit still holds');
+      assert.match((await raise.say('make it two')).reply, /₹150 limit|under ₹150/, 'the old limit still holds');
       await raise.say('raise my limit to 300');
       await raise.say('make it two');
       assert.deepEqual((await shape(raise)).slice(0, 2), [[2], 300]);

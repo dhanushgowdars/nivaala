@@ -56,3 +56,25 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           body=$(curl --fail --silent --show-error --retry 8 --retry-connrefused http://127.0.0.1:3101/ready)
           test "$body" = '{"status":"ready"}'
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      E2E_DATABASE_URL: postgresql://postgres:ci-local-only@127.0.0.1:5432/nivaala_e2e
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-local-only
+          POSTGRES_DB: nivaala_e2e
+        ports:
+          - 5432:5432
+        options: --health-cmd="pg_isready -U postgres" --health-interval=5s --health-timeout=5s --health-retries=8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

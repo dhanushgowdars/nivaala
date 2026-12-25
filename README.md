@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend is built and deployed: accounts, evaluation access, catalogue search and ranking, carts, simulated checkout and tracking, an authenticated MCP server with eight tools, and the Genie conversation API, which orders in English and Hinglish through those same tools. Orders and payments are simulated. The browser app is the next phase.
+A food-ordering assistant for India AI Open. The backend is built and deployed: accounts, evaluation access, catalogue search and ranking, carts, simulated checkout and tracking, an authenticated MCP server with eight tools, and the Genie conversation API, which orders in English and Hinglish through those same tools. Orders and payments are simulated. The browser app is built and tested on branch `p7-web` and not deployed yet.
 
 ## Quick start
 
@@ -16,6 +16,18 @@ npm run dev
 ~~~
 
 Open a second CMD terminal and run `curl.exe -i http://localhost:3000/health`. Expect HTTP 200 and `{"status":"ok"}`. If PORT is configured, use that port. The default is 3000 and the valid range is 1–65535. Press Ctrl+C in the server terminal to stop watch mode. Run `npm start` to serve the production build. If startup reports EADDRINUSE, stop the earlier server or use `set PORT=3001` in the server terminal and retry on that port.
+
+## Browser app
+
+`npm run build` builds the server and the site, and `npm start` serves both on one port. For development run `npm run dev` and `npm run dev:web`.
+
+Browser tests need Google Chrome and an empty local database called `nivaala_e2e`. They script the model, so they use no quota.
+
+~~~cmd
+npm run build
+set "E2E_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/nivaala_e2e"
+npm run test:e2e
+~~~
 
 ## Optional live provider checks
 
@@ -80,8 +92,8 @@ The official archive audit found 120 restaurants across six cities, 111 open, 3,
 | Schema-aware scalar conversion and simulated failover | Offline tests, including failure paths |
 | Cloudflare Llama 3.3 70B | Developer run, 4/6 raw and 6/6 after conversion, 2.66s average across six single-turn probes |
 | Gemini 3.1 Flash-Lite | Three English passes, two 503s and one timeout on a single repeated Hinglish request. Paired run below. |
-| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. MCP implemented. Genie conversation API with clarification, references, explained refusals, tracking, cancelling and streaming implemented (P6a–P6c). Conversational UI and tracking UI pending |
-| M6 | All 40 intents run end to end with a real model, see [Official evaluation](#official-evaluation). The run on the production model is pending. |
+| M1–M5 and bonuses | Accounts, catalogue and personal cart and simulated orders implemented. MCP implemented. Genie conversation API with clarification, references, explained refusals, tracking, cancelling and streaming implemented (P6a–P6c). Browser app TESTED locally, see the [feature tracker](docs/ROADMAP.md#feature-checklist) |
+| M6 | All 40 intents run end to end with a real model, see [Official evaluation](#official-evaluation). 33/40 at the first attempt with the production model, no constraint violations. |
 
 ### Paired probe results · 21 December 2026
 
@@ -120,7 +132,7 @@ Before release add live and MCP URLs, deployment and migration commands, isolate
 |---|---|
 | 21 December | ChatGPT and Codex helped plan and build the adapter, probes and documentation. The developer verified 22 offline tests and ran both providers |
 | 22 December | Codex implemented accounts, catalogue, cart, checkout and MCP (P1 to P5). Claude Code reviewed them and implemented P5b to P6d: hardening, conversation API, model comparison and official evaluation |
-| 23 December | Claude Code audited the backend, then fixed the approved findings (P6e) |
+| 23 December | Claude Code audited the backend, then fixed the approved findings (P6e). It made two design prototypes, the developer chose Prototype A, and Claude Code built the browser app and shared limits (P7) |
 
 The developer chose the scope and policy decisions at each step. See the [detailed decisions and limits](docs/AI_USAGE.md).
 
@@ -177,18 +189,22 @@ Point `DATABASE_URL` at a disposable local database first, because shell variabl
 
 ## Official evaluation
 
-One end-to-end run of all 40 supplied intents on 22 December 2026: chat API, controller, MCP and PostgreSQL, with a new user for each intent.
+All 40 supplied intents, end to end on 24 December 2026 with the production model: chat API, controller, MCP and PostgreSQL, with a new user for each intent.
 
-| Measure | Gemini 3.5 Flash-Lite, real model |
+| Measure | GPT-OSS 120B on Groq, real model |
 |---|---:|
-| Task success | 38/40 |
+| Task success, first attempts | 33/40 |
+| After one permitted repeat of an intent lost to a connection failure | 34/40 |
+| Official expectations met, first attempts | 36/40 |
 | Constraint violations | 0 |
-| Average MCP tool calls | 7.3 per task |
-| Average model calls | 1.2 per task |
-| Task time, median / mean / p95 | 1.6 / 4.6 / 16.5 s |
-| List-price cost | at least $0.0006 per task, nothing billed |
+| Average MCP tool calls | 7.0 per task |
+| Average model requests | 1.3 per task |
+| Task time, median / mean / p95 | 1.2 / 2.1 / 2.8 s |
+| Cost | Nothing billed, $0.0007 per task at list price |
 
-This ran on a development computer, not on the deployed site. **Production uses GPT-OSS 120B on Groq, whose official evaluation is pending** because its daily requests were used up. The two misses are intent 5, whose ₹400 budget cannot reach the ₹2,000 check it expects, and intent 6, which names a restaurant that is not in the dataset. Each intent ran once, and the 40 intents repeat 13 sentences. **The 38/40 did not check quantity:** five intents say "for two" and got one plate. Genie now asks, and those five passed again under a stricter rule. The total has not been rerun.
+This ran on a development computer, not on the deployed site. Three misses offered a fair substitute for egg fried rice without saying why the dish itself was left out. One refused without an alternative. Two cannot be reached with the dataset: a ₹400 budget for a ₹2,000 check, and a restaurant that is not in it. Each intent ran once, the 40 repeat 13 sentences, and no violation here does not prove that none can happen.
+
+An earlier run on Gemini 3.5 Flash-Lite passed 38/40 under easier marking, which did not check quantities. The two numbers do not compare.
 
 ~~~cmd
 set "BENCH_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres"
@@ -240,7 +256,7 @@ Claude Desktop, in `claude_desktop_config.json`, through the community bridge `m
 {"mcpServers":{"nivaala":{"command":"npx","args":["-y","mcp-remote","https://nivaala-ojmd.onrender.com/mcp","--header","Authorization:${NIVAALA_AUTH}"],"env":{"NIVAALA_AUTH":"Bearer TOKEN"}}}}
 ~~~
 
-Web clients that run in a browser, or that need OAuth, cannot connect yet. A signed-up user cannot create a personal token yet either. That is planned for P7.
+Web clients that run in a browser, or that need OAuth, cannot connect yet. From P7 a signed-in person creates a key on the "Use another AI assistant" page (not deployed yet).
 
 To rehearse 15 tasks against a local seeded server, run `node scripts/rehearse-mcp.mjs http://127.0.0.1:3000`.
 

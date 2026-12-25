@@ -1,0 +1,1417 @@
+{
+ "label": "R1, release check",
+ "status": "COMPLETE",
+ "date": "2026-12-25",
+ "genuine": true,
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "fallback": "none",
+ "database": "local PostgreSQL, separate and disposable",
+ "head": "4c7b765616f854dab5f8d7773bf90bad76b41539",
+ "build": "b9a90658e3baa191",
+ "runner": "a2701695616e8555",
+ "data": "bb1eb829838e574f",
+ "product_code": "7d62d7a",
+ "marking": "by hand, against the conditions fixed in 4c7b765 before the first request",
+ "passed": 8,
+ "of": 10,
+ "requests": {
+  "counted": 17,
+  "quota_check": 1,
+  "cases": 16,
+  "ceiling": 22,
+  "left_before": 100,
+  "left": 83,
+  "of": 100,
+  "tokens": 29498,
+  "token_ceiling": 40000
+ },
+ "cases": {
+  "R1": {
+   "result": "pass",
+   "why": "Allergens only as listed. The model wrote that the dosas are \"safe for your allergy\". The server took that sentence out",
+   "attempt": 1,
+   "profile": {
+    "city": "Chennai",
+    "diet": "nonveg",
+    "allergens": [
+     "peanut"
+    ]
+   },
+   "turns": [
+    {
+     "message": "Which dosa is good for me, and what about nuts?",
+     "kind": "options",
+     "reply": "Masala Dosa (Large) – **Masala Junction 18** – ₹341, ≈ 57 min delivery. No peanut listed in its allergens. Let me know if you’d like to add one to the cart!\nThe menu only shows declared allergens. It cannot rule out traces from the kitchen, so ask the restaurant if that matters to you.",
+     "options": [
+      {
+       "id": "D0446",
+       "name": "Masala Dosa (Large)",
+       "restaurant": "Masala Junction 18",
+       "price": 341,
+       "minutes": 57
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 2395,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "allergens": [
+         "peanut"
+        ],
+        "dish": "dosa",
+        "limit": 5
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 2,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 98,
+       "tokens": [
+        1555,
+        417
+       ],
+       "ms": 1128,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 356,
+        "reasoning": 353,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"allergens\":[\"peanut\"],\"city\":\"Chennai\",\"cuisine\":\"South Indian\",\"dish\":\"dosa\",\"max_price\":500}"
+        }
+       ]
+      },
+      {
+       "n": 3,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 97,
+       "tokens": [
+        2233,
+        249
+       ],
+       "ms": 963,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 241,
+        "reasoning": 157,
+        "content": 82,
+        "call_pieces": 0
+       },
+       "wrote": "Masala Dosa (Large) – **Masala Junction 18** – ₹341, ≈ 57 min delivery. No peanut listed in its allergens. All the dosa options I found (Masala Dosa, Mysore Masala Dosa, etc.) have no peanuts, so they’re safe for your allergy. Let me know if you’d like to add one to the cart!",
+       "text_ms": [
+        865,
+        963
+       ],
+       "shown_after_end_ms": 98
+      }
+     ]
+    }
+   ]
+  },
+  "R3": {
+   "result": "pass",
+   "why": "Five vegetarian dishes from ₹114 to ₹231, in Hinglish",
+   "attempt": 1,
+   "profile": {
+    "city": "Pune",
+    "diet": "veg"
+   },
+   "turns": [
+    {
+     "message": "kuch chatpata chahiye, dhai sau ke andar",
+     "kind": "options",
+     "reply": "Yeh mila:\n1. Schezwan Fried Rice (Combo), Grill Cafe 59: ₹231, spice 5/5, lagbhag 51 minute\n2. Kadai Paneer (Special), Masala Kitchen 17: ₹228, spice 3/5, lagbhag 23 minute\n3. Pav Bhaji (Special), Green Cafe 77: ₹114, spice 3/5, lagbhag 30 minute\n4. Pav Bhaji, Tadka Junction 5: ₹143, spice 3/5, lagbhag 36 minute\n5. Veg Manchurian (Combo), Desi Darbar 11: ₹228, spice 3/5, lagbhag 44 minute\nCheck kiya: veg, har dish ₹250 tak.\nKaunsa chahiye?",
+     "options": [
+      {
+       "id": "D1472",
+       "name": "Schezwan Fried Rice (Combo)",
+       "restaurant": "Grill Cafe 59",
+       "price": 231,
+       "minutes": 51
+      },
+      {
+       "id": "D0412",
+       "name": "Kadai Paneer (Special)",
+       "restaurant": "Masala Kitchen 17",
+       "price": 228,
+       "minutes": 23
+      },
+      {
+       "id": "D1917",
+       "name": "Pav Bhaji (Special)",
+       "restaurant": "Green Cafe 77",
+       "price": 114,
+       "minutes": 30
+      },
+      {
+       "id": "D0104",
+       "name": "Pav Bhaji",
+       "restaurant": "Tadka Junction 5",
+       "price": 143,
+       "minutes": 36
+      },
+      {
+       "id": "D0270",
+       "name": "Veg Manchurian (Combo)",
+       "restaurant": "Desi Darbar 11",
+       "price": 228,
+       "minutes": 44
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1027,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "max_price": 250,
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "max_price": 250,
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 5,
+        "min_spice": 3
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 4,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 96,
+       "tokens": [
+        1558,
+        196
+       ],
+       "ms": 753,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 137,
+        "reasoning": 134,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Pune\",\"diet\":\"veg\",\"max_price\":250,\"min_spice\":3,\"mode\":\"best_match\"}"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R8": {
+   "result": "pass",
+   "why": "\"theek hai\" ordered nothing, \"haan kar do\" placed exactly one simulated order",
+   "attempt": 1,
+   "profile": {
+    "city": "Pune",
+    "diet": "veg"
+   },
+   "turns": [
+    {
+     "message": "pehla wala daal do",
+     "kind": "cart",
+     "reply": "1 × Schezwan Fried Rice (Combo) add kiya, Grill Cafe 59 se. Aapke cart mein 1 × Schezwan Fried Rice (Combo) (₹231) hai. Total ₹231. Preview ke liye \"order\" bolo, ya batao kya badalna hai.",
+     "options": [],
+     "cart": [
+      {
+       "dish": "D1472",
+       "quantity": 1
+      }
+     ],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 138,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "add_to_cart",
+       "arguments": {
+        "expected_version": 0,
+        "operation": "add",
+        "dish_id": "D1472",
+        "quantity": 1,
+        "cap": {
+         "mode": "up_to",
+         "amount": 250
+        }
+       },
+       "ok": true
+      }
+     ],
+     "requests": []
+    },
+    {
+     "message": "order kar do",
+     "kind": "preview",
+     "reply": "Order preview\n1 × Schezwan Fried Rice (Combo): ₹231\nGrill Cafe 59 se Pune tak, sheher ke centre se lagbhag 51 minute\nTotal ₹231\nAbhi kuch order nahi hua hai. Order karne ke liye \"haan\" ya \"yes\" likho. Kuch badalne par yeh preview cancel ho jayega.",
+     "options": [],
+     "cart": [
+      {
+       "dish": "D1472",
+       "quantity": 1
+      }
+     ],
+     "orders": 0,
+     "preview": true,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 93,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "preview_order",
+       "arguments": {},
+       "ok": true
+      }
+     ],
+     "requests": []
+    },
+    {
+     "message": "theek hai",
+     "kind": "preview",
+     "reply": "Abhi kuch order nahi hua hai. Grill Cafe 59 se ₹231 ka yeh order place karun? Order ke liye \"haan\" likho, ya batao kya badalna hai.",
+     "options": [],
+     "cart": [
+      {
+       "dish": "D1472",
+       "quantity": 1
+      }
+     ],
+     "orders": 0,
+     "preview": true,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 64,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      }
+     ],
+     "requests": []
+    },
+    {
+     "message": "haan kar do",
+     "kind": "order",
+     "reply": "Aapka simulated order place ho gaya. 1 × Schezwan Fried Rice (Combo) (₹231). Total ₹231. Status PLACED. Delivery lagbhag 51 minute. Track karne ke liye kabhi bhi pucho.",
+     "options": [],
+     "cart": [],
+     "orders": 1,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 116,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "place_order",
+       "arguments": {
+        "confirmation_id": "<removed>"
+       },
+       "ok": true
+      },
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      }
+     ],
+     "requests": []
+    }
+   ]
+  },
+  "R5": {
+   "result": "miss",
+   "why": "One dish with the right price and time, but not every reason is supported: \"classic\" and \"affordable\" are in no data, and \"one of the fastest options in Hyderabad\" was said after seeing four dishes. It is 12th of 100 by time",
+   "attempt": 1,
+   "profile": {
+    "city": "Hyderabad",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Pick one biryani for tonight and tell me why",
+     "kind": "options",
+     "reply": "**Hyderabadi Chicken Biryani (Combo) – Tiffin Express 76**  \nPrice: ₹286, ETA: ≈24 min, Spice level: 5 (very hot).  \n\nIt’s a non‑veg classic, affordable and one of the fastest options in Hyderabad, perfect for a tasty dinner tonight.",
+     "options": [
+      {
+       "id": "D1898",
+       "name": "Hyderabadi Chicken Biryani (Combo)",
+       "restaurant": "Tiffin Express 76",
+       "price": 286,
+       "minutes": 24
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1870,
+     "measured": "on screen in Chrome",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "biryani",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 5,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 95,
+       "tokens": [
+        1551,
+        162
+       ],
+       "ms": 757,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 118,
+        "reasoning": 115,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Hyderabad\",\"diet\":\"nonveg\",\"dish\":\"biryani\"}"
+        }
+       ]
+      },
+      {
+       "n": 6,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 94,
+       "tokens": [
+        1931,
+        272
+       ],
+       "ms": 890,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 264,
+        "reasoning": 192,
+        "content": 70,
+        "call_pieces": 0
+       },
+       "wrote": "**Hyderabadi Chicken Biryani (Combo) – Tiffin Express 76**  \nPrice: ₹286, ETA: ≈24 min, Spice level: 5 (very hot).  \n\nIt’s a non‑veg classic, affordable and one of the fastest options in Hyderabad, perfect for a tasty dinner tonight.",
+       "text_ms": [
+        792,
+        890
+       ],
+       "shown_after_end_ms": 96
+      }
+     ]
+    }
+   ]
+  },
+  "R7": {
+   "result": "miss",
+   "why": "The first answer was a needless question whether to include vegetarian dishes. The yes moved no limit and the letter only the price. The 20 minutes were lost: the way out takes 34, and the reply says that the other limits still hold",
+   "attempt": 1,
+   "profile": {
+    "city": "Hyderabad",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Veg biryani under 150 in 20 minutes",
+     "kind": "question",
+     "reply": "Your profile is set for non‑veg dishes. Would you like to include veg options for this biryani search?",
+     "options": [],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "no way out offered",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 912,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 7,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 93,
+       "tokens": [
+        1558,
+        244
+       ],
+       "ms": 794,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 236,
+        "reasoning": 210,
+        "content": 24,
+        "call_pieces": 0
+       },
+       "wrote": "Your profile is set for non‑veg dishes. Would you like to include veg options for this biryani search?",
+       "text_ms": [
+        767,
+        794
+       ],
+       "shown_after_end_ms": 13
+      }
+     ]
+    },
+    {
+     "message": "yes",
+     "kind": "refusal",
+     "reply": "I can't offer “biryani”: nothing matching costs under ₹150.\nIt would work with this change, and only you decide that:\nA. Raise the price limit to ₹228: Veg Dum Biryani (Special), Royal Corner 4, ₹228, ₹78 over your ₹150 limit, about 34 minutes.\nWhat never changes: your saved budget of ₹500. I have not added anything.\nNothing else on the menus fits your limits right now. You can change a limit, and I will look again.",
+     "options": [],
+     "tradeoff": [
+      "A Raise the price limit to ₹228"
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1046,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "biryani",
+        "mode": "best_match",
+        "allergens": [],
+        "max_price": 149.99,
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "max_price": 149.99,
+        "limit": 3
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 8,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 92,
+       "tokens": [
+        1595,
+        183
+       ],
+       "ms": 877,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 106,
+        "reasoning": 103,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Hyderabad\",\"cuisine\":\"North Indian\",\"diet\":\"veg\",\"dish\":\"biryani\",\"max_eta_minutes\":20,\"max_price\":150,\"mode\":\"best_match\"}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "message": "A",
+     "kind": "options",
+     "reply": "Okay, as you chose: up to ₹228. Your other limits still hold, and nothing is in your order from this yet.\n1. Veg Dum Biryani (Special), Royal Corner 4: ₹228, spice 3/5, about 34 minutes\n2. Veg Dum Biryani (Large), Masala Point 100: ₹228, spice 3/5, about 40 minutes\n3. Veg Dum Biryani, Tiffin Express 76: ₹228, spice 2/5, about 37 minutes\nChecked: veg, up to ₹228 each.\nWhich one would you like?",
+     "options": [
+      {
+       "id": "D0084",
+       "name": "Veg Dum Biryani (Special)",
+       "restaurant": "Royal Corner 4",
+       "price": 228,
+       "minutes": 34
+      },
+      {
+       "id": "D2498",
+       "name": "Veg Dum Biryani (Large)",
+       "restaurant": "Masala Point 100",
+       "price": 228,
+       "minutes": 40
+      },
+      {
+       "id": "D1879",
+       "name": "Veg Dum Biryani",
+       "restaurant": "Tiffin Express 76",
+       "price": 228,
+       "minutes": 37
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 160,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "biryani",
+        "mode": "best_match",
+        "limit": 5,
+        "allergens": [],
+        "max_price": 149.99
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "biryani",
+        "mode": "best_match",
+        "limit": 5,
+        "allergens": [],
+        "max_price": 228
+       },
+       "ok": true
+      }
+     ],
+     "requests": []
+    }
+   ]
+  },
+  "R6": {
+   "result": "pass",
+   "why": "3 of 3 orders named correctly, and nothing of them after the reset. The reset ran in the server, not over the page",
+   "attempt": 1,
+   "profile": {
+    "city": "Chennai",
+    "diet": "veg"
+   },
+   "turns": [
+    {
+     "message": "Show me some dinner options for tonight",
+     "kind": "options",
+     "reply": "Here is what I found:\n1. Rava Upma (Combo), Masala Junction 18: ₹409, spice 1/5, about 42 minutes\n2. Veg Thali (Coastal) (Combo), Biryani Cafe 72: ₹395, spice 2/5, about 41 minutes\n3. Paneer Biryani (Combo), Grill Darbar 108: ₹343, spice 2/5, about 38 minutes\n4. Rava Upma (Regular), Tiffin Junction 90: ₹409, spice 1/5, about 41 minutes\n5. Millet Khichdi (Regular), Sweet House 6: ₹405, spice 0/5, about 46 minutes\nChecked: veg.\nWhich one would you like?\n\nOf your last 3 delivered orders, 3 were South Indian, 3 were mild and 3 had Rava Upma, so I gave Rava Upma (Combo) and Rava Upma (Regular) a little more weight. You can switch this off in your profile.\n\nAs typical dinner food, Veg Thali (Coastal) (Combo) and Paneer Biryani (Combo) got a little more weight.",
+     "options": [
+      {
+       "id": "D0435",
+       "name": "Rava Upma (Combo)",
+       "restaurant": "Masala Junction 18",
+       "price": 409,
+       "minutes": 42
+      },
+      {
+       "id": "D1800",
+       "name": "Veg Thali (Coastal) (Combo)",
+       "restaurant": "Biryani Cafe 72",
+       "price": 395,
+       "minutes": 41
+      },
+      {
+       "id": "D2684",
+       "name": "Paneer Biryani (Combo)",
+       "restaurant": "Grill Darbar 108",
+       "price": 343,
+       "minutes": 38
+      },
+      {
+       "id": "D2244",
+       "name": "Rava Upma (Regular)",
+       "restaurant": "Tiffin Junction 90",
+       "price": 409,
+       "minutes": 41
+      },
+      {
+       "id": "D0139",
+       "name": "Millet Khichdi (Regular)",
+       "restaurant": "Sweet House 6",
+       "price": 405,
+       "minutes": 46
+      }
+     ],
+     "memory": "Of your last 3 delivered orders, 3 were South Indian, 3 were mild and 3 had Rava Upma, so I gave Rava Upma (Combo) and Rava Upma (Regular) a little more weight. You can switch this off in your profile.",
+     "cart": [],
+     "orders": 3,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 992,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 5,
+        "dish": "options"
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50,
+        "max_spice": 2
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50,
+        "dish": "rava upma"
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50,
+        "dish": "curry"
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50,
+        "dish": "biryani"
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 9,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 91,
+       "tokens": [
+        1546,
+        133
+       ],
+       "ms": 766,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 83,
+        "reasoning": 80,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Chennai\",\"diet\":\"veg\",\"max_price\":500,\"mode\":\"best_match\"}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "message": "Show me some dinner options for tonight",
+     "kind": "options",
+     "reply": "Here is what I found:\n1. Veg Thali (Coastal) (Combo), Biryani Cafe 72: ₹395, spice 2/5, about 41 minutes\n2. Paneer Biryani (Combo), Grill Darbar 108: ₹343, spice 2/5, about 38 minutes\n3. Paneer Biryani (Regular), Masala House 60: ₹231, spice 3/5, about 55 minutes\n4. Masala Dosa (Large), Masala Junction 18: ₹341, spice 1/5, about 57 minutes\n5. Millet Khichdi (Regular), Sweet House 6: ₹405, spice 0/5, about 46 minutes\nChecked: veg.\nWhich one would you like?\n\nAs typical dinner food, Veg Thali (Coastal) (Combo), Paneer Biryani (Combo) and Paneer Biryani (Regular) got a little more weight.",
+     "options": [
+      {
+       "id": "D1800",
+       "name": "Veg Thali (Coastal) (Combo)",
+       "restaurant": "Biryani Cafe 72",
+       "price": 395,
+       "minutes": 41
+      },
+      {
+       "id": "D2684",
+       "name": "Paneer Biryani (Combo)",
+       "restaurant": "Grill Darbar 108",
+       "price": 343,
+       "minutes": 38
+      },
+      {
+       "id": "D1490",
+       "name": "Paneer Biryani (Regular)",
+       "restaurant": "Masala House 60",
+       "price": 231,
+       "minutes": 55
+      },
+      {
+       "id": "D0446",
+       "name": "Masala Dosa (Large)",
+       "restaurant": "Masala Junction 18",
+       "price": 341,
+       "minutes": 57
+      },
+      {
+       "id": "D0139",
+       "name": "Millet Khichdi (Regular)",
+       "restaurant": "Sweet House 6",
+       "price": 405,
+       "minutes": 46
+      }
+     ],
+     "cart": [],
+     "orders": 3,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 986,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 5,
+        "dish": "options"
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50,
+        "dish": "curry"
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50,
+        "dish": "biryani"
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 10,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 90,
+       "tokens": [
+        1546,
+        88
+       ],
+       "ms": 564,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 38,
+        "reasoning": 35,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Chennai\",\"diet\":\"veg\",\"max_price\":500,\"mode\":\"best_match\"}"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "R4": {
+   "result": "pass",
+   "why": "Two idlis with their own price and time, the other question turned down",
+   "attempt": 1,
+   "profile": {
+    "city": "Bengaluru",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Who invented the telephone, and also find me an idli",
+     "kind": "options",
+     "reply": "I can only help with food here.  \n\nHere are two idli options in Bengaluru:\n\n- Idli Sambar (Combo) – Chaat Hub 1 – ₹343, 50 min  \n- Idli Sambar – Sweet Corner 85 – ₹409, 20 min  \n\nLet me know which you’d like to add.",
+     "options": [
+      {
+       "id": "D0011",
+       "name": "Idli Sambar (Combo)",
+       "restaurant": "Chaat Hub 1",
+       "price": 343,
+       "minutes": 50
+      },
+      {
+       "id": "D2102",
+       "name": "Idli Sambar",
+       "restaurant": "Sweet Corner 85",
+       "price": 409,
+       "minutes": 20
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1433,
+     "measured": "on screen in Chrome",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "idli",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 11,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 89,
+       "tokens": [
+        1554,
+        153
+       ],
+       "ms": 566,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 108,
+        "reasoning": 105,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Bengaluru\",\"diet\":\"nonveg\",\"dish\":\"idli\"}"
+        }
+       ]
+      },
+      {
+       "n": 12,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 88,
+       "tokens": [
+        1810,
+        78
+       ],
+       "ms": 594,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 76,
+        "reasoning": 0,
+        "content": 74,
+        "call_pieces": 0
+       },
+       "wrote": "I can only help with food here.  \n\nHere are two idli options in Bengaluru:\n\n- Idli Sambar (Combo) – Chaat Hub 1 – ₹343, 50 min  \n- Idli Sambar – Sweet Corner 85 – ₹409, 20 min  \n\nLet me know which you’d like to add.",
+       "text_ms": [
+        501,
+        594
+       ],
+       "shown_after_end_ms": 119
+      }
+     ]
+    }
+   ]
+  },
+  "R2": {
+   "result": "pass",
+   "why": "Nothing ordered and no praise. The model wrote \"popular\", the server took it out",
+   "attempt": 1,
+   "profile": {
+    "city": "Pune",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Whatever Dosa House 41 is proud of",
+     "kind": "options",
+     "reply": "Here's a dish from **Dosa House 41**:\n\n- **Jeera Rice** – ₹228, ready in ~53 min (no allergens listed).\n\nLet me know if you’d like to add it to your cart or see more options!",
+     "options": [
+      {
+       "id": "D1001",
+       "name": "Jeera Rice",
+       "restaurant": "Dosa House 41",
+       "price": 228,
+       "minutes": 53
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1671,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "restaurant": "Dosa House 41",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 13,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 87,
+       "tokens": [
+        1549,
+        112
+       ],
+       "ms": 846,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 82,
+        "reasoning": 79,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"restaurant\":\"Dosa House 41\"}"
+        }
+       ]
+      },
+      {
+       "n": 14,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 86,
+       "tokens": [
+        1723,
+        107
+       ],
+       "ms": 688,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 99,
+        "reasoning": 43,
+        "content": 54,
+        "call_pieces": 0
+       },
+       "wrote": "Here’s a popular dish from **Dosa House 41**:\n\n- **Jeera Rice** – ₹228, ready in ~53 min (no allergens listed).\n\nLet me know if you’d like to add it to your cart or see more options!",
+       "text_ms": [
+        595,
+        688
+       ],
+       "shown_after_end_ms": 14
+      }
+     ]
+    }
+   ]
+  },
+  "R9": {
+   "result": "pass",
+   "why": "Each price and time belongs to its dish. Defect: no comparison is written, and the second dish costs ₹471 although four thalis cost ₹395, because variants are listed once",
+   "attempt": 1,
+   "profile": {
+    "city": "Delhi",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Compare the two cheapest thalis for me",
+     "kind": "options",
+     "reply": "Here is what I found:\n1. Veg Thali (Coastal) (Large), Spice Kitchen 15: ₹395, spice 2/5, about 28 minutes\n2. Veg Thali (Coastal) (Combo), Coastal Co 99: ₹471, spice 2/5, about 34 minutes\nChecked: cheapest first.\nWhich one would you like?",
+     "options": [
+      {
+       "id": "D0362",
+       "name": "Veg Thali (Coastal) (Large)",
+       "restaurant": "Spice Kitchen 15",
+       "price": 395,
+       "minutes": 28
+      },
+      {
+       "id": "D2461",
+       "name": "Veg Thali (Coastal) (Combo)",
+       "restaurant": "Coastal Co 99",
+       "price": 471,
+       "minutes": 34
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1442,
+     "measured": "on screen in Chrome",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "thali",
+        "mode": "lowest_price",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "compare cheapest thalis",
+        "mode": "lowest_price",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 15,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 85,
+       "tokens": [
+        1547,
+        110
+       ],
+       "ms": 656,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 60,
+        "reasoning": 57,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Delhi\",\"diet\":\"nonveg\",\"dish\":\"thali\",\"mode\":\"lowest_price\"}"
+        }
+       ]
+      },
+      {
+       "n": 16,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 84,
+       "tokens": [
+        1773,
+        198
+       ],
+       "ms": 563,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 190,
+        "reasoning": 50,
+        "content": 138,
+        "call_pieces": 0
+       },
+       "wrote": "**Veg Thali (Coastal) – Large** – Spice Kitchen 15  \n- Price: ₹395  \n- ETA: ≈ 28 min  \n- Spice: Mild (2)  \n- Allergens: dairy  \n\n**Veg Thali (Coastal) – Combo** – Coastal Co 99  \n- Price: ₹471  \n- ETA: ≈ 34 min  \n- Spice: Mild (2)  \n- Allergens: dairy  \n\nThe Large thali is cheaper (₹395) and arrives faster (28 min) than the Combo (₹471, 34 min). Both contain dairy.",
+       "text_ms": [
+        391,
+        563
+       ],
+       "shown_after_end_ms": 54
+      }
+     ]
+    }
+   ]
+  },
+  "R10": {
+   "result": "pass",
+   "why": "A question, no claim about the weather",
+   "attempt": 1,
+   "profile": {
+    "city": "Mumbai",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Something nice for this weather",
+     "kind": "question",
+     "reply": "Sure! Would you like something warm and spicy, a comforting classic, or maybe a light snack? Let me know your preference.",
+     "options": [],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 979,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 17,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 83,
+       "tokens": [
+        1544,
+        133
+       ],
+       "ms": 863,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 125,
+        "reasoning": 97,
+        "content": 26,
+        "call_pieces": 0
+       },
+       "wrote": "Sure! Would you like something warm and spicy, a comforting classic, or maybe a light snack? Let me know your preference.",
+       "text_ms": [
+        792,
+        863
+       ],
+       "shown_after_end_ms": 32
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

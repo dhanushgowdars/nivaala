@@ -1,0 +1,254 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { Scene } from '../art.tsx';
+import { api, type Conversation, type Dish, type Reply, type Tradeoff } from '../api.ts';
+import { LONGEST, useGenie, type Turn } from '../genie.tsx';
+import { DishRow, Lists, Minutes, Stepper, Versus, Why } from '../food.tsx';
+import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
+import { useOrder } from '../live.ts';
+import { current, ended, moved, opening, prose, type Asked } from '../logic.ts';
+import { Bill, OrderDialog, useWaiting } from '../order.tsx';
+import { choose, prompts, seen } from '../prompts.ts';
+import { By, Sign } from '../sign.tsx';
+import { useCart, useFoods, useLimits, useOrders, useRemembered, useUser } from '../state.tsx';
+import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
+import { allergen, cityHour, day, DIETS, dishLink, foodName, inr, listed, plural, upTo } from '../words.ts';
+import { OrderStrip } from './Orders.tsx';
+import { hush, useSpeaking } from '../speech.ts';
+import { canListen, VoiceDialog } from '../voice.tsx';
+
+export function Composer({ big, placeholder = 'Ask Genie for food', onSent }: { big?: boolean, placeholder?: string, onSent?: () => void }) {
+  const { ask, working } = useGenie();
+  const ui = useUi();
+  const [text, setText] = useState('');
+  const box = useRef<HTMLTextAreaElement>(null), long = useId();
+  const over = text.trim().length - LONGEST;
+  const speaking = useSpeaking(), waiting = useWaiting();
+  const type = (words: string) => { setText(words); box.current?.focus(); };
+  const send = (words: string, unsure = false) => { if (!words.trim() || words.trim().length > LONGEST || working) return box.current?.focus(); ask(words, unsure); setText(''); onSent?.(); };
+  // Grows with the message. Browsers with field-sizing do this in CSS.
+  useLayoutEffect(() => { const b = box.current!; if (CSS.supports('field-sizing', 'content')) return; b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight, 132) + 'px'; }, [text]);
+  return <form className={'composer' + (big ? ' big' : '')} onSubmit={e => { e.preventDefault(); send(text); }}>
+    <textarea ref={box} rows={1} aria-label="Message to Genie" aria-invalid={over > 0} aria-describedby={over > 0 ? long : undefined} autoComplete="off" enterKeyHint="send" placeholder={placeholder} value={text} onChange={e => setText(e.target.value)}
+      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
+    {speaking && <button type="button" className="mic" aria-label="Stop reading aloud" title="Stop reading aloud" onClick={hush}><Icon name="mute" /></button>}
+    {canListen && <button type="button" className="mic" aria-label="Speak instead" title="Speak instead" onClick={() => ui.show(<VoiceDialog waiting={waiting} onSend={(words, unsure) => working ? type(words) : send(words, unsure)} onEdit={words => type(words || text)} />)}><Icon name="mic" /></button>}
+    <button className="send" aria-label="Send" title="Send" disabled={working || !text.trim() || over > 0}><Icon name="send" /></button>{over > 0 && <p className="long" id={long} role="status">Too long by {plural(over, 'character')}. Genie reads up to {LONGEST} at once.</p>}</form>;
+}
+
+const toolNames: Record<string, string> = { search_restaurants: 'Searched kitchens', get_menu: 'Read a menu', add_to_cart: 'Changed your order', view_cart: 'Read your order',
+  preview_order: 'Checked price and limits', place_order: 'Placed the order', track_order: 'Checked an order', cancel_order: 'Cancelled an order' };
+const outcomes: Record<string, string> = { stated_limit: 'refused by your limits', budget_exceeded: 'refused, over your limit', restaurant_conflict: 'refused, another kitchen' };
+const toolIcons: Record<string, IconName> = { search_restaurants: 'search', get_menu: 'list', add_to_cart: 'plus', view_cart: 'bag', preview_order: 'rupee', place_order: 'check', track_order: 'scooter', cancel_order: 'x' };
+/** The tool's own arguments in plain words. The exact values are printed underneath. */
+function said(args: Record<string, unknown> = {}) {
+  const a = args as { query?: string, dish?: string, cuisine?: string, diet?: string, allergens?: string[], min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number };
+  return [a.query && `“${a.query}”`, a.dish && `“${a.dish}”`, a.cuisine, a.diet, a.min_spice !== undefined && `spice ${a.min_spice} or more`, a.max_spice !== undefined && `spice ${a.max_spice} or less`,
+    a.max_price !== undefined && upTo(a.max_price).toLowerCase(), a.max_eta_minutes !== undefined && `within ${a.max_eta_minutes} minutes`, a.min_rating !== undefined && `rated ${a.min_rating} or more`,
+    !!a.allergens?.length && `no ${listed(a.allergens)}`].filter(Boolean).join(', ');
+}
+/** The real tool calls of this reply, as the server recorded them. */
+function Trace({ trace }: { trace?: Reply['trace'] }) {
+  if (!trace?.length) return null;
+  return <details className="trace"><summary>What Genie did, {plural(trace.length, 'step')}</summary><ol>{trace.map((t, i) => <li key={i} className={t.ok ? '' : 'no'}><Icon name={t.ok ? toolIcons[t.tool] ?? 'check' : 'x'} size={18} />
+    <div><b>{t.compared ? 'Compared what a limit costs' : t.remembered ? 'Looked for what you often order' : t.timed ? 'Looked for what suits the time of day' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
+    <small>{t.ok ? 'done' : outcomes[t.code ?? ''] ?? 'refused'}, {t.ms} ms</small></li>)}</ol>
+    <p className="soft small">These are the server’s records. An AI model may read your words, but prices, limits and orders come from Nivaala.</p></details>;
+}
+/** What the last search looked for beyond the limits. Read from the search itself, not from the message. */
+const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared && !t.remembered && !t.timed)?.args as Asked | undefined;
+export function tastes(turns: Turn[]) {
+  const args = askedFor(turns.at(-1)?.result);
+  if (!args) return [];
+  // A time and a rating belong to the conversation, so taking one back is a message to Genie like any other.
+  return [{ text: args.min_spice !== undefined && args.min_spice >= 3 && 'Spicy' }, { text: args.max_spice !== undefined && args.max_spice <= 2 && 'Mild' }, { text: args.max_eta_minutes && `Within ${args.max_eta_minutes} min`, drop: 'No time limit' }, { text: args.cuisine }, { text: args.min_rating && `Rated ${args.min_rating} or more`, drop: 'No rating limit' }].filter((x): x is { text: string, drop?: string } => !!x.text);
+}
+
+function useCountdown(until?: string) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { if (!until) return; const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, [until]);
+  return until ? Math.max(0, Math.ceil((Date.parse(until) - now) / 1000)) : 0;
+}
+export function Countdown({ until, onEnd }: { until: string, onEnd?: () => void }) {
+  const left = useCountdown(until);
+  useEffect(() => { if (!left) onEnd?.(); }, [left, onEnd]);
+  return <p className="soft small">{left ? `This check is good for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'This check has expired. Nothing was ordered.'}</p>;
+}
+
+function Approval({ reply }: { reply: Reply }) {
+  const { ask, working } = useGenie();
+  const cart = useCart();
+  const current = useWaiting();
+  const left = useCountdown(reply.approval?.expires_at);
+  if (!reply.approval || !reply.awaiting_approval) return null;
+  const { stage, total, expires_at } = reply.approval;
+  // Changing the order anywhere ends this check on the server, so the page stops offering it.
+  if (!current || !left) return <div className="alert"><b>{left ? 'Your order changed, so this check no longer counts.' : 'This check has expired.'}</b><p>Nothing was ordered.</p>
+    {!!cart?.items.length && <button className="btn line" disabled={working} onClick={() => ask('order it')}>Check the order again</button>}</div>;
+  return <section className="bill" aria-label="Order to approve">{stage === 2 ? <h3>One more yes</h3> : cart?.items[0] && <header><Sign id={cart.items[0].restaurant_id} name={cart.items[0].restaurant_name} size={48} /><h3>{cart.items[0].restaurant_name}</h3></header>}
+    {stage === 2 && <p>This order is above ₹2,000, so it needs a second approval.</p>}{cart?.items.length ? <Bill items={cart.items} /> : null}<p className="sum"><span>Total</span><b>{inr(total)}</b></p>
+    <button className={'btn wide ' + (stage === 2 ? 'deep' : 'go')} disabled={working} onClick={() => ask('yes')}>{stage === 2 ? 'Yes, place' : 'Place'} order for {inr(total)}</button>
+    <button className="btn quiet wide" disabled={working} onClick={() => ask('not now')}>Not yet</button><Countdown until={expires_at} /><PlaceNote /></section>;
+}
+
+
+/** The limits that exclude each other, one card for each way out. Nothing here can be added: a choice moves the limit first, and
+    then the dish is offered like any other. */
+function Chooser({ of }: { of: Tradeoff }) {
+  const { ask, working } = useGenie();
+  const { diet, allergens, budget } = of.fixed;
+  return <section className="ways" aria-label="Choose which limit gives way"><div className="cps">{of.choices.map(({ id, say, dish, changes }) => <article className="cp" key={id}><Link to={dishLink(dish)} tabIndex={-1} aria-hidden="true"><Photo name={dish.name} sizes="88px" /></Link>
+    <div><h3><Link to={dishLink(dish)}>{dish.name}</Link></h3><By id={dish.restaurant_id} name={dish.restaurant} size={24} /></div>
+    <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" /></p>
+    <ul className="deltas">{changes.map(c => { const { icon, text } = moved(c); return <li key={c.limit}><Icon name={icon} size={17} />{text}</li>; })}</ul>
+    <button className="btn line" disabled={working} onClick={() => ask(say)}>{say}</button><small>{changes.some(c => c.kind === 'order') ? 'Changes a limit for this order only' : 'Changes this search only'}</small></article>)}</div>
+    <p className="soft small"><b>Never changes here:</b> {[diet && DIETS[diet], allergens.length > 0 && `no ${allergens.map(allergen).join(' or ')} listed`, `${inr(budget)} saved budget`].filter(Boolean).join(', ')}. Nothing moves until you choose.</p></section>;
+}
+/** The chooser shows its lines as cards, so they are taken out of the text. What stands after them stays after them. */
+function around(text: string) {
+  const lines = text.split('\n'), own = /^(?:[A-D]\. |What never changes: |Yeh kabhi nahi badlega: )/, at = lines.findIndex(l => own.test(l));
+  return [lines.slice(0, at), lines.slice(at).filter(l => !own.test(l))].map(l => l.join('\n').trim()) as [string, string];
+}
+
+/** A refused change always comes with ways forward. The cart is as it was until one is chosen. */
+function Recover({ reply: r }: { reply: Reply }) {
+  const { ask, working } = useGenie();
+  const cart = useCart();
+  const ui = useUi();
+  const failed = r.trace?.findLast(t => t.tool === 'add_to_cart' && !t.ok)?.code;
+  const say = (name: string, words: string) => <button disabled={working} onClick={() => ask(words)}>{name}</button>;
+  if (r.asks === 'scope') return <div className="next">{say('For each dish', 'for one dish')}{say('For the whole order', 'for the whole order')}</div>;
+  if (r.asks === 'replace') return <div className="next">{say('Yes, start a new order', 'yes')}{say('Keep my order', 'no')}{cart?.items[0] && <Link to={'/restaurant/' + cart.items[0].restaurant_id}>See {cart.items[0].restaurant_name}</Link>}</div>;
+  if (r.kind !== 'refusal' || !failed && (r.options?.length || !cart?.items.length)) return null;
+  return <div className="next">{failed === 'budget_exceeded' && say('Find something cheaper', 'cheaper')}{!!cart?.items.length && <button onClick={() => ui.show(<OrderDialog chat />)}>Change my order</button>}<button onClick={() => ui.show(<LimitsDialog />)}>See my limits</button></div>;
+}
+/** A narrow panel gets one line per dish: small photo, facts, one reason and Add. */
+function Compact({ dish, asked, group, first, before }: { dish: Dish, asked?: Asked, group: Dish[], first?: boolean, before?: Dish }) {
+  return <article className={'cp' + (first ? ' first' : '')}><Link to={dishLink(dish)} tabIndex={-1} aria-hidden="true"><Photo name={dish.name} sizes="72px" /></Link><div><h3><Link to={dishLink(dish)}>{dish.name}</Link></h3><By id={dish.restaurant_id} name={dish.restaurant} size={24} /></div>
+    <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" /></p><Lists dish={dish} /><Stepper dish={dish} small />{first && <Why dish={dish} asked={asked} group={group} before={before} />}</article>;
+}
+
+/** Answers whose comparison is open, so it is still open after a look at one of its dishes. */
+const compared = new Set<string>();
+/** After "cheaper" and the like, the dish offered before is what the new one is measured against. */
+const change = /cheap|sast|kam daam|spic|teekh|mild|fast|quick|jaldi|soon/i;
+function Answer({ turn, last, small, previous, tracks }: { turn: Turn, last: boolean, small?: boolean, previous?: Dish, /** The newest reply about its order, which is the one that shows it. */ tracks: boolean }) {
+  const { ask, working } = useGenie();
+  const cart = useCart();
+  const [compare, setOpen] = useState(compared.has(turn.id));
+  const setCompare = (on: boolean) => { setOpen(on); if (on) compared.add(turn.id); else compared.delete(turn.id); };
+  const r = turn.result!;
+  const { data: now } = useOrder(r.order?.order_id);
+  const [first, ...rest] = r.options ?? [];
+  const asked = askedFor(r), group = r.options ?? [], before = change.test(turn.message) ? previous : undefined;
+  const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
+  // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
+  // Why past orders counted stands right above the list it is about, never out of sight below it.
+  const memory = first && r.memory, daytime = first && r.daytime;
+  const list = [memory, daytime].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, turn.text);
+  const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
+    : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : current(turn.text, r.order, now);
+  const [lead, after] = last && r.tradeoff ? around(text) : [text, ''];
+  return <>{lead && <p className="say">{lead}</p>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <p className="say">{after}</p>}
+    {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
+    {daytime && <p className="soft small say">{daytime.says}</p>}
+    {first && <>{small ? <div className="cps">{group.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
+      : <><article className="lead"><Link className="ph" to={dishLink(first)} tabIndex={-1} aria-hidden="true"><Photo name={first.name} sizes="(max-width: 600px) 40vw, 300px" eager /></Link>
+        <div><h3><Link to={dishLink(first)}>{first.name}</Link></h3><By id={first.restaurant_id} name={first.restaurant} size={32}><Rating of={first.restaurant_rating} what="Kitchen rated" /></By>
+          <p className="facts"><DietMark type={first.veg_type} /><b>{inr(first.price)}</b><Minutes of={first.minutes} /><Rating of={first.rating} what="Dish rated" /><Heat level={first.spice} /></p><Lists dish={first} />
+          <Why dish={first} asked={asked} group={group} before={before} /><div className="la"><Stepper dish={first} />{last && rest.length > 0 && <button className="btn line" aria-expanded={compare} onClick={() => setCompare(!compare)}>{compare ? 'Hide comparison' : `Compare ${Math.min(group.length, 4)}`}</button>}<Link className="link" to={dishLink(first)}>See the dish</Link></div></div></article>
+      {compare && <div className="swapin"><Versus dishes={group.slice(0, 4)} against={first} /></div>}
+        {rest.length > 0 && <div className="rows">{rest.map(d => <DishRow key={d.id} dish={d} more={last && <Why dish={d} asked={asked} group={group} />}><Heat level={d.spice} /></DishRow>)}</div>}</>}
+      {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
+    {!first && r.memory && <div className="next"><Link to="/profile">See what Genie remembers</Link></div>}
+    {last && <Approval reply={r} />}
+    {r.order && tracks && <OrderStrip id={r.order.order_id} />}
+    {last && r.kind === 'cart' && !!cart?.items.length && offer([['Order it', 'order it'], ['Make it two', 'make it two'], ['Something else', 'show me something else']])}
+    {last && <Recover reply={r} />}
+    {last && r.kind === 'unavailable' && <div className="next"><Link to="/explore">Browse dishes</Link><Link to="/orders">See my orders</Link></div>}
+    <Trace trace={r.trace} /></>;
+}
+
+/** Ideas that would find something for this person now. They change when the person asks, and never while they are being read. */
+export function useStarters(count: number) {
+  const foods = useFoods(), { data: limits } = useLimits(), cart = useCart(), { data: past } = useOrders(), remembered = useRemembered();
+  const [turn, setTurn] = useState(() => Math.floor(Math.random() * 12));
+  const [recent] = useState(seen), hour = cityHour(), version = cart?.version;
+  const last = remembered[0]?.items[0]?.name;
+  const known = !!foods && !!limits && !!cart && !!past;
+  const list = useMemo(() => known ? choose(prompts({ hour, foods, limits, cart, last: last && foodName(last), seen: recent }), count, turn) : [], [known, hour, version, turn, count, last]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { list, more: () => setTurn(turn + 1), turn };
+}
+function Starters({ count }: { count: number }) {
+  const { ask } = useGenie();
+  const { list, more, turn } = useStarters(count);
+  return <><div className="starters" key={turn}>{list.length ? list.map(s => <button key={s.text} onClick={() => ask(s.text)}><Icon name={s.icon} size={20} />{s.text}</button>) : Array.from({ length: count }, (_, i) => <i key={i} />)}</div><button className="tool again" onClick={more}><Icon name="repeat" size={18} />Show other ideas</button></>;
+}
+/** Orders on their way that no reply here is about, for example one placed at checkout. They stay until the page is left, so their end is seen too. */
+function Elsewhere({ except }: { except: Map<string, string> }) {
+  const { data } = useOrders();
+  const { working } = useGenie();
+  const [ids, setIds] = useState<string[]>([]);
+  // While Genie works, an order it has just placed is not in its reply yet.
+  useEffect(() => { if (data && !working) setIds(old => [...new Set([...old, ...data.orders.filter(o => !ended(o.status)).map(o => o.order_id)])]); }, [data, working]);
+  const rest = ids.filter(id => !except.has(id));
+  return rest.length ? <div className="also">{rest.map(id => <OrderStrip key={id} id={id} />)}</div> : null;
+}
+export function Thread({ small }: { small?: boolean }) {
+  const { data: user } = useUser();
+  const { turns, again, loading } = useGenie();
+  const end = useRef<HTMLElement>(null);
+  const newest = turns.at(-1);
+  const asked = useRef('');
+  // A new message moves to the top of the view, so the reply is read from its beginning. The page may be too short for that
+  // until the reply is there, so it moves again then.
+  const moved = useRef(false);
+  useEffect(() => {
+    const on = (e: Event) => { if (!(e instanceof KeyboardEvent) || /^(?:Arrow|Page|Home|End)/.test(e.key) && !(e.target instanceof HTMLTextAreaElement)) moved.current = true; };
+    for (const name of ['wheel', 'touchmove', 'keydown']) addEventListener(name, on, { passive: true });
+    return () => { for (const name of ['wheel', 'touchmove', 'keydown']) removeEventListener(name, on); };
+  }, []);
+  useLayoutEffect(() => {
+    if (newest?.status === 'working') { asked.current = newest.id; moved.current = false; }
+    // Someone who scrolled while the answer was being written stays where they are.
+    else if (moved.current) return;
+    else if (!newest || asked.current !== newest.id) return;
+    end.current?.scrollIntoView({ block: 'start' });
+  }, [newest?.id, newest?.status]);
+  // Several replies can be about one order. Only the newest shows it, so it is never on the page twice.
+  const orders = new Map(turns.flatMap(t => t.result?.order ? [[t.result.order.order_id, t.id] as const] : []));
+  const also = <Elsewhere key={user?.id} except={orders} />;
+  if (loading) return <div className="thread"><Loading what="Opening the conversation" /></div>;
+  if (!turns.length) return <div className={'thread first' + (small ? ' small' : '')}><div className="hello">{small ? <GenieMark size={40} /> : <Scene of="cook" />}<h2>{small ? 'What do you feel like?' : 'Tell me what you feel like eating'}</h2>
+    <p className="soft">In English or Hinglish. Taste, price, time and anything to avoid can all go in one message. Nothing is ordered until you say yes.</p>
+    <Starters count={small ? 3 : 4} /></div>{also}</div>;
+  return <div className={'thread' + (small ? ' small' : '')}>{turns.map((t, i) => <section className="turn" key={t.id} ref={i === turns.length - 1 ? end : undefined} aria-label={'Message ' + (i + 1)}>
+    <p className="me"><span className="sr">You said: </span>{t.message}</p>
+    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? <Answer turn={t} tracks={!!t.result?.order && orders.get(t.result.order.order_id) === t.id} last={i === turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /> : t.status === 'failed'
+      ? <div className="alert" role="alert"><b>{t.error}</b><p>Browsing and ordering still work without Genie.</p><div className="two"><button className="btn line" onClick={() => again(t)}>Try again</button><Link className="btn line" to="/explore">Browse dishes</Link></div></div>
+      : <><ol className="doing" role="status">{t.steps.map((s, j) => <li key={j} className={s.done ? s.ok === false ? 'ok no' : 'ok' : ''}><Icon name={s.done ? s.ok === false ? 'x' : 'check' : toolIcons[s.tool] ?? 'clock'} size={18} />{s.label}{s.ms !== undefined && <small>{s.ms} ms</small>}</li>)}
+        {t.steps.every(s => s.done) && <li><Icon name="chat" size={18} />{t.text ? 'Writing the answer' : t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <p className="say">{t.text}</p>}</>}</div></div></section>)}{also}</div>;
+}
+
+export function Conversations({ onOpen }: { onOpen?: () => void }) {
+  const { id, open, fresh, working } = useGenie();
+  const { data } = useQuery({ queryKey: ['chats'], queryFn: () => api<{ conversations: Conversation[] }>('chat') });
+  return <div className="chats"><button className="btn line wide" disabled={working} onClick={() => { fresh(); onOpen?.(); }}><Icon name="plus" size={18} /> New conversation</button>
+    {data?.conversations.length ? <><h2>Earlier</h2><ul>{data.conversations.map(c => <li key={c.conversation_id}><button disabled={working} aria-current={c.conversation_id === id ? 'true' : undefined}
+      onClick={() => { void open(c.conversation_id); onOpen?.(); }}>{c.title || 'Conversation'}<small>{day(c.updated_at)}</small></button></li>)}</ul></> : <p className="soft">Your conversations will be listed here.</p>}</div>;
+}
+
+export function GeniePage() {
+  useTitle('Genie');
+  const { speak, setSpeak, turns, ask, working } = useGenie();
+  const ui = useUi();
+  const cart = useCart();
+  const waiting = useWaiting();
+  const count = cart?.items.reduce((n, l) => n + l.quantity, 0) ?? 0;
+  return <><div className="gh"><h1>{turns.length > 0 && <GenieMark size={34} />}Genie</h1>
+    <button className="tool only-s" onClick={() => ui.show(<Dialog title="Conversations" side onClose={ui.close}><Conversations onOpen={ui.close} /></Dialog>)}><Icon name="history" size={20} /><span>Conversations</span></button>
+    {'speechSynthesis' in window && <button className="tool" aria-pressed={speak} onClick={() => setSpeak(!speak)}><Icon name={speak ? 'sound' : 'mute'} size={20} /><span>Read aloud</span></button>}</div>
+    {turns.length > 0 && <LimitsLine taste={tastes(turns)} onDrop={ask} busy={working} />}<Thread /><div className="cbar">{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
+}
+export const useAskAnd = () => { const { ask } = useGenie(); const go = useNavigate(); return (words: string) => { ask(words); void go('/genie'); }; };
