@@ -60,12 +60,13 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8E-W, 8E.3 | Weather intelligence | **Built and TESTED on this computer, waiting for the developer's review**: weather.test.mjs, weatherchat.test.mjs (six cities), weather.spec.ts, outage-weather.spec.ts, and six real requests by hand. Not deployed. [Terms, rules and limits](WEATHER.md) | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
 | 8E-M (F5), 8E.2 | Intelligent meal combinations and budget optimization | **Built, TESTED on this computer and accepted by the developer as a local implementation at `cf8d1e6`**, open checks unchanged. CI passed on the branch: meals.test.mjs (six cities), mealcart.test.mjs, mcp.mjs, meals.spec.ts. Not deployed, not tried with the real model | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
 | 8E.3A | Corrections from the independent audit, before group ordering | **Built, TESTED on this computer and accepted by the developer at `ec00e33`, with its documented limits.** CI passed on the branch. 16 findings fixed, one partly, nine open or deferred, each with its evidence: [every finding](#audit-corrections-8e3a). Not deployed, not tried with the real model | The audit's cases are regression tests in English and Hinglish, each finding is fixed or stays listed | [Audit](INDEPENDENT_AUDIT.md) accepted | 3–6 h |
-| 8E-G, 8E.4 | Shared group ordering | **Core built and TESTED on this computer, waiting for the developer's review**: groups.test.mjs, groups.spec.ts. Each requirement: [table](#group-ordering-8e4). Migration 0010 is new and not on Neon. Not deployed | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
+| 8E-G, 8E.4 | Shared group ordering | **Core built, TESTED on this computer and accepted by the developer as the foundation at `9449f01`**: groups.test.mjs, groups.spec.ts. Each requirement: [table](#group-ordering-8e4). Migration 0010 is new and not on Neon. Not deployed | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
+| 8E-G, 8E.4B | Group planning: a kitchen and a meal for everybody, suggestions, readiness, tighter privacy | **Built and TESTED on this computer, waiting for the developer's review**: group-planning.test.mjs, groups.test.mjs, groups.spec.ts. Each requirement: [table](#group-planning-8e4b). Migration 0011 is new and not on Neon. Not deployed, not tried with the real model, which takes no part | Plans keep every person's limits and the sum, nothing is chosen for anybody, readiness and approvals end with a change | 8E.4 | 4–8 h |
 | 9 | Independent testing: external MCP client, 15 additional scenarios, eight hostile kitchens, a rehearsal in the judges' way | Open | Each reported apart from the 40 | REL-1 | 45–90 min |
 | 10 | Final evaluation on the final candidate, reliability, devices, accessibility, final grouped deployment | Open | Own label and quota approval. Earlier scores stay as they are | 8E, 9 | 2–4 h |
 | 11 | README, architecture, evidence, demonstration, walkthrough, submission | Open | See [release and walkthrough](#release-and-walkthrough) | 10 | 1–3 h |
 
-**Next after the first grouped release**, as the developer listed it on 25 December: weather (8E-W, built in 8E.3), meal combinations with budget (8E-M, built in 8E.2), "Why Genie chose this" (X-01), group ordering (8E-G, core built in 8E.4), smart repeat (X-02), safety receipt (X-03), surprise me (X-04), and multi-kitchen planning (X-05) as a stretch. X-06 and X-07 stay future work without explicit approval. Nothing of this was built during the release check.
+**Next after the first grouped release**, as the developer listed it on 25 December: weather (8E-W, built in 8E.3), meal combinations with budget (8E-M, built in 8E.2), "Why Genie chose this" (X-01), group ordering (8E-G, built in 8E.4 and 8E.4B), smart repeat (X-02), safety receipt (X-03), surprise me (X-04), and multi-kitchen planning (X-05) as a stretch. X-06 and X-07 stay future work without explicit approval. Nothing of this was built during the release check.
 
 **Proposed, stretch and deferred.** None of these is built or promised. A row moves up only when the developer says so.
 
@@ -83,7 +84,7 @@ What the addendum changed here: the grouped release now stands between 8D and 8E
 
 ## Group ordering (8E.4)
 
-TESTED means on this computer, with the scripted model, in Chrome. Whole suites after the last change of behaviour: 529 server tests and 140 in Chrome passed, none skipped. Server: `tests/groups.test.mjs`. Browser: `web/e2e/groups.spec.ts`.
+TESTED means on this computer, with the scripted model, in Chrome. Whole suites after the last change of behaviour of 8E.4: 529 server tests and 140 in Chrome passed, none skipped. Server: `tests/groups.test.mjs`. Browser: `web/e2e/groups.spec.ts`.
 
 | Requirement | State | Evidence |
 |---|---|---|
@@ -106,10 +107,42 @@ TESTED means on this computer, with the scripted model, in Chrome. Whole suites 
 
 - Real phones, sharing through a phone's own menu, Firefox, WebKit, the live site, the real model. Migration 0010 on Neon.
 - No notice outside the page: a friend whose page is closed learns nothing of a lock or an order.
-- "Order from here with friends" on a meal opens the kitchen with the meal's dishes not chosen yet.
 - A host cannot hand the group to somebody else. A guest visit of 24 hours that ends takes the guest's access with it.
-- A reopened group needs a new link when the old one has expired. A removed person can come back as somebody new if they still have a link, so the page advises to replace it.
+- A reopened group needs a new link when the old one has expired. Removing somebody replaces the link since 8E.4B.
 - The limits in memory (requests per minute) belong to one process, as everywhere in Nivaala.
+
+## Group planning (8E.4B)
+
+TESTED as above: this computer, scripted model, Chrome at 1360 and 360 px, with axe. 553 server tests and all 142 in Chrome (140 in two parallel parts and the two outage tests after them). Planner and database: `tests/group-planning.test.mjs`. Browser: `web/e2e/groups.spec.ts`, "a plan for everybody", on a desktop and on a phone.
+
+| Requirement | State | Evidence |
+|---|---|---|
+| Kitchens that can feed everybody, compared by fit, cost, time and rating | TESTED | "the kitchen is one that has a meal for everybody", "only the host asks for plans" |
+| A meal for each person, from their own limits, wishes and past orders | TESTED | "wishes shape the meal and never stand above a limit" |
+| The whole group within the combined budget | TESTED | "people are put together for the most points", compared with trying everything. "the sum of a group is kept" |
+| Something to share that fits everybody and each purse | TESTED | "something to share is offered only when" |
+| Cheaper, faster and other plans | TESTED | "alternatives are really cheaper or faster" |
+| Reasons from facts, no invented portions, prices or times | TESTED | same tests. Every plan passes the checkout's own judgement before it is shown |
+| Bounded work | TESTED | "the work stays small": 12 people and 80 kitchens under 2 s. With the real menus 1 to 40 ms |
+| Suggestions that each person takes, declines or replaces. Nothing is chosen for anybody | TESTED | "a plan that is sent round offers food and chooses none" |
+| Food that was chosen stays. Another kitchen needs the host's word, and people read what they lost | TESTED | "a new plan leaves food alone", browser |
+| Readiness that ends with any change of the person's part or limits | TESTED | "ready means exactly this food", "the host can wait for everybody" |
+| Unfinished choices and conflicts are shown | TESTED | browser: the question before an early lock |
+| Old plans, old suggestions, changed prices | TESTED | "an old plan is never sent", "a price that changed is shown" |
+| A meal card starts a group with its dishes as a suggestion | TESTED | "a meal comes along as a suggestion", browser |
+| Removing somebody replaces the invitation | TESTED | "strangers, assistants and people who were removed", browser |
+| Less is told about limits of others | TESTED | "what members learn about each other’s limits" |
+| Limits hold from plan to order, approvals end with a change, one order | TESTED | "from plan to order", "answers and new plans at the same time" |
+| Genie tells how far the group is, without a model | TESTED | "Genie leads to a group order", browser |
+
+**Not finished or not checked:**
+
+- Everything open under 8E.4 above, and migration 0011 on Neon.
+- What can still be inferred about others is listed in [ARCHITECTURE](../ARCHITECTURE.md#group-planning-8e4b). It follows from enforcing private limits on shared money and food.
+- Plans are rules with weights that were set by hand and looked at on the real menus. Whether people like the proposals was not measured with people.
+- The planner looks at one meal per person and at most one shared dish. It works eight kitchens out in full, so with more a slightly better plan can be missed.
+- The menus state no portion sizes. The number of shared dishes is a count (one for two people, or for four), and the host decides.
+- No notice outside the page that a plan was sent.
 
 ## Audit corrections (8E.3A)
 
@@ -124,7 +157,7 @@ From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the
 | A-05 | P0 | Without a model 17 of 32 ordinary requests end in "unavailable" | **Fixed** for plain requests. The same 32 phrases in six cities: none ends in "unavailable" and none lists food that breaks the request (159 lists, 33 refusals with a true reason). 25 further phrases: 106 lists, 44 refusals, two rules were corrected after reading those. Every such reply says that no assistant took part. `scripts/evaluation/unaided.mjs`, unaided.test.mjs |
 | A-06 | P0 | README: live and MCP address, test access, feature status, results, AI log | **Fixed**: addresses, test access, what is live and what is only built, setup, results with their commit, AI log. Older checks moved to [DEVELOPMENT](DEVELOPMENT.md). To be read again after the deployment, when "Built" becomes "Live" |
 | A-07 | P0 | Rotate the database credential, and keep its state out of public notes | Open, for the developer. Its sentences were taken out of the present documents, the git history still has them |
-| A-08 | P0 | Migrations 0009 and 0010 on Neon, deployment of 8E, smoke tests | Deferred to the release, for the developer. 8E.3A adds no migration, 8E.4 adds 0010 |
+| A-08 | P0 | Migrations 0009, 0010 and 0011 on Neon, deployment of 8E, smoke tests | Deferred to the release, for the developer. 8E.3A adds no migration, 8E.4 adds 0010, 8E.4B adds 0011 |
 | A-09 | P1 | The 40 intents have not run since `accd56d`. 8E never ran with a real model | Deferred to the final evaluation, which needs the developer's approval of the calls |
 | A-10 | P1 | Lists by the weather repeat one dish, up to four times of five | **Fixed**. 24 lists on the real catalogue, six cities by rainy, cool, hot and neutral: no dish twice. Where a city has only one or two fitting foods the usual ones join and are not called fitting. craving.test.mjs, weatherchat.test.mjs, [WEATHER](WEATHER.md#on-home-8e3a) |
 | A-11 | P1 | `HEAD /` and `GET /` without `text/html` answer 404 | **Fixed** on this computer, not deployed. The pages of the site answer HEAD, `*/*` and no Accept. Unknown addresses, `/api`, `/mcp` and requests for JSON alone stay 404 for them. access.test.mjs |
@@ -441,6 +474,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Provider limits | Reliability, 8E.1B | TESTED: fallback.test.mjs | No request while a pause runs, at most 9 in a message, no change made twice | Real Groq |
 | Weather | Bonus, 8E-W | TESTED: weather.test.mjs, weatherchat.test.mjs, weather.spec.ts | Open-Meteo by city, cached, falls back to time of day | From Render, real model, real devices |
 | Group ordering by link | Bonus, 8E-G | TESTED: groups.test.mjs, groups.spec.ts | Two people, expiring link, everyone's allergies apply, host checks out | Neon migration, live site, real devices |
+| Group planning | Bonus, 8E-G | TESTED: group-planning.test.mjs, groups.spec.ts | Three people with different limits, plans compared, suggestions answered, host approves | Neon migration, live site, real devices |
 | Unified "Why Genie chose this" | Signature, X-01 | PROPOSED | See [remaining work](#remaining-work), as for all X rows | Decision |
 | Smart repeat of a previous meal | Optional, X-02 | PROPOSED | | Decision |
 | Improved safety receipt | Optional, X-03 | PROPOSED | | Decision |

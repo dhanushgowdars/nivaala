@@ -34,7 +34,7 @@ export function useGrouping(id: string) {
     try {
       await q.cancelQueries({ queryKey: ['group', id] });
       const data = await api<T & { group?: Group }>(`groups/${id}/${path}`, body);
-      if (data.group) q.setQueryData(['group', id], data.group);
+      if (data.group) { if ('invitation' in data) keep(data.group, String(data.invitation)); q.setQueryData(['group', id], data.group); }
       void refresh('groups', ...(['checkout', 'unlock', 'cancel'].includes(path) ? ['cart'] : []));
       if (done) ui.say(done);
       return data;
@@ -51,6 +51,9 @@ export function useGrouping(id: string) {
 /** Links and invitations stay in this tab only. The server keeps no readable copy of a link, so it cannot show one again. */
 const store = (key: string) => ({ get: () => { try { return sessionStorage.getItem(key) ?? undefined; } catch { return; } }, set: (value?: string) => { try { if (value) sessionStorage.setItem(key, value); else sessionStorage.removeItem(key); } catch { /* private windows may refuse */ } } });
 export const invite = store('nivaala.invite');
-export const made = (id: string) => store('nivaala.link.' + id);
+const links = (id: string) => store('nivaala.link.' + id);
+/** The link that was made in this tab, as long as it is still the one that works. It is replaced when somebody is removed, also on another device. */
+export const made = (g: Pick<Group, 'id' | 'invitation'>) => { const [secret, mark] = links(g.id).get()?.split('.') ?? []; return g.invitation && mark === g.invitation.mark ? secret : undefined; };
+export const keep = (g: Pick<Group, 'id' | 'invitation'>, secret?: string) => links(g.id).set(secret && g.invitation ? `${secret}.${g.invitation.mark}` : undefined);
 /** The part after # is never sent to a server, so the invitation is in no log and no referrer. */
 export const address = (invitation: string) => `${location.origin}/join#${invitation}`;

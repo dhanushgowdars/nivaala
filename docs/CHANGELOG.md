@@ -2,6 +2,10 @@
 
 ## 25 December 2026
 
+- **8E.4B, group planning**, on `p8e1-intelligence`, not deployed, no model called. Migration 0011, additive, **not** on Neon. The host compares kitchens that have a meal for everybody and sends one plan round. Each person gets their own suggestion and takes it or not, says "I am done", and is asked again when anything of their part changes. A meal card starts a group with its dishes as a suggestion. Rules: [ARCHITECTURE](../ARCHITECTURE.md#group-planning-8e4b). Eight MCP tools as before.
+- 8E.4B, privacy: removing somebody replaces the invitation. Limits of others are refused as `member_limits` without saying which. What shared food has to leave out goes to the host only, and the join page says who sees what.
+- 8E.4B, corrected on the way: a dish that somebody else had chosen and that no longer fitted them was refused to everybody.
+- 8E.4B, tests changed on purpose: an amount above another person's limit is now `member_limits`, and `table` is no longer in a guest's answer.
 - **8E.4, group ordering**, on `p8e1-intelligence`, not deployed, no model called. Migration 0010, additive, **not** on Neon. A host starts a group for one kitchen, friends join by an expiring link, choose within their own limits, and the host locks, checks out and approves as always. Rules: [ARCHITECTURE](../ARCHITECTURE.md#group-orders-8e4). The MCP interface keeps its eight tools and gets one optional field.
 - 8E.4, corrected on the way: after signing up or in, the page could go Home instead of to the page the person came for. After signing out on purpose it goes Home. Ideas for the table named an amount from which another person's limit could be worked out.
 - **8E.3A, audit corrections: words, allergies, no model**, on `p8e1-intelligence`, not deployed, no model called, no migration. List numbers, order commands and the reach of an amount are read as meant. Foods made of a declared allergen are enforced, and unknown allergies are said. Without a model, plain wishes are read by the code and the reply says so. `exclude_dish` takes several words with commas between them.

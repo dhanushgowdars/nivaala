@@ -136,8 +136,8 @@ Left out on purpose: section fade-ins while scrolling, page transitions, paralla
 | 14 | Past conversations | `/genie`, list | Beside the chat, button on phones |
 | 15 | Connect an AI assistant | `/connect` | Profile, footer |
 | 16 | Start a group order | `/group/new` | Orders, a kitchen, a meal by Genie, "order with friends" in the chat |
-| 17 | A group | `/group/:id` | Orders, after joining. Own food first, the whole table beside it, below it on phones |
-| 18 | An invitation | `/join` | The host's link |
+| 17 | A group | `/group/:id` | Orders, after joining. For the host the plan first: one card with the best plan, the others as lines with their difference to it. Then own food with the own suggestion, food for everyone, the menu. The whole table and who is done beside it, below it on phones |
+| 18 | An invitation | `/join` | The host's link. Says before joining what everybody, only the host and nobody sees |
 
 ## Finding, returning and claims (P7.2C)
 

@@ -1329,8 +1329,69 @@ footer{padding:40px 0 32px}}
 .glist li a:hover b{text-decoration:underline;text-underline-offset:4px}
 .glist li b,.glist li .soft{display:block;overflow-wrap:anywhere}
 .meal .with{margin-top:8px;font-size:15px;min-height:44px}
+/* Planning for a group: one plan first, the others against it, and each person's own suggestion. */
+.gplan{background:var(--mint);border-radius:16px;padding:24px}
+.gplan>.btn{margin-top:16px}
+.gplan>.btn+.small,.gprop+p{margin-top:12px}
+.gfirst{background:#fff;border-radius:14px;box-shadow:var(--lift);padding:20px;margin-top:16px}
+.gfirst header{display:flex;gap:14px;align-items:flex-start}
+.gfirst header>div{min-width:0}
+.gfirst h3{font:600 28px/1.05 var(--serif);margin-top:6px;overflow-wrap:anywhere}
+.gfirst>p{margin-top:10px}
+.gfirst .btn{margin-top:16px}
+.gnums{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px;margin:16px 0 4px;padding:14px 0;border-block:1px solid var(--line)}
+.gnums dt,.galts dt{font-size:14px;color:var(--soft)}
+.gnums dd{margin:0;font:700 28px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.gwhy{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:7px}
+.gwhy li{display:grid;grid-template-columns:17px minmax(0,1fr);gap:9px;line-height:1.4}
+.gwhy .ic{color:var(--good);margin-top:3px}
+.galts{list-style:none;padding:0;margin:10px 0 0;background:#fff;border-radius:14px;box-shadow:var(--lift)}
+.galts>li{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:8px 14px;padding:16px 18px;border-top:1px solid var(--line);align-items:center}
+.galts>li:first-child{border-top:0}
+.galts b{overflow-wrap:anywhere}
+.galts dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
+.galts dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+.galts dd span{display:block;font-weight:500;font-size:14px;color:var(--soft)}
+.galts dd .less{color:var(--good);font-weight:650}
+.galts .gdo{grid-column:2/-1;display:flex;justify-content:space-between;align-items:center;gap:14px}
+.galts .gdo .link{min-height:44px}
+.galts .gmore{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:4px}
+.gmore p{margin-top:10px}
+.gprop{background:var(--mist);border:1.5px solid var(--ledge);border-radius:14px;padding:18px;margin-top:14px}
+.gprop h3{font:600 24px/1.1 var(--serif)}
+.gprop>p{margin-top:8px}
+.gmain .gprop .lines{box-shadow:none;padding:0 14px}
+.gprop .lines .soft{font-size:14px}
+.gmoved{display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600}
+.gready{margin-top:16px}
+.gready .btn{margin-top:8px}
+.gready.on{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;background:var(--mint);border-radius:14px;padding:16px 18px}
+.gready.on>div{flex:1 1 200px;min-width:0}
+.gready.on>.ic{color:var(--good)}
+.gready.on .btn{margin:0;align-self:center}
+.gprog{margin:6px 0 10px}
+.segs{display:flex;gap:4px;margin-top:6px}
+.segs i{flex:1;height:8px;border-radius:4px;background:#fff;box-shadow:inset 0 0 0 1px var(--ledge)}
+.segs .ready{background:var(--good);box-shadow:none}
+.segs .chosen{background:linear-gradient(90deg,var(--ledge) 50%,#fff 50%)}
+.gstate{display:flex;align-items:center;gap:5px;font-size:15px;color:var(--soft)}
+.gstate.ready{color:#075f2d;font-weight:650}
+.gwait{padding-left:20px;margin:8px 0}
+.gsee{background:var(--mist);border-radius:14px;padding:18px}
+.gsee h2{font-size:22px}
+.gsee dl{margin:10px 0 0;display:grid;gap:12px}
+.gsee dt{display:flex;gap:7px;align-items:center;font-weight:650}
+.gsee dd{margin:2px 0 0;font-size:15px;color:var(--soft)}
+.form .gbring{background:var(--mist);border-radius:14px;padding:16px 18px;width:100%;margin:0;border:0;min-width:0}
+.gbring legend{float:left;width:100%;padding:0;font-weight:650}
+.gbring ul{clear:both;list-style:none;padding:8px 0;margin:0}
+.gbring li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:6px 0}
+.gbring li img,.gbring li .nophoto{width:48px;height:48px;border-radius:9px}
+.gbring .small{margin-top:10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair select{width:100%}
 @media(max-width:1020px){.gcols{grid-template-columns:minmax(0,1fr);gap:32px}.gside .rcpt{position:static}}
-@media(max-width:600px){.ghead{gap:14px;align-items:flex-start}.ghead .sg{width:48px;height:48px}.gdone .btn{margin-left:0}.ginv{padding:18px}.glist .sh{flex-wrap:wrap;gap:0 16px}}
+@media(max-width:600px){.gplan{padding:18px 14px}.gfirst{padding:16px 14px}.gnums{grid-template-columns:1fr 1fr}.gnums div:first-child{grid-column:1/-1}.galts>li{grid-template-columns:44px minmax(0,1fr);padding:16px 14px}.galts dl,.galts .gdo{grid-column:1/-1}.ghead{gap:14px;align-items:flex-start}.ghead .sg{width:48px;height:48px}.gdone .btn{margin-left:0}.ginv{padding:18px}.glist .sh{flex-wrap:wrap;gap:0 16px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 .kf,.qa,.card,.kit,.card .ph img,.street .kw,.trade a{transform:none!important}}
 /* The amounts behind a refused change. */

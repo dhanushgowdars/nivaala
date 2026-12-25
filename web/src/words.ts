@@ -94,7 +94,7 @@ export function problem(code: string, name = 'This dish') {
 
 /** The same for food that a group chose. It never says whose diet, allergy or money it is about. */
 export const together = (code: string, name = 'A dish') => ({ allergen: `${name} lists something that a person it is for avoids.`, diet: `${name} does not fit the diet of a person it is for.`, dish_limit: `${name} costs more than a person it is for allows for one dish.`,
-  budget_exceeded: 'The food costs more than the group’s limit.', wrong_city: `${name} cannot be delivered to the host’s city.` } as Record<string, string>)[code] ?? problem(code, name);
+  member_limits: 'Something does not fit the limits of a person it is for. That person sees what it is.', budget_exceeded: 'The food costs more than the group’s limit.', wrong_city: `${name} cannot be delivered to the host’s city.` } as Record<string, string>)[code] ?? problem(code, name);
 
 /** The dataset's scale in words. 3 and more is what Genie and the tools call spicy. */
 export const HEAT = ['Not spicy', 'Mild', 'Medium', 'Spicy', 'Extra spicy', 'Extra spicy'] as const;

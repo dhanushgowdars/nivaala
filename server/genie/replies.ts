@@ -301,6 +301,17 @@ export function replies(lang: Language) {
     },
     together: t('In a group order everybody chooses their own food from one kitchen. You start it and share a link. Each person adds dishes within their own diet, allergens and budget, and you check and approve the whole order at the end. Start it on the group order page. Nothing is ordered here.',
       'Group order mein sab ek hi kitchen se apna khana khud chunte hain. Aap shuru karke link bhejte ho. Har koi apni diet, allergens aur budget ke andar dishes daalta hai, aur aakhir mein aap poora order check karke approve karte ho. Group order page par shuru karo. Yahan kuch order nahi hua.'),
+    /** A group that is going on, in numbers. Nobody is named, and nothing is changed or approved from a conversation. */
+    group: {
+      now: (g: { title: string | null, kitchen: string, status: 'open' | 'locked', host: boolean, people: number, chosen: number, friends: number, done: number, total: number, limit: number }) => [
+        t(`${g.title ? `“${short(g.title)}”` : 'Your group order'} is ${g.status === 'open' ? 'open' : 'locked'} at ${short(g.kitchen)}.`, `${g.title ? `“${short(g.title)}”` : 'Aapka group order'} ${short(g.kitchen)} par ${g.status === 'open' ? 'open' : 'lock'} hai.`),
+        t(`${g.chosen} of ${g.people} ${g.people === 1 ? 'person has' : 'people have'} food in it${g.friends ? `, and ${g.done} of ${g.friends} ${g.friends === 1 ? 'friend says' : 'friends say'} they are done` : ''}.`, `${g.people} mein se ${g.chosen} logon ka khana usmein hai${g.friends ? `, aur ${g.friends} mein se ${g.done} dost done bol chuke hain` : ''}.`),
+        t(`It comes to ${rupees(g.total)} of ${rupees(g.limit)}.`, `Total ${rupees(g.total)} hai, limit ${rupees(g.limit)}.`),
+        g.status === 'open' ? g.host ? t('On the group’s page you can compare plans for everybody and lock it. Nothing is ordered yet.', 'Group ke page par aap sabke liye plan compare aur lock kar sakte ho. Abhi kuch order nahi hua.') : t('Choose your food on the group’s page. The host approves the order.', 'Apna khana group ke page par chuno. Order host approve karega.')
+          : g.host ? t('Check it out from the group’s page. Nothing is ordered until you approve it there.', 'Group ke page se check out karo. Wahan approve karne tak kuch order nahi hoga.') : t('The host checks the order now.', 'Ab host order check kar raha hai.')].join(' '),
+      already: (g: { kitchen: string }) => t(`You have a group open at ${short(g.kitchen)} already.`, `${short(g.kitchen)} par aapka ek group pehle se open hai.`),
+      none: t('You have no group order going on. You can start one on the group order page.', 'Aapka koi group order abhi chal nahi raha. Group order page par shuru kar sakte ho.')
+    },
     /** partial: an earlier step of the same message did change the cart. */
     problem(code: string, data: { cart: any, proposal?: any, dish?: Dish | any, quantity?: number, details?: string, partial?: boolean }) {
       const { dish, proposal, quantity } = data;

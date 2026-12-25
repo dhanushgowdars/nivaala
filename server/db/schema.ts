@@ -1,6 +1,7 @@
 import { jsonb, unique } from 'drizzle-orm/pg-core';
 import type { ConversationState, PendingApproval, TurnResult } from '../genie/types.js';
 import type { OrderSummary, ItemDetail } from '../orders/service.js';
+import type { GroupPlan, Proposal } from '../groups/party.js';
 import { boolean, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { check, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
@@ -128,6 +129,8 @@ export const groupOrders = pgTable('group_orders', {
   /** Only the digest of the invitation is kept. Without one nobody can join. */
   inviteDigest: text('invite_digest').unique(),
   inviteExpires: timestamp('invite_expires', { withTimezone: true }),
+  /** The plan the host sent round last (8E.4B): what may be shared, and which kitchen the group came from. It chooses nothing. */
+  plan: jsonb().$type<GroupPlan>(),
   ...times()
 }, t => [
   index().on(t.hostId),
@@ -146,13 +149,21 @@ export const groupPeople = pgTable('group_people', {
   diet: diet(),
   allergens: text().array().notNull(),
   budgetPaise: integer('budget_paise'),
+  /** Wishes for this group. They decide what is proposed and never what may be chosen. */
+  heat: text({ enum: ['hot', 'mild'] }),
+  appetite: text({ enum: ['light', 'filling'] }),
+  /** Food worked out for this person, which they have neither taken nor turned down. */
+  proposal: jsonb().$type<Proposal>(),
+  /** Digest of exactly what the person agreed to. It stops counting by itself when their food, its price, shared food, the kitchen or their limits change. */
+  ready: text(),
   joined: timestamp({ withTimezone: true }).defaultNow().notNull(),
   /** Taken out by the host. The row stays, so the same person cannot come back with the link. */
   removed: timestamp({ withTimezone: true })
 }, t => [
   unique().on(t.groupId, t.userId), index().on(t.userId),
   check('group_person_name', sql`length(trim(${t.name})) between 1 and 40`),
-  check('group_person_budget', sql`${t.budgetPaise} > 0`)
+  check('group_person_budget', sql`${t.budgetPaise} > 0`),
+  check('group_person_wishes', sql`${t.heat} in ('hot','mild') and ${t.appetite} in ('light','filling')`)
 ]);
 
 /** What somebody chose. Shared food is for everyone in the group and is paid for by all. */

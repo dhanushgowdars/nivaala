@@ -44,6 +44,7 @@ Connect a client with that token: [settings for each client](#connect-your-own-c
 | Weather of the delivery city in suggestions, in chat (8E.3) and on Home (8E.3A) | Built |
 | Corrections from the [independent audit](docs/INDEPENDENT_AUDIT.md): list numbers, order words, allergy words, use without the model, fair use (8E.3A) | Built |
 | Group ordering: friends join by link and choose within their own limits, the host approves (8E.4) | Built |
+| Group planning: kitchens compared for everybody, a suggestion for each person, readiness (8E.4B) | Built |
 | Smart repeat, safety receipt, surprise me | Planned |
 
 **When the AI model does not answer,** ordering, cart, tracking and cancelling go on. Plain requests for food are then read by rules, and the reply says so.

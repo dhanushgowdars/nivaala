@@ -7,7 +7,7 @@ import pg from 'pg';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { sql } from 'drizzle-orm';
 import { seed } from '../server/commerce/seed.ts';
-import { ordersTogether } from '../server/genie/meals.ts';
+import { asksAboutGroup, ordersTogether } from '../server/genie/meals.ts';
 import { shares } from '../server/groups/party.ts';
 
 test('shared food is split to the paisa, and the parts add up', () => {
@@ -20,6 +20,11 @@ test('shared food is split to the paisa, and the parts add up', () => {
 test('ordering together is told apart from one person ordering for several', () => {
   for (const said of ['group order', 'Start a group order', 'I want to order with friends', 'order lunch with my team', 'doston ke saath order karna hai', 'invite my friends', 'let us order together']) assert.equal(ordersTogether(said), true, said);
   for (const said of ['dinner for 4 friends', 'party food for six people', 'order it', 'where is my group order', 'order biryani for my family', 'friends ke liye biryani', 'order dosa with chutney', 'cancel the group order']) assert.equal(ordersTogether(said), false, said);
+});
+
+test('a question about a running group is told apart from starting, ending and feeding one', () => {
+  for (const said of ['how is my group order', 'where is my group order?', 'show my group', 'group order status', 'is everyone ready', 'has everybody chosen', 'group order ka kya hua', 'sab taiyar hain kya', 'who in my group is missing', 'suggest a kitchen for my group order', 'mere group ka status batao']) assert.equal(asksAboutGroup(said), true, said);
+  for (const said of ['start a group order', 'cancel my group order', 'how does a group order work', 'show me dinner for a group of six', 'biryani for the whole family', 'where is my order', 'is the dosa ready', 'order with friends', 'something everyone likes']) assert.equal(asksAboutGroup(said), false, said);
 });
 
 // Real routes and a real database. The model is scripted and answers nothing unless a test says so.
@@ -164,8 +169,16 @@ test('group orders', { skip: !url }, async t => {
     const asha = (await host.ok('groups/' + group.id)).group.people.find(p => p.name === 'Asha');
     await friend.no('host_only', `groups/${group.id}/remove`, { person: asha.id }, 403);
     await friend.ok(...add(group.id, false, ['D9002']));
-    const left = (await host.ok(`groups/${group.id}/remove`, { person: asha.id })).group;
-    assert.deepEqual([left.people.length, left.total], [1, 0]);
+    const { group: left, invitation: fresh } = await host.ok(`groups/${group.id}/remove`, { person: asha.id });
+    assert.deepEqual([left.people.length, left.total, +new Date(left.invitation.expires_at)], [1, 0, +new Date(group.invitation.expires_at)], 'a new link, and no longer than the old one');
+    // The old link is known to somebody who is not welcome, so it is worth nothing for anybody.
+    await (await guest()).no('invitation_invalid', 'groups/join', { invitation }, 404);
+    await enter(await guest(), fresh);
+    await friend.no('invitation_invalid', 'groups/join', { invitation: fresh }, 404);
+    // Without a working link none is made.
+    await host.ok(`groups/${group.id}/revoke`, {});
+    const other = (await host.ok('groups/' + group.id)).group.people.find(p => !p.host), closed = await host.ok(`groups/${group.id}/remove`, { person: other.id });
+    assert.deepEqual([closed.invitation, closed.group.invitation], [undefined, null]);
     await friend.no('not_found', 'groups/' + group.id, undefined, 404);
     await friend.no('invitation_invalid', 'groups/join', { invitation }, 404);
   });
@@ -181,8 +194,12 @@ test('group orders', { skip: !url }, async t => {
     assert.deepEqual(group.people.map(p => [p.name, p.own, p.shared, p.total]), [['Meera', 300, 50, 350], ['Asha', 200, 50, 250], ['Guest 2', 0, 50, 50]]);
     assert.deepEqual([group.total, group.remaining, group.valid, group.mine.remaining], [650, 1350, true, 4650]);
     assert.deepEqual(group.table, { diet: 'veg', allergens: ['peanut'] }, 'what shared food has to fit, without a name');
-    for (const person of group.people) assert.deepEqual(Object.keys(person).sort(), ['attention', 'host', 'id', 'items', 'name', 'own', 'shared', 'total']);
-    assert.ok(!JSON.stringify(await ravi.ok('groups/' + id)).includes('"budget":700'));
+    for (const person of group.people) assert.deepEqual(Object.keys(person).sort(), ['attention', 'host', 'id', 'items', 'name', 'own', 'shared', 'state', 'total']);
+    const seen = (await ravi.ok('groups/' + id)).group;
+    assert.ok(!JSON.stringify(seen).includes('"budget":700'));
+    assert.equal(seen.table, undefined, 'only the host chooses for everyone, so only the host learns what has to be left out');
+    assert.deepEqual(seen.people.map(p => 'attention' in p), [false, false, true]);
+    assert.ok((await ravi.ok(`groups/${id}/menu`)).dishes.every(d => !('table' in d)));
     // Everybody changes their own food only.
     await asha.no('missing_line', `groups/${id}/items`, { operation: 'remove', dish_id: 'D9002' });
     await asha.no('host_only', `groups/${id}/items`, { operation: 'remove', dish_id: 'D9003', shared: true }, 403);
@@ -238,7 +255,7 @@ test('group orders', { skip: !url }, async t => {
     await asha.ok(...add(id, false, ['D9001']));
     const own = await asha.no('personal_budget', ...add(id, false, ['D9004']));
     assert.deepEqual(own.details, { limit: 250, total: 300, remaining: 50 });
-    const other = await host.no('personal_budget', ...add(id, true, ['D9003']));
+    const other = await host.no('member_limits', ...add(id, true, ['D9003']));
     assert.equal(other.details, undefined, 'the host is not told whose limit or how much');
     await host.ok(...add(id, false, ['D9002', 2]));
     assert.equal((await host.no('budget_exceeded', ...add(id, false, ['D9002']))).details.remaining, 200);
@@ -443,8 +460,19 @@ test('group orders', { skip: !url }, async t => {
     const host = await member(), say = message => host.ok('chat', { turn_id: crypto.randomUUID(), message });
     const before = modelCalls, lead = await say('order with friends');
     assert.deepEqual([lead.group, lead.kind, modelCalls], [true, 'answer', before]);
-    const { group: { id } } = await start(host);
+    const none = await say('how is my group order');
+    assert.deepEqual([none.group, none.group_id, modelCalls], [true, undefined, before]);
+    const { group: { id }, invitation } = await start(host, { title: 'Friday lunch' }), asha = await guest({ diet: 'jain', budget: 431 });
+    await enter(asha, invitation, { name: 'Asha' });
     await host.ok(...add(id, false, ['D9001']));
+    // How far it is, from the group itself: numbers and a way there, and nobody by name.
+    const now = await say('is everyone ready?');
+    assert.deepEqual([now.group, now.group_id, now.kind, now.trace.map(x => x.tool), modelCalls], [true, id, 'answer', lead.trace.map(x => x.tool), before]);
+    assert.match(now.reply, /1 of 2 people have food in it, and 0 of 1 friend says they are done\. It comes to ₹200 of ₹5000/);
+    assert.ok(!/Asha|jain|431/i.test(now.reply));
+    await asha.ok(`groups/${id}/ready`, { ready: true, review: (await asha.ok('groups/' + id)).group.mine.review });
+    assert.match((await say('group order ka status batao')).reply, /1 mein se 1 dost done/);
+    assert.equal((await host.ok('groups/' + id)).group.status, 'open', 'asking changes nothing');
     await transfer(host, id);
     const answer = await say('order it');
     assert.deepEqual([answer.awaiting_approval, answer.approval], [false, undefined]);

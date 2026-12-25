@@ -279,12 +279,33 @@ Friends choose, one host approves. The rules are in `server/groups/`, the routes
 - **Someone joins whom shared food does not fit.** That is allowed, shown, and blocks the lock until it is put right. Taking food away is always possible.
 - **Locks.** Always the host's profile, then the group, then the dishes. Other profiles are only read. Two people who host each other's groups do not wait for each other.
 - **The cart.** While it holds a group, only emptying it is allowed, for the site, MCP and Genie alike. A cart with other food is given up only with its exact version, which the page sends after asking.
-- **Invitation.** 32 random bytes, stored as a digest, for 1 to 24 hours. It stands behind the `#` of the link, so it reaches no server log and no referrer. A new link ends the old one. A wrong, expired, withdrawn or closed invitation gets the same answer.
-- **What others see.** Names, choices and sums, and what shared food has to leave out, without a name. Never another person's own diet, allergens or budget. In a group of two the combined rules still tell the other person's, and a host who tries many amounts can find where somebody's limit is. Both follow from enforcing the limits, and the join page says what is shown.
+- **Invitation.** 32 random bytes, stored as a digest, for 1 to 24 hours. It stands behind the `#` of the link, so it reaches no server log and no referrer. A new link ends the old one, and removing somebody makes one, which ends when the old one would have. A wrong, expired, withdrawn or closed invitation gets the same answer.
+- **What others see.** Names, choices, sums and who is done. Only the host sees what shared food has to leave out, as one list without names, and that somebody's food has to change. The join page says so before anybody joins. What can still be inferred: [below](#group-planning-8e4b).
 - **Live.** The page asks every 3 seconds, more rarely up to every 15 while nothing changes, and not at all while hidden or after the end. An unchanged group costs one small query and answers 204.
 - **Ideas.** The meal builder (8E.2) gets only food that fits one person, or everybody for the table. No model takes part.
-- **Genie and assistants.** Genie recognises the wish by code and links to the page. It neither shows nor approves a group order. There is no new MCP tool, and access keys cannot open a group. Through MCP the host's cart shows only that it holds a group and how many people. As with any cart, an assistant can preview and place it with the same approvals. Names are never sent to a model.
+- **Genie and assistants.** Genie recognises the wish by code and links to the page. Asked how far a group is, it answers with counts and sums from the group, names nobody and asks no model. It neither shows food of a group nor approves one. There is no new MCP tool, and access keys cannot open a group. Through MCP the host's cart shows only that it holds a group and how many people. As with any cart, an assistant can preview and place it with the same approvals. Names are never sent to a model.
 - Orders of a group do not count in the preference memory, because others chose the food.
+
+### Group planning (8E.4B)
+
+The host asks for plans, compares them and sends one round. Each person answers for themselves. Everything is worked out by rules, and no model takes part.
+
+- **Who can cook for everybody.** The planner (`server/groups/plan.ts`) takes every open kitchen of the city. For each person it lets the meal builder (8E.2) combine what that person may eat within what they may spend. A kitchen fits when it has a meal for each person and the cheapest of them fit the group's limit together.
+- **Putting people together.** In up to eight kitchens (the most promising, the present one, the cheapest two and the quickest two) it picks one meal per person with the most points whose sum fits. It keeps at most 12 meals for a person and 400 sums at a time, so the work grows with the number of people and not with the number of combinations. The points are those of the meal builder, plus the person's wishes and past orders for their own meal only, plus the kitchen's rating. Then somebody who would get what others have gets another main, when one is nearly as good.
+- **Alternatives.** At least a tenth cheaper, at least five minutes faster, the present kitchen, another cuisine. Only plans that differ are shown. When nobody can feed all, the closest plan is shown as that.
+- **Shared food.** One optional side, dessert, rice or bread that everybody may eat, that is at most half of what the meals cost, and whose part each person can still pay. Menus state no portion sizes, so its number is a count.
+- **Checked twice.** Every plan passes `assess`, the checkout's own judgement, before it is shown. Sending works it out again under the lock and compares its digest. If anything changed, it is refused.
+- **Suggestions.** A plan writes suggestions and no choices. Food that was chosen is left alone. Taking a suggestion is an ordinary choice under the same rules, for the sum the person saw. The only exception: another kitchen gives up the food of the old one. The host has to confirm that, and each person reads what they lost.
+- **Ready.** A person says "I am done" for a digest of their food, the shared food, its prices, their part, the kitchen and their limits. When any of it changes, they are not ready any more, whoever changed it. The host can lock only when all are ready, or on purpose without waiting. The host's own word is the approval at checkout.
+- **A meal card starts a group.** Its dishes are read from the menu again and come along whole or not at all, as a suggestion.
+
+**What can still be inferred.** Limits that are kept private and still enforced leave traces. These are known and accepted:
+
+- In a group of two, whatever is said about "everybody" or "somebody" is about the other person: the combined diet and allergens, a plan's total minus the own meal, that a kitchen has nothing for them, that a wish was not met.
+- A host who keeps changing shared food can find about how much somebody has left, or their limit for one dish. The refusal is the same for both, names nobody and gives no amount. The number of requests is limited, which slows this down and does not prevent it.
+- What a person chooses says something about their diet, and everybody sees it.
+- Somebody whose readiness ends without a visible change has changed a limit or the price changed. Which of the two is not said.
+- At checkout the host reads which kind of rule an order breaks, because the order has to be put right there.
 
 ### Weather (8E.3)
 

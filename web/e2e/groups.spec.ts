@@ -55,7 +55,18 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await expect(page.locator('section[aria-labelledby=hshared]')).toContainText('Idli Sambar');
   await expect(asha.locator('section[aria-labelledby=hshared]')).toContainText('Idli Sambar', { timeout: 20_000 });
   await expect(asha.locator('section[aria-labelledby=hmine] .sum')).toContainText('₹165');
+  // Asha has not said that they are done, so the host is asked first. Waiting changes nothing.
   await page.getByRole('button', { name: 'Lock and review' }).click();
+  const early = page.getByRole('dialog', { name: '1 friend is not done yet' });
+  await expect(early).toContainText('Asha');
+  await healthy(page);
+  await early.getByRole('button', { name: 'Wait for them' }).click();
+  await asha.getByRole('button', { name: 'I am done, ₹165' }).click();
+  await expect(asha.getByText('You are done.')).toBeVisible();
+  await healthy(asha);
+  await expect(page.getByText('Everybody is done')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Lock and review' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(asha.getByText('The host has locked the group')).toBeVisible({ timeout: 20_000 });
   await expect(asha.getByRole('button', { name: /^(?:Add|Remove|One )/ })).toHaveCount(0);
   await expect(asha.getByRole('button', { name: /Lock|Check out|Reopen/ })).toHaveCount(0);
@@ -119,7 +130,7 @@ test('a withdrawn link leads nowhere, and Genie’s ideas can be added for every
   await expect(late.getByRole('heading', { name: 'This invitation does not work' })).toBeVisible();
   await healthy(late);
   // Only a narrower limit can be said for a group, and it takes food off the menu at once.
-  await asha.getByRole('button', { name: 'My limits here' }).click();
+  await asha.getByRole('button', { name: 'My limits and wishes' }).click();
   await asha.getByLabel('Dairy').check();
   await asha.getByRole('button', { name: 'Save' }).click();
   await expect(asha.getByRole('dialog')).toHaveCount(0);
@@ -152,7 +163,91 @@ test('Genie, meals and kitchens lead to a group order, and a guest is asked for 
   await expect(page).toHaveURL(/\/group\/new\?kitchen=R901$/);
   await expect(page.locator('select[name=kitchen]')).toHaveValue('R901');
   await ask(page, 'A complete meal under ₹600');
-  await expect(page.locator('.meal').first().getByRole('link', { name: 'Order from here with friends' })).toBeVisible();
+  // The meal comes along as a suggestion, and is food only after a yes.
+  const meal = page.locator('.meal').first(), dish = (await meal.locator('h4').first().innerText()).replace(/^\d+ × /, '');
+  await meal.getByRole('link', { name: 'Start a group with this meal' }).click();
+  await expect(page.locator('.gbring')).toContainText(dish);
+  await healthy(page);
+  await page.getByLabel('For me', { exact: true }).check();
+  await page.getByRole('button', { name: 'Start the group' }).click();
+  const brought = page.getByRole('region', { name: 'The meal you brought along' });
+  await expect(brought).toContainText(dish);
+  await expect(page.locator('section[aria-labelledby=hmine] .sum')).toContainText('₹0');
+  await brought.getByRole('button', { name: /^Take this meal/ }).click();
+  await expect(brought).toHaveCount(0);
+  await expect(page.locator('section[aria-labelledby=hmine] .lines')).toContainText(dish);
+  await ask(page, 'how is my group order');
+  await expect(page.locator('.turn').last()).toContainText('1 of 1 person has food in it');
+  await page.locator('.turn').last().getByRole('link', { name: 'Open the group' }).click();
+  await expect(page.locator('section[aria-labelledby=hmine] .lines')).toContainText(dish);
+});
+
+for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a phone', { width: 360, height: 740 }]] as const) test(`a plan for everybody on ${size}: compared, sent, answered by each, and changed only with a word from the host`, async ({ page, browser }) => {
+  // Three people, and each waits several times for what another one did.
+  test.slow();
+  await page.setViewportSize(view);
+  await host(page);
+  const { link } = await start(page);
+  await expect(page.getByRole('heading', { name: 'Genie’s plan for the group' })).toHaveCount(0);
+  const asha = await friend(browser, link), sees = asha.getByRole('region', { name: 'Who sees what' });
+  await expect(sees).toContainText('Your own spending limit');
+  await join(asha);
+  const ravi = await friend(browser, link, { name: 'Ravi', diet: 'Everything', avoid: [] });
+  await join(ravi);
+  await expect(page.locator('.gpeople li')).toHaveCount(3, { timeout: 20_000 });
+  const plan = page.getByRole('region', { name: 'Genie’s plan for the group' });
+  await plan.getByRole('button', { name: 'Work out a plan' }).click();
+  await expect(plan.locator('.gfirst')).toContainText('Udupi Corner');
+  await expect(plan.locator('.gfirst')).toContainText('Total for 3 people');
+  await expect(plan).not.toContainText(/Asha|Ravi|peanut/i);
+  await plan.locator('.galts').getByRole('button', { name: /^Why and what/ }).first().click();
+  await healthy(page);
+  await fits(page);
+  await plan.locator('.gfirst').getByRole('button', { name: /^Send this plan/ }).click();
+  // Nothing is in the order yet. Each person answers for themselves.
+  const mine = asha.getByRole('region', { name: 'Suggested for you' });
+  await expect(mine).toBeVisible({ timeout: 20_000 });
+  await expect(mine).toContainText('Lists dairy');
+  await healthy(asha);
+  await fits(asha);
+  await expect(page.locator('.gside .sum b')).toHaveText('₹0');
+  await mine.getByRole('button', { name: /^Take this meal/ }).click();
+  await asha.getByRole('button', { name: /^I am done/ }).click();
+  await ravi.getByRole('region', { name: 'Suggested for you' }).getByRole('button', { name: 'No thanks' }).click({ timeout: 20_000 });
+  await row(ravi, 'Lemon Rice').getByRole('button', { name: /^Add Lemon/ }).click();
+  await expect(page.getByText('1 of 2 friends are done')).toBeVisible({ timeout: 20_000 });
+  // Shared food changes everybody's part, so whoever was done is asked again.
+  const shared = page.getByRole('region', { name: 'Suggested for everyone' });
+  await shared.getByRole('button', { name: /^Add for everyone/ }).click();
+  await expect(asha.getByText('Something in your part changed.')).toBeVisible({ timeout: 20_000 });
+  await healthy(asha);
+  await fits(asha);
+  // Another kitchen gives up food that was chosen. The host has to say so, and the people read what happened.
+  await plan.getByRole('button', { name: /^Work (?:out a plan|it out again)/ }).click();
+  const other = plan.locator('.galts li, .gfirst').filter({ hasText: 'Dosa Point' });
+  await other.getByRole('button', { name: /^(?:Send|Use) this plan/ }).click();
+  const sure = page.getByRole('dialog', { name: 'Go to Dosa Point?' });
+  await expect(sure).toContainText('2 people have already chosen food here');
+  await healthy(page);
+  await sure.getByRole('button', { name: 'Stay here' }).click();
+  await expect(page.locator('.ghead')).toContainText('Udupi Corner');
+  await other.getByRole('button', { name: /^(?:Send|Use) this plan/ }).click();
+  await sure.getByRole('button', { name: 'Change the kitchen' }).click();
+  await expect(page.locator('.ghead')).toContainText('Dosa Point');
+  await expect(ravi.getByText('Your earlier food was taken out.')).toBeVisible({ timeout: 20_000 });
+  await expect(ravi.getByRole('region', { name: 'Suggested for you' })).toContainText('1 × Lemon Rice');
+  await healthy(ravi);
+  await fits(ravi);
+  // Whoever is removed knew the link, so there is another one.
+  const old = await page.getByLabel('Invitation link').inputValue();
+  await page.getByRole('button', { name: 'Remove Ravi' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.locator('.gpeople li')).toHaveCount(2);
+  await expect(page.getByLabel('Invitation link')).not.toHaveValue(old);
+  const late = await (await browser.newContext()).newPage();
+  await late.goto(old);
+  await expect(late.getByRole('heading', { name: 'This invitation does not work' })).toBeVisible();
+  for (const p of [asha, ravi, late]) await p.context().close();
 });
 
 test('a cart with a group in it is not changed by hand or by Genie', async ({ page }) => {

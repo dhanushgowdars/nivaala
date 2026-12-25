@@ -19,7 +19,8 @@ import { acknowledges, isApproval, isRefusal } from './consent.js';
 import type { conversationStore, Run } from './conversations.js';
 import { baseName, grounded, honest, imitatesPreview, mentioned } from './grounding.js';
 import { withCommerce, type Commerce } from './mcp.js';
-import { allows, choose as chooseMeals, combine, exchange, kitchens, mealAnswer, mealAsked, namesMeal, ordersTogether, partOf, perPerson, reasons, scaled, signature, totals, type Bounds, type Meal, type MealAsk } from './meals.js';
+import { allows, choose as chooseMeals, combine, exchange, kitchens, mealAnswer, mealAsked, namesMeal, ordersTogether, asksAboutGroup, partOf, perPerson, reasons, scaled, signature, totals, type Bounds, type Meal, type MealAsk } from './meals.js';
+import { groupService } from '../groups/service.js';
 import { aboutMemory, favour, knows, matching, memoryService, points as memoryPoints, signals, timely, type Memory, type Why } from './memory.js';
 import { converse, type config } from './provider.mjs';
 import { replies, saidAs, type Without } from './replies.js';
@@ -1482,7 +1483,17 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   }
 
   /** An order in which everybody chooses for themselves has its own page. "Dinner for four friends" is one person's order and stays a meal. */
-  const together = () => ordersTogether(message) && !(run.cancelled && approving) ? { ...done('answer', say.together), group: true as const } : undefined;
+  async function together() {
+    if (run.cancelled && approving) return;
+    const asked = asksAboutGroup(message);
+    if (!asked && !ordersTogether(message)) return;
+    // Counts and sums only. What friends chose, and who is late, stays on the group's page.
+    const now = await groupService(db, userId).glance();
+    // Without a group "what can my group eat" is a question like any other.
+    if (asked && !now && !/group order/i.test(message)) return;
+    if (asked) return { ...done('answer', now ? say.group.now(now) : say.group.none), group: true as const, ...(now ? { group_id: now.id } : {}) };
+    return { ...done('answer', say.together + (now ? ' ' + say.group.already(now) : '')), group: true as const, ...(now ? { group_id: now.id } : {}) };
+  }
 
   /** Food for the weather and nothing more: a search does it, and no model is asked. */
   async function byWeather() {
@@ -1499,7 +1510,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return { ...done('answer', says), memory: { says, dishes: [] } };
   }
   restaurantsNamed();
-  const certain = (request && await existing()) ?? await aboutMeals() ?? await answer() ?? together() ?? await wholeMeal() ?? await byWeather() ?? await direct() ??
+  const certain = (request && !asksAboutGroup(message) ? await existing() : undefined) ?? await aboutMeals() ?? await answer() ?? await together() ?? await wholeMeal() ?? await byWeather() ?? await direct() ??
     // A yes with nothing waiting opens a preview. It never approves one the user has not seen.
     (approving && cart.items.length ? await checkout() : undefined);
   if (certain) return certain;

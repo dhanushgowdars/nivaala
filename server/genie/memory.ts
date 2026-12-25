@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { includesWords, words } from '../commerce/text.js';
 import { foodName } from '../commerce/search.js';
@@ -43,26 +43,33 @@ export function derive(all: Past[]): Learned {
 }
 export const knows = (l: Learned) => !!(l.cuisines.length || l.spice || l.dishes.length);
 
+/** The memory of several people at once, each worked out from their own orders only. A group plan asks for up to twelve, and always in three queries. */
+export async function memories(db: NodePgDatabase, users: string[]): Promise<Map<string, Memory>> {
+  const rows = new Map((await db.select().from(preferenceMemory).where(inArray(preferenceMemory.userId, users))).map(r => [r.userId, r]));
+  // Switched off, the orders are not even read.
+  const on = users.filter(id => rows.get(id)?.enabled ?? true);
+  // An order is delivered when its time has passed and nobody cancelled it, whether or not someone looked at it since.
+  const newest = db.$with('newest').as(db.select({ id: orders.id, user: orders.userId, cuisine: restaurants.cuisine,
+    place: sql<number>`(row_number() over (partition by ${orders.userId} order by ${orders.placed} desc, ${orders.id} desc))::int`.as('place') }).from(orders)
+    .leftJoin(preferenceMemory, eq(preferenceMemory.userId, orders.userId)).leftJoin(restaurants, sql`${restaurants.id} = ${orders.summary} -> 'restaurant' ->> 'id'`)
+    // What friends chose together says little about this person.
+    .where(and(inArray(orders.userId, on), isNull(orders.cancelled), isNull(orders.groupId), sql`${orders.placed} + make_interval(secs => ${deliveredAfter}) <= clock_timestamp()`,
+      sql`${orders.placed} > coalesce(${preferenceMemory.since}, '-infinity'::timestamptz)`)));
+  const past = on.length ? await db.with(newest).select().from(newest).where(lte(newest.place, span)).orderBy(newest.user, newest.place) : [];
+  const lines = past.length ? await db.select({ order: orderItems.orderId, detail: orderItems.detail }).from(orderItems).where(inArray(orderItems.orderId, past.map(o => o.id))) : [];
+  return new Map(users.map(id => {
+    const setting = { enabled: rows.get(id)?.enabled ?? true, since: rows.get(id)?.since ?? null };
+    if (!setting.enabled) return [id, { ...setting, ...nothing() }];
+    return [id, { ...setting, ...derive(past.filter(o => o.user === id).map(o => ({ cuisine: o.cuisine ?? undefined,
+      dishes: lines.filter(l => l.order === o.id).map(({ detail }) => ({ name: detail.name, spice: detail.spice_level })) }))) }];
+  }));
+}
+
 export function memoryService(db: NodePgDatabase, userId: string) {
   const mine = eq(preferenceMemory.userId, userId);
   const save = (data: { enabled?: boolean, since?: any }) => db.insert(preferenceMemory).values({ userId, ...data })
     .onConflictDoUpdate({ target: preferenceMemory.userId, set: { ...data, updatedAt: sql`now()` } });
-  async function read(): Promise<Memory> {
-    const [row] = await db.select().from(preferenceMemory).where(mine);
-    const setting = { enabled: row?.enabled ?? true, since: row?.since ?? null };
-    // Switched off, the orders are not even read.
-    if (!setting.enabled) return { ...setting, ...nothing() };
-    // An order is delivered when its time has passed and nobody cancelled it, whether or not someone looked at it since.
-    const past = await db.select({ id: orders.id, cuisine: restaurants.cuisine }).from(orders)
-      .leftJoin(restaurants, sql`${restaurants.id} = ${orders.summary} -> 'restaurant' ->> 'id'`)
-      // What friends chose together says little about this person.
-      .where(and(eq(orders.userId, userId), isNull(orders.cancelled), isNull(orders.groupId), sql`${orders.placed} + make_interval(secs => ${deliveredAfter}) <= clock_timestamp()`,
-        sql`${orders.placed} > coalesce((select ${preferenceMemory.since} from ${preferenceMemory} where ${mine}), '-infinity'::timestamptz)`))
-      .orderBy(desc(orders.placed), desc(orders.id)).limit(span);
-    const lines = past.length ? await db.select({ order: orderItems.orderId, detail: orderItems.detail }).from(orderItems).where(inArray(orderItems.orderId, past.map(o => o.id))) : [];
-    return { ...setting, ...derive(past.map(o => ({ cuisine: o.cuisine ?? undefined,
-      dishes: lines.filter(l => l.order === o.id).map(({ detail }) => ({ name: detail.name, spice: detail.spice_level })) }))) };
-  }
+  const read = async (): Promise<Memory> => (await memories(db, [userId])).get(userId)!;
   return {
     read,
     async enable(enabled: boolean) { await save({ enabled }); return read(); },

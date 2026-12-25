@@ -21,8 +21,8 @@ export function createDatabase(url: string | undefined) {
     async check() {
       // The columns of the newest migration. Code that was released before its migration is not ready, whatever `select 1` says.
       const result = await db.execute(sql`select count(*)::int as found from information_schema.columns where table_schema = current_schema()
-        and (table_name, column_name) in (('users', 'evaluation_until'), ('profiles', 'address_confirmed'), ('order_limits', 'user_id'), ('preference_memory', 'since'), ('profiles', 'name'), ('carts', 'group_id'), ('orders', 'group_id'), ('group_items', 'shared'))`);
-      return result.rows[0]?.found === 8;
+        and (table_name, column_name) in (('users', 'evaluation_until'), ('profiles', 'address_confirmed'), ('order_limits', 'user_id'), ('preference_memory', 'since'), ('profiles', 'name'), ('carts', 'group_id'), ('orders', 'group_id'), ('group_items', 'shared'), ('group_orders', 'plan'), ('group_people', 'ready'))`);
+      return result.rows[0]?.found === 10;
     },
     close: () => pool.end()
   };

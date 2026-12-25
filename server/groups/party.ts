@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { stricter, type Diet } from '../commerce/limits.js';
@@ -8,8 +9,15 @@ import { groupItems, groupOrders, groupPeople, orderLimits, profiles } from '../
 export type Person = {
   id: string, userId: string, name: string | null, host: boolean,
   /** The saved profile, joined with everything the person added in a conversation or for this group. Never looser than the profile. */
-  diet: Diet, allergens: string[], budget: number, /** Most for one portion. */ each?: number
+  diet: Diet, allergens: string[], budget: number, /** Most for one portion. */ each?: number,
+  /** What they feel like. It shapes a proposal and limits nothing. */ taste: Taste,
+  /** Food worked out for them that they have not answered yet. */ proposal?: Proposal, /** Digest of what they said yes to. */ ready?: string
 };
+export type Taste = { heat?: 'hot' | 'mild', appetite?: 'light' | 'filling' };
+export type Portion = { dish: string, quantity: number, /** The price at that time, in paise. */ price: number };
+/** Offered food. It is no choice until somebody takes it, and it is checked again whenever it is shown or taken. */
+export type Proposal = { id: string, from: 'plan' | 'meal', items: Portion[], why: string[], /** The person's earlier food, which the host gave up when the group went to another kitchen. */ lost?: string[] };
+export type GroupPlan = { id: string, /** Food for everyone that the host may add. */ shared?: Omit<Proposal, 'id' | 'lost'>, /** The kitchen before this one. */ moved?: string };
 export type Chosen = { person: string, dish: string, shared: boolean, quantity: number };
 export type Party = { group: typeof groupOrders.$inferSelect, people: Person[], chosen: Chosen[] };
 
@@ -24,7 +32,8 @@ export async function readParty(tx: NodePgDatabase, id: string, lock = false): P
     .where(and(eq(groupPeople.groupId, id), isNull(groupPeople.removed))).orderBy(asc(groupPeople.joined), asc(groupPeople.id));
   const people = rows.map(({ person: p, profile, limits }): Person => ({ id: p.id, userId: p.userId, name: p.name, host: p.userId === group.hostId,
     diet: stricter(profile.diet, limits?.diet, p.diet)!, allergens: [...new Set([...profile.allergens, ...limits?.allergens ?? [], ...p.allergens])].sort(),
-    budget: Math.min(profile.budgetPaise, p.budgetPaise ?? Infinity), ...(limits?.each == null ? {} : { each: limits.each }) }));
+    budget: Math.min(profile.budgetPaise, p.budgetPaise ?? Infinity), ...(limits?.each == null ? {} : { each: limits.each }),
+    taste: { ...(p.heat ? { heat: p.heat } : {}), ...(p.appetite ? { appetite: p.appetite } : {}) }, ...(p.proposal ? { proposal: p.proposal } : {}), ...(p.ready ? { ready: p.ready } : {}) }));
   const items = people.length ? await tx.select().from(groupItems).where(inArray(groupItems.personId, people.map(p => p.id))).orderBy(groupItems.dishId, groupItems.personId) : [];
   return { group, people, chosen: items.map(i => ({ person: i.personId, dish: i.dishId, shared: i.shared, quantity: i.quantity })) };
 }
@@ -52,5 +61,11 @@ export function shares({ people, chosen }: Pick<Party, 'people' | 'chosen'>, pri
 }
 /** What shared food has to fit. It names no person. */
 export const everyone = (people: Person[]) => ({ diet: stricter(...people.map(p => p.diet)) ?? 'nonveg' as const, allergens: [...new Set(people.flatMap(p => p.allergens))].sort() });
-/** What an approval was given for. Any difference asks for a new one. Names and the invitation say nothing about the order. */
-export const agreed = ({ group, people, chosen }: Party) => [group.id, group.version, group.budgetPaise, people.map(({ name: _, ...p }) => p), chosen];
+/** What an approval was given for. Any difference asks for a new one. Names, wishes, proposals and the invitation say nothing about the order. */
+export const agreed = ({ group, people, chosen }: Party) => [group.id, group.version, group.budgetPaise, people.map(({ name: _, taste: _t, proposal: _p, ready: _r, ...p }) => p), chosen];
+/** What one person says yes to: the kitchen, their own food and the shared food at today's prices, their part, and the limits it was checked against.
+    Being ready means that this is still the same, so any change of it asks the person again, wherever the change came from. Food that somebody else chose for themselves is not in it. */
+export function review(party: Party, person: Person, price: (dish: string) => number) {
+  const lines = party.chosen.filter(c => c.shared || c.person === person.id).map(c => [c.dish, c.shared, c.quantity, price(c.dish)]).sort();
+  return createHash('sha256').update(JSON.stringify([party.group.id, party.group.restaurantId, lines, shares(party, price).get(person.id)!.total, person.diet, person.allergens, person.budget, person.each ?? null])).digest('hex').slice(0, 32);
+}

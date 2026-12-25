@@ -134,7 +134,7 @@ function Meals({ of, last, asks, hi, says }: { of: Combination[], last: boolean,
   const open = last && asks === 'meal', button = (kind: string, name: string, words: string, label?: string) => <button className={kind} disabled={working} aria-label={label} onClick={() => ask(words)}>{name}</button>;
   return <><div className="meals">{of.map((m, i) => { const n = i + 1; return <MealCard key={n} of={m} label={`Meal ${n} from ${m.restaurant}`} lead={of.length > 1 ? `${n}. ` : undefined} left={`${inr(m.left)} left of your ${inr(Math.ceil(m.limit))}`}
     part={open ? d => <p className="edit">{button('link', 'Replace', hi ? `meal ${n} mein ${d.name} badal do` : `Replace ${d.name} in meal ${n}`, `Replace ${d.name}`)}{m.items.length > 1 && button('link', 'Remove', hi ? `meal ${n} se ${d.name} hata do` : `Remove ${d.name} from meal ${n}`, `Remove ${d.name}`)}</p> : undefined}>
-    {open && <>{button('btn go wide', `Add this meal, ${inr(m.total)}`, hi ? `meal ${n} add kar do` : `Add meal ${n}`)}<Link className="link with" to={'/group/new?kitchen=' + m.restaurant_id}>Order from here with friends</Link></>}</MealCard>; })}</div>{says && <Rich>{says}</Rich>}
+    {open && <>{button('btn go wide', `Add this meal, ${inr(m.total)}`, hi ? `meal ${n} add kar do` : `Add meal ${n}`)}<Link className="link with" to={`/group/new?kitchen=${m.restaurant_id}&meal=${m.items.map(d => `${d.id}*${d.quantity}`).join(',')}`}>Start a group with this meal</Link></>}</MealCard>; })}</div>{says && <Rich>{says}</Rich>}
     {last && asks === 'meal_replace' && <div className="next">{button('', 'Yes, start a new order', 'yes')}{button('', 'Keep my order', 'no')}</div>}
     {open && <div className="next">{button('', 'Another combination', hi ? 'koi aur combination dikhao' : 'another combination')}{button('', 'Cheaper', 'cheaper')}{button('', 'Faster', 'faster')}</div>}</>;
 }
@@ -210,7 +210,7 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
       {group.length > shown.length && <button className="tool again" onClick={() => { opened.add(turn.id); setAll(true); }}><Icon name="plus" size={18} />Show {group.length - shown.length} more</button>}
       {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
     {!first && !r.meals && r.memory && <div className="next"><Link to="/profile">See what Genie remembers</Link></div>}
-    {r.group && <div className="next"><Link to="/group/new">Start a group order</Link></div>}
+    {r.group && <div className="next">{r.group_id && <Link to={'/group/' + r.group_id}>Open the group</Link>}<Link to="/group/new">Start a {r.group_id && 'new '}group order</Link></div>}
     {last && <Approval reply={r} />}
     {r.order && tracks && <OrderStrip id={r.order.order_id} past={past} />}
     {summary && <CartNow />}

@@ -13,7 +13,7 @@ export function groupRoutes(db?: NodePgDatabase) {
   const name = process.env.NODE_ENV === 'production' || process.env.RENDER ? '__Host-nivaala' : 'nivaala';
   const fail = (res: Response, status: number, code: string, error: string) => { res.status(status).json({ code, error }); };
   // The page asks every few seconds. This is far above that, and keeps a script from asking without a pause.
-  const calls = pace(240), tries = pace(60);
+  const calls = pace(240), tries = pace(60), plans = pace(12);
   const slow = (res: Response, seconds: number) => { res.set('Retry-After', String(seconds)); fail(res, 429, 'rate_limited', `Too many requests. Try again in ${seconds} second${seconds === 1 ? '' : 's'}.`); };
 
   router.use((req, res, next) => {
@@ -77,7 +77,14 @@ export function groupRoutes(db?: NodePgDatabase) {
   act('invite', input.invite, (s, id, data) => s.invite(id, data));
   act('revoke', input.nothing, (s, id) => s.revoke(id));
   act('budget', input.budget, (s, id, data) => s.budget(id, data));
-  act('lock', input.reviewed, (s, id, data) => s.lock(id, data));
+  // Working a plan out reads every menu of the city, so it is asked for by hand and not every few seconds.
+  const planning: RequestHandler = (_req, res, next) => { const wait = plans.take(res.locals.user.id); if (wait) slow(res, wait); else next(); };
+  router.use(['/:id/plans', '/:id/plan'], planning);
+  act('plans', input.nothing, (s, id) => s.plans(id));
+  act('plan', input.take, (s, id, data) => s.take(id, data));
+  act('proposal', input.proposal, (s, id, data) => s.propose(id, data));
+  act('ready', input.ready, (s, id, data) => s.ready(id, data));
+  act('lock', input.lock, (s, id, data) => s.lock(id, data));
   act('unlock', input.nothing, (s, id) => s.unlock(id));
   act('checkout', input.checkout, (s, id, data) => s.checkout(id, data));
   act('cancel', input.nothing, (s, id) => s.cancel(id));

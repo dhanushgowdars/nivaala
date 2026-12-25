@@ -201,6 +201,13 @@ const friends = '(?:friends?|colleagues?|team|teammates?|roommates?|flatmates?|c
 const groupOrder = new RegExp(` (?:group order(?:s|ing)?|order (?:food |lunch |dinner |something )?(?:together|as a group|in a group)|order (?:food |lunch |dinner |something |it )?(?:together )?with (?:my |our |some |the )?${friends}|invite (?:my |some |a )?${friends}|(?:mere |apne |hamare )?${friends} ke (?:saath|sath) (?:milkar |milke |khana |kuch )*order|(?:milkar|milke) (?:khana )?order) `);
 export const ordersTogether = (message: string) => groupOrder.test(spaced(message)) && !/ (?:not?|dont|without|nahi|mat|cancel|track|status|where|kahan) /.test(spaced(message));
 
+/** A question about a group that is already going on. Asking to change or cancel it is something else, and so is a question about an order that was placed. */
+const groupWords = '(?:(?:my|our|this|the|mer[aei]|hamar[aei]) group|group orders?)', everyoneWords = '(?:everyone|everybody|all of them|(?:my |the )?(?:friends|group|team)|sab|sabhi|sabne|dost\\w*|doston)';
+const groupAsked = new RegExp([` (?:how|what|where|when|show|see|open|check|status|update|kahan|kaisa|kaise|kya|kitna|kitne|dikha\\w*|batao) (?:\\w+ ){0,4}?${groupWords} `, ` ${groupWords} (?:order )?(?:ka |ki |ke |mein )?(?:status|update|progress|kahan|kaisa|kya|kitna|kitne|dikha\\w*|batao|total) `,
+  ` (?:is|are|has|have|did|kya) ${everyoneWords} (?:\\w+ ){0,3}?(?:ready|done|chosen|choose|finished|decided|chun\\w*|taiyar|tayyar) `, ` ${everyoneWords} (?:ne )?(?:\\w+ ){0,2}?(?:ready|chun\\w*|taiyar|tayyar|decide) (?:\\w+ ){0,2}?(?:kya|hain|hai|liya|gaye)? ?`,
+  ` (?:who|kisne|kaun) (?:\\w+ ){0,4}?(?:in|of|from|mein) (?:my |the )?group `, ` (?:plan|suggest\\w*|recommend\\w*|choose|find) (?:\\w+ ){0,5}?(?:for|in) (?:my |our |the )?${groupWords} `].join('|'));
+export const asksAboutGroup = (message: string) => groupAsked.test(spaced(message)) && !/ (?:start|begin|create|new|make|cancel|delete|leave|remove|add|join|shuru|hata\w*|cancelled|works?|mean|kaam) /.test(spaced(message));
+
 export type MealAnswer = { act: 'add' | 'pick' | 'another' | 'cheaper' | 'faster', n?: number } | { act: 'part', n?: number, at: number } |
   { act: 'remove' | 'replace', n?: number, part: string, wish?: string };
 const counted: Record<string, number> = { one: 1, two: 2, three: 3, ek: 1, do: 2, teen: 3, '1': 1, '2': 2, '3': 3, first: 1, second: 2, third: 3, '1st': 1, '2nd': 2, '3rd': 3, pehla: 1, pehli: 1, pehle: 1, pahla: 1, doosra: 2, doosri: 2, dusra: 2, dusri: 2, teesra: 3, teesri: 3, tisra: 3 };
