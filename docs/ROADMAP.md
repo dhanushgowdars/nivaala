@@ -1,6 +1,6 @@
 # Delivery plan · 21–26 December 2026 IST
 
-The signed-in brief shows 27 December. The [public rules](https://acciojob.com/aiopen/rules) show 26 December at 11:59 PM. Use the earlier date until clarified. Freeze features on 25 December at 8 PM. Rehearse before submitting on 26 December by 6 PM. Keep the deployment available through 31 January 2027. This solo plan assumes roughly nine focused hours daily on 22–25 December. The live status belongs in [PROJECT.md](../PROJECT.md).
+**Deadline: 27 December 2026, 11:59 PM, no extension.** Accio confirmed it to the developer directly, reported on 25 December. It replaces the earlier note that the public rules say 26 December. Plan of the developer: 25 December the grouped release and the remaining intelligent features, feature freeze that evening. 26 December in the morning only outstanding committed features if needed, in the afternoon final integrated verification and production deployment, **submission by 9 PM IST**. 27 December in the afternoon is the reserve. Five hours of the developer's time stay free for studying. Keep the deployment available through 31 January 2027. The live status belongs in [PROJECT.md](../PROJECT.md).
 
 | Phase | When | Deliverable and evidence needed to close |
 |---|---|---|
@@ -53,15 +53,17 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | ID | Work | State | Accepted when | Depends on | Effort |
 |---|---|---|---|---|---|
 | 8D-H (8D.1) | Hinglish through the whole order | Built and TESTED on this computer in 8D.1, accepted locally. Open: in the browser, and with the real model | Search, limits, changes, trade-offs, memory, consent and other subjects work in everyday Hinglish. An unclear yes never orders | 8C | 15–30 min |
-| 8D-V (8D.2) | Voice in and out | Built and TESTED with stand-ins in 8D.2, waiting for review. **Open: the real device** | Works with a real microphone on a phone, words are read back, only Send sends | A real device | 20–40 min |
-| 8D-T (8D.3) | Time intelligence | Built and TESTED on this computer in 8D.3 with a fixed clock, waiting for review. Open: with the real model | Genie's order follows IST with a fixed-clock test. Eligibility never changes | — | 10–20 min |
-| REL-1 (P7.4) | First grouped release | Needs approval | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
+| 8D-V (8D.2) | Voice in and out | Built and TESTED with stand-ins in 8D.2, accepted locally on 25 December. **Open: the real device** | Works with a real microphone on a phone, words are read back, only Send sends | A real device | 20–40 min |
+| 8D-T (8D.3) | Time intelligence | Built and TESTED on this computer in 8D.3 with a fixed clock, accepted locally on 25 December. Open: with the real model | Genie's order follows IST with a fixed-clock test. Eligibility never changes | — | 10–20 min |
+| REL-1 (P7.4) | First grouped release | **Verified on this computer on 25 December**, see [RELEASE](RELEASE.md). Open, each with approval: the real-model check, push and CI, Neon, deployment, phones | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
 | 8E-W | Weather intelligence | Planned | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
 | 8E-M (F5) | Intelligent meal combinations and budget optimization | Planned | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
 | 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
 | 9 | Independent testing: external MCP client, 15 additional scenarios, eight hostile kitchens, a rehearsal in the judges' way | Open | Each reported apart from the 40 | REL-1 | 45–90 min |
 | 10 | Final evaluation on the final candidate, reliability, devices, accessibility, final grouped deployment | Open | Own label and quota approval. Earlier scores stay as they are | 8E, 9 | 2–4 h |
 | 11 | README, architecture, evidence, demonstration, walkthrough, submission | Open | See [release and walkthrough](#release-and-walkthrough) | 10 | 1–3 h |
+
+**Next after the first grouped release**, as the developer listed it on 25 December: weather (8E-W), meal combinations with budget (8E-M), "Why Genie chose this" (X-01), group ordering (8E-G), smart repeat (X-02), safety receipt (X-03), surprise me (X-04), and multi-kitchen planning (X-05) as a stretch. X-06 and X-07 stay future work without explicit approval. Nothing of this was built during the release check.
 
 **Proposed, stretch and deferred.** None of these is built or promised. A row moves up only when the developer says so.
 
@@ -75,7 +77,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | X-06 | A cart for each kitchen | Deferred | Needs the developer's explicit approval and a design for budget, consent, tracking and failures | 2–4 h or more |
 | X-07 | One checkout for several kitchens | Deferred | Needs explicit approval. Must solve partial failure, approval and each kitchen's lifecycle | 4–8 h or more |
 
-What the addendum changed here: the grouped release now stands between 8D and 8E, a second one after the final evaluation, and meal combinations went from DEFERRED to planned. Its other release checks were already under [Outstanding checks](#outstanding-checks) or were added there. Freeze and submission times are unchanged. The addendum names 27 December, 23:59, for the portal and the public rules say 26, so the earlier one counts until the portal is checked.
+What the addendum changed here: the grouped release now stands between 8D and 8E, a second one after the final evaluation, and meal combinations went from DEFERRED to planned. Its other release checks were already under [Outstanding checks](#outstanding-checks) or were added there. Freeze, submission and deadline are at the top of this page.
 
 ## Scope and cut order
 
@@ -200,7 +202,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Safe demo logins for judges | P7 signup screens | P10 |
 | Answer text before the provider has finished. Not seen in P7.3D. Report buffering as it is and never weaken a check for it | A real run | P10 |
 | Whether an old credential was ever exposed in a log or in the history, without printing it | The release | REL-1 |
-| Final deadline, 26 or 27 December | Submission portal | P11 |
+| Migrations, build and all suites on the release candidate | Done on this computer on 25 December. The same on GitHub, Neon and Render is open | REL-1 |
 
 ### Risks and deferred improvements (P7.1D)
 
@@ -209,7 +211,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Migrations 0006, 0007 and 0008 and Render's build command must come before the push | Release blocker, steps in [RELEASE](RELEASE.md) |
 | Since `b216713`, one order has run with a real model, on this computer | P7.2 once, and the 40 intents in P7.3 |
 | The four findings of P7.2 | Corrected and TESTED in correctness.test.mjs, conversation.test.mjs and correctness.spec.ts (P7.2B). A real model has not confirmed them |
-| The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marked every reply with a separate pattern and found none |
+| The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marked every reply with a separate pattern and found none. Two more families of wording were found and closed in the release check of 25 December |
 | Provider streaming is built and tested with scripted streams (P7.3C), see [ARCHITECTURE](../ARCHITECTURE.md), "Streaming" | Seen with Groq in P7.3D: 5 answers with text, whole and correctly joined. In none did text appear before Groq had finished |
 | `POST /api/eval/token` had no rate limit, and its users were never cleaned up | Closed in P7.4A, TESTED in release.test.mjs. How many proxies Render puts in front is open until the deploy |
 | Genie changed kitchen in two tool calls | Closed in P7.2B: one `replace_cart` call, TESTED in cart.test.mjs, mcp.mjs and conversation.test.mjs. That a person agreed is guaranteed in Genie only, an external client must ask itself |

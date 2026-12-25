@@ -1,28 +1,31 @@
-# Release checklist (P7.4)
+# Release checklist (REL-1, formerly P7.4)
 
-Prepared on 24 December 2026. The migration and the build were rehearsed on this computer (P7.4A). Nothing here was run against Render or Neon. "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
+For the branch **`p8-integration`**, not the older `p7-web`, which is contained in it. Rewritten on 25 December 2026. Rehearsed on this computer only. Nothing here was run against GitHub, Render or Neon. "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
 
 ## Before the push
 
 | Item | State | What to do |
 |---|---|---|
-| Real-model check | 1 of 13 cases executed | Finish [P7.3D](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d), or accept the release without it |
-| Migrations | Neon had 0000–0005 at the last release. New: 0006 creates `access_tokens` and `order_limits`. 0007 adds `users.evaluation_until` and `profiles.address_confirmed`, both empty, with one index and one constraint. 0008 creates `preference_memory`, empty | Run all three before the new code. The old code ignores them. The new code answers 503 on `/ready` without them |
-| Build command on Render | Current value unknown. `npm run build` is now `tsc && vite build web` | Set `npm ci --include=dev && npm run build`. Rehearsed in an empty folder with `NODE_ENV=production` |
-| Start command | `npm start` | Check that it is set |
-| Node | `engines` allows 22.13 and later. Everything was tested on 24 | Set `NODE_VERSION=24` |
-| Website files | Built into `dist/web`. If they are missing, the API starts, every page answers 404 and `/health` still says ok. The log then says `site_missing` | Open `/` after the deploy, not only `/health` |
-| CI | The `browser` job has never run on GitHub | Push the branch first, not `main`, and wait for all three jobs. That does not deploy |
-| Address and city | Checked on the server since P7.4A, by names in the text only. It is not address verification | Nothing. Customers with such an old address are asked at checkout |
-| `POST /api/eval/token` | Open, with limits since P7.4A: 120 a minute for one client, 300 for all, 5,000 users in 24 hours | Look for `evaluation_limited` in the log after the evaluation starts. Raise a limit by a setting if real evaluators meet it |
-| Database growth | Evaluation users can be removed by hand 7 days after their token ended. Guests, their expired sessions, and evaluation users from before 0007 stay | Nothing before the release. First `npm run db:cleanup` 8 days after it, see below |
+| Candidate | The newest commit of `p8-integration`. Code last changed in `7d62d7a` | Freeze it. After any change of code: both whole suites again |
+| Real model | This candidate was never measured | Run [plan R1](EVALUATION.md#release-check-and-plan-for-the-real-model-25-december) with approval, or accept the release without it |
+| `main` | At `b216713` and an ancestor of the branch, so there is nothing to resolve. Not protected | Merge only through the pull request |
+| CI | The `browser` job has never run on GitHub. The steps of all three passed here in a fresh clone without the dataset, on Windows and PostgreSQL 18 (GitHub: Linux and 17) | Wait for all three jobs, for the push and for the pull request |
+| Does the branch deploy? | By our notes Render deploys `main` only. GitHub shows no deployment for any branch. **Preview environments: unknown** | Before the push, look in Render: branch is `main`, pull request previews are off |
+| Migrations | Neon had 0000–0005 at the last release. 0006 creates `access_tokens` and `order_limits`. 0007 adds `users.evaluation_until` and `profiles.address_confirmed`. 0008 creates `preference_memory`. All only add | Run all three before the merge. The new code answers 503 on `/ready` until then |
+| Build command | Present value unknown | `npm ci --include=dev && npm run build` |
+| Start command | | `npm start` |
+| Node | `engines` allows 22.13 and later, all tests ran on 24 | `NODE_VERSION=24` |
+| Website files | Built into `dist/web`. Without them every page is 404 while `/health` says ok, and the log says `site_missing` | Open `/` after the deploy |
+| Private files | None in the branch or its history: names, key patterns and the real values of `.env` were searched | Repeat the search below if anything is committed |
+| Evaluation tokens | 120 a minute for one client, 300 for all, 5,000 users in 24 hours | Look for `evaluation_limited` in the log |
+| Database growth | Evaluation users can be removed by hand 7 days after their token ended | First `npm run db:cleanup` 8 days after the release |
 
 ## Settings on Render
 
 | Name | Value |
 |---|---|
 | `DATABASE_URL` | Neon, pooled. Never the direct URL |
-| `AI_PROVIDER`, `GROQ_API_KEY`, `GROQ_MODEL` | `groq`, the key, `openai/gpt-oss-120b` |
+| `AI_PROVIDER`, `GROQ_API_KEY`, `GROQ_MODEL` | `groq`, the present key, `openai/gpt-oss-120b`, set explicitly |
 | `AI_FALLBACK` | Empty |
 | `AI_DAILY_CALLS` | `90`, because Groq allows 100 a day. The default of 500 would run into Groq's own limit |
 | `EVAL_TOKENS_PER_MINUTE`, `EVAL_TOKENS_PER_MINUTE_TOTAL`, `EVAL_USERS_PER_DAY` | Leave out. Only to change a limit |
@@ -33,14 +36,74 @@ Render sets `PORT`, `RENDER` and `RENDER_GIT_COMMIT` itself. The direct Neon URL
 
 ## Release, in this order
 
-1. Note the live commit from `X-Release-Commit` on `/health` (expected `b216713`) and the row counts on Neon.
-2. Back up: a Neon branch from now, and a `pg_dump -Fc` over the direct URL. Restore the dump into a local database and compare the counts.
-3. Run `npm run db:migrate` with `DIRECT_DATABASE_URL` and `PGOPTIONS=-c lock_timeout=5000`, so it gives up instead of blocking the shop. If it fails, nothing was applied: read the message, then run it again. Run it a second time, it must change nothing. Check for 9 migrations, unchanged counts, and that the live site still works on the old code. Neon has not been tried with `PGOPTIONS`; if it refuses it, leave it out and choose a quiet moment.
-4. Set the build command and `NODE_VERSION`.
-5. Merge into `main` and push without force. This deploys.
-6. Wait until `/health` names the new commit and `/ready` says `ready`.
+Git Bash, in the project folder. Each numbered step waits for approval.
 
-## Rehearsed on this computer (P7.4A)
+**1. Look, change nothing.**
+
+```bash
+git status --short                      # must be empty
+git fetch origin --prune --tags
+git log --oneline origin/main -1        # expected b216713
+git merge-base --is-ancestor origin/main p8-integration && echo ok
+git log --oneline origin/main..p8-integration
+git diff --stat origin/main...p8-integration
+git ls-files | grep -iE '\.env|\.neon|\.local|dump|\.log$|BRIEF|MASTER|^data/'   # only .env.example
+```
+
+**2. Push the branch and open the pull request.** This does not deploy, see the table above. The text is in `.local/r1/pr-body.md`.
+
+```bash
+git push -u origin p8-integration
+gh pr create --base main --head p8-integration --title "Release 1: Nivaala website, Genie and guardrails" --body-file .local/r1/pr-body.md
+gh pr checks --watch                    # test, postgres and browser, all green
+gh pr diff --name-only                  # read it, then the diff on GitHub
+```
+
+**3. Neon: backup, then migrations.** `DIRECT_DATABASE_URL` is the direct URL, never typed into a file or printed.
+
+1. Note `X-Release-Commit` of the live `/health` and the row counts of every table.
+2. Make a Neon branch from now in the console, and a dump: `pg_dump -Fc -f .local/r1/neon-before.dump "$DIRECT_DATABASE_URL"`. Restore it into a local database and compare the counts. Without a restored backup, stop.
+3. `PGOPTIONS="-c lock_timeout=5000" npm run db:migrate`. It gives up instead of blocking the shop. If it fails, nothing was applied: read the message and run it again. If Neon refuses `PGOPTIONS`, leave it out and choose a quiet moment.
+4. Run it a second time: no change. Then 9 rows in `drizzle.__drizzle_migrations`, the same row counts, and the live site still works on the old code.
+
+**4. Render:** the settings below, the build and start command, `NODE_VERSION`. Note the old values first. Saving may start a build of the old commit; the old code builds with the new command too.
+
+**5. Merge. This deploys.** A merge commit keeps every commit and both tags valid. Never squash or rebase, never force.
+
+```bash
+gh pr merge --merge --match-head-commit "$(git rev-parse p8-integration)"
+git fetch origin && git diff --stat origin/main p8-integration    # must be empty
+```
+
+**6. Wait** until `/health` names the merge commit and `/ready` says `ready`. Then the smoke tests.
+
+**7. Tag, only after they passed.** Keep all branches.
+
+```bash
+git tag -a release-1 origin/main -m "Release 1, verified in production"
+git push origin release-1 p7.3d-frozen p7.4a-release
+```
+
+## Old start-up log and credentials
+
+- **The fault:** `b216713` and every release before it print the whole `DATABASE_URL`, password included, when it is malformed at the start. Reproduced here: the old check throws the value with the error. The new build stops without printing it, checked again in the build rehearsal. A well-formed URL was never printed, by either.
+- **To look at, by the developer, in Render's log:** search for `Invalid URL`, `ERR_INVALID_URL`, `input:` and `postgres`. Render keeps logs for a limited time, so an empty result proves little about older starts. Nothing in Git holds a real value.
+- **Only if a value is found:** reset the password of the database role in Neon, put the new pooled URL into Render and the new direct URL into the local `.env`, restart, check `/ready`. Rotate any other key that was visible. `GENIE_STATE_KEY` only if it was itself exposed, because a new one cancels open previews.
+- If it cannot be ruled out, a new Neon password is cheap and the safer choice.
+
+## Rehearsed on 25 December (REL-1)
+
+On disposable databases on D:, the deployed release `b216713` built from Git and the candidate, on the same data: 14 users, 16 orders of which 4 cancelled, filled carts, conversations, 120 kitchens, 3,000 dishes.
+
+- 0006, 0007 and 0008 together took 1.0 s. Every row of the 13 old tables was identical afterwards. A second run changed nothing.
+- The old release kept working during and after the migration, and after going back, also on conversations the new one had continued.
+- The new code: `/ready` 503 before the migrations and also when they stop after 0007, 200 after 0008.
+- Orders of the old release feed the preference memory. A reset clears it, and the history stays.
+- The backup restored with identical rows. A failure inside 0007 rolled 0006 back, and the same command finished once the cause was gone. With a held lock the migration gave up, and a later run worked. A clean installation has the same schema.
+- `npm ci --include=dev && npm run build` with `NODE_ENV=production`: pages, files, MCP with 401, 403 and eight tools, ordering by hand without a model, no private value in the 108 website files, no password in the log.
+- The build must not lie below a folder whose name starts with a dot: Express then refuses the pages. Render's folder has none.
+
+## Earlier rehearsal (P7.4A)
 
 On disposable databases, with the deployed release `b216713` built from Git and the new build on the same data:
 
@@ -63,6 +126,9 @@ On disposable databases, with the deployed release `b216713` built from Git and 
 - [ ] MCP: 401 without a token, 403 from a foreign origin, a token of `/connect` works in a client other than ours. The permitted origin is written in `server/mcp/http.ts`, so another domain needs a change there.
 - [ ] Genie, 3 to 5 messages: a search, an allergy, a preview without a yes. Events must arrive one by one through Render's proxy.
 - [ ] `scripts/smoke-genie.mjs` costs 15 to 25 requests. Only with enough quota.
+- [ ] Off-topic question, a Hinglish search, the preference memory on the profile page switched off and on.
+- [ ] Live tracking inside Genie: status changes arrive one by one, also after the phone was locked for a moment.
+- [ ] Voice and layout on real phones, see [the list](HANDOFF.md#voice-checks-by-hand).
 - [ ] `/health` after 20 minutes without visitors. Write down how long the first page takes.
 
 ## Known limits of the free plans
@@ -84,7 +150,3 @@ By hand, against Neon only with the developer's approval and after a backup:
 
 1. `npm run db:cleanup` counts and changes nothing. It says whether the database is local or remote.
 2. `npm run db:cleanup -- --delete --expect <count>` removes them, only if the count is still the same. What it may remove is in [ARCHITECTURE](../ARCHITECTURE.md#implemented-identity-boundary).
-
-## Continuing the real-model check (P7.3D)
-
-The tested state is the local tag `p7.3d-frozen` (`3fb89ef`). A separate worktree beside the project holds it with its own packages, build, database and port, so work here does not touch it. It checks commit, build, runner and dataset before it starts. It goes on with A2, needs 65 free requests and the developer's approval, and keeps the count of requests already used.

@@ -6,15 +6,13 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 | | |
 |---|---|
-| Accepted code | The P8 integration at `0986d84` on `p8-integration`, with P7.3E, 8A and 8B in it, and 8D.1, Hinglish, at `86b234e`. Local only |
-| Waiting for review | On `p8-integration`: 8C, preference memory, at `2406d84`, which needs migration 0008. 8D.2, voice, and 8D.3, time of day, the newest commit of code, no migration. `p7-web` and `p8-features` are unchanged |
+| Release candidate | `p8-integration`, code at `7d62d7a`, documents after it. Contains P7.1 to P7.4A, 8A, 8B, 8C, 8D.1, 8D.2 and 8D.3. Local only |
+| Accepted | All of that at the local level. 8C and 8D on 25 December |
+| Waiting for review | The release check of 25 December, with one correction: "allergens none" and Hinglish promises about allergies |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
-| Checks of 8D.2 and 8D.3 | 258 server tests in 22 related files passed, 30 of them new, none skipped. Chrome: 61 tests in ten related files passed, 8 of them new. The new voice tests also passed in Firefox and WebKit. Typecheck and build passed |
-| Checks of 8D.1 | 246 server tests in 23 related files passed, 18 of them new, none skipped. Typecheck and build passed. No browser test was run |
-| Checks of 8C | 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped. The whole suites were not repeated |
-| Last full checks (P8 integration, before 8C) | 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. MCP rehearsal 15 of 15, catalogue 28 of 28 and scripted evaluation 38/40 are from P7.4A and were not repeated. Firefox and WebKit last ran in P7.3C |
-| Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Later corrections are not in that number |
+| Last full checks | Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. The steps of all three CI jobs passed in a fresh clone without the dataset: 367 server tests, 2 skipped because they need it |
+| Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Of an earlier build, like the 11 of 13 of P7.3D |
 
 **Accepted:** P0–P6e (backend, MCP, Genie, live), P7.1–P7.3C, P7.4A. P7.3D is accepted as an implementation, its real-model check is finished: 11 of 13.
 
@@ -24,9 +22,10 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 Each step needs the developer's go-ahead in that session.
 
-1. **8C, 8D.2 and 8D.3.** Review, see below.
-2. **Voice on real devices**, by the developer: [list](#voice-checks-by-hand).
-3. **P7.4, public deployment**, after both whole suites on the final commit.
+1. **Real-model check R1**, 22 requests at most: [plan](EVALUATION.md#release-check-and-plan-for-the-real-model-25-december). Or release without it.
+2. **Push the branch, pull request, CI.** Commands in [RELEASE](RELEASE.md#release-in-this-order).
+3. **Neon and Render, merge, smoke tests**, then voice and layout on real phones: [list](#voice-checks-by-hand).
+4. **8E and the other intelligent features**, in the order of the [roadmap](ROADMAP.md#remaining-work).
 
 The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.
 
@@ -115,7 +114,7 @@ Follow [RELEASE](RELEASE.md) line by line. In short:
 
 1. Back up Neon and check the backup. Run migrations 0006, 0007 and 0008 **before** the code. All only add.
 2. Render: build `npm ci --include=dev && npm run build`, start `npm start`, `NODE_VERSION=24`, `NODE_ENV=production`, `AI_DAILY_CALLS=90`, no `AI_FALLBACK`, the present `GENIE_STATE_KEY`.
-3. Push the branch and wait for the three CI jobs. The `browser` job has never run on GitHub. Then `main`, which deploys. Never force.
+3. Before that, the branch and its pull request with all three CI jobs green. Then merge with a merge commit, which deploys. Never force, squash or rebase.
 4. Smoke tests, then an external MCP client, real phones and a cold start.
 
 **Going back:** redeploy `b216713` with its old build command and leave the migrations in place. Use the backup only for damaged data.
@@ -134,11 +133,11 @@ If time runs out, the [cut order](ROADMAP.md#scope-and-cut-order) applies. A cut
 - [ ] ARCHITECTURE: diagram, data model and trade-offs match the released code.
 - [ ] Public repository, no secret in files or history, live link in an incognito window.
 - [ ] Rehearse the walkthrough twice: why the confirmation id lives in code, when Genie asks and when it acts, one evaluation failure and its correction. Optional video.
-- [ ] Feature freeze 25 December, 8 PM. Submit by 26 December, 6 PM IST. The brief says 27 December and the public rules 26, so the earlier one counts. Links lock at submission. The site stays up until 31 January 2027.
+- [ ] Feature freeze 25 December in the evening. Submit by 26 December, 9 PM IST. Reserve: the afternoon of 27 December. Deadline: 27 December, 11:59 PM, confirmed by Accio, no extension. Links lock at submission. The site stays up until 31 January 2027.
 
 ## Release blockers
 
-Migrations 0006, 0007 and 0008 on Neon, Render's build command, and the 12 open cases with streamed text, unless the developer accepts the release without them.
+None known in the code. Before the merge: green CI, migrations 0006, 0007 and 0008 on Neon with a restored backup, Render's build command. The candidate has not been measured with the real model.
 
 ## Known limits
 
@@ -150,4 +149,6 @@ Migrations 0006, 0007 and 0008 on Neon, Render's build command, and the 12 open 
 - Guests and older evaluation users are never removed. Cleanup of the others is by hand.
 - Intents 5 and 6 cannot be met with this dataset and the hard budget.
 - Not tested: real phones, Safari on a device, a screen reader, a real microphone or speaker.
+- After a trade-off is chosen, the reply still carries the cart with the old limit. The page reads the cart again at once, so it is not visible for long.
+- Two browsers at once left 1.3 GB of memory on this computer. Run them one after another.
 - Everything else is under [Outstanding checks](ROADMAP.md#outstanding-checks).

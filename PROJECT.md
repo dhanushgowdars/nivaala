@@ -2,9 +2,9 @@
 
 New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what must not be touched.
 
-## Current checkpoint · 24 December 2026 IST
+## Current checkpoint · 25 December 2026 IST
 
-**P7 browser app: TESTED on this computer, not deployed.** Branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
+**Release candidate on `p8-integration`: TESTED on this computer, not deployed.** P7 was built on branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
 
 - [x] P7.1 A limit said in chat holds in browsing, cart, preview, approval and MCP (`order_limits`, migration 0006).
 - [x] P7.2 Guest visits, access keys, dish comparison, live order events, security headers.
@@ -33,10 +33,12 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] 8D.2 Voice and 8D.3 time of day, no model called, no migration. 258 server tests in 22 related files passed, 30 of them new, none skipped. Chrome: 61 tests in ten related files passed, 8 of them new. The new voice tests also passed in Firefox and WebKit. Microphone and voices were stand-ins. The whole suites were not run. Waiting for the developer's review.
 - [x] P7.4A Readiness for the release, without a model: address and city on the server, limits for `POST /api/eval/token`, cleanup of its users by hand, migration 0007, rehearsals of migration and build. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before.
 - [x] P7.4A accepted by the developer on 24 December.
-- [ ] Next, each with approval: review of 8C, 8D.2 and 8D.3, then P7.4 by [RELEASE](docs/RELEASE.md).
+- [x] 8C and 8D accepted by the developer on 25 December.
+- [x] REL-1, release check without a model: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. Migrations 0006 to 0008 rehearsed together. One correction, of allergen wording. Waiting for the developer's review.
+- [ ] Next, each with approval: the real-model check R1, push and CI, then the release by [RELEASE](docs/RELEASE.md).
 - [ ] Before a deploy, each with approval: migrations 0006, 0007 and 0008 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
-- [ ] P8: group link, weather, meal combinations.
+- [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).
 
 ### P6e
 
