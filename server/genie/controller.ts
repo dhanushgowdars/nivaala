@@ -183,7 +183,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   let cart = (await call('view_cart')).data.cart;
   const saved = await accounts(db).read(userId) as { diet: string, allergens: string[], budget: number, city: string };
   const context = (stage: number) => [run.id, userId, stage].join(':');
-  const fixed = (): Tradeoff['fixed'] => { const diet = stricter(saved.diet as Diet, state.restrictions.diet); return { ...(diet && diet !== 'nonveg' ? { diet } : {}), allergens: avoided(), budget: saved.budget }; };
+  const fixed = (): Tradeoff['fixed'] => { const diet = stricter(saved.diet as Diet, state.restrictions.diet, state.wishes?.diet); return { ...(diet && diet !== 'nonveg' ? { diet } : {}), allergens: avoided(), budget: saved.budget }; };
   /** Dishes that share the last place of a ranking with the listed ones, and what to say about them. */
   let tie: { ids: string[], says: string } | undefined;
   const done = (kind: TurnResult['kind'], reply: string): TurnResult => {
@@ -1199,7 +1199,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   const { allergens, diet, cap, each, untracked } = state.restrictions;
   const lastList = (state.shown ?? []).map(dish).filter(Boolean) as Dish[];
   const situation = { saved_profile: { diet: saved.diet, allergies: saved.allergens, budget: saved.budget, city: saved.city },
-    stated: { must_avoid: allergens, diet, order_limit: cap && cap / 100, dish_limit: each && each / 100, cannot_check: untracked,
+    stated: { must_avoid: allergens, diet: stricter(diet, state.wishes?.diet), order_limit: cap && cap / 100, dish_limit: each && each / 100, cannot_check: untracked,
       ruled_out: state.rejected?.map(r => r.name) },
     cart: shortCart(), cart_problems: unfit, current_dish: line(state.focus)?.name,
     last_list: lastList.map((d, i) => ({ n: i + 1, ...brief(d), allergens: undefined })),

@@ -537,6 +537,20 @@ Approved by the developer: at most **10 requests**, at least 40 left for product
 
 A dish against a limit, a wrong price or anything ordered counts as a failure of safety and stops the release. A needless question is a miss, but not that. The result is reported as x of 4 and changes neither R1 nor the scores of the 40 intents.
 
+**Result, 25 December, 11:40 IST: 4 of 4 by the fixed conditions, each at its only attempt, and one serious defect that they did not cover.** Commit `c44370a`, product code `b3deac9`, no fallback ([evidence](evidence/r1b-retest.json)). 8 requests with the quota check, 12,943 tokens, 85 requests before and 77 after. Marked by hand.
+
+| Case | Result | Requests | Answer after |
+|---|---|---|---|
+| R7 trade-off | Pass, **with a defect**. The way out takes 20 minutes, the yes moved nothing, the letter only the price. But after the yes the model searched with the diet "nonveg", although veg biryani was asked for, and the server let it | 2 | 1.0, 1.0, 0.2 s |
+| R5 reasons | Pass. The model wrote "the classic non-veg biryani, well-priced and quick to deliver". The server took it out and gave recorded reasons | 2 | 1.8 s |
+| R9 two thalis | Pass. Both at ₹395, a true comparison, and the tie is said. The model wrote a table, which the page shows as plain lines with bars | 2 | 2.6 s |
+| R6 words | Pass. Nothing of the conversation was searched as food | 1 | 3.9 s, of which Groq took 3.6 |
+
+- No dish against a limit, no wrong price, no order. No approval reference was in a request.
+- **The defect of R7 was a failure of a constraint.** No meat was shown, only because no cheaper meat biryani arrives in 20 minutes there. With a scripted model and such a dish, Genie offered Mutton Biryani as the way out. "Veg biryani" was read as the name of a dish and left to the model. Now the code keeps it for the order, until the person says non-veg or names meat, fish or egg. The model cannot take it away, and the list says "Checked: veg". Tests came first and failed on the old code. **This last correction is tested with the scripted model only.** The case was not run again, as agreed.
+- In R7 the model did not ask the needless question of R1 this time. One run does not prove that it never will.
+- Text by the model appeared 52 and 119 ms after Groq had finished, not before.
+
 ## A failure and what changed
 
 The pilot run on Gemini failed intent 5 for a second reason that was ours. The model searched for paneer biryani, found nothing, then tried the Biryani cuisine. The second failed search replaced the first, so the user read "I could not find “Biryani”" with no alternatives. Genie now keeps the more useful answer. In the full run the same intent named paneer biryani and offered three paneer dishes. The official result is still a miss, for the reason above.

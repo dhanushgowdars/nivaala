@@ -8,8 +8,8 @@ import { clean, foodOnly, ranking } from './understand.js';
 // So a number only limits a search when the person said that number, now or earlier for this order. Other guesses may
 // decide what comes first, never what is left out. Diet and allergens are not judged here: extra care there is kept.
 
-/** Time and rating limits the person gave, and an amount that is no strict limit ("around 200"). They last until the order is placed. */
-export type Wishes = { minutes?: number, rating?: number, price?: number };
+/** Time and rating limits the person gave, veg food they asked for, and an amount that is no strict limit ("around 200"). They last until the order is placed. */
+export type Wishes = { minutes?: number, rating?: number, price?: number, diet?: 'veg' };
 type Args = Record<string, any>;
 
 const values: Record<string, number> = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90, das: 10, pandrah: 15, bees: 20, tees: 30, chalis: 40, pachas: 50 };
@@ -52,6 +52,8 @@ const stars = (message: string) => {
   return said ? Number(said[1] ?? said[2]) : undefined;
 };
 
+/** Words for meat, fish and egg. A test compares them with the names in the dataset. */
+export const meat = / (?:non ?veg\w*|chicken|murg\w*|mutton|lamb|gosht|keema|kheema|meat|beef|pork|bacon|pepperoni|fish|machh?li|prawns?|shrimps?|jhinga|crab|seafood|eggs?|anda|ande|omelet\w*|rogan josh) /;
 /** Reads time and rating limits from the person's words. Only their words change or end one. */
 export function heard(old: Wishes | undefined, message: string): Wishes | undefined {
   const next = { ...old };
@@ -62,6 +64,10 @@ export function heard(old: Wishes | undefined, message: string): Wishes | undefi
   const rating = stars(message);
   if (rating !== undefined) next.rating = rating;
   else if (/ (?:any rating|no rating limit|ratings? (?:does ?nt|does not|do not|dont) matter|ignore the ratings?|rating (?:se |ki |ka )?(?:koi )?(?:farak|fark|chinta|limit|matlab) (?:nahi|mat)|rating koi bhi) /.test(text)) delete next.rating;
+  // "Veg biryani" is no saved diet. It holds for this order, until the person asks for meat, fish or egg. The list says "Checked: veg".
+  const either = / (?:non ?veg|not veg|no veg|veg (?:or|ya|and|aur|n) \w+|\w+ (?:or|ya) veg) /.test(text);
+  if (!either && / veg (?!hai |ho |kya |$)|(?:something|anything|some|only|kuch|koi|want|chahiye) veg $/.test(text)) next.diet = 'veg';
+  else if (either || meat.test(text)) delete next.diet;
   return Object.values(next).some(v => v !== undefined) ? next : undefined;
 }
 

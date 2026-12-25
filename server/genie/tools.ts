@@ -97,7 +97,8 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
   state.restrictions = tighten(state.restrictions, { ...each, ...more });
   const { allergens, diet, cap, each: perDish } = state.restrictions;
   out.allergens = [...new Set([...allergens, ...out.allergens ?? []])];
-  if (diet || out.diet) out.diet = stricter(diet, out.diet as Diet | undefined);
+  const asked = state.wishes?.diet;
+  if (diet || asked || out.diet) out.diet = stricter(diet, asked, out.diet as Diet | undefined);
   const most = Math.min(cap ?? Infinity, perDish ?? Infinity);
   if (Number.isFinite(most)) out.max_price = Math.min(most / 100, out.max_price ?? Infinity);
   const { minutes, rating } = state.wishes ?? {};

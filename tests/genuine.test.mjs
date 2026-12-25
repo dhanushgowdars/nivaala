@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { grounded, mentioned } from '../server/genie/grounding.ts';
 import { none } from '../server/genie/restrictions.ts';
+import { searchArguments } from '../server/genie/tools.ts';
 import * as support from '../server/genie/support.ts';
 import * as understand from '../server/genie/understand.ts';
 import { find, names, searched, stageFor } from './talk.mjs';
@@ -67,6 +68,17 @@ test('limits are said to be kept only when they are', () => {
   assert.equal(say('These all fit your limits.', undefined, { meets }), '');
 });
 
+test('veg food is a wish for this request that only the person ends', () => {
+  const diet = (m, old) => heard(old, m)?.diet;
+  for (const m of ['Veg biryani under 150 in 20 minutes', 'veg biryani', 'something veg', 'kuch veg', 'veg khana chahiye', 'show me veg thalis', 'veg fried rice please']) assert.equal(diet(m), 'veg', m);
+  for (const m of ['non veg biryani', 'non-veg biryani', 'nonveg thali', 'veg or chicken biryani', 'veg aur non veg dono', 'veg ya chicken', 'not veg', 'is it veg?', 'yeh veg hai kya?', 'biryani']) assert.equal(diet(m), undefined, m);
+  for (const m of ['yes', 'A', 'cheaper', 'haan', 'in 40 minutes is fine', 'anything else?', 'the first one', 'option d', 'thanks', 'show me a thali']) assert.equal(diet(m, { diet: 'veg' }), 'veg', m);
+  for (const m of ['chicken biryani instead', 'non veg is fine', 'show me a fish thali', 'veg or chicken biryani']) assert.equal(diet(m, { diet: 'veg' }), undefined, m);
+  // The model can add care and never take it away. A stricter diet stays.
+  const args = (diet, wishes) => searchArguments({ dish: 'biryani', diet }, state({ wishes }), 'yes').diet;
+  assert.deepEqual([args('nonveg', { diet: 'veg' }), args(undefined, { diet: 'veg' }), args('jain', { diet: 'veg' }), args('veg')], ['veg', 'veg', 'jain', 'veg']);
+});
+
 test('how many of the best a person asks for', () => {
   const ranking = m => { const r = understand.ranking(m); return r && [r.order, r.count]; };
   for (const [m, want] of [['Compare the two cheapest thalis for me', ['lowest_price', 2]], ['3 cheapest dosas', ['lowest_price', 3]], ['cheapest two thalis', ['lowest_price', 2]], ['the fastest 3 dosas', ['fastest', 3]], ['top 3 cheapest', ['lowest_price', 3]], ['do sabse sasti thali dikhao', ['lowest_price', 2]], ['sabse sasti do thali', ['lowest_price', 2]],
@@ -86,6 +98,8 @@ test('no name on the menus holds one of those words', t => {
   let rows;
   try { rows = JSON.parse(readFileSync(new URL('../data/twiggy_genie_v1/dishes.json', import.meta.url))); } catch { return t.skip('no dataset here'); }
   const used = new Set(rows.flatMap(d => d.name.toLowerCase().match(/[a-z]+/g)));
+  const unnamed = rows.filter(d => d.veg_type !== 'veg' && !support.meat.test(` ${d.name.toLowerCase().replace(/[^a-z]+/g, ' ')} `)).map(d => d.name.replace(/ \(.*/, ''));
+  assert.deepEqual([...new Set(unnamed)], ['Chocolate Brownie'], 'its egg is not in the name, so after "veg" it is explained and not offered');
   assert.deepEqual([...understand.talk].filter(w => used.has(w)), []);
 });
 
@@ -118,6 +132,20 @@ test('the four defects in whole conversations', { skip: !url }, async t => {
     const next = await user.say('show me something else to eat, maybe a thali', find({ dish: 'thali' }));
     assert.equal(searched(next).max_eta_minutes ?? 20, 20);
     assert.ok((next.options ?? []).every(d => d.minutes <= 20));
+  });
+
+  // Found in the retest of 25 December: the model searched with "nonveg" after the yes, and nothing held it back.
+  await t.test('veg food stays veg through a yes and a choice, until the person asks for something else', async () => {
+    const user = await stage.person();
+    await user.say('Veg thali under 200', find({ dish: 'thali', diet: 'veg', max_price: 200 }));
+    const shown = await user.say('yes', find({ dish: 'thali', diet: 'nonveg', max_price: 200 }));
+    assert.equal(shown.tradeoff.fixed.diet, 'veg');
+    assert.ok(shown.tradeoff.choices.every(c => !/Fish/.test(c.dish.name)), 'the cheaper fish thali is no way out');
+    const moved = await user.say('A');
+    assert.ok(moved.options.length && moved.options.every(d => d.veg_type === 'veg'));
+    assert.equal(searched(moved).diet, 'veg');
+    const fish = await user.say('show me a fish thali', find({ dish: 'fish thali' }));
+    assert.deepEqual(names(fish).length ? names(fish) : fish.tradeoff.choices.map(c => c.dish.name), ['Fish Thali'], 'their own new wish is heard');
   });
 
   await t.test('a question about the time leaves the search as it is', async () => {

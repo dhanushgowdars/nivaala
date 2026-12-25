@@ -27,7 +27,7 @@ export const without = (query: Args, ...limits: Limit[]) => Object.fromEntries(O
 
 /** The limits a choice was offered under. If any of them moved since, the offer no longer says what a person would get. */
 export const standing = ({ restrictions: { allergens, diet, cap, each }, wishes }: State, saved: { diet: string, allergens: string[], budget: number, city: string }) =>
-  JSON.stringify([[...allergens].sort(), diet ?? '', cap ?? '', each ?? '', wishes?.minutes ?? '', wishes?.rating ?? '', wishes?.price ?? '', saved.diet, [...saved.allergens].sort(), saved.budget, saved.city]);
+  JSON.stringify([[...allergens].sort(), diet ?? '', cap ?? '', each ?? '', wishes?.minutes ?? '', wishes?.rating ?? '', wishes?.price ?? '', wishes?.diet ?? '', saved.diet, [...saved.allergens].sort(), saved.budget, saved.city]);
 
 /** Every limit of the search this dish breaks, and by how much. */
 export function changes(d: Dish, query: Args, { restrictions: { cap, each, unclear }, wishes }: State): Change[] {

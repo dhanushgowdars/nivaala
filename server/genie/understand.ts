@@ -153,7 +153,7 @@ const small = new Set(`sa si which pick why kyun kyu kyon how who its it is are 
   jaisa jaisi jaise hurry rush quickly soon asap turant jaldi raining rain rainy barish weather gets here above filling`.split(/\s+/));
 /** Words about the conversation or about a ranking. No dish on the menus is called that, which a test checks against the dataset. */
 export const talk = new Set(`option options choice choices suggestion suggestions idea ideas recommendation recommendations pick picks result results list lists compare comparing comparison difference versus vs
-  cheapest fastest quickest highest lowest rated price prices priced available availability tonight evening any more few couple have sabse`.split(/\s+/));
+  cheapest fastest quickest highest lowest rated price prices priced available availability tonight evening any more few couple have sabse fine`.split(/\s+/));
 /** The words of a dish without those. */
 export const foodOnly = (dish: string) => { const all = dish.trim().split(/\s+/), left = all.filter(w => !talk.has(w.toLowerCase())); return left.length === all.length ? dish : left.some(w => !vague.has(w.toLowerCase())) ? left.join(' ') : ''; };
 const contentWords = (text: string) => text.trim().split(' ').filter(word => word && value(word) === undefined && !filler.has(word) && !vague.has(word) && !small.has(word) && !pronoun.test(word) && !measure.test(word) &&

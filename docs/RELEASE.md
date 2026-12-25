@@ -6,11 +6,11 @@ For the branch **`p8-integration`**, not the older `p7-web`, which is contained 
 
 | Item | State | What to do |
 |---|---|---|
-| Candidate | The newest commit of `p8-integration`. Code last changed by the corrections after R1 (25 December) | Freeze it. After any change of code: both whole suites again |
-| Real model | Measured on 25 December: 8 of 10 ([R1](EVALUATION.md#release-check-and-plan-for-the-real-model-25-december)) | The four defects are corrected since, tested without a model (389 server tests passed, none skipped, and 113 of 113 in Chrome) |
+| Candidate | The newest commit of `p8-integration`. Code last changed by the correction after R1b (25 December) | Freeze it. After any change of code: both whole suites again |
+| Real model | R1: 8 of 10. After the corrections R1b: 4 of 4 ([result](EVALUATION.md#retest-after-the-corrections-r1b-25-december)) | The correction of "veg biryani" came after it and is tested without a model |
 | `main` | At `b216713` and an ancestor of the branch, so there is nothing to resolve. Not protected | Merge only through the pull request |
 | CI | The `browser` job has never run on GitHub. The steps of all three passed here in a fresh clone without the dataset, on Windows and PostgreSQL 18 (GitHub: Linux and 17) | Wait for all three jobs, for the push and for the pull request |
-| Does the branch deploy? | By our notes Render deploys `main` only. GitHub shows no deployment for any branch. **Preview environments: unknown** | Before the push, look in Render: branch is `main`, pull request previews are off |
+| Does the branch deploy? | No. Checked by the developer on 25 December: Render deploys `main` only, pull request previews are off, and it waits for the CI checks | Nothing |
 | Migrations | Neon had 0000–0005 at the last release. 0006 creates `access_tokens` and `order_limits`. 0007 adds `users.evaluation_until` and `profiles.address_confirmed`. 0008 creates `preference_memory`. All only add | Run all three before the merge. The new code answers 503 on `/ready` until then |
 | Build command | Present value unknown | `npm ci --include=dev && npm run build` |
 | Start command | | `npm start` |

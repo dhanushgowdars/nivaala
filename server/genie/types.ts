@@ -56,7 +56,7 @@ export type ConversationState = {
   /** "For two" says who eats, not how many plates. Kept until a quantity is settled. */
   people?: number,
   /** Time, rating and loose price wishes the user put a number on. See support.ts. */
-  wishes?: { minutes?: number, rating?: number, price?: number }
+  wishes?: { minutes?: number, rating?: number, price?: number, diet?: 'veg' }
 };
 
 export type PendingApproval = { sealed: string, stage: number, version: number, expires: string, placing?: boolean };

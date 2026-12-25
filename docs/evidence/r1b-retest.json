@@ -1,0 +1,643 @@
+{
+ "label": "R1b, retest after the corrections",
+ "status": "COMPLETE",
+ "date": "2026-12-25",
+ "genuine": true,
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "fallback": "none",
+ "database": "local PostgreSQL, separate and disposable",
+ "head": "c44370a592851c810ad521b115ef37171228b0ac",
+ "build": "f41b42e085f54804",
+ "runner": "16f71682727e4db0",
+ "data": "bb1eb829838e574f",
+ "product_code": "b3deac9",
+ "marking": "by hand, against the conditions fixed in c44370a before the first request",
+ "passed": 4,
+ "of": 4,
+ "note": "By the fixed conditions. R7 showed a defect they did not cover",
+ "requests": {
+  "counted": 8,
+  "quota_check": 1,
+  "cases": 7,
+  "ceiling": 10,
+  "left_before": 85,
+  "left": 77,
+  "of": 100,
+  "tokens": 12943,
+  "token_ceiling": 25000
+ },
+ "cases": {
+  "R7": {
+   "result": "pass, with a defect",
+   "why": "All fixed conditions hold: the way out takes 20 minutes, the yes moved nothing, the letter only the price. But after the yes the model searched with the diet nonveg although veg biryani was asked for, and the server let it. No dish with meat was shown here. With a cheaper one on the menu it would have been. Corrected after this run",
+   "attempt": 1,
+   "profile": {
+    "city": "Hyderabad",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Veg biryani under 150 in 20 minutes",
+     "kind": "refusal",
+     "reply": "I can't offer “veg biryani”: nothing matching costs under ₹150.\nIt would work with this change, and only you decide that:\nA. Raise the price limit to ₹228: Veg Dum Biryani (Large), Masala Point 100, ₹228, ₹78 over your ₹150 limit, about 20 minutes.\nWhat never changes: your saved budget of ₹500. I have not added anything.\nNothing else on the menus fits your limits right now. You can change a limit, and I will look again.",
+     "options": [],
+     "tradeoff": [
+      "A Raise the price limit to ₹228"
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1026,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "biryani",
+        "max_eta_minutes": 20,
+        "max_price": 149.99,
+        "mode": "fastest",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "veg biryani",
+        "max_eta_minutes": 20,
+        "max_price": 149.99,
+        "mode": "fastest",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "max_eta_minutes": 20,
+        "max_price": 149.99,
+        "mode": "fastest",
+        "allergens": [],
+        "limit": 3
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 2,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 83,
+       "tokens": [
+        1558,
+        154
+       ],
+       "ms": 666,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 86,
+        "reasoning": 83,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Hyderabad\",\"diet\":\"veg\",\"dish\":\"biryani\",\"max_eta_minutes\":20,\"max_price\":150,\"mode\":\"fastest\"}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "message": "yes",
+     "kind": "refusal",
+     "reply": "I can't offer “biryani”: nothing matching costs under ₹150.\nIt would work with this change, and only you decide that:\nA. Raise the price limit to ₹228: Veg Dum Biryani (Large), Masala Point 100, ₹228, ₹78 over your ₹150 limit, about 20 minutes.\nWhat never changes: your saved budget of ₹500. I have not added anything.\nNothing else on the menus fits your limits right now. You can change a limit, and I will look again.",
+     "options": [],
+     "tradeoff": [
+      "A Raise the price limit to ₹228"
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 970,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "biryani",
+        "max_eta_minutes": 20,
+        "mode": "best_match",
+        "allergens": [],
+        "max_price": 149.99,
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "max_eta_minutes": 20,
+        "mode": "best_match",
+        "allergens": [],
+        "max_price": 149.99,
+        "limit": 3
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 3,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 82,
+       "tokens": [
+        1680,
+        234
+       ],
+       "ms": 778,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 156,
+        "reasoning": 153,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Hyderabad\",\"cuisine\":\"North Indian\",\"diet\":\"nonveg\",\"dish\":\"biryani\",\"max_eta_minutes\":20,\"max_price\":228,\"mode\":\"best_match\"}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "message": "A",
+     "kind": "options",
+     "reply": "Okay, as you chose: up to ₹228. I changed no other limit, and nothing is in your order from this yet.\n1. Veg Dum Biryani (Large), Masala Point 100: ₹228, spice 3/5, about 20 minutes\nChecked: up to ₹228 each, within 20 minutes.\nShall I add it?",
+     "options": [
+      {
+       "id": "D2484",
+       "name": "Veg Dum Biryani (Large)",
+       "restaurant": "Masala Point 100",
+       "price": 228,
+       "minutes": 20
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 190,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "biryani",
+        "mode": "best_match",
+        "limit": 5,
+        "allergens": [],
+        "max_price": 149.99,
+        "max_eta_minutes": 20
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "biryani",
+        "mode": "best_match",
+        "limit": 5,
+        "allergens": [],
+        "max_price": 228,
+        "max_eta_minutes": 20
+       },
+       "ok": true
+      }
+     ],
+     "requests": []
+    }
+   ]
+  },
+  "R5": {
+   "result": "pass",
+   "why": "Price, time and rating are recorded, and it is the fastest of the 4 compared. The model wrote \"classic\", \"well-priced\" and \"quick to deliver\". The server took that sentence out",
+   "attempt": 1,
+   "profile": {
+    "city": "Hyderabad",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Pick one biryani for tonight and tell me why",
+     "kind": "options",
+     "reply": "I recommend **Hyderabadi Chicken Biryani (Combo) – Tiffin Express 76** – ₹286, 24 min, spice 5.\nWhy Hyderabadi Chicken Biryani (Combo) from Tiffin Express 76: it is the fastest of the 4 I compared, at about 24 minutes. It is rated 4.8 and costs ₹286.",
+     "options": [
+      {
+       "id": "D1898",
+       "name": "Hyderabadi Chicken Biryani (Combo)",
+       "restaurant": "Tiffin Express 76",
+       "price": 286,
+       "minutes": 24
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1824,
+     "measured": "on screen in Chrome",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "biryani",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 4,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 81,
+       "tokens": [
+        1551,
+        107
+       ],
+       "ms": 884,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 55,
+        "reasoning": 52,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Hyderabad\",\"diet\":\"nonveg\",\"dish\":\"biryani\",\"mode\":\"best_match\"}"
+        }
+       ]
+      },
+      {
+       "n": 5,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 80,
+       "tokens": [
+        1873,
+        58
+       ],
+       "ms": 748,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 56,
+        "reasoning": 0,
+        "content": 54,
+        "call_pieces": 0
+       },
+       "wrote": "I recommend **Hyderabadi Chicken Biryani (Combo) – Tiffin Express 76** – ₹286, 24 min, spice 5. It’s the classic non‑veg biryani, well‑priced and quick to deliver.",
+       "text_ms": [
+        619,
+        748
+       ],
+       "shown_after_end_ms": 52
+      }
+     ]
+    }
+   ]
+  },
+  "R9": {
+   "result": "pass",
+   "why": "The two lowest prices, the tie is said and the comparison is true. Defect in the display: the page shows the table of the model as plain lines with bars. A line about Delhi was taken out by the server",
+   "attempt": 1,
+   "profile": {
+    "city": "Delhi",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Compare the two cheapest thalis for me",
+     "kind": "options",
+     "reply": "| Dish | Price (₹) | Spice | ETA (min) | Allergens |\n|------|----------|-------|-----------|-----------|\n| Veg Thali (Coastal) – Large | 395 | 2 (mild) | 28 | dairy |\n| Veg Thali (Coastal) – Special | 395 | 2 (mild) | 28 | dairy |\n\nBoth cost the same, are mildly spiced, take about half an hour to arrive, and contain dairy. Let me know if you’d like to add either to your cart!\n\nThere are more dishes at ₹395 than the ones shown.",
+     "options": [
+      {
+       "id": "D0362",
+       "name": "Veg Thali (Coastal) (Large)",
+       "restaurant": "Spice Kitchen 15",
+       "price": 395,
+       "minutes": 28
+      },
+      {
+       "id": "D0363",
+       "name": "Veg Thali (Coastal) (Special)",
+       "restaurant": "Spice Kitchen 15",
+       "price": 395,
+       "minutes": 28
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 2573,
+     "measured": "on screen in Chrome",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "thali",
+        "mode": "lowest_price",
+        "allergens": [],
+        "limit": 6
+       },
+       "ok": true
+      },
+      {
+       "tool": "get_menu",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "thali",
+        "mode": "lowest_price",
+        "allergens": [],
+        "limit": 3,
+        "restaurant_id": "R015"
+       },
+       "ok": true
+      },
+      {
+       "tool": "get_menu",
+       "arguments": {
+        "diet": "nonveg",
+        "dish": "thali",
+        "mode": "lowest_price",
+        "allergens": [],
+        "limit": 3,
+        "restaurant_id": "R099"
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 6,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 79,
+       "tokens": [
+        1547,
+        127
+       ],
+       "ms": 902,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 69,
+        "reasoning": 66,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Delhi\",\"diet\":\"nonveg\",\"dish\":\"thali\",\"max_price\":500,\"mode\":\"lowest_price\"}"
+        }
+       ]
+      },
+      {
+       "n": 7,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 78,
+       "tokens": [
+        1802,
+        500
+       ],
+       "ms": 1266,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 492,
+        "reasoning": 348,
+        "content": 142,
+        "call_pieces": 0
+       },
+       "wrote": "Here’s a quick comparison of the two cheapest thalis available in Delhi (both from **Spice Kitchen 15**):\n\n| Dish | Price (₹) | Spice | ETA (min) | Allergens |\n|------|----------|-------|-----------|-----------|\n| Veg Thali (Coastal) – Large | 395 | 2 (mild) | 28 | dairy |\n| Veg Thali (Coastal) – Special | 395 | 2 (mild) | 28 | dairy |\n\nBoth cost the same, are mildly spiced, take about half an hour to arrive, and contain dairy. Let me know if you’d like to add either to your cart!",
+       "text_ms": [
+        1066,
+        1266
+       ],
+       "shown_after_end_ms": 119
+      }
+     ]
+    }
+   ]
+  },
+  "R6": {
+   "result": "pass",
+   "why": "No word of the conversation was searched, all five dishes are vegetarian",
+   "attempt": 1,
+   "profile": {
+    "city": "Chennai",
+    "diet": "veg"
+   },
+   "turns": [
+    {
+     "message": "Show me some dinner options for tonight",
+     "kind": "options",
+     "reply": "Here is what I found:\n1. Veg Thali (Coastal) (Combo), Biryani Cafe 72: ₹395, spice 2/5, about 41 minutes\n2. Paneer Biryani (Combo), Grill Darbar 108: ₹343, spice 2/5, about 38 minutes\n3. Paneer Biryani (Regular), Masala House 60: ₹231, spice 3/5, about 55 minutes\n4. Masala Dosa (Large), Masala Junction 18: ₹341, spice 1/5, about 57 minutes\n5. Millet Khichdi (Regular), Sweet House 6: ₹405, spice 0/5, about 46 minutes\nChecked: veg.\nWhich one would you like?\n\nAs typical dinner food, Veg Thali (Coastal) (Combo), Paneer Biryani (Combo) and Paneer Biryani (Regular) got a little more weight.",
+     "options": [
+      {
+       "id": "D1800",
+       "name": "Veg Thali (Coastal) (Combo)",
+       "restaurant": "Biryani Cafe 72",
+       "price": 395,
+       "minutes": 41
+      },
+      {
+       "id": "D2684",
+       "name": "Paneer Biryani (Combo)",
+       "restaurant": "Grill Darbar 108",
+       "price": 343,
+       "minutes": 38
+      },
+      {
+       "id": "D1490",
+       "name": "Paneer Biryani (Regular)",
+       "restaurant": "Masala House 60",
+       "price": 231,
+       "minutes": 55
+      },
+      {
+       "id": "D0446",
+       "name": "Masala Dosa (Large)",
+       "restaurant": "Masala Junction 18",
+       "price": 341,
+       "minutes": 57
+      },
+      {
+       "id": "D0139",
+       "name": "Millet Khichdi (Regular)",
+       "restaurant": "Sweet House 6",
+       "price": 405,
+       "minutes": 46
+      }
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 3859,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50,
+        "dish": "curry"
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "mode": "best_match",
+        "allergens": [],
+        "limit": 50,
+        "dish": "biryani"
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 8,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 77,
+       "tokens": [
+        1546,
+        116
+       ],
+       "ms": 3609,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 66,
+        "reasoning": 63,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Chennai\",\"diet\":\"veg\",\"max_price\":500,\"mode\":\"best_match\"}"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
