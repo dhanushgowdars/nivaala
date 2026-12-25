@@ -31,7 +31,7 @@ function compact({ default: _, minLength, maxLength, maxItems, multipleOf, ...sc
   return schema;
 }
 
-const reserved = new Set(['set_limit', 'replace_cart']);
+const reserved = new Set(['set_limit', 'replace_cart', 'add_meal', 'replace_with_meal']);
 export function modelTools(published: Tool[]): ModelTool[] {
   return Object.entries(offered).map(([name, fields]) => {
     const tool = published.find(t => t.name === name);

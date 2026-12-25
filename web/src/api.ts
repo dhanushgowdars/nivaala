@@ -44,6 +44,8 @@ export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean,
 /** Limits of one order that exclude each other. Each choice names the limit that would move, and by how much. */
 export type Change = { limit: 'price' | 'time' | 'rating' | 'spice', kind: 'order' | 'taste', from: number, to: number, by: number, scope?: 'dish' | 'order' };
 export type Tradeoff = { subject: string, choices: { id: string, say: string, dish: Dish, changes: Change[] }[], fixed: { diet?: Diet, allergens: string[], budget: number } };
+/** Several dishes of one kitchen that make a meal. left is what remains of limit with everything else in the cart. */
+export type Combination = { restaurant_id: string, restaurant: string, cuisine: string, rating?: number, items: (Dish & { quantity: number, role: string })[], total: number, minutes: number, limit: number, left: number, why: string[] };
 export type Reply = {
   reply: string, kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer', asks?: string, language: 'en' | 'hi',
   /** Past orders counted in this list. `says` is the sentence of the reply that explains how. */
@@ -56,7 +58,7 @@ export type Reply = {
   looking?: { max_price: number, max_total?: number, max_dish_price?: number },
   /** A change refused because of money. */
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
-  tradeoff?: Tradeoff, options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
+  tradeoff?: Tradeoff, meals?: Combination[], options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
 };
 export type Conversation = { conversation_id: string, title: string, updated_at: string };
 export type Past = { conversation_id: string, last_turn: string | null, busy: boolean, awaiting_approval: boolean,

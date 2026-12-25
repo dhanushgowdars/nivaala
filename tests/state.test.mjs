@@ -1,11 +1,13 @@
 // Which limit holds where, what a change of city leaves behind, and that nobody sees anything of anybody else. The model is scripted.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { lasting } from '../server/genie/restrictions.ts';
 import { find, names, stageFor, use } from './talk.mjs';
 
 const url = process.env.TEST_DATABASE_URL;
+// The official dataset is not in the repository, so a fresh clone has none.
+const here = existsSync(new URL('../data/twiggy_genie_v1/dishes.json', import.meta.url));
 const file = name => JSON.parse(readFileSync(new URL(`../data/twiggy_genie_v1/${name}.json`, import.meta.url)));
 
 test('an amount for a search is told from a limit of the order', () => {
@@ -13,7 +15,7 @@ test('an amount for a search is told from a limit of the order', () => {
   for (const m of ['my budget is 300', 'keep the whole order under 300', '300 total', 'limit 400 kar do', 'mere paas sirf 200 hai', 'I only have ₹250']) assert.ok(lasting(m), m);
 });
 
-test('budgets, cities and people', { skip: !url }, async t => {
+test('budgets, cities and people', { skip: !url || !here }, async t => {
   const source = { restaurants: file('restaurants'), dishes: file('dishes') };
   const stage = await stageFor(url, source, 'state');
   t.after(() => stage.close());

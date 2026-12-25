@@ -1,5 +1,6 @@
 import type { Suit } from '../commerce/taxonomy.js';
 import type { Meal } from './daytime.js';
+import type { Meal as Combination, Offer } from './meals.js';
 import type { OpenTradeoff, Tradeoff } from './tradeoffs.js';
 
 export type Diet = 'veg' | 'jain' | 'eggetarian' | 'nonveg';
@@ -38,7 +39,11 @@ export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
   { kind: 'replace', edit: Edit, order?: boolean, version?: number, price?: number } |
   { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] } |
   /** Which limit gives way. Only naming one of the choices answers it. */
-  { kind: 'tradeoff' } & OpenTradeoff;
+  { kind: 'tradeoff' } & OpenTradeoff |
+  /** The meals in `state.meals`. Only a yes to one of them, or its number with a word for adding, puts it in the cart. */
+  { kind: 'meal' } |
+  /** One meal in place of the cart as it was at this version. A yes counts for exactly these. */
+  { kind: 'meal_replace', version: number, order?: boolean };
 
 // Fields after dishes are optional because older conversations do not have them.
 export type ConversationState = {
@@ -65,6 +70,8 @@ export type ConversationState = {
   rejected?: { id: string, name: string }[],
   /** "For two" says who eats, not how many plates. Kept until a quantity is settled. */
   people?: number,
+  /** The meals offered last. They are looked up again before anything is added. See meals.ts. */
+  meals?: Offer,
   /** Time, rating and loose price wishes the user put a number on. See support.ts. */
   wishes?: { minutes?: number, rating?: number, price?: number, diet?: 'veg' }
 };
@@ -111,6 +118,8 @@ export type TurnResult = {
   options?: Dish[],
   /** On a question, what it is about, so a client can offer the answers as buttons. */
   asks?: string,
+  /** Whole meals from one kitchen each. limit is what the order may cost, left what remains of it with everything else in the cart. */
+  meals?: (Combination & { limit: number, left: number, why: string[] })[],
   /** The limits exclude each other. What each way out costs, and what never changes. */
   tradeoff?: Tradeoff,
   /** outside: the message was not about food, so nothing was done. mixed: only its food part was handled. */

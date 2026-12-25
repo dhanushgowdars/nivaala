@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Scene } from '../art.tsx';
-import { api, type Conversation, type Dish, type Reply, type Tradeoff } from '../api.ts';
+import { api, type Combination, type Conversation, type Dish, type Reply, type Tradeoff } from '../api.ts';
 import { LONGEST, useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Under, Versus, Why } from '../food.tsx';
 import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
 import { useOrder } from '../live.ts';
-import { current, ended, grouped, moved, opening, prose, withoutCart, type Asked } from '../logic.ts';
+import { current, ended, grouped, moved, opening, prose, withoutCart, withoutMeals, type Asked } from '../logic.ts';
 import { Bill, Budget, OrderDialog, useWaiting } from '../order.tsx';
 import { choose, prompts, seen } from '../prompts.ts';
 import { Rich } from '../rich.tsx';
@@ -116,6 +116,23 @@ function around(text: string) {
   return [lines.slice(0, at), lines.slice(at).filter(l => !own.test(l))].map(l => l.join('\n').trim()) as [string, string];
 }
 
+/** Whole meals, each from one kitchen. A button only sends its words to Genie, which looks everything up again before it adds a meal. */
+function Meals({ of, last, asks, hi }: { of: Combination[], last: boolean, asks?: string, hi: boolean }) {
+  const { ask, working } = useGenie();
+  const open = last && asks === 'meal', button = (kind: string, name: string, words: string, label?: string) => <button className={kind} disabled={working} aria-label={label} onClick={() => ask(words)}>{name}</button>;
+  return <><div className="meals">{of.map((m, i) => { const n = i + 1; return <section className="meal" key={n} aria-label={`Meal ${n} from ${m.restaurant}`}>
+    <header><Sign id={m.restaurant_id} name={m.restaurant} size={40} /><div><h3>{of.length > 1 && `${n}. `}<Link to={'/restaurant/' + m.restaurant_id}>{m.restaurant}</Link></h3><p className="facts"><Minutes of={m.minutes} /><Rating of={m.rating} what="Kitchen rated" /></p></div></header>
+    <ul>{m.items.map(d => <li key={d.id}><Link to={dishLink(d)} tabIndex={-1} aria-hidden="true"><Photo name={d.name} sizes="64px" /></Link>
+      <div><h4><Link to={dishLink(d)}>{d.quantity > 1 && `${d.quantity} × `}{d.name}</Link></h4><p className="facts"><DietMark type={d.veg_type} /><b>{inr(+(d.price * d.quantity).toFixed(2))}</b>{d.quantity > 1 && <span>{inr(d.price)} each</span>}<Heat level={d.spice} /></p><Lists dish={d} />
+        {open && <p className="edit">{button('link', 'Replace', hi ? `meal ${n} mein ${d.name} badal do` : `Replace ${d.name} in meal ${n}`, `Replace ${d.name}`)}{m.items.length > 1 && button('link', 'Remove', hi ? `meal ${n} se ${d.name} hata do` : `Remove ${d.name} from meal ${n}`, `Remove ${d.name}`)}</p>}</div></li>)}</ul>
+    <p className="sum"><span>Total</span><b>{inr(m.total)}</b></p>
+    <p className="spare">{inr(m.left)} left of your {inr(Math.ceil(m.limit))}</p>
+    {m.why.length > 0 && <p className="soft small why"><b>Why it fits:</b> {m.why.join(', ')}.</p>}
+    {open && button('btn go wide', `Add this meal, ${inr(m.total)}`, hi ? `meal ${n} add kar do` : `Add meal ${n}`)}</section>; })}</div>
+    {last && asks === 'meal_replace' && <div className="next">{button('', 'Yes, start a new order', 'yes')}{button('', 'Keep my order', 'no')}</div>}
+    {open && <div className="next">{button('', 'Another combination', hi ? 'koi aur combination dikhao' : 'another combination')}{button('', 'Cheaper', 'cheaper')}{button('', 'Faster', 'faster')}</div>}</>;
+}
+
 /** A refused change always comes with ways forward. The cart is as it was until one is chosen. */
 function Recover({ reply: r }: { reply: Reply }) {
   const { ask, working } = useGenie();
@@ -149,6 +166,8 @@ function Compact({ dish, asked, group, first, before }: { dish: Dish, asked?: As
 
 /** Answers whose comparison is open, so it is still open after a look at one of its dishes. */
 const compared = new Set<string>();
+/** Why past orders counted stands under the meals it is about. */
+const memoryless = (text: string, r: Reply) => r.memory ? text.replace(r.memory.says, '').trim() : text;
 /** After "cheaper" and the like, the dish offered before is what the new one is measured against. */
 const change = /cheap|sast|kam daam|spic|teekh|mild|fast|quick|jaldi|soon/i;
 function Answer({ turn, last, small, previous, tracks, before: past }: { /** A newer message follows. */ before?: boolean, turn: Turn, last: boolean, small?: boolean, previous?: Dish, /** The newest reply about its order, which is the one that shows it. */ tracks: boolean }) {
@@ -169,8 +188,9 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
   const list = [memory, daytime].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, turn.text);
   const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : summary ? withoutCart(turn.text) : current(turn.text, r.order, now);
-  const [lead, after] = last && r.tradeoff ? around(text) : [text, ''];
-  return <>{lead && <Rich>{lead}</Rich>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <Rich>{after}</Rich>}
+  const [lead, after] = last && r.tradeoff ? around(text) : [r.meals ? withoutMeals(memoryless(text, r)) : text, ''];
+  return <>{lead && <Rich>{lead}</Rich>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <Rich>{after}</Rich>}{r.meals && <Meals of={r.meals} last={last} asks={r.asks} hi={r.language === 'hi'} />}
+    {r.meals && r.memory && <p className="soft small say">{r.memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {daytime && <p className="soft small say">{daytime.says}</p>}
     {first && <>{small ? <div className="cps">{shown.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
@@ -182,7 +202,7 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
         {rest.length > 0 && <div className="rows">{rest.map(d => <DishRow key={d.id} dish={d} more={last && <Why dish={d} asked={asked} group={group} />}><Heat level={d.spice} /></DishRow>)}</div>}</>}
       {group.length > shown.length && <button className="tool again" onClick={() => { opened.add(turn.id); setAll(true); }}><Icon name="plus" size={18} />Show {group.length - shown.length} more</button>}
       {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
-    {!first && r.memory && <div className="next"><Link to="/profile">See what Genie remembers</Link></div>}
+    {!first && !r.meals && r.memory && <div className="next"><Link to="/profile">See what Genie remembers</Link></div>}
     {last && <Approval reply={r} />}
     {r.order && tracks && <OrderStrip id={r.order.order_id} past={past} />}
     {summary && <CartNow />}

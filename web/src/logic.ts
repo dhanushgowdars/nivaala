@@ -141,6 +141,8 @@ export function opening(dishes: Dish[], hi: boolean) {
   return more.length ? `${lead} ${more.join(hi ? ', aur ' : ', and ')}.` : lead;
 }
 /** The same cart as in the card below, so the words leave it out and never contradict a later change. */
+/** The cards show the meals, so their lines are taken out of the text. */
+export const withoutMeals = (text: string) => text.split('\n').filter(line => !/: total ₹[\d.]+, (?:about|lagbhag) \d+ min/.test(line)).join('\n').trim();
 export const withoutCart = (text: string) => text.replace(/(?:^|\s)(?:Your cart has|Aapke cart mein)\s[^\n]*?Total ₹[\d,]+(?:\.\d+)?\./g, '').trim();
 /** Steps one after the other with the same name are one line that counts. All of them stay in "What Genie did". */
 export function grouped<T extends { label: string, done: boolean, ok?: boolean, ms?: number }>(steps: T[]) {

@@ -386,6 +386,10 @@ No published score changes. The tool list has three new optional filters and lis
 
 Simulated provider answers only, zero real requests. `fallback.test.mjs` repeats the production case (429, then a malformed answer) and shows that a cart change is made once however the turn ends. Food that the server finds without a model has `usage.unaided` and counts as a provider failure in a run, never as a result.
 
+#### Whole meals (8E.2)
+
+Zero real requests. `meals.test.mjs` compares every offered dish, price and sum with the official catalogue in all six cities, with and without a diet and allergens. `mealcart.test.mjs` covers the yes, exchanges, stale prices, closed kitchens, a cart that changed, other people and a database error between two dishes. Such requests no longer reach the model, so a later run with them measures the code and needs its own label.
+
 ### Real model: gemini-3.5-flash-lite on gemini
 
 Commit 1f521ac, code 823dbb5b78c36fb8, marking 200c3a9e9bc1, data 0065382e29282cd8, prompt a4c9beb08c30, default budget ₹500.

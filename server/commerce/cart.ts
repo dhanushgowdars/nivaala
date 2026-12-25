@@ -14,6 +14,10 @@ const line = { ...revision, dish_id: dishId };
 const spending = z.strictObject({ mode:z.enum(['under','up_to']), amount:evaluation.shape.budget });
 const from = { restaurant_id:restaurantId.optional() };
 const constrained = { ...line, cap:spending.optional() };
+/** Several dishes of one kitchen as one change. The version and every price are those the person saw. */
+const mealItems = z.array(z.strictObject({dish_id:dishId,quantity,expected_price:evaluation.shape.budget})).min(1).max(8)
+  .refine(all => new Set(all.map(i=>i.dish_id)).size===all.length,'Each dish once');
+const meal = { restaurant_id:restaurantId, items:mealItems, expected_version:z.int32().nonnegative(), cap:spending.optional() };
 export const mutation = z.union([
   z.strictObject({...constrained, ...from, operation:z.literal('add').default('add'), quantity:quantity.default(1)}),
   z.strictObject({...constrained, ...from, operation:z.literal('set'), quantity}),
@@ -24,7 +28,10 @@ export const mutation = z.union([
   // Destroys every other line, so the version is required and nothing about the new line is assumed.
   z.strictObject({...constrained, ...from, operation:z.literal('replace_cart'), quantity, expected_version:z.int32().nonnegative(),
     expected_price:evaluation.shape.budget}),
-  z.strictObject({...revision, operation:z.literal('set_limit'), cap:spending.optional()})
+  z.strictObject({...revision, operation:z.literal('set_limit'), cap:spending.optional()}),
+  z.strictObject({...meal, operation:z.literal('add_meal')}),
+  // As with replace_cart, the caller first gets the person's agreement to lose the present cart.
+  z.strictObject({...meal, operation:z.literal('replace_with_meal')})
 ]);
 /** Only for the site's own route: the whole cart is exchanged in one transaction, or stays exactly as it was. */
 export const siteMutation = z.union([mutation,
@@ -34,11 +41,12 @@ export type Edit = z.infer<typeof siteMutation>;
 // Published to MCP clients, because some model APIs reject unions at the root of a tool schema.
 // mutation above still decides which fields each operation accepts.
 export const editFields = z.strictObject({
-  operation: z.enum(['add','set','swap','remove','clear','set_limit','replace_cart']).default('add')
-    .describe('add increases quantity, set replaces it, swap exchanges one dish for another, remove deletes a dish, clear empties the cart, set_limit replaces the spending limit the user stated and changes no dish, replace_cart deletes every dish in the cart and puts this one in, as one change that happens fully or not at all. Use replace_cart only after the user agreed to lose the current cart for this dish and quantity'),
+  operation: z.enum(['add','set','swap','remove','clear','set_limit','replace_cart','add_meal','replace_with_meal']).default('add')
+    .describe('add increases quantity, set replaces it, swap exchanges one dish for another, remove deletes a dish, clear empties the cart, set_limit replaces the spending limit the user stated and changes no dish, replace_cart deletes every dish in the cart and puts this one in, as one change that happens fully or not at all. Use replace_cart only after the user agreed to lose the current cart for this dish and quantity. add_meal adds all items of one restaurant as one change that happens fully or not at all, and replace_with_meal does the same in place of the current cart, only after the user agreed to lose it'),
   dish_id: dishId.optional().describe('Dish ID from search or menu. Required to add, set, swap, remove or replace_cart. For swap, the dish now in the cart.'),
   restaurant_id: restaurantId.optional().describe('Optional check for add, set and replace_cart: the restaurant this dish belongs to. The edit is refused if it does not match.'),
   quantity: quantity.optional().describe('add: portions to add, default 1. set: new total, required. replace_cart: portions in the new cart, required. Omit for the other operations.'),
+  items: mealItems.optional().describe('Required for add_meal and replace_with_meal and not used otherwise: up to 8 different dishes of restaurant_id, each with its portions and the price of one portion in INR that the user was shown. Refused as a whole if one is unavailable, breaks a limit or changed its price.'),
   replacement_dish_id: dishId.optional().describe('swap only, required: the new dish ID. Quantity is kept.'),
   less_spicy: z.boolean().optional().describe('swap only: true rejects a replacement that is not milder'),
   cap: spending.optional().describe('Spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it. add, set, swap and replace_cart can only lower it. set_limit replaces it, or removes it when omitted. Use set_limit only when the user changes their own limit. The stored budget always applies.'),
@@ -92,6 +100,7 @@ export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
     const lines:Lines = new Map(rows.map(row=>[row.dishId,row.quantity]));
     const ids = [...lines.keys()];
     if (edit?.operation==='replace') ids.push(...edit.lines.map(l=>l.dish_id));
+    else if (edit && 'items' in edit) ids.push(...edit.items.map(i=>i.dish_id));
     else if (edit && edit.operation!=='clear' && edit.operation!=='set_limit') ids.push(edit.operation==='swap'?edit.replacement_dish_id:edit.dish_id);
     const {description,...restaurant} = getTableColumns(restaurants);
     const products = new Map((await tx.select({dish:dishes,restaurant}).from(dishes)
@@ -122,6 +131,18 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
       if (edit.lines.some(l=>!products.has(l.dish_id))) return reject('unknown_dish','A dish ID is not listed.');
       next.clear();
       for (const l of edit.lines) next.set(l.dish_id,l.quantity);
+    }
+    else if (edit.operation==='add_meal' || edit.operation==='replace_with_meal') {
+      for (const i of edit.items) {
+        const product = products.get(i.dish_id);
+        if (!product) return reject('unknown_dish',`No dish has the ID ${i.dish_id}. Take IDs from search_restaurants or get_menu.`);
+        if (product.restaurant.id!==edit.restaurant_id)
+          return reject('restaurant_mismatch',`${i.dish_id} belongs to ${product.restaurant.id}, not ${edit.restaurant_id}.`,undefined,{dish_id:i.dish_id,restaurant_id:product.restaurant.id});
+        if (paise(i.expected_price)!==product.dish.price_paise)
+          return reject('changed_price',`${i.dish_id} now costs INR ${product.dish.price_paise/100}. Tell the user the new price and ask again.`,undefined,{dish_id:i.dish_id,unit_price:product.dish.price_paise/100});
+      }
+      if (edit.operation==='replace_with_meal') next.clear();
+      for (const i of edit.items) next.set(i.dish_id,(next.get(i.dish_id) ?? 0)+i.quantity);
     }
     else if (edit.operation==='set_limit') { /* lines stay as they are */ }
     else {

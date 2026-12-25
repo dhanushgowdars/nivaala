@@ -192,6 +192,8 @@ GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting
 
 `city` is where the person ordered when the reply was written (8E.1A). `looking` is an amount that limits this conversation's searches only, with `max_price` and the order limit it would become. `over` is present when money refused a change: `total`, `proposed`, `limit`, `excess` and `source` (`order` or `saved`).
 
+`meals` is present when whole meals are offered (8E.2), with `asks` `meal`, or `meal_replace` when the cart holds food of another kitchen. Each has `restaurant_id`, `restaurant`, `cuisine`, `items` (dishes with `quantity` and `role`), `total`, `minutes`, `limit`, `left` and `why`. Answer in words, such as "Add meal 2" or "Replace Jeera Rice in meal 1".
+
 A request may carry `unsure: true` for words from speech that were not heard clearly (8D.2). They search and set limits like any others, and are never a yes. Any other value is refused with 400.
 
 `scope` is present when a message was not only about food. `outside`: nothing of it was. The reply says so, no tool runs except the `view_cart` every reply needs, and a list, an open question or a waiting preview stays as it was. A preview that is shown again keeps its old `expires_at`. `mixed`: the food part was handled and the rest left out, which the reply says.
@@ -279,6 +281,8 @@ GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. 
 | clear | none | none |
 | set_limit | none | cap |
 | replace_cart | dish_id, quantity, expected_version, expected_price | restaurant_id, cap |
+| add_meal | restaurant_id, items, expected_version | cap |
+| replace_with_meal | restaurant_id, items, expected_version | cap |
 | replace (site only, not in MCP) | lines, 1 to 50 of {dish_id, quantity} with unique dish IDs | none |
 
 Replace exchanges the whole cart in one transaction, for "Replace order and add" and for undo. The site sends the version it last saw, so an order that changed elsewhere is not replaced, and an undo after a later change returns `stale_version`. Every rule is checked on the new cart first. A refusal of any line keeps the old cart as it was. It touches no placed order, and it raises the version, so an open preview becomes invalid.
@@ -286,6 +290,8 @@ Replace exchanges the whole cart in one transaction, for "Replace order and add"
 `replace_cart` (P7.2B) deletes every line and puts one dish in, in one transaction, to change restaurant without a moment in which the cart is empty. Any refusal keeps the old cart and its version: `stale_version`, `unknown_dish`, `restaurant_mismatch`, `changed_price` (`expected_price`, the price shown to the user, is no longer right), `closed`, `wrong_city`, `diet`, `allergen`, `dish_limit`, `budget_exceeded`. The limits stated for this order stay, and a tighter stored cap stays too. It raises the version, so an open preview ends. It never touches a placed order.
 
 **Consent.** The server requires a version and a price, not a yes. A version protects against a cart that changed. Neither it nor a flag could prove that a person agreed, so there is no such flag. The tool's text tells a client to name what would be lost and to call only after the user agrees. An external client must do that itself. See [who guarantees consent](../ARCHITECTURE.md#who-guarantees-consent-p71d).
+
+`add_meal` and `replace_with_meal` (8E.2) take 1 to 8 different dishes of one restaurant in `items`, each with `dish_id`, `quantity` and the `expected_price` the user saw. They happen fully or not at all, with the refusals of `replace_cart`. `add_meal` keeps the cart and is refused with `restaurant_conflict` when it holds food of another restaurant. `replace_with_meal` deletes it first, so the client must have asked. Both are additions: no existing call changes.
 
 **Compatibility.** Still eight tools, and no change to any published one in production, which does not have `replace_cart` yet. Since P7.2C `expected_price` is required for `replace_cart`: without it the call returns `invalid_input` and changes nothing. In the published flat schema the field stays optional, because no other operation uses it. Every other call is as before.
 

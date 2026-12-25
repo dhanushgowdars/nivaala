@@ -1,13 +1,15 @@
 // What the person is hungry for, on the real catalogue in all six cities. The model is scripted, and on purpose makes the mistakes
 // that were seen in production. These tests judge recommendations. The safety rules have their own tests and run here as a check only.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { kindOf } from '../server/commerce/taxonomy.ts';
 import { onlyKind, relation, wants, wantsHeat } from '../server/genie/craving.ts';
 import { find, names, searched, stageFor } from './talk.mjs';
 
 const url = process.env.TEST_DATABASE_URL;
+// The official dataset is not in the repository, so a fresh clone has none.
+const here = existsSync(new URL('../data/twiggy_genie_v1/dishes.json', import.meta.url));
 const file = name => JSON.parse(readFileSync(new URL(`../data/twiggy_genie_v1/${name}.json`, import.meta.url)));
 const cities = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'];
 const kind = d => kindOf(d.name, d.cuisine);
@@ -29,7 +31,7 @@ test('a craving is read in English and Hinglish, and a denial is not one', () =>
   for (const m of ['light dosa', 'gulab jamun', 'veg biryani']) assert.ok(!onlyKind(m), m);
 });
 
-test('recommendations on the whole catalogue', { skip: !url }, async t => {
+test('recommendations on the whole catalogue', { skip: !url || !here }, async t => {
   const stage = await stageFor(url, { restaurants: file('restaurants'), dishes: file('dishes') }, 'craving');
   t.after(() => stage.close());
   const kitchens = new Map(file('restaurants').map(r => [r.id, r]));

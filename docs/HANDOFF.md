@@ -8,10 +8,10 @@ For a fresh session. It points to the documents that decide, and does not replac
 |---|---|
 | Release 1 | **Live since 25 December, 14:45 IST.** Merge commit `5afe9b9`, tag `release-1`. Contains P7.1 to P7.4A, 8A, 8B, 8C, 8D.1, 8D.2 and 8D.3 |
 | Accepted | All of that at the local level. 8C and 8D on 25 December, and the integrated release check at `5447db9` |
-| In work | **8E.1** on `p8e1-intelligence`, from the released main with the documents about the release. 8E.1A and 8E.1B are committed and wait for the developer's review: [below](#8e1-core-product-intelligence). Not pushed, not deployed. Weather and meal combinations are not started |
+| In work | **8E.1** on `p8e1-intelligence`, from the released main with the documents about the release. 8E.1 is accepted locally at `1af92f7`, with its open checks. **8E.2, the meal builder**, is committed on top and waits for the developer's review: [below](#8e2-meal-builder). The branch is on GitHub as a backup only: not merged, not deployed. Weather is not started |
 | `origin/main` and Render | `5afe9b9`, checked in production: [results](RELEASE.md#smoke-tests-on-the-public-address). The release before it is `b216713` |
 | Neon | PostgreSQL 17.12, migrations 0000–0008 (9 rows) since 25 December, 13:06 IST. Way back: Neon branch `before-release-1` (state of 12:45 IST, never expires, do not change it) and `.local/neon/neon-before.dump`, only on this computer |
-| Last full checks | 8E.1B: 437 server tests ran, none skipped: 436 passed and the last, which expected the old order of reasons, passed after its correction. Chrome: 121 of 123 in the whole run, the other two were corrected in the tests and passed, 84 ran again on the final code, and the outage test passed. Typecheck and build passed. Not run: Firefox, WebKit, the real model. Before it, 8E.1A: 432 server tests passed, none skipped. Chrome 111 of 117, the other six corrected and passed on their own. Before it, on the code of `5b3a42d`: 403 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Before that: After the last correction, 25 December: 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Scripted model only, no request to Groq. Not repeated there: Firefox, WebKit, MCP rehearsal, catalogue audit, scripted evaluation, CI steps in a clone. Before them: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. The steps of all three CI jobs passed in a fresh clone without the dataset: 367 server tests, 2 skipped because they need it |
+| Last full checks | 8E.2: 454 server tests passed, none skipped. Chrome: all 126 passed in three parallel parts on the final code, 3 of them new, and the outage test passed. Typecheck and build passed. After the server run only one style and one line of the site changed. Not run: Firefox, WebKit, the real model. Before it, 8E.1B: 437 server tests ran, none skipped: 436 passed and the last, which expected the old order of reasons, passed after its correction. Chrome: 121 of 123 in the whole run, the other two were corrected in the tests and passed, 84 ran again on the final code, and the outage test passed. Typecheck and build passed. Not run: Firefox, WebKit, the real model. Before it, 8E.1A: 432 server tests passed, none skipped. Chrome 111 of 117, the other six corrected and passed on their own. Before it, on the code of `5b3a42d`: 403 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Before that: After the last correction, 25 December: 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Scripted model only, no request to Groq. Not repeated there: Firefox, WebKit, MCP rehearsal, catalogue audit, scripted evaluation, CI steps in a clone. Before them: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. The steps of all three CI jobs passed in a fresh clone without the dataset: 367 server tests, 2 skipped because they need it |
 | Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Of an earlier build, like the 11 of 13 of P7.3D. The candidate before the corrections: R1, 8 of 10. After them: R1b, 4 of 4 of the corrected cases. R1c not passed, then R1d passed. 74 of 100 requests were left at 12:28 IST |
 
 **Accepted:** P0–P6e (backend, MCP, Genie, live), P7.1–P7.3C, P7.4A. P7.3D is accepted as an implementation, its real-model check is finished: 11 of 13.
@@ -26,7 +26,7 @@ Each step needs the developer's go-ahead in that session.
 2. **[Pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) is merged and deployed.**
 3. **The lost choice is corrected** (see [below](#gate-r1c-the-lost-choice)), pushed, CI green, checked with the real model.
 4. **Open after the release:** the false "cheapest" and the Hinglish search below, the [Neon password](#pending-security-maintenance), then voice and layout on real phones: [list](#voice-checks-by-hand).
-5. **Review of 8E.1**, then 8E and the other intelligent features, in the order of the [roadmap](ROADMAP.md#remaining-work).
+5. **Review of 8E.2**, then the rest of 8E and the other intelligent features, in the order of the [roadmap](ROADMAP.md#remaining-work).
 
 The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.
 
@@ -135,6 +135,17 @@ Keep `.local/r1m`: raw trace, screenshots, dump and `freeze.json`, fingerprints 
 - `usage.unaided` marks food found without a model. Never count it as an answer of the model.
 - For an approved number of real requests set `AI_TURN_CALLS`: retries count in it.
 - Not measured with the real model. Its searches may use the new filters differently from the scripts.
+
+## 8E.2, meal builder
+
+- `server/genie/meals.ts` is pure: reading the request, combining, scoring, exchanging a dish. The controller part starts at `menuOf()`. Rules are in [ARCHITECTURE](../ARCHITECTURE.md#whole-meals-8e2).
+- Which food goes with which is a table in `server/commerce/taxonomy.ts` (`roles`). A new dish without a line counts as a meal of its own, a side or a sweet, and never as a curry or a rice.
+- No migration, no ninth tool. `add_to_cart` has two new operations, `add_meal` and `replace_with_meal`, and one field, `items`. No existing call changes.
+- In the official data a dessert is sold only by dessert kitchens, so a meal "with a dessert" says that none fits. Biryani kitchens sell only biryani, so their meals are one dish.
+- New wordings go into the tables of `tests/meals.test.mjs` first. What code does not read goes to the model, which lists single dishes as before and cannot build or add a meal.
+- An offer ends after 15 minutes, with a new list, with another change of the cart, with an order and with a change of city.
+- At most six kitchens are read for an offer: one search and six menus. On Neon this takes longer than here. To be measured before the deployment.
+- Not measured with the real model, although no meal needs one. Firefox, WebKit and real phones were not run.
 
 ## Pending security maintenance
 

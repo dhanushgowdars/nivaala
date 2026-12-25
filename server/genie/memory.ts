@@ -92,7 +92,7 @@ export const matching = (d: Dish, use: Signals): Why => {
   return { ...(cuisine ? { cuisine } : {}), ...(spice ? { spice } : {}), ...(dish ? { dish } : {}) };
 };
 /** In the points of best_match, where ten are one star. All three together are less than a star and a half of ten, so a clearly better kitchen stays ahead. */
-const points = (w: Why) => (w.cuisine ? 6 : 0) + (w.spice ? 3 : 0) + (w.dish ? 5 : 0);
+export const points = (w: Why) => (w.cuisine ? 6 : 0) + (w.spice ? 3 : 0) + (w.dish ? 5 : 0);
 
 /** The order of best_match with extra points, with other kinds of food and other kitchens before the same again. */
 function ranked(pool: Dish[], extra: (d: Dish) => number, limit: number, first?: (d: Dish) => boolean) {

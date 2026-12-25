@@ -39,6 +39,27 @@ const hints: [RegExp, string, string][] = [
   [/salad/, 'salad', 'ldL'], [/gulab|rasmalai|halwa|kheer|barfi|laddu/, 'indian sweet', 'x'], [/brownie|cake/, 'cake', 'x'], [/ice cream|kulfi/, 'ice cream', 'x'],
   [/samosa|pakora/, 'fritters', 's'], [/dal|rajma|chole/, 'dal', 'ldF'], [/paneer (?:butter|masala|curry)|kadai paneer/, 'paneer curry', 'ldF'], [/curry|masala/, 'curry', 'ldF'], [/rice/, 'rice', 'ld']];
 
+/** What a food usually is within a meal (8E.2). whole: eaten on its own. curry: eaten with something from `base`. side: beside a main.
+ * sweet: after it. A habit of the table, like the rest of this file: no menu says what comes with a dish. */
+export type Role = 'whole' | 'curry' | 'base' | 'side' | 'sweet';
+const roles: Record<string, Role[]> = Object.fromEntries((([
+  [['whole'], 'egg biryani,hyderabadi chicken biryani,mutton biryani,paneer biryani,veg dum biryani,chole bhature,veg thali,masala dosa,mysore masala dosa,rava upma,grilled chicken bowl,millet khichdi,pav bhaji,chicken kathi roll'],
+  [['whole', 'base'], 'egg fried rice,schezwan fried rice,veg hakka noodles,aloo paratha,lemon rice'],
+  [['curry'], 'kung pao chicken,butter chicken,rogan josh,dal makhani,kadai paneer,paneer butter masala,crab masala,prawn curry,chettinad chicken'],
+  [['base'], 'jeera rice'], [['whole', 'side'], 'idli sambar,paneer tikka salad,quinoa salad'],
+  [['side'], 'chilli paneer,veg manchurian,sprouts chaat,fish fry,medu vada,bhel puri,pani puri,dabeli,vada pav'],
+  [['sweet'], 'chocolate brownie,fruit custard,gulab jamun,rasmalai,peanut chikki']
+]) as [Role[], string][]).flatMap(([role, names]) => names.split(',').map(name => [name, role])));
+/** A dish the table does not know is only a sweet or a meal of its own. Nothing is said to go with it. */
+export function rolesOf(name: string, cuisine = ''): Role[] {
+  const known = Object.hasOwn(roles, base(name)) ? roles[base(name)] : undefined;
+  if (known) return known;
+  const { suits } = kindOf(name, cuisine);
+  return suits.includes('dessert') ? ['sweet'] : suits.includes('meal') ? ['whole'] : ['side'];
+}
+/** The food without its size or region: "Dal Makhani (Large)" is dal makhani. */
+export const foodOf = (name: string) => base(name);
+
 const kinds = new Map<string, Kind>();
 const base = (name: string) => name.replace(/ \(.*$/, '').trim().toLowerCase();
 /** The kind of a dish. The size or the region in brackets never changes it. */

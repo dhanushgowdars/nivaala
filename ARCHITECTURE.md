@@ -251,6 +251,19 @@ The dataset knows the cuisine of a kitchen, not of a dish. `server/commerce/taxo
 
 **City (8E.1A).** A conversation notes its city. When it changes, dishes, numbers, open choices and approvals of the old one end, and the text, the cart and the limits stay. Each reply carries `city`.
 
+### Whole meals (8E.2)
+
+`server/genie/meals.ts` reads a request for a whole meal and answers it without a model.
+
+1. **Kitchens.** One `search_restaurants` call with every limit finds them. The menus of at most six are read with `get_menu`: the cart's kitchen first, then two of each cuisine.
+2. **Combining.** A table gives each food its place: a meal of its own, a curry, what a curry is eaten with, a side or a sweet. A curry comes only with rice or bread. A side goes with a meal of its own, and as a third dish only when asked for or for more than two people. A dessert is added only when asked for. Each food counts in two versions, the best and the cheapest, and each place in at most 16, so a kitchen gives some hundred sums and not every subset.
+3. **Limits.** The sum, with food of the same kitchen already in the cart, stays under the lowest of the saved budget, the order's limit and the amount said. The time is the slowest dish plus the way, as for an order.
+4. **Choice.** Dish and kitchen ratings, fit, share of the limit, time, the hour, the cart's kitchen and past orders give points. Up to three meals are shown, each with another main food, from other cuisines and kitchens first.
+
+For several people it counts one main each and a side for two, and says that menus list no portion sizes. "₹300 per person" for four is ₹1,200.
+
+**Adding.** The offer stays in `state.meals` for 15 minutes. A number alone only shows a meal. A yes, or a number with a word for adding, reads the menu again: a changed price or a dish that is gone is said and nothing is added. Then one MCP call with the cart version and every price adds all dishes or none. Unclear speech adds nothing. The order still needs its preview and approval.
+
 ### Preference memory (8C)
 
 `server/genie/memory.ts` reads the person's newest 20 delivered orders each time it is needed: not cancelled, 90 seconds old, placed after the last reset. What it learns is never stored, so it cannot disagree with the orders or outlive them. `preference_memory` holds one row per user with the two decisions of that person, `enabled` and `since`. No row means on.

@@ -1,6 +1,7 @@
 import { strengthOf, type Order } from './choice.js';
 import type { Change, Choice, Tradeoff } from './tradeoffs.js';
 import type { Time } from './daytime.js';
+import { isMain, type Meal, type Reason } from './meals.js';
 import type { Learned, Memory, Why } from './memory.js';
 import type { Dish } from './types.js';
 
@@ -218,6 +219,59 @@ export function replies(lang: Language) {
       return [...notes, cart(after)].join(' ');
     },
     ready: t('Say "order" when you want the preview, or tell me what to change.', 'Preview ke liye "order" bolo, ya batao kya badalna hai.'),
+    /** Whole meals. Every price, sum and time is one the tools returned, or a sum of those. */
+    meal: {
+      reason(r: Reason): string {
+        const main = 'main' in r ? spoken(r.main.map(short), and) : '';
+        switch (r.why) {
+          case 'base': return t(`${main} with ${short(r.base)} to eat it with`, `${main} ke saath khane ke liye ${short(r.base)}`);
+          case 'side': return t(`${short(r.side)} on the side`, `side mein ${short(r.side)}`);
+          case 'alone': return t(`${main} ${'main' in r && r.main.length > 1 ? 'are meals' : 'is a meal'} on ${'main' in r && r.main.length > 1 ? 'their' : 'its'} own, so nothing extra is added`, `${main} apne aap mein poora khana hai, isliye aur kuch nahi joda`);
+          case 'plain': return t(`${main} without rice or bread, which such a dish usually goes with`, `${main} bina chawal ya roti ke, jo aam taur par saath mein khaye jaate hain`);
+          case 'sweet': return t(`${short(r.sweet)} for dessert`, `meethe mein ${short(r.sweet)}`);
+          case 'suits': return t(({ filling: 'the main is a filling kind of food', light: 'light food' } as Record<string, string>)[r.suit] ?? `usual food for ${r.suit}`, ({ filling: 'main dish pet bharne wali hai', light: 'halka khana' } as Record<string, string>)[r.suit] ?? `${r.suit} ka aam khana`);
+          case 'hot': return t('spice 3 or more in the main', 'main dish mein spice 3 ya zyada');
+          case 'mild': return t('spice 2 or less in the main', 'main dish mein spice 2 ya kam');
+          case 'cheapest': return t('the lowest total of these', 'inmein sabse kam total');
+          case 'fastest': return t('the quickest of these', 'inmein sabse jaldi');
+          case 'rated': return t('the best rated kitchen of these', 'inmein sabse acchi rating wala kitchen');
+          case 'home': return t('from the kitchen of your cart', 'aapke cart wale kitchen se');
+        }
+      },
+      name: (m: Meal) => m.items.map(i => `${i.quantity > 1 ? i.quantity + ' × ' : ''}${short(i.name)}`).join(' + '),
+      line(m: Meal & { left: number, limit: number, why: string[] }, i?: number) {
+        const each = m.items.map(d => `${d.quantity > 1 ? d.quantity + ' × ' : ''}${short(d.name)} ${rupees(+(d.price * d.quantity).toFixed(2))}`).join(' + ');
+        return `${i === undefined ? '' : i + 1 + '. '}${each}, ${short(m.restaurant)}: total ${rupees(m.total)}, ${t(`about ${m.minutes} minutes, ${rupees(m.left)} left of ${rupees(saidAs(m.limit))}`, `lagbhag ${m.minutes} minute, ${rupees(saidAs(m.limit))} mein se ${rupees(m.left)} bachenge`)}. ${m.why.length ? t('Why: ', 'Kyun: ') + m.why.join(', ') + '.' : ''}`.trim();
+      },
+      lead: (n: number, people: number) => n === 1 ? t(`Here is a meal${people > 1 ? ` for ${people}` : ''} from one kitchen:`, `${people > 1 ? `${people} logon ke liye ` : ''}ek kitchen se yeh meal ban sakta hai:`)
+        : t(`Here are ${n} meals${people > 1 ? ` for ${people}` : ''}, each from one kitchen:`, `${people > 1 ? `${people} logon ke liye ` : ''}${n} meals, har ek apne ek kitchen se:`),
+      counted: (people: number) => t(`I counted one main for each of ${people} people. Menus do not list portion sizes, so tell me if you want more or less.`, `Maine ${people} logon ke liye ek-ek main dish gini hai. Menu mein portion size nahi likha hota, isliye kam ya zyada chahiye toh batao.`),
+      ask: (n: number) => n === 1 ? t('Shall I add this whole meal? You can also replace or remove one dish.', 'Yeh poora meal add kar doon? Ek dish badal ya hata bhi sakte ho.') : t('Which one shall I add? You can also replace or remove a dish.', 'Kaunsa add karun? Kisi mein ek dish badal ya hata bhi sakte ho.'),
+      which: (n: number) => t(`Which meal do you mean, 1 to ${n}?`, `Kaunsa meal, 1 se ${n}?`),
+      range: (n: number) => t(`I offered ${n} ${n === 1 ? 'meal' : 'meals'}. Which one do you mean?`, `Maine ${n} meal dikhaye hain. Kaunsa?`),
+      noSweet: t('No kitchen that can make this meal within your limits has a dessert that fits too, and one order comes from one kitchen, so there is none in it.', 'Jo kitchen yeh meal aapki limits mein bana sakta hai, uske paas saath mein dessert nahi hai, aur ek order ek hi kitchen se aata hai. Isliye dessert nahi joda.'),
+      /** Another kitchen's food is in the cart. */
+      elsewhere: (kitchen: string) => t(`Your cart holds food from ${short(kitchen)}. I would ask before a meal from another kitchen replaces it.`, `Aapke cart mein ${short(kitchen)} ka khana hai. Doosre kitchen ka meal uski jagah lene se pehle main puchunga.`),
+      over: (least: number, limit: number, people: number) => t(`I could not put a meal${people > 1 ? ` for ${people}` : ''} together under your limit. The lowest total I found is ${rupees(least)}, ${rupees(+(least - saidAs(limit)).toFixed(2))} over ${rupees(saidAs(limit))}. I added nothing.`,
+        `Aapki limit mein ${people > 1 ? `${people} logon ka ` : ''}meal nahi bana. Sabse kam total ${rupees(least)} mila, jo ${rupees(saidAs(limit))} se ${rupees(+(least - saidAs(limit)).toFixed(2))} zyada hai. Maine kuch add nahi kiya.`),
+      none: (city: string) => t(`No open kitchen I checked in ${city} has dishes that make such a meal within your diet, allergens and limits. I added nothing. Tell me a dish, or change what you asked for.`, `${city} mein jo khule kitchen maine dekhe, unmein aapki diet, allergens aur limits ke andar aisa meal nahi banta. Maine kuch add nahi kiya. Koi dish batao, ya apni request badlo.`),
+      noFood: (foods: string[]) => t(`I found no meal with ${spoken(foods.map(short), and)} that keeps your limits. These do:`, `${spoken(foods.map(short), and)} wala koi meal aapki limits mein nahi mila. Yeh limits mein hain:`),
+      noOther: t('I have no other combination that fits your limits. The last one still stands.', 'Aapki limits mein aur koi combination nahi hai. Pichla wala abhi bhi hai.'),
+      over_: t('That meal offer is over, because prices and kitchens may have changed. Ask for a meal again and I will put it together afresh.', 'Woh meal offer khatam ho gaya, kyunki daam aur kitchen badal sakte hain. Meal dobara maango, main naya bana dunga.'),
+      gone: (list: string[]) => t(`${spoken(list.map(short), and)} can no longer be ordered within your limits, so I added nothing.`, `${spoken(list.map(short), and)} ab aapki limits mein order nahi ho sakta, isliye maine kuch add nahi kiya.`),
+      price: (list: { name: string, was: number, now: number }[]) => t(`The price changed, so I added nothing yet: ${list.map(x => `${short(x.name)} was ${rupees(x.was)} and is now ${rupees(x.now)}`).join(', ')}.`, `Daam badal gaya, isliye abhi kuch add nahi kiya: ${list.map(x => `${short(x.name)} ${rupees(x.was)} tha, ab ${rupees(x.now)} hai`).join(', ')}.`),
+      cart: t('Your cart changed since I asked, so I changed nothing.', 'Mere puchne ke baad aapka cart badal gaya, isliye maine kuch nahi badla.'),
+      only: (name: string) => t(`${short(name)} is the only dish in it. Ask for another combination instead.`, `Usmein sirf ${short(name)} hai. Koi aur combination maango.`),
+      noPart: (said: string) => t(`I see no “${short(said)}” in that meal. Name one of its dishes.`, `Us meal mein “${short(said)}” nahi hai. Usi ki koi dish batao.`),
+      removed: (name: string) => t(`Without ${short(name)}:`, `${short(name)} ke bina:`),
+      replaced: (old: string, now: string) => t(`${short(now)} in place of ${short(old)}:`, `${short(old)} ki jagah ${short(now)}:`),
+      noSwap: (old: string, kitchen: string, wish = '') => wish ? t(`${short(kitchen)} has no “${short(wish)}” that fits your limits and this meal, so ${short(old)} stays.`, `${short(kitchen)} mein “${short(wish)}” nahi hai jo aapki limits aur is meal mein aaye, isliye ${short(old)} wahi hai.`)
+        : t(`${short(kitchen)} has nothing else that fits in place of ${short(old)}, so it stays.`, `${short(kitchen)} mein ${short(old)} ki jagah aur kuch fit nahi hota, isliye woh wahi hai.`),
+      swapOver: (now: string, total: number, limit: number) => t(`With ${short(now)} the meal and your cart would cost ${rupees(total)}, ${rupees(+(total - saidAs(limit)).toFixed(2))} over ${rupees(saidAs(limit))}, so I left it as it was.`, `${short(now)} ke saath meal aur cart ${rupees(total)} ka hoga, ${rupees(saidAs(limit))} se ${rupees(+(total - saidAs(limit)).toFixed(2))} zyada. Isliye pehle jaisa rakha.`),
+      replace: (m: Meal, items: any[]) => t(`Your cart has ${items.map(i => `${i.quantity} × ${short(i.name)}`).join(', ')} from ${short(items[0].restaurant_name)}, and one order comes from one kitchen. Shall I empty it and add this whole meal instead (${rupees(m.total)})?`,
+        `Aapke cart mein ${short(items[0].restaurant_name)} ka ${items.map(i => `${i.quantity} × ${short(i.name)}`).join(', ')} hai, aur ek order ek hi kitchen se aata hai. Cart khali karke yeh poora meal (${rupees(m.total)}) daal doon?`),
+      mains: (m: Meal) => m.items.filter(isMain).map(i => short(i.name))
+    },
     /** partial: an earlier step of the same message did change the cart. */
     problem(code: string, data: { cart: any, proposal?: any, dish?: Dish | any, quantity?: number, details?: string, partial?: boolean }) {
       const { dish, proposal, quantity } = data;

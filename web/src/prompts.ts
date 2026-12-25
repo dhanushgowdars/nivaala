@@ -24,6 +24,7 @@ export function prompts({ hour, foods, limits, cart, last, seen = [] }: Known): 
   const light = foods.filter(f => isKind(f.best, 'Healthy') || isKind(f.best, 'South Indian'));
   add('meal', 'pot', hour >= 5 && hour < 11 && (cuisineOf(foods, 'South Indian').length ? 'South Indian breakfast, not too spicy' : 'Something for breakfast'), hour >= 11 && hour < 16 && under(300) && 'A filling lunch under ₹300',
     hour >= 11 && hour < 16 && under(200) && 'Lunch, 200 tak', hour >= 16 && hour < 19 && cuisineOf(foods, 'Street Food').length > 0 && 'Shaam ka street food, zyada teekha nahi', late && light.some(f => f.from < 250) && under(250) && 'Find me a light dinner under ₹250', late && called('biryani').length > 0 && 'Biryani for dinner, well rated');
+  add('meal', 'pot', from * 2 <= 500 && under(500) && 'A complete meal under ₹500', late && from * 2 <= budget && 'Dinner for two');
   const quick = Math.ceil(Math.min(...foods.map(f => f.fastest)) / 5) * 5;
   add('time', 'clock', quick <= 40 && `What can I get in ${quick} minutes?`, 'What arrives fastest right now?', has(f => f.fastest <= 30) && 'Bhook lagi hai, 30 minute mein kya aayega?');
   add('taste', 'chilli', has(f => f.best.spice >= 3) && 'Aaj kuch spicy khana hai', has(f => f.best.spice >= 3) && under(300) && 'Something spicy under ₹300', has(f => f.best.spice <= 1) && 'Something mild and comforting');
