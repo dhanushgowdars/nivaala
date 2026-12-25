@@ -285,7 +285,7 @@ Checked on 23 December. The code for every row is on branch `p7-web`. The rows m
 | Same dish across kitchens | Built: `/api/foods` |
 | Live order status | Built: `/api/orders/:id/events`, shown inside Genie since 8B |
 | Serving the site and security headers | Built: `server/web.ts` |
-| Browser checks in CI | Job `browser` added. It has not run on GitHub yet |
+| Browser checks in CI | Job `browser` passed at its first run on GitHub, 25 December ([pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1)) |
 | Migrations 0006, 0007 and 0008 on Neon | **Open.** Three new tables, two new empty columns, no row changed. Must run before the new code is deployed |
 | Render build command | **Open.** `npm run build` now needs the development packages (Vite) at build time |
 

@@ -23,7 +23,7 @@ For a fresh session. It points to the documents that decide, and does not replac
 Each step needs the developer's go-ahead in that session.
 
 1. **Render** is checked by the developer: branch `main`, pull request previews off, deployment only after the CI checks pass.
-2. **Push the branch, pull request, CI.** Commands in [RELEASE](RELEASE.md#release-in-this-order).
+2. **Pushed, [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) is open, not merged.** First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test. The state of the newest commit is on the page of the pull request.
 3. **Neon and Render, merge, smoke tests**, then voice and layout on real phones: [list](#voice-checks-by-hand).
 4. **8E and the other intelligent features**, in the order of the [roadmap](ROADMAP.md#remaining-work).
 

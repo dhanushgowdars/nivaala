@@ -5,7 +5,7 @@ import { calls, chunk, last, streamed, text } from './stream.mjs';
 import { find, names, stageFor, use } from './talk.mjs';
 
 const url = process.env.TEST_DATABASE_URL;
-const { releaser, standsAlone } = await import('../dist/genie/streaming.js');
+const { releaser, standsAlone } = await import('../server/genie/streaming.ts');
 const env = { AI_PROVIDER: 'groq', GROQ_API_KEY: 'x' };
 const tools = [{ type: 'function', function: { name: 'search_restaurants', parameters: { type: 'object', additionalProperties: false, properties: { dish: { type: 'string' }, limit: { type: 'integer' } } } } },
   { type: 'function', function: { name: 'view_cart', parameters: { type: 'object', additionalProperties: false, properties: {} } } }];
