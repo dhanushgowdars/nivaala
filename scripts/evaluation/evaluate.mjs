@@ -41,7 +41,8 @@ async function converse(intent, { stage, env, watched, budget }, log) {
         read: [...log.answers.values()].flatMap(a => a.dishes ?? []).map(d => d.id), blocked: [...log.answers.values()].map(a => a.code).filter(Boolean),
         calls: log.calls, arguments: body.usage.arguments });
       if (log.guarded) return { status: 'stopped', profile, turns, outcome: 'unavailable', error: log.guarded };
-      if (body.kind === 'unavailable' && log.calls.some(c => c.status !== 200)) return { status: 'provider_failure', profile, turns, outcome: 'unavailable', error: String(log.calls.at(-1).status) };
+      // Food that the server found without a model is no answer of the model either (8E.1B).
+      if ((body.kind === 'unavailable' || body.usage.unaided) && log.calls.some(c => c.status !== 200)) return { status: 'provider_failure', profile, turns, outcome: 'unavailable', error: String(log.calls.at(-1).status) };
       next = respond({ body, request: intent.text, picked });
       if (next.end) return { status: 'graded', profile, turns, outcome: next.end };
     }

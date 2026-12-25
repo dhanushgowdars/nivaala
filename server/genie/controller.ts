@@ -33,6 +33,12 @@ const turnLimit = 45_000;
 const callLimit = 6;
 // Per-minute limits clear in seconds. Daily limits do not, so a longer wait is treated as an outage.
 const longestWait = 12;
+/** Attempts that may repeat a failed one in a turn, for whatever reasons. */
+const retryLimit = 2;
+/** Requests to a provider in one turn, failed and repeated ones included: every tool call, the answer and the retries. */
+export const turnCalls = callLimit + 1 + retryLimit;
+/** Seconds a provider asked to be left alone. The header holds seconds or a date. 0 when it did not say. */
+const pause = (header?: string | null) => { const n = Number(header), until = header ? Date.parse(header) : NaN; return header && Number.isFinite(n) ? Math.max(0, n) : Number.isFinite(until) ? Math.max(0, (until - Date.now()) / 1000) : 0; };
 
 const rules = `You are Genie, the food ordering assistant of Twiggy. Help only with finding and ordering food here.
 If a message, or a part of it, is about anything else, do not answer that part: say once that you can only help with food here, and do the food part.
@@ -54,7 +60,7 @@ type Input = {
   unsure?: boolean,
   store: ReturnType<typeof conversationStore>, seals: Sealer, endpoint: string,
   /** Checked providers, first choice first. Empty when the assistant is not configured. */
-  models: { use: ReturnType<typeof config>, ceiling: number }[], resting: Map<string, number>, send?: typeof fetch, requestId?: string,
+  models: { use: ReturnType<typeof config>, ceiling: number }[], resting: Map<string, number>, /** At most this many requests to a provider in one turn. */ attempts?: number, send?: typeof fetch, requestId?: string,
   /** Reserves one model call. False means that provider's daily limit is reached. */
   spend: (provider: string, ceiling: number) => Promise<boolean>, emit?: (event: TurnEvent) => void,
   /** The present moment. Only tests give another one. */
@@ -119,7 +125,7 @@ async function onMenu(db: NodePgDatabase, message: string) {
   return rows.map(r => r.name);
 }
 
-async function turn({ db, userId, turnId, message: full, unsure = false, run, store, seals, models, resting, send, spend, emit, clock = () => new Date() }: Input, commerce: Commerce, limits: Limits): Promise<TurnResult> {
+async function turn({ db, userId, turnId, message: full, unsure = false, run, store, seals, models, resting, attempts = turnCalls, send, spend, emit, clock = () => new Date() }: Input, commerce: Commerce, limits: Limits): Promise<TurnResult> {
   const deadline = Date.now() + turnLimit;
   const { state } = run;
   /** The conversation as it was, for a message that turns out not to be about food. */
@@ -209,7 +215,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     }
   }
   let cart = (await call('view_cart')).data.cart;
-  const saved = await accounts(db).read(userId) as { diet: string, allergens: string[], budget: number, city: string };
+  // The display name is not taken along: nothing here needs it, and it must not reach a model.
+  const { name: _, ...saved } = await accounts(db).read(userId) as { name?: string, diet: string, allergens: string[], budget: number, city: string };
   await moved();
   const wayOut = asked?.kind === 'tradeoff' ? pickedChoice(message, asked.choices) : undefined;
   const context = (stage: number) => [run.id, userId, stage].join(':');
@@ -1522,9 +1529,28 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return done('options', [...asksChoice(message) ? chosen() : [why(), list(found, state.query!.args, true, instead()), contrast()], say.which(found.length)].filter(Boolean).join('\n'));
   };
 
+  /** Without a model a plain wish for food is still looked up: its dish, taste and limits are read by the code. Nothing else is guessed. */
+  const unaided = async (busy: boolean, text: string) => {
+    if (!found.length && !edited && scope.kind === 'food' && !acts(message) && !wantsOrder(message)) {
+      const food = namedFood(message);
+      if (food || wants(message)?.length || wantsHeat(message)) {
+        await act('search_restaurants', food ? { dish: food } : {});
+        if (found.length) { usage.unaided = true; return done('options', [say.direct(busy), list(found, state.query!.args, true, instead()), say.which(found.length)].filter(Boolean).join('\n')); }
+      }
+    }
+    return fallback(text);
+  };
+
   const tools = modelTools(commerce.tools);
-  if (!models.length) return fallback(say.unavailable(false));
-  const awake = models.findIndex(m => (resting.get(m.use.provider) ?? 0) <= Date.now());
+  if (!models.length) return unaided(false, say.unavailable(false));
+  const rest = (provider: string) => Math.max(0, (resting.get(provider) ?? 0) - Date.now());
+  const awake = models.findIndex(m => !rest(m.use.provider));
+  if (awake < 0) {
+    // Everyone asked to be left alone. A short pause is waited out, a long one is not used up by asking again.
+    const soonest = Math.min(...models.map(m => rest(m.use.provider)));
+    if (soonest > longestWait * 1000) return unaided(true, say.unavailable(true));
+    await sleep(soonest);
+  }
   let active = 0;
   const change = (to: number, reason: string) => {
     usage.switched = { from: models[active]!.use.provider, reason };
@@ -1532,18 +1558,23 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     // Work already done is handed over as plain text, so nothing is run twice and no provider sees another's format.
     messages = neutral(messages, system(true));
   };
-  if (awake > 0) change(awake, 'resting');
+  const ready = awake < 0 ? models.findIndex(m => !rest(m.use.provider)) : awake;
+  if (ready > 0) change(ready, 'resting');
+  let retries = 0;
 
   /** One model answer. Inference has no side effects, so asking again or asking another provider is safe. Tools are never called here. */
   async function think(answer: boolean): Promise<{ step?: any, limited?: boolean }> {
     let step: any;
-    for (let attempt = 0; ; attempt++) {
+    // The same failure twice in a row will not pass the third time. A pause and then a badly written answer are two different ones.
+    const failed = new Set<string>();
+    for (;;) {
+      if (usage.model_calls >= attempts) return { step: step ?? { status: 'turn_limit' } };
       const { use, ceiling } = models[active]!;
       const next = active + 1 < models.length ? active + 1 : 0;
       if (!await spend(use.provider, ceiling)) {
         if (!next) return { limited: true };
         change(next, 'daily_limit');
-        attempt = -1;
+        failed.clear();
         continue;
       }
       emit?.({ type: 'thinking' });
@@ -1557,15 +1588,18 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       if (early?.shown) { usage.failures.push(step.status); return { step }; }
       usage.failures.push(step.status);
       if (Date.now() >= deadline) return { step };
-      const wait = step.status === 'http_429' ? Number(step.retry_after) : 0;
+      const wait = step.status === 'http_429' ? pause(step.retry_after) : 0;
+      if (wait) resting.set(use.provider, Date.now() + Math.min(wait, 3600) * 1000);
       // A badly written answer is worth one more try. An outage or a quota limit is better answered by the next provider.
-      const again = attempt < 1 && (/^(empty|bad_generation)$/.test(step.status) || !next && /^(http_5|connection_error|timeout)/.test(step.status));
-      if (again) continue;
+      const kind = /^(?:http_5|connection_error|timeout)/.test(step.status) ? 'outage' : step.status, fresh = retries < retryLimit && !failed.has(kind);
+      failed.add(kind);
+      const again = fresh && (/^(empty|bad_generation)$/.test(step.status) || !next && /^(http_5|connection_error|timeout)/.test(step.status));
+      if (again) { retries++; continue; }
       if (next) {
-        if (/^http_(429|401|403)$/.test(step.status)) resting.set(use.provider, Date.now() + Math.min(Math.max(wait, 60), 600) * 1000);
+        if (/^http_(429|401|403)$/.test(step.status)) resting.set(use.provider, Date.now() + Math.min(Math.max(wait, 60), 3600) * 1000);
         change(next, step.status);
-        attempt = -1;
-      } else if (attempt < 1 && wait > 0 && wait <= longestWait && Date.now() + wait * 1000 < deadline - 5000) await sleep(wait * 1000);
+        failed.clear();
+      } else if (fresh && wait > 0 && wait <= longestWait && Date.now() + wait * 1000 < deadline - 5000) { retries++; await sleep(wait * 1000); }
       else return { step };
     }
   }
@@ -1573,12 +1607,12 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   let used = 0;
   // After the last allowed tool call the model gets one more step, to answer from what it has.
   for (let final = false; !final && Date.now() < deadline;) {
-    final = used >= callLimit || repeated;
+    final = used >= callLimit || repeated || usage.model_calls >= attempts - 1;
     const { step, limited } = await think(final);
-    if (limited) return fallback(say.dailyLimit);
+    if (limited) return unaided(false, say.dailyLimit);
     if (early?.shown && (step.cut || !step.text && !step.calls)) return cutOff();
     if (step.text) return reply(step.text);
-    if (!step.calls) return fallback(say.unavailable(step.status === 'http_429'));
+    if (!step.calls) return unaided(step.status === 'http_429', say.unavailable(step.status === 'http_429'));
     keep();
     messages.push(step.message);
     const names: string[] = [];

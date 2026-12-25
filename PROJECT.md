@@ -45,7 +45,7 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] Migrations 0006, 0007 and 0008 on Neon, 25 December. Old rows identical, the old release works with them.
 - [x] Render settings, merge into `main`, smoke tests. Open from them: one false "cheapest" and a Hinglish search that Groq's limit refused.
 - [x] 8E.1A Kinds of food, recommendations, budgets, isolation and city, from the owner's production test. No model called, no migration. 432 server tests passed, none skipped. Chrome 111 of 117, the other six corrected and passed. Not deployed. Waiting for the developer's review.
-- [ ] 8E.1B Names, presentation, voice and provider limits.
+- [x] 8E.1B Names, presentation, voice and provider limits. No model called. Migration 0009 is new and **not** on Neon. 437 server tests ran, none skipped: 436 passed and the last, which expected the old order of reasons, passed after its correction. Chrome: 121 of 123 in the whole run, the other two were corrected in the tests and passed, 84 ran again on the final code, and the outage test passed. Typecheck and build passed. Not deployed. Waiting for the developer's review.
 - [ ] Rotate the Neon password. Pending, not done.
 - [ ] Real phone and microphone.
 - [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).

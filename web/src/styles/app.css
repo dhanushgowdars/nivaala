@@ -583,6 +583,19 @@ footer a:not(.brand){display:block;padding:7px 0;text-underline-offset:4px;text-
 .it{display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px}
 .it>div{min-width:0}
 .say{font-size:17px;max-width:42em;margin-bottom:14px;white-space:pre-line}
+.say>:is(p,ul,ol,.tbl)+*{margin-top:8px}
+.say :is(ul,ol){padding-left:1.3em}
+.say ul{list-style:disc}
+.say ol{list-style:decimal}
+.say li{margin:3px 0;padding-left:2px}
+.say code{font-size:.92em}
+.tbl{overflow-x:auto;white-space:normal}
+.tbl table{border-collapse:collapse;font-size:16px}
+.tbl :is(th,td){text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.bill.now{animation:none;margin-bottom:4px}
+.bill.now .two{margin-top:14px}
+.ocp{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.hi{font-weight:600;margin-bottom:10px;overflow-wrap:anywhere}
 .lead .by{margin-top:6px}
 .lead .by a{font-size:17px}
 .lead{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);background:#fff;border-radius:16px;box-shadow:var(--lift);overflow:hidden}

@@ -26,6 +26,8 @@ const owner = () => uuid('user_id').notNull().references(() => users.id, { onDel
 
 export const profiles = pgTable('profiles', {
   userId: owner().primaryKey(),
+  /** What the site calls this person. Theirs to give, change or leave out, and never guessed. No model or MCP client gets it. */
+  name: text(),
   address: text(),
   /** Digest of the city and address that the person said belong together although the address names another city. */
   addressConfirmed: text('address_confirmed'),
@@ -39,6 +41,7 @@ export const profiles = pgTable('profiles', {
 }, t => [
   check('valid_location', sql`${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180`),
   check('positive_budget', sql`${t.budgetPaise} > 0`),
+  check('name_length', sql`length(trim(${t.name})) between 1 and 40`),
   check('address_length', sql`length(trim(${t.address})) between 1 and 500`)
 ]);
 

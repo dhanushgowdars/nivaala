@@ -27,6 +27,7 @@ For the branch **`p8-integration`**, not the older `p7-web`, which is contained 
 | `DATABASE_URL` | Neon, pooled. Never the direct URL |
 | `AI_PROVIDER`, `GROQ_API_KEY`, `GROQ_MODEL` | `groq`, the present key, `openai/gpt-oss-120b`, set explicitly |
 | `AI_FALLBACK` | Empty |
+| `AI_TURN_CALLS` | Blank: at most 9 requests for one message, retries included. Lower it for a check with a fixed number of requests |
 | `AI_DAILY_CALLS` | `90`, because Groq allows 100 a day. The default of 500 would run into Groq's own limit |
 | `EVAL_TOKENS_PER_MINUTE`, `EVAL_TOKENS_PER_MINUTE_TOTAL`, `EVAL_USERS_PER_DAY` | Leave out. Only to change a limit |
 | `GENIE_STATE_KEY` | Keep the present one. Another one cancels open previews |
@@ -188,6 +189,25 @@ The list for every release. Ticked is what was done this time:
 - [ ] Live tracking inside Genie: status changes arrive one by one, also after the phone was locked for a moment.
 - [ ] Voice and layout on real phones, see [the list](HANDOFF.md#voice-checks-by-hand).
 - [ ] `/health` after 20 minutes without visitors. Write down how long the first page takes.
+
+## The next release: migration 0009
+
+`0009_display_name.sql` adds the nullable `profiles.name` with a length check. Apply it before the code, like 0006 to 0008, because `/ready` needs the column. It changes no row, and the code of Release 1 ignores it. Applied on this computer to a database at 0008. Not rehearsed on a copy of production and **not applied to Neon**.
+
+## A cleaner address (O-21)
+
+Nothing was changed. Read on 25 December: Render's pages on [custom domains](https://render.com/docs/custom-domains), [web services](https://render.com/docs/web-services) and the [free plan](https://render.com/docs/free).
+
+| Option | Cost | Effect |
+|---|---|---|
+| 1. Keep `nivaala-ojmd.onrender.com` | None | Nothing can break before the judging. Recommended until then |
+| 2. A domain of our own, added to this service | The domain. Render's Hobby plan includes two | Free services support it, TLS is automatic, and the old address keeps working unless it is switched off. DNS records are needed |
+| 3. Rename the service | — | Render's pages do not say whether the address of an existing service changes. Do not try it on production |
+| 4. A new service with a better name | None | Settings, secrets and checks again, and the submitted address would end. Not recommended |
+
+For option 2, in this order: the developer buys the domain and approves the change; `server/mcp/http.ts` permits one browser origin, so it gets the new one **beside** the old (clients without an `Origin` header are not affected); deploy; add the domain; `smoke-mcp.mjs` on both addresses. Sign-in cookies belong to one address, so people sign in again on the new one, while accounts and orders stay. The page itself uses relative addresses, and `/connect` shows the address it was opened at. MCP clients and submitted links keep the old address, so the Render subdomain must stay on.
+
+Render's pages do not say whether adding a domain restarts the service. They mention a possible 502 for a few minutes after the check of the domain.
 
 ## Known limits of the free plans
 

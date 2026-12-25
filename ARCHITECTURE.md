@@ -128,7 +128,7 @@ Respond in the user's language. Test transliteration variants, negative replies,
 
 **Turn cost.** The endpoint is the same process, so its tool list is fetched once and reused, and tool schemas are built once. Each turn still opens its own MCP client with its own short-lived bearer. The client no longer revalidates outputs, because the server validates every result before sending it.
 
-**Model mistakes.** Inference has no side effects, so one retry covers outages, malformed calls and rate limits of 12 seconds or less. Text that imitates a preview is replaced by a real `preview_order`. With a second provider configured, the switch above applies instead of the outage retry. Provider choice is recorded in [BENCHMARK](docs/BENCHMARK.md).
+**Model mistakes.** Inference has no side effects, so it can be repeated: once for each kind of failure (outage, malformed answer, rate limit of 12 seconds or less), at most twice in a turn. A turn makes at most 9 requests with retries, or `AI_TURN_CALLS`, and its last one must be an answer. A longer pause that a provider asks for (seconds or a date) is kept for all messages, up to an hour. Meanwhile the code looks up a plain wish for food itself, says so, and marks it `usage.unaided` (8E.1B). Text that imitates a preview is replaced by a real `preview_order`. With a second provider configured, the switch above applies instead of the outage retry. Provider choice is recorded in [BENCHMARK](docs/BENCHMARK.md).
 
 #### Added in P6c
 
@@ -284,6 +284,10 @@ The unit is that of `best_match`, where 10 is one star. All of it together is le
 **What it does not know.** The menus have no field for a meal, so "suits breakfast" is a rule over dish names. Availability is the catalogue's `is_open`. Its `open_hours` text is neither used nor quoted, because the two disagree at some hours and only `is_open` is the rule of the store.
 
 It costs one or more extra searches for an open question. Every one stands in `trace` with `timed: true`.
+
+### What a reply looks like (8E.1B)
+
+`web/src/markdown.ts` reads a reply into plain data and `web/src/rich.tsx` draws it as React nodes. There is no HTML step, a link keeps only its words, and half a sign in a stream is not shown. The voice reads the same data. After a cart change the page shows the live cart and leaves the cart out of the text, so both cannot differ. The display name (`profiles.name`) is read by the site only: the controller drops it before anything reaches a model, MCP never returns it, and a change of it does not end an open preview.
 
 ### Voice (8D.2)
 

@@ -288,6 +288,9 @@ export function replies(lang: Language) {
     nothingOrdered: t('Okay, nothing was ordered.', 'Theek hai, kuch order nahi hua.'),
     unavailable: (busy: boolean) => (busy ? t('The assistant is busy right now.', 'Assistant abhi busy hai.') : t('The assistant is unavailable right now.', 'Assistant abhi available nahi hai.')) + ' ' +
       t('Nothing was ordered.', 'Kuch order nahi hua.'),
+    /** Found by the code alone, because the model could not be asked. */
+    direct: (busy: boolean) => (busy ? t('The assistant is busy right now, so this comes straight from the menus.', 'Assistant abhi busy hai, isliye yeh seedha menu se hai.')
+      : t('The assistant is unavailable right now, so this comes straight from the menus.', 'Assistant abhi available nahi hai, isliye yeh seedha menu se hai.')),
     dailyLimit: t('The assistant has reached its limit for today.', 'Assistant ki aaj ki limit poori ho gayi.'),
     stillWorks: t('You can still change quantities, say "order" to check out, or browse the menu.', 'Aap ab bhi quantity badal sakte ho, "order" bolkar checkout kar sakte ho, ya menu dekh sakte ho.'),
     browse: t('You can still browse the menu and order from there.', 'Aap ab bhi menu dekh sakte ho aur wahan se order kar sakte ho.'),

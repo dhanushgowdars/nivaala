@@ -85,10 +85,12 @@ test('cancelling from the card and by message, with the next order left alone', 
   expect((await call(page, 'cart')).body.cart.items).toHaveLength(1);
   await ask(page, 'checkout');
   await page.getByRole('button', { name: /^Place order for/ }).click();
-  await expect(card(page)).toHaveCount(2);
+  // The first order has ended and the talk went on, so it is one line now.
+  await expect(card(page)).toHaveCount(1);
+  await expect(page.locator('.ocp')).toContainText('Order cancelled');
   await ask(page, 'cancel my order');
-  await expect(card(page)).toHaveCount(2);
-  await expect(card(page).last().getByRole('status')).toHaveText('Order cancelled');
+  await expect(card(page)).toHaveCount(1);
+  await expect(card(page).getByRole('status')).toHaveText('Order cancelled');
   expect((await call(page, 'orders')).body.orders.map((o: { status: string }) => o.status)).toEqual(['CANCELLED', 'CANCELLED']);
 });
 

@@ -56,7 +56,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8D-V (8D.2) | Voice in and out | Built and TESTED with stand-ins in 8D.2, accepted locally on 25 December. **Open: the real device** | Works with a real microphone on a phone, words are read back, only Send sends | A real device | 20–40 min |
 | 8D-T (8D.3) | Time intelligence | Built and TESTED on this computer in 8D.3 with a fixed clock, accepted locally on 25 December. Open: with the real model | Genie's order follows IST with a fixed-clock test. Eligibility never changes | — | 10–20 min |
 | REL-1 (P7.4) | First grouped release | **Live and checked in production on 25 December**, `5afe9b9`, tag `release-1`, see [RELEASE](RELEASE.md#smoke-tests-on-the-public-address). Real-model check R1 done: 8 of 10, its four defects corrected, retest R1b 4 of 4, and "veg biryani" kept as a limit (391 server and 113 Chrome tests). Open: phones and the two findings of the smoke test | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
-| 8E.1 | Core product intelligence, from the owner's production test | **8E.1A built and TESTED on this computer. 8E.1B open.** Every finding is in [its own table](#owner-findings-from-production-8e1) | Each finding meets its row there, without a model call, migration on production or deployment | REL-1 | 1 day |
+| 8E.1 | Core product intelligence, from the owner's production test | **8E.1A and 8E.1B built and TESTED on this computer, waiting for the developer's review.** Not deployed, not tried with the real model. Every finding is in [its own table](#owner-findings-from-production-8e1) | Each finding meets its row there, without a model call, migration on production or deployment | REL-1 | 1 day |
 | 8E-W | Weather intelligence | Planned | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
 | 8E-M (F5) | Intelligent meal combinations and budget optimization | Planned | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
 | 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
@@ -100,13 +100,13 @@ The owner tested Release 1 by hand on 25 December. A: checkpoint 8E.1A, B: check
 | O-12 | "₹208 within your ₹300" | It meant the rest | "Leaves ₹92 of your ₹300" | A, TESTED: web-logic |
 | O-13 | Isolation of people | Records are scoped by user. Two gaps in the browser: ideas from viewed dishes were kept without an owner, and another tab kept the last person's page | A new person starts with nothing in any tab. Two at once share nothing | A, TESTED: state, intelligence.spec |
 | O-14 | After a change of city old lists could still be used | The conversation did not know its city | History stays and names its city. No pick, choice or approval from there counts. The cart is kept | A, TESTED: state, intelligence.spec |
-| O-15 | Display name | No field exists | Optional, validated, at sign-up and in the profile. Never from the email, never needed by evaluation accounts, a neutral greeting for guests | B, OPEN |
-| O-16 | Raw Markdown in replies | Text is printed as it is | Bold, lists, tables and escapes as safe elements, never raw symbols | B, OPEN |
-| O-17 | Cart answers, too many cards, repeated chips and progress lines, delivered orders in the way | Presentation | Cart summary from the live cart with a way to checkout, about three dishes and more on demand, no duplicates, delivered cards leave a new conversation about food | B, OPEN. Done in A: a diet equal to the saved one is shown once |
-| O-18 | Explanations say little more than the price | Reasons knew amounts only | They answer the request: a main dish, suits lunch, a dessert | A in part, TESTED. The rest in B |
-| O-19 | Voice quality varies | One saved voice reads both languages, symbols are read | Voice by the language of the reply, clean text, a fallback without voices | B, OPEN |
-| O-20 | Groq's 429 and a malformed repeat | With one provider its rest is ignored, and attempts have no ceiling for a turn | Waiting time respected, a ceiling with retries, no repeated change, search by code when the model is away. Simulated answers only | B, OPEN |
-| O-21 | A cleaner address for the site | — | Options and effects written down. No change without approval | B, OPEN |
+| O-15 | Display name | No field existed | Optional, validated, at sign-up and in the profile. Never from the email, never needed by evaluation accounts, a neutral greeting for guests | B, TESTED: accounts.test, presentation.spec. Needs migration 0009 |
+| O-16 | Raw Markdown in replies | Text was printed as it was | Bold, lists, tables and escapes as safe elements, never raw symbols | B, TESTED: web-logic.test, presentation.spec |
+| O-17 | Cart answers, too many cards, repeated chips and progress lines, delivered orders in the way | Presentation | Cart summary from the live cart with a way to checkout, three dishes and more on demand, no duplicates, a finished order takes one line once the talk goes on | A and B, TESTED: presentation.spec, tracking.spec, web-logic.test |
+| O-18 | Explanations say little more than the price | Reasons knew amounts only, and the price came first | They answer the request: a main dish, suits lunch, a dessert, in time, spice, rating. The price comes after them | A and B, TESTED: web-logic.test. One explanation across the whole product is still 8E |
+| O-19 | Voice quality varies | One saved voice read both languages, symbols were read | Voice by the language of the reply, clean text, another voice of the device when one fails, text only without voices | B, TESTED with stand-in voices: web-logic.test, final.spec. OPEN: how it sounds on real devices |
+| O-20 | Groq's 429 and a malformed repeat | With one provider its rest was ignored, the two failures shared one retry, and a turn had no ceiling | Waiting time respected, a ceiling with retries, no repeated change, search by code when the model is away. Simulated answers only | B, TESTED: fallback.test, genie.test. OPEN: with real Groq |
+| O-21 | A cleaner address for the site | — | Options and effects written down. No change without approval | B, done: [RELEASE](RELEASE.md#a-cleaner-address-o-21). The choice is the developer's |
 
 ## Scope and cut order
 
@@ -234,7 +234,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Whether an old credential was ever exposed in a log or in the history, without printing it | The release | REL-1 |
 | "Veg biryani" kept as a limit with the real model | Seen in R1d on 25 December: the model asked for "nonveg", the server searched with "veg" | Done |
 | A choice A, B or C was lost after a bare "yes", and the letter could put another dish into the cart ([R1c](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december)) | Corrected on 25 December: `tests/choices.test.mjs`, 403 server tests passed, none skipped, and 113 of 113 in Chrome. Real model: gate R1d | REL-1 |
-| A table by the model is shown as plain lines with bars (R1b) | A small change of the page | P10 |
+| A table by the model is shown as plain lines with bars (R1b) | Drawn as a table since 8E.1B | Done |
 | The model asks whether to include vegetarian dishes that were asked for (R1, case R7, not seen in R1b) | The developer's decision | P10 |
 | Migrations, build and all suites on the release candidate | Done on this computer, on GitHub, Neon and Render on 25 December | Done |
 | **A false "cheapest" in a reason.** "The cheapest large dosa" at ₹231, while a large one costs ₹184 (live, 25 December) | A correction of the check of superlatives | P10 |
@@ -373,6 +373,8 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Time of day | Bonus, P7, 8D.3 | TESTED: daytime.test.mjs with a fixed clock, voice.spec.ts on a device in another time zone. Home and Genie use the city's time | Order changes, eligibility does not, and it is explained only when it did | Real model (P9) |
 | Kinds of food, meals and variety | Scoring, 8E.1A | TESTED: taxonomy.test.mjs, craving.test.mjs on the official catalogue in six cities | Relevant to the request, several kinds, no limit loosened | Real model (P9) |
 | Budget for looking and for the order | Scoring, 8E.1A | TESTED: state.test.mjs, intelligence.spec.ts | Looking never narrows the site, an order keeps its limit | Real model (P9) |
+| Names, safe replies, live cart card, voice by language | Scoring, 8E.1B | TESTED: presentation.spec.ts, web-logic.test.mjs, accounts.test.mjs | Nothing raw, nothing invented, checkout only on request | Real devices |
+| Provider limits | Reliability, 8E.1B | TESTED: fallback.test.mjs | No request while a pause runs, at most 9 in a message, no change made twice | Real Groq |
 | Weather | Bonus, 8E-W | PLANNED | Open-Meteo by city, cached, falls back to time of day | All |
 | Group ordering by link | Bonus, 8E-G | PLANNED | Two people, expiring link, everyone's allergies apply, host checks out | All |
 | Unified "Why Genie chose this" | Signature, X-01 | PROPOSED | See [remaining work](#remaining-work), as for all X rows | Decision |

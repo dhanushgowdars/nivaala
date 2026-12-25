@@ -1,18 +1,21 @@
 import { useSyncExternalStore } from 'react';
+import { words } from './markdown.ts';
 
 /* Replies are read by the browser's own voices. Which ones exist depends on the device, and browsers hand over the list late,
  * so an unset voice used to be whichever came first: on Windows that is a male one. Now one is always chosen by name. */
 export type Voice = { name: string, lang: string, localService?: boolean };
-const KEY = 'nivaala.voice', synth = () => typeof window === 'undefined' ? undefined : window.speechSynthesis;
+/** One choice for each language. The first key is from before, when one voice read both. */
+const KEYS = { en: 'nivaala.voice', hi: 'nivaala.voice.hi' }, synth = () => typeof window === 'undefined' ? undefined : window.speechSynthesis;
 /** Voices people found pleasant and clear, best first, for Indian English and Hindi. */
 const liked: Record<'en' | 'hi', RegExp[]> = {
   en: [/neerja/i, /heera/i, /veena|isha|sangeeta/i, /google.*india|en-in-x-(ena|enc)/i, /google uk english female/i, /zira|aria|jenny|samantha|sonia/i],
   hi: [/swara/i, /kalpana/i, /google.*(hindi|हिन्दी)/i, /lekha|kiyara/i, /neerja/i, /heera/i] };
 const code = (v: Voice) => v.lang.replace('_', '-').toLowerCase();
-/** The chosen voice where it exists and speaks the language, then a liked one, then any that fits. */
+/** Whether a voice can read replies in this language. Hinglish is written in Latin letters, so an Indian English voice can read it too. */
+export const reads = (v: Voice, language: 'en' | 'hi') => code(v).startsWith(language) || language === 'hi' && code(v) === 'en-in';
+/** The chosen voice where it exists and speaks the language, then a liked one, then any that fits. The city never counts. */
 export function pick<V extends Voice>(voices: V[], language: 'en' | 'hi', chosen?: string | null): V | undefined {
-  const mine = voices.find(v => v.name === chosen);
-  // An English voice cannot read Devanagari, but Genie's Hindi replies are written in Latin letters, so a chosen voice may read both.
+  const mine = voices.find(v => v.name === chosen && reads(v, language));
   if (mine) return mine;
   const near = voices.filter(v => code(v) === language + '-in'), wide = voices.filter(v => code(v).startsWith(language)), indian = voices.filter(v => code(v) === 'en-in');
   for (const list of language === 'hi' ? [wide, indian] : [near, wide]) for (const like of liked[language]) { const v = list.find(v => like.test(v.name)); if (v) return v; }
@@ -25,8 +28,8 @@ const rank = (v: Voice) => code(v) === 'en-in' ? 0 : code(v).startsWith('hi') ? 
 let list: SpeechSynthesisVoice[] = [];
 const watch = (tell: () => void) => { const s = synth(); const read = () => { list = s?.getVoices() ?? []; tell(); }; read(); s?.addEventListener?.('voiceschanged', read); return () => s?.removeEventListener?.('voiceschanged', read); };
 export const useVoices = () => useSyncExternalStore(watch, () => list);
-export const savedVoice = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-export const saveVoice = (name: string) => { try { if (name) localStorage.setItem(KEY, name); else localStorage.removeItem(KEY); } catch { /* private windows may refuse */ } };
+export const savedVoice = (language: 'en' | 'hi') => { try { return localStorage.getItem(KEYS[language]); } catch { return null; } };
+export const saveVoice = (language: 'en' | 'hi', name: string) => { try { if (name) localStorage.setItem(KEYS[language], name); else localStorage.removeItem(KEYS[language]); } catch { /* private windows may refuse */ } };
 /** The list may still be on its way when the first reply arrives. It gets a moment, then the browser's own choice is used. */
 const ready = () => new Promise<SpeechSynthesisVoice[]>(done => {
   const s = synth()!, now = s.getVoices();
@@ -35,7 +38,7 @@ const ready = () => new Promise<SpeechSynthesisVoice[]>(done => {
   s.addEventListener('voiceschanged', end);
 });
 /** A reply as it is said: amounts with their unit behind them, and no signs that a voice would spell out. */
-export const spoken = (text: string) => text.replace(/₹\s?(\d+(?:,\d+)*(?:\.\d+)?)/g, '$1 rupees').replace(/(\d)\/5\b/g, '$1 of 5').replace(/(\d+) × /g, '$1 ').replace(/[*_#•]+/g, '').replace(/[ \t]+/g, ' ').trim();
+export const spoken = (text: string) => words(text).replace(/₹\s?(\d+(?:,\d+)*(?:\.\d+)?)/g, '$1 rupees').replace(/(\d)\/5\b/g, '$1 of 5').replace(/(\d+) × /g, '$1 ').replace(/(\d)\s*[–—]\s*(?=\d)/g, '$1 to ').replace(/\s[–—]\s/g, ', ').replace(/[*_#•|~`<>]+/g, ' ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]+/g, ' ').trim();
 /** Short pieces that end where a sentence or a line ends. Some browsers stop in the middle of a long one. After `most` characters it ends with a whole piece. */
 export function pieces(text: string, size = 180, most = 1500) {
   const out: string[] = [];
@@ -56,25 +59,40 @@ export const useSpeaking = () => useSyncExternalStore(tell => { tellers.add(tell
 export const hush = () => { latest++; synth()?.cancel(); voice(false); };
 /** While the microphone listens nothing is read out, or Genie would hear itself. */
 export const listening = (on: boolean) => { ears = on; if (on) hush(); };
-export async function speak(text: string, language: 'en' | 'hi', name = savedVoice()) {
+export async function speak(text: string, given: 'en' | 'hi', name?: string | null) {
   const s = synth();
   if (!s) return;
   hush();
   if (ears) return;
-  const mine = latest, chosen = pick(await ready(), language, name), parts = pieces(text);
+  // Words in the Hindi script need a voice that knows it, whatever the reply was marked as.
+  const language = /\p{Script=Devanagari}/u.test(text) ? 'hi' : given;
+  const mine = latest, all = await ready(), chosen = pick(all, language, name === undefined ? savedVoice(language) : name), parts = pieces(text);
   if (mine !== latest || !parts.length) return;
   voice(true);
   // An error ends it as well, for example when a browser refuses to speak before the first press.
   const over = () => { if (mine === latest) voice(false); };
-  parts.forEach((part, i) => {
+  // A voice of an online service, or one that was removed, may fail. The rest is then read once by a voice of this device.
+  const say = (from: number, by?: SpeechSynthesisVoice, spare = true) => parts.slice(from).forEach((part, i, rest) => {
     const words = new SpeechSynthesisUtterance(part);
-    words.lang = chosen?.lang ?? (language === 'hi' ? 'hi-IN' : 'en-IN');
-    if (chosen) words.voice = chosen;
+    words.lang = by?.lang ?? (language === 'hi' ? 'hi-IN' : 'en-IN');
+    if (by) words.voice = by;
     words.rate = .98;
-    if (i === parts.length - 1) words.onend = over;
-    words.onerror = over;
+    if (i === rest.length - 1) words.onend = over;
+    words.onerror = e => {
+      if (mine !== latest) return;
+      if (!spare || !by || !/^(?:network|voice-unavailable|language-unavailable|synthesis-failed|synthesis-unavailable)$/.test(e.error)) return over();
+      spare = false;
+      // The pieces behind it are taken back first. Their own errors come with a used-up spare and an old number, so they end nothing.
+      for (const w of queue) w.onerror = w.onend = null;
+      s.cancel();
+      queue.length = 0;
+      say(from + i, pick(all.filter(v => v !== by && v.localService !== false), language), false);
+    };
+    queue.push(words);
     s.speak(words);
   });
+  const queue: SpeechSynthesisUtterance[] = [];
+  say(0, chosen);
 }
 
 type Results = ArrayLike<ArrayLike<{ transcript: string, confidence?: number }> & { isFinal: boolean }>;

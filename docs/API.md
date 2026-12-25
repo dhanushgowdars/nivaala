@@ -18,6 +18,8 @@ Signup returns 201 with id and normalized email. POST /api/auth/login takes only
 
 Latitude and longitude are optional at signup, but must be sent together. Without them the city's reference point is used and every ETA says `origin: city_reference`, which means approximate. With them the ETA says `profile`. A point that is nearer to another supported city, or more than about 130 km from this one, returns 400. Changing the city or the address without a new point returns to the reference point, so a location never stays behind in the old city. Changing the city without an address also clears the address (P7.2C), so an old street is never shown under a new city. An address sent in the same request is kept.
 
+`name` is an optional display name in the signup profile and in PATCH (8E.1B): 1 to 40 letters of any script, digits, spaces, dots, hyphens and apostrophes, beginning with a letter. `null` removes it, and GET leaves it out when there is none. `/api/eval/token` and MCP do not know it.
+
 GET /api/profile returns the profile shape above. PATCH /api/profile accepts a nonempty subset and returns the updated profile. Address is 1–500 trimmed characters. Latitude and longitude use signed degrees within ±90 and ±180. Budget is positive INR up to 21474836.47 with at most two decimals. Unknown fields and unsupported allergens fail validation. Moongfali and peanuts map to peanut. Tree nuts maps to tree_nut.
 
 **An address that names another city (P7.4A).** Signup and PATCH /api/profile answer 409 and save nothing when the address names a city other than the delivery city:

@@ -85,6 +85,8 @@ export type Usage = {
   arguments: { raw_valid: number, normalized: number, rejected: number }, failures: string[],
   /** The first choice did not answer and another provider did the rest of the turn. */
   switched?: { from: string, reason: string },
+  /** No model answered, and the code looked the food up. Never counted as a result of the model. */
+  unaided?: true,
   /** Tool and reason for each rejected call. Never the arguments. */
   rejections?: string[]
 };

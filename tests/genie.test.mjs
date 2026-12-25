@@ -531,6 +531,9 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     assert.match(waited.reply, /Hello/);
     assert.deepEqual(waited.usage.failures, ['http_429']);
     assert.match((await user.say('hi', { wait: '900' })).reply, /busy/);
+    // The pause it asked for is kept: the next message does not ask again.
+    assert.match((await user.say('hi')).reply, /busy/);
+    base = await serve(env);
     assert.match((await user.say('hi', { wait: '0.05' }, { wait: '0.05' })).reply, /busy/);
     const partial = await user.say('add from Test cart and tell me why', menu, add('D8000'), 503, 503);
     assert.match(partial.reply, /unavailable[\s\S]*1 × Dish/);

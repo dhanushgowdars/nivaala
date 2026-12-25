@@ -2,7 +2,7 @@
 export type Diet = 'veg' | 'jain' | 'eggetarian' | 'nonveg';
 export type City = 'Bengaluru' | 'Mumbai' | 'Delhi' | 'Hyderabad' | 'Chennai' | 'Pune';
 export type User = { id: string, email: string | null };
-export type Profile = { city: City, address: string | null, latitude: number, longitude: number, diet: Diet, allergens: string[], budget: number,
+export type Profile = { /** What the site calls the person. Absent until they give one. */ name?: string, city: City, address: string | null, latitude: number, longitude: number, diet: Diet, allergens: string[], budget: number,
   /** Another city that the saved address names, until the person says that the address is right. */
   address_names?: { name: string, served: boolean } };
 export type OrderLimits = { allergens: string[], diet?: Diet, max_total?: number, max_dish_price?: number };

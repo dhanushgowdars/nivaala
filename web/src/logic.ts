@@ -100,12 +100,13 @@ export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: D
     if (dish.spice < before.spice) out.push({ icon: 'chilli', short: `milder ${than}`, what: `Milder ${than}`, why: `Spice ${dish.spice} instead of ${before.spice}` });
     if (time > 0) out.push({ icon: 'clock', short: `${time} min sooner ${than}`, what: `${time} min sooner ${than}`, why: `${dish.minutes} minutes instead of ${before.minutes}` });
   }
-  if (Number.isFinite(most) && spare >= 0) out.push({ icon: 'rupee', short: spare ? `leaves ${inr(spare)} of your\u00a0${inr(whole(most))}` : `exactly your\u00a0${inr(whole(most))}`, what: `${inr(dish.price)}, ${within(most)}`, why: spare ? `${inr(spare)} left with this dish alone` : 'Nothing left over' });
   if (asked.max_eta_minutes && dish.minutes !== undefined && dish.minutes <= asked.max_eta_minutes) out.push({ icon: 'clock', short: dish.minutes < asked.max_eta_minutes ? `${asked.max_eta_minutes - dish.minutes}\u00a0min before your ${asked.max_eta_minutes}` : `in your ${asked.max_eta_minutes}\u00a0minutes`, what: `${dish.minutes} minutes, within your ${asked.max_eta_minutes}`, why: trip });
   if (asked.min_spice !== undefined && dish.spice >= asked.min_spice) out.push({ icon: 'chilli', short: `spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.min_spice} or more` });
   else if (asked.max_spice !== undefined && dish.spice <= asked.max_spice) out.push({ icon: 'chilli', short: `mild, spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.max_spice} or less` });
   // The filter is about the kitchen, so the kitchen's rating is the one that is named.
   if (asked.min_rating && dish.restaurant_rating !== undefined && dish.restaurant_rating >= asked.min_rating) out.push({ icon: 'star', short: `kitchen rated ${dish.restaurant_rating.toFixed(1)}`, what: `Kitchen rated ${dish.restaurant_rating.toFixed(1)}`, why: `You asked for ${asked.min_rating} or more` });
+  // After what was asked for. That it is affordable is the least of the reasons.
+  if (Number.isFinite(most) && spare >= 0) out.push({ icon: 'rupee', short: spare ? `leaves ${inr(spare)} of your\u00a0${inr(whole(most))}` : `exactly your\u00a0${inr(whole(most))}`, what: `${inr(dish.price)}, ${within(most)}`, why: spare ? `${inr(spare)} left with this dish alone` : 'Nothing left over' });
   if (avoided.length) out.push({ icon: 'check', short: `no ${none} listed`, what: `No ${none} listed`, why: dish.allergens.length ? `The kitchen lists ${listed(dish.allergens)}` : 'The kitchen lists no allergens' });
   if (asked.suits?.length) { const said = asked.suits.map(s => FITS[s]).filter(Boolean); if (said.length) out.unshift({ icon: 'check', short: said.join(', '), what: capital(said.join(', ')), why: 'By the kind of dish. Portion sizes are not listed' }); }
   if (diet && diet !== 'nonveg') out.push({ icon: 'check', short: DIETS[diet].toLowerCase(), what: DIETS[diet], why: order?.diet ? 'You asked for this order' : 'From your profile' });
@@ -138,6 +139,18 @@ export function opening(dishes: Dish[], hi: boolean) {
   if (cheap && cheap === quick) return lead + (hi ? ` ${cheap.name} in sab mein sasta hai aur jaldi aayega.` : ` ${cheap.name} is cheaper and faster.`);
   const more = [cheap && (hi ? `${cheap.name} in sab mein sabse sasta hai, ${inr(cheap.price)}` : `${cheap.name} is the cheapest of these at ${inr(cheap.price)}`), quick && (hi ? `${quick.name} in sab mein sabse jaldi aayega, ${quick.minutes} minute mein` : `${quick.name} is the fastest of these at ${quick.minutes} minutes`)].filter(Boolean);
   return more.length ? `${lead} ${more.join(hi ? ', aur ' : ', and ')}.` : lead;
+}
+/** The same cart as in the card below, so the words leave it out and never contradict a later change. */
+export const withoutCart = (text: string) => text.replace(/(?:^|\s)(?:Your cart has|Aapke cart mein)\s[^\n]*?Total ₹[\d,]+(?:\.\d+)?\./g, '').trim();
+/** Steps one after the other with the same name are one line that counts. All of them stay in "What Genie did". */
+export function grouped<T extends { label: string, done: boolean, ok?: boolean, ms?: number }>(steps: T[]) {
+  const out: (T & { times: number })[] = [];
+  for (const s of steps) {
+    const last = out.at(-1);
+    if (last?.label === s.label && last.ok !== false && s.ok !== false) Object.assign(last, s, { times: last.times + 1, ms: s.ms === undefined ? undefined : (last.ms ?? 0) + s.ms });
+    else out.push({ ...s, times: 1 });
+  }
+  return out;
 }
 export const label = (d: Pick<Dish, 'name'>) => version(d.name) ?? 'Standard';
 

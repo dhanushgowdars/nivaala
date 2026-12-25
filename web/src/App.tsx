@@ -60,7 +60,7 @@ function Shell() {
       <Find />
       <nav aria-label="Main" ref={nav}>{pages.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}</nav>
       <button className="ob" onClick={showOrder} aria-expanded={browse ? rail === 'order' : undefined} aria-label={`Your order, ${plural(count, 'dish', 'dishes')}`}><Icon name="bag" />{count > 0 && <b key={count}>{count}</b>}</button>
-      <NavLink className="av" to="/profile" aria-label="Profile">{user?.email?.slice(0, 1).toUpperCase() ?? <Icon name="user" size={20} />}</NavLink></div></header>
+      <NavLink className="av" to="/profile" aria-label="Profile">{profile?.name || user?.email ? <span aria-hidden="true">{[...(profile?.name ?? user!.email!)][0]!.toUpperCase()}</span> : <Icon name="user" size={20} />}</NavLink></div></header>
     <div className={`${browse || chat ? 'cols' : 'full'} p-${name}${rail ? ' open' : ''}`}>{chat && <aside className="left" aria-label="Conversations"><Conversations /></aside>}<main id="main" tabIndex={-1}><Suspense fallback={<Loading what="Opening the page" />}><Outlet /></Suspense></main>
       {shown && <aside className={'rail' + (rail ? '' : ' gone')} inert={!rail} ref={side} tabIndex={-1} aria-label={shown === 'order' ? 'Your order' : 'Genie'} onKeyDown={e => { if (e.key === 'Escape' && !chat) shut(); }}><div className="ri"><header className="rt">{shown === 'genie' && <GenieMark size={26} />}<h2>{shown === 'order' ? 'Your order' : 'Genie'}</h2>
         {shown === 'genie' && <Link className="link" to="/genie">Open full Genie</Link>}{!chat && <button className="x" onClick={shut} aria-label={shown === 'order' ? 'Close your order' : 'Close Genie'}><Icon name="x" /></button>}</header>

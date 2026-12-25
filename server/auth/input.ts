@@ -50,8 +50,15 @@ export function evaluationIssues(error: z.ZodError) {
   return found.filter(({ field }, i) => found.findIndex(other => other.field === field) === i).slice(0, 8);
 }
 
+/** A name as people write them: letters of any script, spaces, dots, hyphens and apostrophes. So no markup, no line breaks, no
+ * invisible or direction marks. The page escapes it as well. */
+export const displayName = z.string().max(200).normalize('NFC').transform(text => text.trim().replace(/ +/g, ' '))
+  .pipe(z.string().min(1).max(40).regex(/^[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’-]*$/u));
+
 const together = (data: { latitude?: number, longitude?: number }) => (data.latitude === undefined) === (data.longitude === undefined);
 const account = evaluation.extend({
+  /** null takes the name away again. */
+  name: displayName.nullable().optional(),
   address: z.string().trim().min(1).max(500).regex(/^[^\x00]+$/),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),

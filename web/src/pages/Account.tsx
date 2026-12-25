@@ -5,11 +5,13 @@ import { api, ApiError, type AccessKey, type Memory, type User } from '../api.ts
 import { Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
 import { LimitFields, Mismatch, PlaceDialog, readLimits } from '../limits.tsx';
-import { fitting, pick, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
+import { fitting, pick, reads, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
 import { become, useMemory, useProfile, useRefresh, useUser } from '../state.tsx';
 import { Dialog, Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
 import { CITIES, day, otherCity } from '../words.ts';
 
+/** Optional, and asked for in plain words. The server checks it with the same rule. */
+const NameField = ({ value }: { value?: string }) => <label className="fl"><span>What should we call you? <span className="soft">Optional</span></span><input name="name" maxLength={40} autoComplete="given-name" defaultValue={value ?? ''} pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>;
 const CityField = ({ value }: { value?: string }) => <label className="fl">City<select name="city" required defaultValue={value ?? ''}><option value="" disabled>Choose your city</option>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>;
 const Welcome = ({ children }: { children: ReactNode }) => <div className="wel"><div className="wp"><Link className="brand" to="/welcome"><Logo /><span>nivaala</span></Link>
   <div className="pitch"><p className="q">“Kuch teekha, 300 tak”</p><p>Say it like that. Genie finds the food, shows why it fits, and waits for your yes.</p></div>
@@ -81,8 +83,8 @@ export function SignUp() {
       e.preventDefault();
       e.stopPropagation();
       setPlace({ address: address!, city: city! });
-    }} onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { city: f.get('city'), address: f.get('address'), ...(kept.current === f.get('city') + '|' + f.get('address') ? { address_confirmed: true } : {}), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
-      <Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onKeep={() => { kept.current = place.city + '|' + place.address; setPlace(undefined); form.current?.requestSubmit(); }} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
+    }} onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { ...(String(f.get('name')).trim() ? { name: f.get('name') } : {}), city: f.get('city'), address: f.get('address'), ...(kept.current === f.get('city') + '|' + f.get('address') ? { address_confirmed: true } : {}), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
+      <NameField value={profile?.name} /><Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onKeep={() => { kept.current = place.city + '|' + place.address; setPlace(undefined); form.current?.requestSubmit(); }} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
     {!user && <p>Already have an account? <Link className="link" to={'/welcome' + next}>Sign in</Link></p>}</Welcome>;
 }
 
@@ -96,17 +98,25 @@ export function ProfilePage() {
   const go = useNavigate();
   const refresh = useRefresh();
   const [busy, setBusy] = useState(false);
+  const rename = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const name = String(new FormData(e.currentTarget).get('name')).trim() || null;
+    setBusy(true);
+    try { await api('profile', { name }, 'PATCH'); await refresh('profile'); ui.say(name ? 'Saved.' : 'Removed. Nivaala greets you without a name.'); }
+    catch (e) { ui.warn(e instanceof ApiError && e.status === 400 ? 'Use letters, spaces, dots, hyphens or apostrophes, up to 40.' : 'That was not saved. Try again.'); } finally { setBusy(false); }
+  };
   if (!profile || !user) return <Loading what="Reading your profile" />;
   const guest = !user.email;
-  return <><h1>{guest ? 'Your guest profile' : 'Your profile'}</h1><p className="lede">{guest ? 'A guest visit lasts 24 hours.' : user.email}</p>{guest && <Link className="btn deep" to="/welcome/new">Create an account to keep it</Link>}
+  return <><h1>{profile.name ?? (guest ? 'Your guest profile' : 'Your profile')}</h1><p className="lede">{guest ? 'A guest visit lasts 24 hours.' : user.email}</p>{guest && <Link className="btn deep" to="/welcome/new">Create an account to keep it</Link>}
     <div className="pf"><section><h2>Food limits</h2><p className="soft">Dishes that break these are never shown, added or ordered, here, through Genie or by a connected assistant.</p>
       <form className="form" key={JSON.stringify(profile)} onSubmit={async e => {
         e.preventDefault();
         setBusy(true);
         try { await api('profile', readLimits(new FormData(e.currentTarget)), 'PATCH'); await refresh(); ui.say('Saved. Your limits now apply everywhere.'); } catch { ui.warn('That was not saved. Try again.'); } finally { setBusy(false); }
       }}><LimitFields from={profile} /><button className="btn go" disabled={busy}>Save food limits</button></form></section>
-      <div><section><h2>Delivery</h2><p>{profile.address ? profile.address + ', ' : ''}{profile.city}</p><button className="link" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Change city or add an address'}</button></section>
-        <section><h2>Genie</h2>{'speechSynthesis' in window && <><label className="tog"><input type="checkbox" checked={aloud} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voices. One marked online is spoken by its maker’s service, which then gets the text.</span></label><VoiceChoice /></>}<Link className="link" to="/genie">See conversations</Link></section>
+      <div><section><h2>Your name</h2><form className="inl" key={profile.name ?? ''} onSubmit={rename}><NameField value={profile.name} /><button className="btn line" disabled={busy}>Save name</button></form><p className="soft small">Only used to greet you here. It is never sent to an AI model or a connected assistant.</p></section>
+        <section><h2>Delivery</h2><p>{profile.address ? profile.address + ', ' : ''}{profile.city}</p><button className="link" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Change city or add an address'}</button></section>
+        <section><h2>Genie</h2>{'speechSynthesis' in window && <><label className="tog"><input type="checkbox" checked={aloud} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voices. One marked online is spoken by its maker’s service, which then gets the text.</span></label><VoiceChoice language="en" /><VoiceChoice language="hi" /></>}<Link className="link" to="/genie">See conversations</Link></section>
         <Remembered />
         <section><h2>Connected assistants</h2><p className="soft">{keys?.keys.length ? keys.keys.map(k => k.label).join(', ') : 'Order through another AI assistant, with the same limits.'}</p><Link className="link" to="/connect">{keys?.keys.length ? 'Manage access' : 'Connect an assistant'}</Link></section>
         <section><h2>Account</h2><button className="btn line" onClick={async () => {
@@ -142,14 +152,15 @@ function Remembered() {
 
 const lang = (code: string) => /^hi/i.test(code) ? 'Hindi' : /^en[-_]in/i.test(code) ? 'Indian English' : 'English';
 /** The voices differ from device to device, so the list is what this browser offers, and a missing choice falls back and says so. */
-function VoiceChoice() {
-  const all = useVoices(), voices = fitting(all);
-  const [name, setName] = useState(() => savedVoice() ?? '');
-  if (!all.length) return <p className="soft small">This browser has not offered any voices yet.</p>;
-  const auto = pick(all, 'en'), lost = !!name && !all.some(v => v.name === name), now = pick(all, 'en', name);
-  return <div className="voc"><label className="fl">Voice<select value={lost ? '' : name} onChange={e => { setName(e.target.value); saveVoice(e.target.value); }}><option value="">Automatic{auto ? `: ${auto.name.replace(/ - .*/, '')}` : ''}</option>{voices.map(v => <option key={v.voiceURI} value={v.name}>{v.name.replace(/ - .*/, '')}, {lang(v.lang)}{v.localService === false && ', online'}</option>)}</select></label>
-    <button type="button" className="btn line" onClick={() => void speak(/^hi/i.test(now?.lang ?? '') ? 'नमस्ते, मैं जिनी हूँ। आज क्या खाना है?' : 'Namaste, this is Genie. Butter Chicken is ₹286, about 33 minutes away.', 'en', name)}><Icon name="sound" size={18} />Listen</button>
-    {lost && <p className="soft small">The voice you chose is not on this device, so {auto ? auto.name.replace(/ - .*/, '') : 'the browser’s own'} is used here.</p>}</div>;
+function VoiceChoice({ language }: { language: 'en' | 'hi' }) {
+  const all = useVoices(), voices = fitting(all).filter(v => reads(v, language)), hi = language === 'hi';
+  const [name, setName] = useState(() => savedVoice(language) ?? '');
+  // Said once, by the first of the two.
+  if (!all.length) return hi ? null : <p className="soft small">This browser has not offered any voices yet. Replies stay on the page to read.</p>;
+  const auto = pick(all, language), lost = !!name && !voices.some(v => v.name === name), short = (v: { name: string }) => v.name.replace(/ - .*/, '');
+  return <div className="voc"><label className="fl">{hi ? 'Voice for Hinglish' : 'Voice for English'}<select value={lost ? '' : name} onChange={e => { setName(e.target.value); saveVoice(language, e.target.value); }}><option value="">Automatic{auto ? `: ${short(auto)}` : ''}</option>{voices.map(v => <option key={v.voiceURI} value={v.name}>{short(v)}, {lang(v.lang)}{v.localService === false && ', online'}</option>)}</select></label>
+    <button type="button" className="btn line" aria-label={hi ? 'Listen to the Hinglish voice' : 'Listen to the English voice'} onClick={() => void speak(hi ? 'Namaste, main Genie hoon. Butter Chicken ₹286 ka hai, lagbhag 33 minute mein.' : 'Hello, this is Genie. Butter Chicken is ₹286, about 33 minutes away.', language, name)}><Icon name="sound" size={18} />Listen</button>
+    {lost && <p className="soft small">The voice you chose cannot be used here, so {auto ? short(auto) : 'the browser’s own'} is used.</p>}</div>;
 }
 const useKeys = () => useQuery({ queryKey: ['keys'], queryFn: () => api<{ keys: AccessKey[] }>('keys') });
 export function Connect() {

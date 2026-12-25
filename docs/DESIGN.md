@@ -74,6 +74,8 @@ Only a limit that ends in 99 paise is shown as "under" the next rupee, which is 
 - Listed allergens are always visible on what Genie offers.
 - When Genie asks one dish or whole order, or new kitchen or not, the answers are buttons (`asks` in the reply).
 - Starting ideas are built from the hour, open kitchens, limits, cart, last delivered order and dishes just seen (`prompts.ts`). No AI writes them. They change only when "Show other ideas" is pressed.
+- Replies show three dishes, then "Show more". A cart change shows one bill with the limit. Finished orders shrink to a line.
+- English and Hinglish each have their own voice, and the city never decides it (8E.1B).
 - Spoken replies choose a voice by name, an Indian English woman's voice first where the device has one. The profile lets a person choose, hear and keep another. A voice missing on a device falls back and says so (`speech.ts`).
 - The microphone window names its state: starting, listening, hearing you, working out the words, and "Is this right?". The words then stand in a field and can be changed. Doubtful words say so. After listening the heading has the focus, so a second press sends nothing.
 - While a reply is read out, the message bar has a button that stops it. Opening the microphone or sending a message stops it too.

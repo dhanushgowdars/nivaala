@@ -27,9 +27,9 @@ export function openQuestion({ city, address, addressConfirmed }: Pick<typeof pr
   return named && addressConfirmed !== place(city, address!) ? named : undefined;
 }
 
-function present({ userId, revision, budgetPaise, addressConfirmed, ...rest }: typeof profiles.$inferSelect) {
+function present({ userId, revision, budgetPaise, addressConfirmed, name, ...rest }: typeof profiles.$inferSelect) {
   const names = openQuestion({ ...rest, addressConfirmed });
-  return { ...rest, budget: budgetPaise / 100, ...(names ? { address_names: names } : {}) };
+  return { ...(name ? { name } : {}), ...rest, budget: budgetPaise / 100, ...(names ? { address_names: names } : {}) };
 }
 
 async function issue(db: NodePgDatabase, table: typeof sessions, userId: string, ttl = lifetime) {
@@ -165,7 +165,9 @@ export function accounts(db: NodePgDatabase) {
         // Asked only when the place itself is being saved, so an old address never blocks a change of diet or budget.
         const names = data.address === undefined && data.city === undefined ? undefined : openQuestion(next);
         if (names) return { names };
-        const [row] = await tx.update(profiles).set({ ...fields(rest), ...address, addressConfirmed: next.addressConfirmed, ...point, revision: sql`${profiles.revision} + 1` })
+        const [row] = await tx.update(profiles).set({ ...fields(rest), ...address, addressConfirmed: next.addressConfirmed, ...point,
+          // A name changes nothing about an order, so an open check stays good.
+          ...(Object.keys(data).every(k => k === 'name') ? {} : { revision: sql`${profiles.revision} + 1` }) })
           .where(eq(profiles.userId, id)).returning();
         return present(row);
       });

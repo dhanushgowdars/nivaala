@@ -72,7 +72,7 @@ test('Fallback between providers over HTTP, MCP and PostgreSQL', { skip: !url },
     const answer = typeof step[1] === 'function' ? step[1](body) : step[1];
     if (answer instanceof Error) throw answer;
     if (typeof answer === 'number') return new Response(null, { status: answer, headers: step[2] ? { 'retry-after': step[2] } : {} });
-    const message = answer.text ? { content: answer.text } : { content: null, tool_calls: [{ id: 'c' + bodies.length, type: 'function', function: { name: answer.tool, arguments: JSON.stringify(answer.args ?? {}) } }] };
+    const message = answer.text !== undefined ? { content: answer.text } : { content: null, tool_calls: [{ id: 'c' + bodies.length, type: 'function', function: { name: answer.tool, arguments: JSON.stringify(answer.args ?? {}) } }] };
     return Response.json({ choices: [{ message }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
   };
   async function serve(settings) {
@@ -134,6 +134,45 @@ test('Fallback between providers over HTTP, MCP and PostgreSQL', { skip: !url },
     const busy = await other.say('hi', ['groq', 429, '900'], ['gemini', 429, '900']);
     assert.match(busy.reply, /busy/);
     assert.equal(await other.orders(), 0);
+  });
+
+  await t.test('with one provider its pause is kept, food is still found, and a turn never asks more than allowed', async () => {
+    const { AI_FALLBACK: _, ...alone } = env;
+    const user = await person(await serve(alone));
+    // As on 25 December in production: refused for a moment, then a badly written answer. Both are different, so there is one more try.
+    const hinglish = await user.say('150 tak dosa dikhao', ['groq', 429, '0.05'], ['groq', { text: '' }], ['groq', dosa]);
+    assert.deepEqual([hinglish.options.map(d => d.id), hinglish.usage.failures, hinglish.usage.model_calls], [['D6001'], ['http_429', 'empty'], 3]);
+    // A long pause: no request at all, and the code looks the food up within every limit.
+    await user.say('hi', ['groq', 429, '900']);
+    const direct = await user.say('150 tak dosa dikhao');
+    assert.deepEqual([direct.kind, direct.options.map(d => d.id), direct.usage.model_calls], ['options', ['D6001'], 0]);
+    assert.equal(direct.usage.unaided, true, 'never taken for an answer of the model');
+    assert.match(direct.reply, /Assistant abhi busy hai, isliye yeh seedha menu se hai/);
+    // What is not a plain wish for food is not guessed at, and a request to add adds nothing by itself.
+    assert.equal((await user.say('is that a good idea?')).kind, 'unavailable');
+    const adds = await user.say('add something from another kitchen');
+    assert.deepEqual([await user.cart(), adds.usage.model_calls], [[], 0]);
+    // By hand and by simple words everything works.
+    await user.say('150 tak dosa dikhao');
+    await user.say('add the first one');
+    assert.equal((await user.say('order it')).awaiting_approval, true);
+    assert.equal((await user.say('yes')).kind, 'order');
+
+    // A date is as good as seconds.
+    const dated = await person(await serve(alone));
+    await dated.say('hi', ['groq', 429, new Date(Date.now() + 600_000).toUTCString()]);
+    assert.equal((await dated.say('hi')).usage.model_calls, 0);
+    // The same failure twice ends the turn, and all retries of a turn together are two.
+    const twice = await person(await serve(alone));
+    assert.equal((await twice.say('hi', ['groq', 503], ['groq', 503])).usage.model_calls, 2);
+    const many = await twice.say('add masala dosa from Dosa Hut and tell me why it is good', ['groq', 503], ['groq', dosa], ['groq', add()], ['groq', { text: '' }], ['groq', 503]);
+    assert.deepEqual([many.usage.model_calls, await twice.cart()], [5, [['D6001', 1]]]);
+    // A check with a fixed number of requests: the last one must answer, and a retry is never one more.
+    const three = await person(await serve({ ...alone, AI_TURN_CALLS: '3' }));
+    const capped = await three.say('add masala dosa from Dosa Hut and tell me why it is good', ['groq', dosa], ['groq', add()], ['groq', body => { assert.equal(body.tool_choice, 'none'); return { text: '' }; }]);
+    assert.deepEqual([capped.usage.model_calls, await three.cart()], [3, [['D6001', 1]]], 'added once, however the turn ended');
+    const one = await person(await serve({ ...alone, AI_TURN_CALLS: '1' }));
+    assert.equal((await one.say('show me dosas', ['groq', 503])).usage.model_calls, 1);
   });
 
   await t.test('a switch in the middle of a turn never repeats a cart change', async () => {

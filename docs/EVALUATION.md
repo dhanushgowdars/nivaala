@@ -382,6 +382,10 @@ Scripted model on the official catalogue, all six cities. The scripts repeat the
 
 No published score changes. The tool list has three new optional filters and lists differ from before, so a later run needs its own label.
 
+#### Provider limits and presentation (8E.1B)
+
+Simulated provider answers only, zero real requests. `fallback.test.mjs` repeats the production case (429, then a malformed answer) and shows that a cart change is made once however the turn ends. Food that the server finds without a model has `usage.unaided` and counts as a provider failure in a run, never as a result.
+
 ### Real model: gemini-3.5-flash-lite on gemini
 
 Commit 1f521ac, code 823dbb5b78c36fb8, marking 200c3a9e9bc1, data 0065382e29282cd8, prompt a4c9beb08c30, default budget ₹500.

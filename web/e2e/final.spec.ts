@@ -169,7 +169,7 @@ test('a chosen voice is used, remembered, and replaced when a device lacks it', 
   const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said.at(-1));
   await visit(page);
   await page.goto('/profile');
-  const choice = page.getByRole('combobox', { name: /^Voice/ }), listen = page.getByRole('button', { name: 'Listen' });
+  const choice = page.getByRole('combobox', { name: 'Voice for English' }), listen = page.getByRole('button', { name: 'Listen to the English voice' });
   await listen.click();
   await expect.poll(said).toBe('Microsoft Heera');
   await choice.selectOption('Microsoft Ravi');
@@ -179,7 +179,7 @@ test('a chosen voice is used, remembered, and replaced when a device lacks it', 
   await expect.poll(said).toBe('Microsoft Ravi');
   await page.evaluate(() => localStorage.setItem('nivaala.voice', 'Gone'));
   await page.reload();
-  await expect(page.locator('.voc')).toContainText('not on this device');
+  await expect(page.locator('.voc').first()).toContainText('cannot be used here');
   await listen.click();
   await expect.poll(said).toBe('Microsoft Heera');
 });

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { best, better, current, deltas, later, opening, prose, reasons, tradeoff, unlike, wins } from '../web/src/logic.ts';
+import { best, better, current, deltas, grouped, later, opening, prose, reasons, tradeoff, unlike, wins, withoutCart } from '../web/src/logic.ts';
 import { choose, prompts } from '../web/src/prompts.ts';
+import { read, words } from '../web/src/markdown.ts';
 import { fitting, heard, otherScript, pick, pieces, spoken } from '../web/src/speech.ts';
 import { cityHour, filterName, meal, otherCity, room, strict, upTo, version, whyNot, within } from '../web/src/words.ts';
 
@@ -45,7 +46,7 @@ test('marks, trade-offs and reasons state only true differences', () => {
   assert.match(opening([a, c, { ...b, minutes: 60, price: 90 }], false), /Dosa 2 is the cheapest of these at ₹90/);
   // What is left of the amount, and the kitchen's rating for a filter on kitchens.
   const why = reasons({ ...a, restaurant_rating: 4.8 }, undefined, { max_price: 300, min_rating: 4.7 });
-  assert.deepEqual(why.map(r => r.short.replaceAll('\u00a0', ' ')), ['leaves ₹200 of your ₹300', 'kitchen rated 4.8']);
+  assert.deepEqual(why.map(r => r.short.replaceAll('\u00a0', ' ')), ['kitchen rated 4.8', 'leaves ₹200 of your ₹300']);
   assert.equal(reasons({ ...a, restaurant_rating: 4.1 }, undefined, { min_rating: 4.7 }).length, 0);
   assert.equal(version('Fish (Coastal) (Special)'), 'Coastal, Special');
 });
@@ -140,4 +141,42 @@ test('a reply is read out in short whole pieces, with amounts as people say them
 test('the meal on the home page follows the hour in the city and not the clock of the device', () => {
   assert.deepEqual(['2026-12-25T02:00:00Z', '2026-12-24T18:30:00Z', '2026-12-25T13:29:59Z'].map(t => cityHour(new Date(t))), [7, 0, 18]);
   assert.deepEqual([4, 5, 10, 11, 15, 16, 18, 19, 22, 23, 0].map(h => meal(h).name), ['a late meal', 'breakfast', 'breakfast', 'lunch', 'lunch', 'the evening', 'the evening', 'dinner', 'dinner', 'a late meal', 'a late meal']);
+});
+
+test('the Markdown of a reply becomes plain data, and no sign of it is left on the screen or in the voice', () => {
+  const text = (s) => read(s).map(b => b.spans?.map(x => x.text).join('')).join('|');
+  assert.deepEqual(read('**Masala Dosa** is *good*'), [{ type: 'text', spans: [{ text: 'Masala Dosa', bold: true }, { text: ' is ' }, { text: 'good', italic: true }] }]);
+  assert.deepEqual(read('Two:\n- **A**, ₹90\n- B\n\n1. X\n2. Y').map(b => [b.type, b.ordered, b.items?.length]), [['text', undefined, undefined], ['list', false, 2], ['list', true, 2]]);
+  const table = '| Dish | Price |\n|---|:---:|\n| **Dosa** | ₹90 |\n| Idli | ₹60 |';
+  const [t] = read(table);
+  assert.deepEqual([t.type, t.head.length, t.rows.length, t.rows[0][0][0]], ['table', 2, 2, { text: 'Dosa', bold: true }]);
+  assert.equal(words(table), 'Dosa, ₹90\nIdli, ₹60');
+  // While a reply is still coming, half of a sign, a table without its rule and a row without its end show no bars or stars.
+  for (let i = 1; i <= table.length; i++) assert.doesNotMatch(words(table.slice(0, i)), /[|*]|--/, table.slice(0, i));
+  for (const [raw, shown] of [['**Masala Do', 'Masala Do'], ['a **b', 'a b'], ['# Dinner', 'Dinner'], ['2 * 3 = 6', '2 * 3 = 6'], ['4.5* food', '4.5 food'], ['snake_case_word', 'snake_case_word'], ['\\*not bold\\*', '*not bold*'], ['1 \\| 2', '1 | 2'],
+    ['[Masala Dosa](https://evil.example/x)', 'Masala Dosa'], ['[x](javascript:alert(1))', 'x)'], ['`D1`', 'D1'], ['~~₹90~~ ₹80', '₹90 ₹80'], ['> quote', 'quote'], ['a<br>b', 'a b'], ['--- ', '']]) assert.equal(text(raw), shown, raw);
+  // Markup of a page is only words. There is no block or span that could hold it as anything else.
+  assert.deepEqual(read('<img src=x onerror=alert(1)>'), [{ type: 'text', spans: [{ text: '<img src=x onerror=alert(1)>' }] }]);
+  assert.equal(spoken('**Masala Dosa** | ₹95\n- 20–25 min 🌶️'), 'Masala Dosa 95 rupees\n20 to 25 min');
+  const long = '*'.repeat(5000) + '|'.repeat(5000) + '_a'.repeat(3000), start = Date.now();
+  read(long);
+  assert.ok(Date.now() - start < 1000, 'no reply can keep the page busy');
+});
+test('a reply is read by a voice of its own language', () => {
+  const v = (name, lang, localService = true) => ({ name, lang, localService }), all = [v('Microsoft Zira', 'en-US'), v('Microsoft Heera', 'en-IN'), v('Microsoft Kalpana', 'hi-IN')];
+  assert.equal(pick(all, 'hi').name, 'Microsoft Kalpana');
+  assert.equal(pick(all, 'en').name, 'Microsoft Heera');
+  assert.equal(pick(all, 'en', 'Microsoft Kalpana').name, 'Microsoft Heera', 'a Hindi voice is not used for English');
+  assert.equal(pick(all, 'hi', 'Microsoft Zira').name, 'Microsoft Kalpana');
+  assert.equal(pick(all, 'hi', 'Microsoft Heera').name, 'Microsoft Heera', 'an Indian English voice can read Hinglish when it was chosen for it');
+  assert.equal(pick([], 'hi'), undefined);
+});
+test('repeated steps are one line, and the card replaces the words about the cart', () => {
+  const step = (label, more) => ({ label, done: true, ok: true, ms: 10, ...more });
+  assert.deepEqual(grouped([step('Searching'), step('Searching'), step('Reading a menu'), step('Searching')]).map(s => [s.label, s.times, s.ms]), [['Searching', 2, 20], ['Reading a menu', 1, 10], ['Searching', 1, 10]]);
+  assert.equal(grouped([step('Adding', { ok: false }), step('Adding')]).length, 2, 'a refusal keeps its own line');
+  assert.equal(grouped([step('Searching'), step('Searching', { done: false, ms: undefined })])[0].done, false);
+  assert.equal(withoutCart('Done. Your cart has 1 × Masala Dosa. Total ₹120. Anything else?'), 'Done. Anything else?');
+  assert.equal(withoutCart('Ho gaya. Aapke cart mein 2 × Idli hai. Total ₹1,120.50.'), 'Ho gaya.');
+  assert.equal(withoutCart('Your cart is empty.'), 'Your cart is empty.');
 });

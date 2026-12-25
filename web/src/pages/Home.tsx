@@ -106,7 +106,7 @@ export function Home() {
   const near = [...kitchens].sort((a, b) => a.travel - b.travel), kinds = near.filter((k, i) => near.findIndex(x => x.cuisine === k.cuisine) === i);
   const top = [...kinds, ...near.filter(k => !kinds.includes(k))].slice(0, 4);
 
-  return <><section className="hero"><div className="ht"><h1>What should {meal().name} taste like?</h1>
+  return <><section className="hero"><div className="ht"><p className="hi">{meal().hello}{profile?.name && `, ${profile.name}`}</p><h1>What should {meal().name} taste like?</h1>
     <p className="askai"><GenieMark size={26} /><span><b>Ask Genie, our AI assistant.</b> It reads your whole sentence and asks before it orders.</span></p>
     <Composer big placeholder="Something spicy within ₹300" onSent={() => void go('/genie')} />
     <div className="sug" aria-label="Ideas to ask Genie" role="group">{ideas.map(s => <button key={s.text} disabled={working} onClick={() => ask(s.text)}><Icon name={s.icon} size={17} />{s.text}</button>)}</div></div>
