@@ -1,11 +1,13 @@
 # Architecture
 
-The server parts below are built. The web client is planned for P7 and is marked as such.
+Everything described here is built, unless it says otherwise. Release 1 is live. 8E.1 to 8E.3A are built and tested on a local computer and not deployed. States and open checks are in the [roadmap](docs/ROADMAP.md).
 
 ~~~mermaid
 flowchart TD
-    UI[Genie web, planned P7] --> Agent[Conversation controller]
+    UI[Web app] --> Agent[Conversation controller]
+    Agent --> Rules0[Rules that read plain messages]
     Agent --> Model[Inference adapter, optional second provider]
+    Agent --> Weather[Weather by city, Open-Meteo]
     Agent --> Client[MCP client]
     Client --> Tools[Authenticated /mcp]
     External[External MCP client] --> Tools
@@ -111,6 +113,8 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | server/genie/figures.ts | Checks that each price and time belongs to the dish it is said about |
 | server/genie/streaming.ts | Decides which sentences may be shown before the answer is complete |
 | server/genie/consent.ts | Decides whether a whole message is an approval |
+| server/genie/allergies.ts | Words for what somebody avoids, in English, Hinglish and Devanagari: the seven allergens, foods made of them, food kept out by name, and what no menu records |
+| server/genie/unaided.ts | Reads a plain wish for food when no model answers |
 | server/genie/restrictions.ts | Reads stated allergies, diet and limits, and checks baskets with the shared `compatible` rule |
 | server/genie/tools.ts | Tools and fields the model may see, search argument repair |
 | server/genie/mcp.ts | Official SDK client on loopback with a two-minute bearer for the current user |
@@ -268,6 +272,29 @@ For several people it counts one main each and a side for two, and says that men
 
 `server/weather.ts` reads the current weather of a city from Open-Meteo, checks it and keeps it for 15 minutes. `GET /api/weather` and Genie share it. `personal()` in the controller adds it as the last and smallest signal after past orders and the hour, and `buildMeals()` adds it to the points of a meal. Precedence, thresholds, failures and the provider's terms are in [WEATHER](docs/WEATHER.md).
 
+### Without a model (8E.3A)
+
+Every message is read by rules first. Picks, quantities, checkout, approval, tracking, whole meals and requests by the weather never needed a model. When the provider fails, is busy, has no calls left or is not set, `unaided()` in the controller does what is left:
+
+1. "Add the masala dosa" acts when exactly one dish of the list or the cart has that name. With two it adds nothing.
+2. A question about the list on screen is answered from the facts of its dishes.
+3. `plainWish()` reads foods, cuisine, taste, meal, price, rating and time, and the usual search looks them up, up to three foods at once. An amount alone narrows the last list.
+4. Anything else is not guessed. Genie says that the assistant is unavailable and what it can read.
+
+The reply names the reason: no answer, busy, the limit of the day, or this person's share. `usage.unaided` marks it, so no evaluation counts it for the model. `scripts/evaluation/unaided.mjs` measures it apart.
+
+### Fair use of the model (8E.3A)
+
+`spend()` in `conversations.ts` counts under one lock, before a request is sent: the ceiling, the share of this person, and what is left for evaluation users. Guests of one network are counted in memory in `routes/chat.ts`. Numbers and what this does not stop: [API](docs/API.md#fair-use-of-the-model-8e3a).
+
+### What a restriction can do (8E.3A)
+
+| Said | Effect |
+|---|---|
+| One of the seven allergens, or food made of one, such as paneer or ghee | The allergen is enforced by the shared rule, for search, cart and order. "Paneer" alone in "without paneer" is a wish about one food and keeps only that out |
+| An allergy to something no menu records, such as kiwi | Dishes with it in the name are kept out, and Genie says at once and in the preview that it cannot check the rest |
+| Food somebody does not want or eat | Left out of lists by name, until they ask for it |
+
 ### Preference memory (8C)
 
 `server/genie/memory.ts` reads the person's newest 20 delivered orders each time it is needed: not cancelled, 90 seconds old, placed after the last reset. What it learns is never stored, so it cannot disagree with the orders or outlive them. `preference_memory` holds one row per user with the two decisions of that person, `enabled` and `since`. No row means on.
@@ -323,9 +350,9 @@ Search terms, filters and tabs live in the address. A change starts from the add
 
 A guest is an ordinary user without an email. Signing up adds the email and password to that user, which keeps the cart and orders, and ends the guest session. Access keys are stored as digests and are refused as browser sessions.
 
-## Planned engineering choices
+## Engineering choices
 
-Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, React Router, TanStack Query and plain CSS with tokens. Tailwind and Motion were planned and not needed. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Try Neon for PostgreSQL and one HTTPS Node service serving built assets, REST, SSE and /mcp. Host choice is open pending idle and streaming tests. No model training or vector database is needed.
+Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, React Router, TanStack Query and plain CSS with tokens. Tailwind and Motion were planned and not needed. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Neon holds PostgreSQL. One Node service on Render serves built assets, REST, SSE and /mcp over HTTPS. No model training or vector database is needed.
 
 | Location | Responsibility |
 |---|---|
@@ -362,6 +389,8 @@ erDiagram
   USERS ||--|| PROFILES : owns
   USERS ||--o{ SESSIONS : establishes
   USERS ||--o{ EVALUATION_TOKENS : authorizes
+  USERS ||--o{ ACCESS_TOKENS : "gives to assistants"
+  USERS ||--o| ORDER_LIMITS : "sets for one order"
   USERS ||--o{ CONVERSATIONS : holds
   CONVERSATIONS ||--o{ TURNS : contains
   USERS ||--o| PREFERENCE_MEMORY : decides

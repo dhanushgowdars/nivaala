@@ -1310,7 +1310,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     state.meals = { list, ask, seen: [...new Set([...seen, ...list.map(signature)])].slice(-40), tried: tried.slice(-20), until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
     remember(state, list.flatMap(m => m.items.map(({ quantity: _, role: __, ...d }) => d)));
     const limit = orderLimit(), home = cart.items[0];
-    meals = list.map(m => ({ ...m, limit, left: +(saidAs(limit) - m.total - beside(m.restaurant_id)).toFixed(2), why: reasons(m, list, ask, home?.restaurant_id).map(say.meal.reason) }));
+    meals = list.map(m => ({ ...m, limit, left: +(saidAs(limit) - m.total - beside(m.restaurant_id)).toFixed(2), why: say.meal.whys(reasons(m, list, ask, home?.restaurant_id)) }));
     const away = home && next.kind === 'meal' && list.some(m => m.restaurant_id !== home.restaurant_id);
     const { max_price: _, ...query } = searchArguments({}, state, '');
     return question(next, [lead || say.meal.lead(list.length, ask.people), ...meals.map((m, i) => say.meal.line(m, list.length > 1 ? i : undefined)), ask.people > 1 && say.meal.counted(ask.people), ...notes, away && say.meal.elsewhere(home.restaurant_name),
@@ -1331,6 +1331,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const use = learned && signals(learned, { ...query, ...(ask.heat ? { max_spice: 5 } : {}) }, message);
     const all: Bounds = { ...open, ...(home ? { home } : {}), minutes: Math.min(open.minutes ?? Infinity, faster), ...(use ? { liked: (d: Dish) => memoryPoints(matching(d, use)) } : {}) };
     const made = menus.flatMap(m => combine(m.dishes, ask, { ...all, limit: Math.min(bounds(m.id).limit, under) }));
+    usage.combined = (usage.combined ?? 0) + menus.reduce((sum, m) => sum + m.dishes.length, 0);
     // A cheaper or a faster meal was asked for by that alone. A food that was named is in every meal.
     const { now: sky, plain, report: seen_ } = under < Infinity || faster < Infinity || foods ? {} as Awaited<ReturnType<typeof season>> : await season({});
     const fitsSky = (d: Dish) => suitsSky(d, sky!.sky), usual = chooseMeals(made, ask, all, { seen });
@@ -1830,6 +1831,9 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const direct = (parts: (string | false | undefined)[]) => { usage.unaided = true; return done('options', [say.direct(busy), ...parts, say.which(found.length)].filter(Boolean).join('\n')); };
     const { cap, each } = stated(message), fresh = Object.entries(state.wishes ?? {}).some(([key, value]) => (wished as Record<string, any> | undefined)?.[key] !== value);
     const wish = plainWish(message, (cap ?? each) !== undefined || fresh || !!stated(message).diet), pointing = / (?:which|kaun\w*|kons[aei]|these|those|them|in ?mein|dono|both|out of) /.test(` ${clean(message)} `);
+    // What to avoid, and nothing else, was understood. It needs no model.
+    const avoid = stated(message);
+    if ((avoid.allergens?.length || avoid.untracked?.length || avoid.leave?.length) && !wish) return done('answer', [!!avoid.allergens?.length && say.noted(avoid.allergens), say.whatElse].filter(Boolean).join(' '));
     // A question about the list on screen is answered from the facts of its dishes.
     if (lastList.length > 1 && state.query && !wish?.foods.length && !wish?.unknown && (asksChoice(message) || pointing && (matters || comparing(message)))) {
       found = lastList;

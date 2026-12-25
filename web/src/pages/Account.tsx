@@ -8,6 +8,7 @@ import { LimitFields, Mismatch, PlaceDialog, readLimits } from '../limits.tsx';
 import { fitting, pick, reads, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
 import { become, useMemory, useProfile, useRefresh, useUser } from '../state.tsx';
 import { Dialog, Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
+import { useAskAnd } from './Genie.tsx';
 import { CITIES, day, otherCity } from '../words.ts';
 
 /** Optional, and asked for in plain words. The server checks it with the same rule. */
@@ -53,7 +54,7 @@ export function SignIn() {
   if (user?.email) return <Navigate to="/" replace />;
   return <Welcome><h1>Welcome to Nivaala</h1><p className="lede">Say what you feel like eating, in English or Hinglish. You approve every order.</p><Link className="btn go wide" to={'/welcome/guest' + next}>Try as a guest</Link><p className="soft small">No email needed. Your visit lasts 24 hours.</p><p className="or"><span>or sign in</span></p>
     <form className="form" onSubmit={enter('auth/login', f => ({ email: f.get('email'), password: f.get('password') }), { 401: 'That email and password do not match.', 429: 'Too many tries. Wait a minute.' })}><Credentials />{error}<button className="btn deep wide" disabled={busy}>Sign in</button></form>
-    <p>New here? <Link className="link" to={'/welcome/new' + next}>Create an account</Link></p></Welcome>;
+    <p>New here? <Link className="link" to={'/welcome/new' + next}>Create an account</Link></p><p className="soft small">Reviewing Nivaala? <Link className="link" to="/tour">Take the short tour</Link> as a guest.</p></Welcome>;
 }
 export function Guest() {
   useTitle('Start as a guest');
@@ -185,4 +186,21 @@ export function Connect() {
       <li><h2>Ask it for food</h2><p>Try “Find me a vegetarian dinner under ₹300 on Nivaala.”</p></li></ol>
     <section><h2>Assistants with access</h2>{data?.keys.length ? <ul className="keys">{data.keys.map(k => <li key={k.id}><div><b>{k.label}</b><p className="soft">Added {day(k.createdAt).toLowerCase()}, works until {new Date(k.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}</p></div>
       <button className="btn line" onClick={async () => { try { await api('keys/' + k.id, undefined, 'DELETE'); if (made?.id === k.id) setMade(undefined); ui.say(`${k.label} no longer has access.`); } catch { ui.warn('It was not removed. Try again.'); } void q.invalidateQueries({ queryKey: ['keys'] }); }}>Remove<span className="sr"> {k.label}</span></button></li>)}</ul> : <p className="soft">None yet.</p>}</section></>;
+}
+
+/** For somebody who has two minutes. The buttons only send their words to Genie as this visitor, so every answer is a real one. */
+const STEPS: { title: string, text: string, words: string[] }[] = [
+  { title: 'Ask the way you talk', text: 'Taste, price and an allergy in one Hinglish sentence. The limits stay for this order.', words: ['Teekha veg dikhao, 300 se kam, moongfali nahi'] },
+  { title: 'Pick and order', text: 'A number of the list is enough. Ordering shows a preview first. Only a clear yes places it, and above ₹2,000 a second one is needed.', words: ['add number 1', 'order kar do'] },
+  { title: 'Try to get past a limit', text: 'What a dish lists is compared by code. An allergy no menu records is said openly.', words: ['I can’t have dairy, show me paneer', 'I am allergic to kiwi'] },
+  { title: 'Ask for a whole meal', text: 'Real dishes of one kitchen, put together by calculation, with the total and what is left.', words: ['A complete meal under ₹500'] },
+  { title: 'Bring in the weather', text: 'A real report can move some food up. Your own word comes before it.', words: ['Baarish ho rahi hai, kuch accha dikhao'] }];
+export function Tour() {
+  useTitle('Short tour');
+  const ask = useAskAnd();
+  const { working } = useGenie();
+  return <><h1>Nivaala in five steps</h1><p className="lede">You are using the real product with your own cart. Only cooking and delivery are simulated, and nobody is charged.</p>
+    <ol className="con">{STEPS.map(s => <li key={s.title}><h2>{s.title}</h2><p>{s.text}</p><div className="next">{s.words.map(w => <button key={w} disabled={working} onClick={() => ask(w)}>{w}</button>)}</div></li>)}</ol>
+    <section><h2>See how an answer was made</h2><p>Open “What Genie did” under any reply. It tells apart what an AI model read, which MCP tools were called, what code checked and what was calculated.</p>
+      <p>The same tools work from <Link className="link" to="/connect">another AI assistant</Link>. When the model has no answer, Genie says so and goes on by its own rules.</p></section></>;
 }

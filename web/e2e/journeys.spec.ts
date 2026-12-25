@@ -38,6 +38,7 @@ test('from a spoken-style request to a tracked order, approved in the conversati
   // What Genie did is the server's own record of its tool calls.
   await page.getByText(/What Genie did/).click();
   await expect(page.locator('.trace code').filter({ hasText: 'search_restaurants' }).first()).toContainText('"min_spice":3');
+  await expect(page.locator('.trace .parts')).toContainText(/helped to read your message, \d+ request/);
   await lead.getByRole('button', { name: /^Add/ }).click();
   await expect(page.locator('.rail .lines li')).toHaveCount(1);
   await expect(page.locator('.rail .budget')).toContainText('Your limit for this order: up to ₹300');

@@ -102,6 +102,8 @@ export type Usage = {
   switched?: { from: string, reason: string },
   /** No model answered, and the code looked the food up. Never counted as a result of the model. */
   unaided?: true,
+  /** Dishes from which the code put whole meals together by calculation. The model has no part in that. */
+  combined?: number,
   /** Tool and reason for each rejected call. Never the arguments. */
   rejections?: string[]
 };

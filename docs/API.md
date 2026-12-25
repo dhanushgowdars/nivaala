@@ -174,7 +174,7 @@ POST /api/chat uses the browser cookie with X-Nivaala set to 1, or an evaluation
 
 Omit `conversation_id` and `reply_to` only on the first message. A message is 1 to 500 characters. `reply_to` proves the client has seen the newest reply, so two approvals sent together can never pass two stages.
 
-200 returns `conversation_id`, `turn_id`, `reply`, `awaiting_approval`, `cart`, `trace` (tool, arguments, outcome, milliseconds), `usage` (provider, model, calls, tokens, argument quality, failures) and, when relevant, `approval` {stage, expires_at, total} and `order`. Confirmation references are never returned. Repeating a `turn_id` returns the saved reply.
+200 returns `conversation_id`, `turn_id`, `reply`, `awaiting_approval`, `cart`, `trace` (tool, arguments, outcome, milliseconds), `usage` (provider, model, calls, tokens, argument quality, failures, `unaided` when the code read the wish without a model, `combined` for the number of dishes that meals were calculated from) and, when relevant, `approval` {stage, expires_at, total} and `order`. Confirmation references are never returned. Repeating a `turn_id` returns the saved reply.
 
 A search made by Genie uses a price, time or rating only when the person gave that number, in this message or earlier for the same order. "Quick", "cheap" and "well rated" set the order of the list. `trace` shows the arguments that were really used (P7.3B).
 
@@ -254,7 +254,7 @@ Browse anonymously or send a session cookie or evaluation bearer. A supplied bea
 |---|---|
 | city, diet | Same vocabulary as evaluation |
 | restaurant | Case-insensitive name substring |
-| dish, exclude_dish | Case-insensitive name substring or words |
+| dish, exclude_dish | Case-insensitive name substring or words. `exclude_dish` takes several with commas between them, up to 300 characters (8E.3A) |
 | cuisine, exclude_cuisine | Case-insensitive whole cuisine, singular or plural |
 | category | Kind of the dish, whatever the kitchen: the eight cuisines or Thali (8E.1A) |
 | suits | Comma-separated, all must hold: breakfast, lunch, dinner, snacks, late, dessert, filling, light, meal, savoury. From the kind of dish, not from portions or nutrition |

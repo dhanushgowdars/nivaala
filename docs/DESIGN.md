@@ -67,7 +67,8 @@ Only a limit that ends in 99 paise is shown as "under" the next rupee, which is 
 
 - The mark is the logo's arch with a bowl. Its steam moves only while Genie works or the microphone hears speech.
 - The person's words are a peacock bubble on the right. Genie answers on the page beside its mark.
-- While it works, the list shows the server's tool events with their real duration. Afterwards "What Genie did" keeps the same records with plain words and exact arguments. A refused call is shown as refused.
+- While it works, the list shows the server's tool events with their real duration. Afterwards "What Genie did" keeps the same records with plain words and exact arguments. Above them it tells apart who did what: the AI model with its number of requests or that none was used, the MCP calls, what code checked, and meals put together by calculation (8E.3A). A line stands there only when the server recorded it, and nothing about reasoning is shown.
+- What was checked and the question stand below the meals they are about. `/tour` holds five steps for somebody in a hurry, whose buttons only send their words to Genie (8E.3A). A refused call is shown as refused.
 - "Looking for" is read from the last search. "Only food that fits" comes from the limits API. Limits said in chat can be removed in one press, with undo.
 - The panel beside the food uses its own small layout and links to the full page.
 - "Why this fits" answers the request: the limit that was said, the spice, the time, what is not listed. It repeats nothing the card already shows, and says "joint" when two dishes are equal.

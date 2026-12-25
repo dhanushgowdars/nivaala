@@ -174,15 +174,22 @@ export function scaled(meal: Meal, people: number): Meal | undefined {
   return { ...meal, items, ...totals(items) };
 }
 
-export type Reason = { why: 'base', main: string[], base: string } | { why: 'side', main: string[], side: string } | { why: 'alone' | 'plain', main: string[] } | { why: 'sweet', sweet: string } |
+export type Reason = { why: 'base', main: string[], base: string } | { why: 'alone' | 'plain', main: string[] } |
   { why: 'suits', suit: Suit } | { why: 'hot' | 'mild' | 'cheapest' | 'fastest' | 'rated' | 'home' };
-/** Why a meal fits, from the table and from comparing it with the others in the same reply. */
+/** Why a meal fits, from the table and from comparing it with the others in the same reply. What sets it apart comes first. What holds for
+    every meal in the reply was asked for, and a dish on the side or for dessert is on the list already. Neither is said, and a meal with nothing to say about it gets no reason. */
 export function reasons(meal: Meal, all: Meal[], ask: MealAsk, home?: string): Reason[] {
+  const key = (r: Reason) => 'suit' in r ? r.why + r.suit : r.why, own = everyReason(meal, all, ask, home), rest = all.filter(m => m !== meal).map(m => everyReason(m, all, ask, home).map(key));
+  const listed = (r: Reason) => ['suits', 'hot', 'mild', 'alone'].includes(r.why) && rest.length > 0 && rest.every(o => o.includes(key(r)));
+  const rank = (r: Reason) => ['cheapest', 'fastest', 'rated'].includes(r.why) ? 0 : 1;
+  return own.filter(r => !listed(r)).sort((a, b) => rank(a) - rank(b));
+}
+function everyReason(meal: Meal, all: Meal[], ask: MealAsk, home?: string): Reason[] {
   const mains = meal.items.filter(isMain), main = mains.map(i => i.name), by = (role: Role) => meal.items.find(i => i.role === role)?.name;
-  const base = by('base'), side = by('side'), sweet = by('sweet'), others = all.filter(m => m !== meal);
+  const base = by('base'), side = by('side'), others = all.filter(m => m !== meal);
   const first = (score: (m: Meal) => number) => others.length > 0 && others.every(o => score(meal) > score(o));
   const suit = ask.suits.find(s => ['filling', 'light'].includes(s)) ?? ask.suits.find(s => ['breakfast', 'lunch', 'dinner'].includes(s));
-  return [...(base ? [{ why: 'base' as const, main, base }] : []), ...(side && main.length ? [{ why: 'side' as const, main, side }] : []), ...(!base && !side && main.length ? [{ why: mains.every(d => d.role === 'whole') ? 'alone' as const : 'plain' as const, main }] : []), ...(sweet ? [{ why: 'sweet' as const, sweet }] : []),
+  return [...(base ? [{ why: 'base' as const, main, base }] : []), ...(!base && !side && main.length ? [{ why: mains.every(d => d.role === 'whole') ? 'alone' as const : 'plain' as const, main }] : []),
     ...(suit && mains.length && mains.every(d => fits(d, [suit])) ? [{ why: 'suits' as const, suit }] : []),
     ...(ask.heat && mains.length && mains.every(d => ask.heat === 'hot' ? d.spice >= 3 : d.spice <= 2) ? [{ why: ask.heat }] : []),
     ...(home === meal.restaurant_id ? [{ why: 'home' as const }] : []),

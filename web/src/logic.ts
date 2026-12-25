@@ -140,10 +140,15 @@ export function opening(dishes: Dish[], hi: boolean) {
   const more = [cheap && (hi ? `${cheap.name} in sab mein sabse sasta hai, ${inr(cheap.price)}` : `${cheap.name} is the cheapest of these at ${inr(cheap.price)}`), quick && (hi ? `${quick.name} in sab mein sabse jaldi aayega, ${quick.minutes} minute mein` : `${quick.name} is the fastest of these at ${quick.minutes} minutes`)].filter(Boolean);
   return more.length ? `${lead} ${more.join(hi ? ', aur ' : ', and ')}.` : lead;
 }
-/** The same cart as in the card below, so the words leave it out and never contradict a later change. */
 /** The cards show the meals, so their lines are taken out of the text. */
-export const withoutMeals = (text: string) => text.split('\n').filter(line => !/: total ₹[\d.]+, (?:about|lagbhag) \d+ min/.test(line)).join('\n').trim();
+const mealLine = /: total ₹[\d.]+, (?:about|lagbhag) \d+ min/;
+/** The same cart as in the card below, so the words leave it out and never contradict a later change. */
 export const withoutCart = (text: string) => text.replace(/(?:^|\s)(?:Your cart has|Aapke cart mein)\s[^\n]*?Total ₹[\d,]+(?:\.\d+)?\./g, '').trim();
+/** What Genie says about meals, without the lines the cards show. What was checked and the question come after the cards, as in the text itself. */
+export function aroundMeals(text: string): [string, string] {
+  const lines = text.split('\n'), at = lines.findIndex(line => mealLine.test(line));
+  return at < 0 ? [text.trim(), ''] : [lines.slice(0, at).join('\n').trim(), lines.slice(at).filter(line => !mealLine.test(line)).join('\n').trim()];
+}
 /** Steps one after the other with the same name are one line that counts. All of them stay in "What Genie did". */
 export function grouped<T extends { label: string, done: boolean, ok?: boolean, ms?: number }>(steps: T[]) {
   const out: (T & { times: number })[] = [];

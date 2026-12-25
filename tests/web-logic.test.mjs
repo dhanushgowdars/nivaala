@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { best, better, current, deltas, grouped, later, opening, prose, reasons, tradeoff, unlike, wins, withoutCart } from '../web/src/logic.ts';
+import { aroundMeals, best, better, current, deltas, grouped, later, opening, prose, reasons, tradeoff, unlike, wins, withoutCart } from '../web/src/logic.ts';
 import { choose, prompts } from '../web/src/prompts.ts';
 import { read, words } from '../web/src/markdown.ts';
 import { fitting, heard, otherScript, pick, pieces, spoken } from '../web/src/speech.ts';
@@ -179,4 +179,10 @@ test('repeated steps are one line, and the card replaces the words about the car
   assert.equal(withoutCart('Done. Your cart has 1 × Masala Dosa. Total ₹120. Anything else?'), 'Done. Anything else?');
   assert.equal(withoutCart('Ho gaya. Aapke cart mein 2 × Idli hai. Total ₹1,120.50.'), 'Ho gaya.');
   assert.equal(withoutCart('Your cart is empty.'), 'Your cart is empty.');
+});
+
+test('what was checked and the question about meals come after the meals', () => {
+  const line = 'Masala Dosa ₹120 + Idli Sambar ₹90, Lake Kitchen: total ₹210, about 20 minutes, ₹90 left of ₹300. Why: the quickest of these.';
+  assert.deepEqual(aroundMeals(`Here are 2 meals, each from one kitchen:\n1. ${line}\n2. ${line}\nChecked: veg.\nWhich one shall I add?`), ['Here are 2 meals, each from one kitchen:', 'Checked: veg.\nWhich one shall I add?']);
+  assert.deepEqual(aroundMeals('Nothing fits.'), ['Nothing fits.', '']);
 });

@@ -7,7 +7,7 @@ import { LONGEST, useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Under, Versus, Why } from '../food.tsx';
 import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
 import { useOrder } from '../live.ts';
-import { current, ended, grouped, moved, opening, prose, withoutCart, withoutMeals, type Asked } from '../logic.ts';
+import { current, ended, grouped, moved, opening, prose, withoutCart, aroundMeals, type Asked } from '../logic.ts';
 import { Bill, Budget, OrderDialog, useWaiting } from '../order.tsx';
 import { choose, prompts, seen } from '../prompts.ts';
 import { Rich } from '../rich.tsx';
@@ -51,16 +51,26 @@ function said(args: Record<string, unknown> = {}) {
     a.max_price !== undefined && upTo(a.max_price).toLowerCase(), a.max_eta_minutes !== undefined && `within ${a.max_eta_minutes} minutes`, a.min_rating !== undefined && `kitchen rated ${a.min_rating} or more`, !!a.exclude_families?.length && `no ${a.exclude_families.join(', ')}`,
     !!a.allergens?.length && `no ${listed(a.allergens)}`].filter(Boolean).join(', ');
 }
+/** Who did what for this reply. Every line is a count or a flag the server recorded, and a line is missing when it did not happen. */
+function Parts({ of: { trace = [], usage, meals } }: { of: Reply }) {
+  const made = trace.filter(t => t.ok), limited = made.some(t => ['search_restaurants', 'get_menu', 'add_to_cart', 'preview_order', 'place_order'].includes(t.tool)), ranked = [made.some(t => t.weather) && 'the weather', made.some(t => t.timed) && 'the time of day', made.some(t => t.remembered) && 'your past orders'].filter(Boolean);
+  return <dl className="parts">{usage && <><dt>AI model</dt><dd>{!usage.model_calls ? 'Not used. Nivaala’s own rules read your message.' : usage.unaided ? 'Asked, but it gave no usable answer, so Nivaala’s own rules read your message.' : `${usage.model?.split('/').at(-1) ?? 'A language model'} helped to read your message, ${plural(usage.model_calls, 'request')}.`}</dd></>}
+    {trace.length > 0 && <><dt>MCP tools</dt><dd>{plural(trace.length, 'call')}, each with its arguments below.</dd></>}
+    {limited && <><dt>Checked by code</dt><dd>Diet, allergens and spending limit, on the server in every search and order step.</dd></>}
+    {!!usage?.combined && !!meals?.length && <><dt>Calculated</dt><dd>Meals put together from {plural(usage.combined, 'dish', 'dishes')} by price, time and what goes together.</dd></>}
+    {ranked.length > 0 && <><dt>Also looked at</dt><dd>What suits {ranked.join(' and ')}, within the same limits.</dd></>}</dl>;
+}
 /** The real tool calls of this reply, as the server recorded them. */
-function Trace({ trace }: { trace?: Reply['trace'] }) {
+function Trace({ of }: { of: Reply }) {
+  const { trace } = of;
   if (!trace?.length) return null;
-  return <details className="trace"><summary>What Genie did, {plural(trace.length, 'step')}</summary><ol>{trace.map((t, i) => <li key={i} className={t.ok ? '' : 'no'}><Icon name={t.ok ? toolIcons[t.tool] ?? 'check' : 'x'} size={18} />
-    <div><b>{t.compared ? 'Compared what a limit costs' : t.remembered ? 'Looked for what you often order' : t.timed ? 'Looked for what suits the time of day' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
+  return <details className="trace"><summary>What Genie did, {plural(trace.length, 'step')}</summary><Parts of={of} /><ol>{trace.map((t, i) => <li key={i} className={t.ok ? '' : 'no'}><Icon name={t.ok ? toolIcons[t.tool] ?? 'check' : 'x'} size={18} />
+    <div><b>{t.compared ? 'Compared what a limit costs' : t.remembered ? 'Looked for what you often order' : t.timed ? 'Looked for what suits the time of day' : t.weather ? 'Looked for what suits the weather' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
     <small>{t.ok ? 'done' : outcomes[t.code ?? ''] ?? 'refused'}, {t.ms} ms</small></li>)}</ol>
     <p className="soft small">These are the server’s records. An AI model may read your words, but prices, limits and orders come from Nivaala.</p></details>;
 }
 /** What the last search looked for beyond the limits. Read from the search itself, not from the message. */
-const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared && !t.remembered && !t.timed)?.args as Asked | undefined;
+const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared && !t.remembered && !t.timed && !t.weather)?.args as Asked | undefined;
 export function tastes(turns: Turn[]) {
   const now = turns.at(-1)?.result, args = askedFor(now);
   const looking = now?.looking && { text: `${upTo(now.looking.max_price)}, this chat only`, under: now.looking.max_price };
@@ -118,7 +128,7 @@ function around(text: string) {
 }
 
 /** Whole meals, each from one kitchen. A button only sends its words to Genie, which looks everything up again before it adds a meal. */
-function Meals({ of, last, asks, hi }: { of: Combination[], last: boolean, asks?: string, hi: boolean }) {
+function Meals({ of, last, asks, hi, says }: { of: Combination[], last: boolean, asks?: string, hi: boolean, /** What was checked, and the question. */ says: string }) {
   const { ask, working } = useGenie();
   const open = last && asks === 'meal', button = (kind: string, name: string, words: string, label?: string) => <button className={kind} disabled={working} aria-label={label} onClick={() => ask(words)}>{name}</button>;
   return <><div className="meals">{of.map((m, i) => { const n = i + 1; return <section className="meal" key={n} aria-label={`Meal ${n} from ${m.restaurant}`}>
@@ -129,7 +139,7 @@ function Meals({ of, last, asks, hi }: { of: Combination[], last: boolean, asks?
     <p className="sum"><span>Total</span><b>{inr(m.total)}</b></p>
     <p className="spare">{inr(m.left)} left of your {inr(Math.ceil(m.limit))}</p>
     {m.why.length > 0 && <p className="soft small why"><b>Why it fits:</b> {m.why.join(', ')}.</p>}
-    {open && button('btn go wide', `Add this meal, ${inr(m.total)}`, hi ? `meal ${n} add kar do` : `Add meal ${n}`)}</section>; })}</div>
+    {open && button('btn go wide', `Add this meal, ${inr(m.total)}`, hi ? `meal ${n} add kar do` : `Add meal ${n}`)}</section>; })}</div>{says && <Rich>{says}</Rich>}
     {last && asks === 'meal_replace' && <div className="next">{button('', 'Yes, start a new order', 'yes')}{button('', 'Keep my order', 'no')}</div>}
     {open && <div className="next">{button('', 'Another combination', hi ? 'koi aur combination dikhao' : 'another combination')}{button('', 'Cheaper', 'cheaper')}{button('', 'Faster', 'faster')}</div>}</>;
 }
@@ -187,10 +197,10 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
   // Why past orders counted stands right above the list it is about, never out of sight below it.
   const memory = first && r.memory, daytime = first && r.daytime, weather = (first || r.meals) && r.weather;
   const list = [memory, daytime, weather].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, turn.text);
-  const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
+  const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/m, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : summary ? withoutCart(turn.text) : current(turn.text, r.order, now);
-  const [lead, after] = last && r.tradeoff ? around(text) : [r.meals ? withoutMeals(memoryless(weather ? text.replace(weather.says, '').trim() : text, r)) : text, ''];
-  return <>{lead && <Rich>{lead}</Rich>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <Rich>{after}</Rich>}{r.meals && <Meals of={r.meals} last={last} asks={r.asks} hi={r.language === 'hi'} />}
+  const [lead, after] = last && r.tradeoff ? around(text) : r.meals ? aroundMeals(memoryless(weather ? text.replace(weather.says, '').trim() : text, r)) : [text, ''];
+  return <>{lead && <Rich>{lead}</Rich>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && !r.meals && <Rich>{after}</Rich>}{r.meals && <Meals of={r.meals} last={last} asks={r.asks} hi={r.language === 'hi'} says={after} />}
     {r.meals && r.memory && <p className="soft small say">{r.memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {daytime && <p className="soft small say">{daytime.says}</p>}
@@ -211,7 +221,7 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
     {summary && offer([['Order it', 'order it'], ['Make it two', 'make it two'], ['Something else', 'show me something else']])}
     {last && <Recover reply={r} />}
     {last && r.kind === 'unavailable' && <div className="next"><Link to="/explore">Browse dishes</Link><Link to="/orders">See my orders</Link></div>}
-    <Trace trace={r.trace} /></>;
+    <Trace of={r} /></>;
 }
 
 /** An answer from before the person moved. What it found is kept to read, and nothing of it can be opened, added or confirmed here. */

@@ -79,9 +79,12 @@ test('order events reach their owner once, in order, and end with the order', { 
 
   await t.test('two connections of one person agree, and cancelling reaches both', async () => {
     const user = await stage.person(), { order: { order_id: id } } = await buy(user);
+    // Cancelled when both have the first step. One that connects after the end is rightly told only the end.
+    let ready = 0, both;
+    const connected = new Promise(resolve => { both = resolve; });
     const all = await Promise.all([0, 1].map(async i => {
       const seen = [];
-      for await (const e of events(await open(id, user))) { seen.push(e.id); if (!i && seen.length === 1) assert.equal((await user.say('cancel my order')).kind, 'cancelled'); }
+      for await (const e of events(await open(id, user))) { seen.push(e.id); if (seen.length > 1) continue; if (++ready === 2) both(); if (i) continue; await connected; assert.equal((await user.say('cancel my order')).kind, 'cancelled'); }
       return seen;
     }));
     assert.deepEqual(all, [['PLACED', 'CANCELLED'], ['PLACED', 'CANCELLED']]);

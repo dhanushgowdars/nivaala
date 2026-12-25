@@ -62,6 +62,14 @@ test('without a model', { skip: !url }, async t => {
       assert.equal(body.usage.unaided, undefined);
     }
   });
+  await t.test('what to avoid is noted without a model, and what cannot be checked is said', async () => {
+    const user = await stage.person(), noted = await user.say('I am allergic to dairy');
+    assert.match(noted.reply, /From now on I leave out dishes that list dairy\. What else would you like\?/);
+    assert.ok((await user.say('show me something')).options.every(d => !d.allergens.includes('dairy')));
+    const kiwi = await user.say('I am allergic to kiwi');
+    assert.match(kiwi.reply, /cannot check for kiwi[\s\S]*What else would you like/);
+    assert.doesNotMatch(kiwi.reply, /unavailable/);
+  });
   await t.test('ordering by plain words works to the end, with the same preview and approval', async () => {
     const user = await stage.person();
     await user.say('show me south indian food');

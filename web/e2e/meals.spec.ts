@@ -11,7 +11,8 @@ test('a whole meal is shown with its sum, changed by a dish and added as one', a
   const rupees = (text: string | null) => Number(text!.replace(/[^\d.]/g, ''));
   expect(lines.reduce((all, x) => all + rupees(x), 0)).toBe(rupees(total));
   await expect(first).toContainText(`₹${600 - rupees(total)} left of`);
-  await expect(first).toContainText('Why it fits:');
+  // A reason only where one sets a meal apart (8E.3A).
+  await expect(page.locator('.meal .why').first()).toContainText(/^Why it fits: the (?:lowest total|quickest|best rated kitchen)/);
   // The cards say it, so the text above does not repeat it.
   await expect(page.locator('.turn').last().locator('.it')).not.toContainText(': total ₹');
   expect((await call(page, 'cart')).body.cart.items).toEqual([]);
@@ -60,4 +61,35 @@ test('meals fit a phone and the small panel', async ({ page }) => {
   await page.screenshot({ path: process.env.MEAL_SHOTS ? process.env.MEAL_SHOTS + '/phone.png' : undefined, fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: process.env.MEAL_SHOTS ? process.env.MEAL_SHOTS + '/wide.png' : undefined, fullPage: true });
+});
+
+test('the meals stand between what Genie says first and its question, and the record tells who did what', async ({ page }) => {
+  await visit(page);
+  await ask(page, 'A complete meal under ₹500');
+  const said = page.locator('.turn').last();
+  await expect(said.locator('.meal').first()).toBeVisible();
+  const order = await said.evaluate(turn => { const all = [...turn.querySelectorAll('*')], at = (test: RegExp) => all.findIndex(e => !e.children.length && test.test(e.textContent ?? '')); return [at(/^Here (?:is|are) /), all.findIndex(e => e.matches('.meal')), at(/shall I add|Shall I add/i)]; });
+  expect(order[0]).toBeGreaterThan(-1);
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  await said.getByText(/What Genie did/).click();
+  const parts = said.locator('.parts');
+  await expect(parts).toContainText('Not used. Nivaala’s own rules read your message.');
+  await expect(parts).toContainText(/Meals put together from \d+ dish/);
+  await expect(parts).toContainText('Checked by code');
+  await healthy(page);
+});
+
+test('the short tour starts as a guest and its steps are real messages', async ({ page }) => {
+  await page.goto('/welcome');
+  await expect(page.getByRole('link', { name: 'Take the short tour' })).toBeVisible();
+  await visit(page);
+  await page.goto('/tour');
+  await expect(page.getByRole('heading', { name: 'Nivaala in five steps' })).toBeVisible();
+  await healthy(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await fits(page);
+  await page.getByRole('button', { name: 'A complete meal under ₹500' }).click();
+  await expect(page).toHaveURL(/genie/);
+  await expect(page.locator('.meal').first()).toBeVisible();
+  expect((await call(page, 'cart')).body.cart.items).toEqual([]);
 });

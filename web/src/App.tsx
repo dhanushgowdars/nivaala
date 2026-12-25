@@ -22,6 +22,7 @@ const page = <M,>(from: () => Promise<M>, pick: (m: M) => ComponentType) => lazy
   return new Promise<M>(() => {});
 })) }));
 const Connect = page(load.account, m => m.Connect), Guest = page(load.account, m => m.Guest), ProfilePage = page(load.account, m => m.ProfilePage), SignIn = page(load.account, m => m.SignIn), SignUp = page(load.account, m => m.SignUp);
+const Tour = page(load.account, m => m.Tour);
 const Checkout = page(load.checkout, m => m.Checkout), Orders = page(load.orders, m => m.Orders), Track = page(load.orders, m => m.Track);
 addEventListener('load', () => setTimeout(() => { for (const get of Object.values(load)) void get().catch(() => {}); }, 2500), { once: true });
 
@@ -72,7 +73,7 @@ function Shell() {
 }
 const Footer = () => <footer><div className="in"><div><Link className="brand" to="/"><Logo /><span>nivaala</span></Link><p>Say what you want, see why it fits, and approve every order yourself.</p></div>
   <div><h2>Eat</h2><Link to="/explore">All dishes</Link><Link to="/explore?show=kitchens">Kitchens</Link><Link to="/orders">Your orders</Link></div>
-  <div><h2>Genie</h2><Link to="/genie">Start a conversation</Link><Link to="/connect">Use another AI assistant</Link></div>
+  <div><h2>Genie</h2><Link to="/genie">Start a conversation</Link><Link to="/connect">Use another AI assistant</Link><Link to="/tour">Short tour</Link></div>
   <div><h2>You</h2><Link to="/profile">Profile and food limits</Link><a href="/credits.html">Photo credits</a></div>
   <p className="fine">Photos show the dish, not the exact plate from each kitchen. Kitchen signs are drawn by Nivaala and are not their logos. Allergens are as listed by the kitchen. Nivaala cannot check for traces. Orders and deliveries are simulated.</p></div></footer>;
 
@@ -94,5 +95,5 @@ function useCalm() {
 export const App = () => <QueryClientProvider client={client}><BrowserRouter><GenieProvider><UiProvider><Trail /><Suspense fallback={<Loading what="Opening Nivaala" />}><Routes>
   <Route path="/welcome" element={<SignIn />} /><Route path="/welcome/guest" element={<Guest />} /><Route path="/welcome/new" element={<SignUp />} />
   <Route element={<Members><Shell /></Members>}><Route index element={<Home />} /><Route path="explore" element={<Explore />} /><Route path="dish/:name" element={<DishPage />} /><Route path="restaurant/:id" element={<Kitchen />} />
-    <Route path="genie" element={<GeniePage />} /><Route path="checkout" element={<Checkout />} /><Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<Track />} /><Route path="profile" element={<ProfilePage />} /><Route path="connect" element={<Connect />} />
+    <Route path="genie" element={<GeniePage />} /><Route path="checkout" element={<Checkout />} /><Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<Track />} /><Route path="profile" element={<ProfilePage />} /><Route path="connect" element={<Connect />} /><Route path="tour" element={<Tour />} />
     <Route path="*" element={<div className="mid"><h1>There is nothing at this address</h1><Link className="btn go" to="/">Go home</Link></div>} /></Route></Routes></Suspense></UiProvider></GenieProvider></BrowserRouter></QueryClientProvider>;

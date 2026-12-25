@@ -394,6 +394,20 @@ Zero real requests. `meals.test.mjs` compares every offered dish, price and sum 
 
 Zero real model requests. Runs of the scripts have no weather report. Requests by the weather alone no longer reach the model, so R10 and similar messages now measure the code, and a later run needs its own label. A run against the deployed site has real weather, which changes lists from hour to hour.
 
+#### Without a model (8E.3A)
+
+**No result of a model, and not comparable with one.** `BENCH_DATABASE_URL=... node --import tsx scripts/evaluation/unaided.mjs`, no provider set, the real catalogue, six cities, 25 December 2026. Each answer is compared with the catalogue: does every listed dish keep what the message asks for?
+
+| Set | Requests by cities | Fitting list | True reason, with alternatives | Said to be not understood | Wrong or missed |
+|---|---:|---:|---:|---:|---:|
+| The 32 of the independent audit, 17 of which ended in "unavailable" at `26a8748` | 192 | 159 | 33 | 0 | 0 |
+| 25 other phrases, written afterwards | 150 | 106 | 44 | 0 | 0 |
+| 7 that are no wish for food | 42 | 0 | 0 | 42 | 0 |
+
+The rules were corrected after reading the answers, for the second set too, so neither set is unseen. No official sentence is written into the rules. How often people say something the rules do not read is unknown.
+
+Lists by number, order words, amounts and allergy words now reach fewer model calls than before, so a later run with the real model needs its own label.
+
 ### Real model: gemini-3.5-flash-lite on gemini
 
 Commit 1f521ac, code 823dbb5b78c36fb8, marking 200c3a9e9bc1, data 0065382e29282cd8, prompt a4c9beb08c30, default budget ₹500.

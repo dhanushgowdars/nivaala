@@ -230,6 +230,7 @@ export function replies(lang: Language) {
     broad: (list: { said: string, as: string }[]) => t(`Menus list ${spoken(names([...new Set(list.map(x => x.as))]), and)} and not ${spoken(list.map(x => x.said), or)}, so I leave out every dish that lists ${spoken(names([...new Set(list.map(x => x.as))]), or)}.`,
       `Menu mein ${spoken(list.map(x => x.said), or)} alag se nahi likha hota, sirf ${spoken(names([...new Set(list.map(x => x.as))]), and)}. Isliye jis dish mein ${spoken(names([...new Set(list.map(x => x.as))]), or)} listed hai, woh nahi dikhaunga.`),
     /** An allergy the menus do not record. It is never passed over in silence. */
+    noted: (list: string[]) => t(`From now on I leave out dishes that list ${spoken(names(list), or)}.`, `Ab se woh dishes nahi dikhaunga jinmein ${spoken(names(list), or)} listed hai.`),
     cannotCheck: (list: string[]) => t(`I cannot check for ${spoken(list, or)}, because menus here do not record it. I leave out dishes with ${spoken(list, or)} in the name. Any other dish may still contain it, so please ask the restaurant before you order.`,
       `${spoken(list, or)} main check nahi kar sakta, kyunki yahan menu mein yeh likha nahi hota. Jis dish ke naam mein ${spoken(list, or)} hai, woh nahi dikhaunga. Baaki dishes mein phir bhi ho sakta hai, isliye order se pehle restaurant se zaroor pooch lo.`),
     leftOutFood: (list: string[]) => t(`I leave out dishes with ${spoken(list, or)} in the name. Menus do not list ingredients, so I cannot rule it out in the others.`, `Jis dish ke naam mein ${spoken(list, or)} hai, woh nahi dikhaunga. Menu mein ingredients nahi likhe hote, isliye baaki mein hone ki guarantee nahi de sakta.`),
@@ -248,19 +249,21 @@ export function replies(lang: Language) {
       reason(r: Reason): string {
         const main = 'main' in r ? spoken(r.main.map(short), and) : '';
         switch (r.why) {
-          case 'base': return t(`${main} with ${short(r.base)} to eat it with`, `${main} ke saath khane ke liye ${short(r.base)}`);
-          case 'side': return t(`${short(r.side)} on the side`, `side mein ${short(r.side)}`);
-          case 'alone': return t(`${main} ${'main' in r && r.main.length > 1 ? 'are meals' : 'is a meal'} on ${'main' in r && r.main.length > 1 ? 'their' : 'its'} own, so nothing extra is added`, `${main} apne aap mein poora khana hai, isliye aur kuch nahi joda`);
+          case 'base': return t(`${short(r.base)} goes with the ${main}`, `${main} ke saath ${short(r.base)} jamta hai`);
+          case 'alone': return t(`usually eaten on ${'main' in r && r.main.length > 1 ? 'their' : 'its'} own`, 'aam taur par akele hi khaya jaata hai');
           case 'plain': return t(`${main} without rice or bread, which such a dish usually goes with`, `${main} bina chawal ya roti ke, jo aam taur par saath mein khaye jaate hain`);
-          case 'sweet': return t(`${short(r.sweet)} for dessert`, `meethe mein ${short(r.sweet)}`);
-          case 'suits': return t(({ filling: 'the main is a filling kind of food', light: 'light food' } as Record<string, string>)[r.suit] ?? `usual food for ${r.suit}`, ({ filling: 'main dish pet bharne wali hai', light: 'halka khana' } as Record<string, string>)[r.suit] ?? `${r.suit} ka aam khana`);
+          case 'suits': return t(({ filling: 'the main is a filling dish', light: 'a lighter kind of food' } as Record<string, string>)[r.suit] ?? `usual food for ${r.suit}`, ({ filling: 'main dish pet bharne wali hai', light: 'halka khana' } as Record<string, string>)[r.suit] ?? `${r.suit} ka aam khana`);
           case 'hot': return t('spice 3 or more in the main', 'main dish mein spice 3 ya zyada');
           case 'mild': return t('spice 2 or less in the main', 'main dish mein spice 2 ya kam');
-          case 'cheapest': return t('the lowest total of these', 'inmein sabse kam total');
-          case 'fastest': return t('the quickest of these', 'inmein sabse jaldi');
-          case 'rated': return t('the best rated kitchen of these', 'inmein sabse acchi rating wala kitchen');
+          case 'cheapest': case 'fastest': case 'rated': return '';
           case 'home': return t('from the kitchen of your cart', 'aapke cart wale kitchen se');
         }
+      },
+      /** What sets a meal apart is one phrase, not "of these" three times. */
+      whys(list: Reason[]): string[] {
+        const best = { cheapest: t('the lowest total', 'sabse kam total'), fastest: t('the quickest', 'sabse jaldi'), rated: t('the best rated kitchen', 'sabse acchi rating wala kitchen') } as Record<string, string>;
+        const top = list.filter(r => best[r.why]);
+        return [...(top.length ? [t(`${spoken(top.map(r => best[r.why]!), and)} of these`, `inmein ${spoken(top.map(r => best[r.why]!), and)}`)] : []), ...list.filter(r => !best[r.why]).map(this.reason)];
       },
       name: (m: Meal) => m.items.map(i => `${i.quantity > 1 ? i.quantity + ' × ' : ''}${short(i.name)}`).join(' + '),
       line(m: Meal & { left: number, limit: number, why: string[] }, i?: number) {

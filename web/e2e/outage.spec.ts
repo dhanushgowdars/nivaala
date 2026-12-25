@@ -5,8 +5,17 @@ test('with the model down, Genie says so and ordering still works', async ({ pag
   await visit(page);
   await request.post('/__test/model/down');
   try {
+    // A plain wish is read by the code, which says so (8E.3A).
     await ask(page, 'something with paneer that my friends would enjoy');
-    await expect(page.locator('.say')).toContainText(/unavailable/i);
+    const said = page.locator('.turn').last();
+    await expect(said).toContainText('The assistant is unavailable right now, so this comes straight from the menus.');
+    await expect(said).toContainText(/Kadai Paneer is the closest match at ₹280/);
+    await expect(said).not.toContainText('Here is what I found');
+    await said.getByText(/What Genie did/).click();
+    await expect(said.locator('.parts')).toContainText('Asked, but it gave no usable answer, so Nivaala’s own rules read your message.');
+    // What no rule reads is not guessed.
+    await ask(page, 'is that a good idea?');
+    await expect(page.locator('.turn').last()).toContainText(/unavailable right now\. Nothing was ordered/);
     await page.locator('.next').getByRole('link', { name: 'Browse dishes' }).click();
     await page.locator('.card').filter({ hasText: 'Kadai Paneer' }).getByRole('link', { name: 'Kadai Paneer' }).click();
     await page.locator('.di').getByRole('button', { name: /^Add/ }).click();

@@ -23,6 +23,12 @@ Record meaningful contributions with an actual date, tool, accepted and rejected
 | 21 Dec 2026 | Cloudflare and Gemini paired checks with Codex-assisted reporting | Baseline a0624d0. Developer ran both providers independently. Cloudflare 7/12 raw and 12/12 normalized, mean 2.13 s. Gemini returned two 503s, ten skipped. Retained strict scoring and chose Cloudflare for development. Keep backup disabled until verified. |
 | 21 Dec 2026 | Codex implemented P1a on base `61e5472` | Split Express composition from startup so real HTTP tests can use ephemeral ports. Kept provider ESM and environment files intact. Verified clean npm install, typecheck, build, 27/27 offline tests, dataset audit and both dev and production health checks on Windows. No live model calls. Hosted HTTPS and the expanded remote CI run remain pending. |
 
+### 25 December 2026 · 8E.3A
+
+A separate Claude Code session (Claude Opus 5.6) audited `26a8748` without changing it. The developer accepted the audit and ordered the corrections, their priority and their limits: no model calls, no production data, no broad refactoring. Claude Code made them with the audit's cases as regression tests.
+
+Rejected on the way: reading "a plate of dosa under ₹300" as a limit of one dish, because an older test rightly calls it unclear. The first full run found eight tests without their own database and one real mistake. A measurement that counted "too many messages" as an answer was corrected before its numbers were used. Not checked: the real model, a real phone, the deployed site.
+
 ### 23 December 2026 · P7
 
 Claude Code (Claude Opus 5.6) made two working prototypes and then built the browser app. The developer reviewed both and overruled its first plan: Prototype A instead of B, plain photos instead of arch shapes, and conversation instead of a fill-in sentence. The developer also asked for the safety gap between chat and checkout to be closed on the server. Checked by automated server and browser tests and by reading screenshots. The tests found faults in Claude's own code, listed in the changelog. No production model calls were used.

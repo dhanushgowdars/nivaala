@@ -40,7 +40,9 @@ export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dis
 export type Memory = { enabled: boolean, since: string | null, orders: number, cuisines: { name: string, orders: number }[], spice?: { level: 'spicy' | 'mild', orders: number }, dishes: { name: string, orders: number }[] };
 export type AccessKey = { id: string, label: string, createdAt: string, expiresAt: string };
 
-export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number, compared?: true, remembered?: true, timed?: true };
+export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean, code?: string, ms: number, compared?: true, remembered?: true, timed?: true, weather?: true };
+/** Who did what for one reply, counted by the server. */
+export type Usage = { model_calls: number, model?: string, unaided?: true, combined?: number };
 /** Limits of one order that exclude each other. Each choice names the limit that would move, and by how much. */
 export type Change = { limit: 'price' | 'time' | 'rating' | 'spice', kind: 'order' | 'taste', from: number, to: number, by: number, scope?: 'dish' | 'order' };
 export type Tradeoff = { subject: string, choices: { id: string, say: string, dish: Dish, changes: Change[] }[], fixed: { diet?: Diet, allergens: string[], budget: number } };
@@ -60,7 +62,7 @@ export type Reply = {
   looking?: { max_price: number, max_total?: number, max_dish_price?: number },
   /** A change refused because of money. */
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
-  tradeoff?: Tradeoff, meals?: Combination[], options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
+  tradeoff?: Tradeoff, meals?: Combination[], options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[], usage?: Usage
 };
 /** What the provider reports for a delivery city. The link to it has to stand beside the data. */
 export type Weather = { city: string, sky: 'rainy' | 'cool' | 'hot' | 'neutral', condition: string, temperature: number, precipitation: number, observed_at: string, valid_until: string,

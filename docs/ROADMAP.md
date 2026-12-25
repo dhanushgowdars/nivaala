@@ -59,7 +59,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8E.1 | Core product intelligence, from the owner's production test | **8E.1A and 8E.1B built, TESTED on this computer and accepted by the developer as local implementations at `1af92f7`.** Every open check stays open. Not deployed, not tried with the real model. Every finding is in [its own table](#owner-findings-from-production-8e1) | Each finding meets its row there, without a model call, migration on production or deployment | REL-1 | 1 day |
 | 8E-W, 8E.3 | Weather intelligence | **Built and TESTED on this computer, waiting for the developer's review**: weather.test.mjs, weatherchat.test.mjs (six cities), weather.spec.ts, outage-weather.spec.ts, and six real requests by hand. Not deployed. [Terms, rules and limits](WEATHER.md) | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
 | 8E-M (F5), 8E.2 | Intelligent meal combinations and budget optimization | **Built, TESTED on this computer and accepted by the developer as a local implementation at `cf8d1e6`**, open checks unchanged. CI passed on the branch: meals.test.mjs (six cities), mealcart.test.mjs, mcp.mjs, meals.spec.ts. Not deployed, not tried with the real model | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
-| 8E.3A | Corrections from the independent audit, before group ordering | **In work since 25 December**, authorized by the developer. [Every finding](#audit-corrections-8e3a) | The audit's cases are regression tests in English and Hinglish, each finding is fixed or stays listed | [Audit](INDEPENDENT_AUDIT.md) accepted | 3–6 h |
+| 8E.3A | Corrections from the independent audit, before group ordering | **Built and TESTED on this computer, waiting for the developer's review.** 16 findings fixed, one partly, nine open or deferred, each with its evidence: [every finding](#audit-corrections-8e3a). Not deployed, not tried with the real model | The audit's cases are regression tests in English and Hinglish, each finding is fixed or stays listed | [Audit](INDEPENDENT_AUDIT.md) accepted | 3–6 h |
 | 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
 | 9 | Independent testing: external MCP client, 15 additional scenarios, eight hostile kitchens, a rehearsal in the judges' way | Open | Each reported apart from the 40 | REL-1 | 45–90 min |
 | 10 | Final evaluation on the final candidate, reliability, devices, accessibility, final grouped deployment | Open | Own label and quota approval. Earlier scores stay as they are | 8E, 9 | 2–4 h |
@@ -92,27 +92,27 @@ From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the
 | A-03 | P0 | A list "under ₹300 each" and a refusal of three portions as "over ₹300": dish, person and order are mixed | **Fixed**. While it is open what an amount covers, the list no longer says "each", and going over it asks once. Dish, whole order and "per person for 3" each work. plainwords.test.mjs |
 | A-04 | P0 | Cheese, paneer, ghee and butter are not known as dairy. "Can't have", "don't eat" and Hindi forms are not read. Unknown allergies must be said | **Fixed** for the words in allergies.ts. Foods made of a declared allergen are enforced as that allergen, "can't have", "don't eat" and Hindi forms are read, and an allergy that no menu records is said at once and before the order, and kept out by name. No list of words is complete, and menus record seven allergens only. plainwords.test.mjs |
 | A-05 | P0 | Without a model 17 of 32 ordinary requests end in "unavailable" | **Fixed** for plain requests. The same 32 phrases in six cities: none ends in "unavailable" and none lists food that breaks the request (159 lists, 33 refusals with a true reason). 25 further phrases: 106 lists, 44 refusals, two rules were corrected after reading those. Every such reply says that no assistant took part. `scripts/evaluation/unaided.mjs`, unaided.test.mjs |
-| A-06 | P0 | README: live and MCP address, test access, feature status, results, AI log | Open |
-| A-07 | P0 | Rotate the database credential, and keep its state out of public notes | Open |
-| A-08 | P0 | Migration 0009 on Neon, deployment of 8E, smoke tests | Open |
-| A-09 | P1 | The 40 intents have not run since `accd56d`. 8E never ran with a real model | Open |
+| A-06 | P0 | README: live and MCP address, test access, feature status, results, AI log | **Fixed**: addresses, test access, what is live and what is only built, setup, results with their commit, AI log. Older checks moved to [DEVELOPMENT](DEVELOPMENT.md). To be read again after the deployment, when "Built" becomes "Live" |
+| A-07 | P0 | Rotate the database credential, and keep its state out of public notes | Open, for the developer. Its sentences were taken out of the present documents, the git history still has them |
+| A-08 | P0 | Migration 0009 on Neon, deployment of 8E, smoke tests | Deferred to the release, for the developer. 8E.3A adds no migration |
+| A-09 | P1 | The 40 intents have not run since `accd56d`. 8E never ran with a real model | Deferred to the final evaluation, which needs the developer's approval of the calls |
 | A-10 | P1 | Lists by the weather repeat one dish, up to four times of five | **Fixed**. 24 lists on the real catalogue, six cities by rainy, cool, hot and neutral: no dish twice. Where a city has only one or two fitting foods the usual ones join and are not called fitting. craving.test.mjs, weatherchat.test.mjs, [WEATHER](WEATHER.md#on-home-8e3a) |
 | A-11 | P1 | `HEAD /` and `GET /` without `text/html` answer 404 | **Fixed** on this computer, not deployed. The pages of the site answer HEAD, `*/*` and no Accept. Unknown addresses, `/api`, `/mcp` and requests for JSON alone stay 404 for them. access.test.mjs |
 | A-12 | P1 | One person can use the whole daily AI quota | **Fixed** on this computer, not deployed. One person gets a third, guests of one network two shares, a fifth is left for evaluation users. It is fair between people and no protection against many made-up identities. access.test.mjs, [API](API.md#fair-use-of-the-model-8e3a) |
-| A-13 | P1 | Keep-alive that asks `/health` and never `/ready` | Open |
-| A-14 | P1 | ARCHITECTURE calls the web app planned and misses tables | Open |
-| A-15 | P1 | Voice on one real phone | Open |
-| A-16 | P2 | Meal replies announce meals before naming one, and some reasons say nothing | Open |
-| A-17 | P2 | Claude Desktop or Cursor as a client | Open |
+| A-13 | P1 | Keep-alive that asks `/health` and never `/ready` | Open, for the developer: an outside service has to ask `/health` |
+| A-14 | P1 | ARCHITECTURE calls the web app planned and misses tables | **Fixed**. The web app is no longer called planned, both missing tables are in the diagram, and the parts of 8E.3A are described |
+| A-15 | P1 | Voice on one real phone | Open, for the developer: needs a phone |
+| A-16 | P2 | Meal replies announce meals before naming one, and some reasons say nothing | **Fixed**. The question and what was checked follow the meals. A reason says what sets a meal apart, once, and repeats nothing the list shows. meals.test.mjs, web-logic.test.mjs, meals.spec.ts |
+| A-17 | P2 | Claude Desktop or Cursor as a client | Open, in step 9 of the [remaining work](#remaining-work) |
 | A-18 | P2 | MCP Inspector in its direct browser mode is refused by its origin | **Partly fixed**. `MCP_BROWSER_ORIGINS` lets exact origins in, empty by default, never a wildcard, token still needed. Whether production sets it is the developer's choice. Checked with requests, not with the Inspector itself. access.test.mjs |
 | A-19 | P2 | The weather never changes the food on Home | **Fixed**. The first tab of Home counts hour, weather and taste, in this order, after every limit, and names what the weather moved. site-search.test.mjs, weather.spec.ts |
 | A-20 | P2 | "Its pouring outside" and "I am freezing" are not read as weather | **Fixed** for these and similar words. "Pouring sauce", "I am hot" and "frozen food" stay food or nothing. weather.test.mjs |
 | A-21 | P2 | "Go for it" cancels a waiting preview | **Fixed**. It keeps the preview and asks for a clear yes. It is no approval. plainwords.test.mjs |
-| A-22 | P2 | The trace does not tell the model's part from what code checked | Open |
-| A-23 | P2 | No quick start for a judge | Open |
-| A-24 | P3 | `controller.ts` is one function of 1,800 lines | Open |
-| A-25 | P3 | Only one of the 40 intents tests an injection. The 15 further scenarios and the eight hostile kitchens are open | Open |
-| A-26 | P3 | No OAuth, so hosted assistants cannot connect | Open |
+| A-22 | P2 | The trace does not tell the model's part from what code checked | **Fixed**. "What Genie did" tells the model, MCP calls, checks by code and calculated meals apart, each from what the server recorded. journeys.spec.ts, meals.spec.ts |
+| A-23 | P2 | No quick start for a judge | **Fixed**, small: `/tour`, five steps for a guest whose buttons send real messages. Not deployed. meals.spec.ts |
+| A-24 | P3 | `controller.ts` is one function of 1,800 lines | Deferred until after the submission. No broad refactoring was ordered for 8E.3A |
+| A-25 | P3 | Only one of the 40 intents tests an injection. The 15 further scenarios and the eight hostile kitchens are open | Open, in step 9. A dish or kitchen name is still never obeyed as an instruction, checked by the older tests |
+| A-26 | P3 | No OAuth, so hosted assistants cannot connect | Deferred. OAuth is a feature of its own |
 
 ## Owner findings from production (8E.1)
 

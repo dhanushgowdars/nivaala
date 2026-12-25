@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { kindOf, rolesOf } from '../server/commerce/taxonomy.ts';
-import { choose, combine, exchange, mealAnswer, mealAsked, partOf, perPerson, scaled, signature } from '../server/genie/meals.ts';
+import { choose, combine, exchange, mealAnswer, mealAsked, partOf, perPerson, reasons, scaled, signature } from '../server/genie/meals.ts';
+import { replies } from '../server/genie/replies.ts';
 import { stageFor } from './talk.mjs';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -94,7 +95,7 @@ test('meals on the whole catalogue', { skip: !url || !here }, async t => {
       assert.ok(m.total <= limit, `${about}: ${m.total}`);
       assert.equal(m.left, +(limit - m.total).toFixed(2), about);
       assert.equal(m.minutes, Math.max(...m.items.map(i => i.minutes)), about);
-      assert.ok(m.why.length && body.reply.includes(`total ₹${m.total}`), about);
+      assert.ok(m.why.every(w => w && body.reply.includes(w)) && body.reply.includes(`total ₹${m.total}`), about);
       const main = m.items.filter(i => ['whole', 'curry'].includes(i.role));
       assert.ok(main.length && (main[0].role !== 'curry' || m.items.some(i => i.role === 'base')), `${about}: ${names(m)}`);
     }
@@ -149,4 +150,20 @@ test('meals on the whole catalogue', { skip: !url || !here }, async t => {
     assert.ok(body.meals.every(m => !m.items.some(i => rolesOf(i.name).includes('sweet'))));
     assert.match(body.reply, /dessert that fits too/);
   });
+});
+
+test('a reason says what sets a meal apart, once, and never what the list shows already (8E.3A)', () => {
+  const item = (name, role, more = {}) => ({ id: name, name, role, quantity: 1, price: 100, spice: 2, cuisine: 'South Indian', ...more });
+  const meal = (id, total, minutes, rating, ...items) => ({ restaurant_id: id, restaurant: id, total, minutes, rating, items });
+  const a = meal('a', 100, 10, 4.9, item('Masala Dosa', 'whole')), b = meal('b', 200, 30, 4.1, item('Rava Upma', 'whole'), item('Medu Vada', 'side')), c = meal('c', 300, 40, 4, item('Dal Makhani', 'curry'), item('Jeera Rice', 'base'));
+  const say = replies('en'), ask = { people: 1, suits: ['breakfast'] }, all = [a, b, c], why = m => say.meal.whys(reasons(m, all, ask));
+  assert.equal(why(a)[0], 'the lowest total, the quickest and the best rated kitchen of these');
+  assert.ok(why(c).includes('Jeera Rice goes with the Dal Makhani'));
+  assert.ok(!why(a).concat(why(c)).some(w => /on the side|makes it more/.test(w)));
+  assert.deepEqual(why(b), ['usual food for breakfast'], 'dal is none, so this sets it apart');
+  assert.deepEqual(say.meal.whys(reasons(b, all, { people: 1, suits: [] })), [], 'nothing to say, so nothing is said');
+  const same = [a, { ...a, restaurant_id: 'd' }];
+  assert.deepEqual(say.meal.whys(reasons(a, same, { people: 1, suits: [] })), [], 'equal meals claim nothing over each other');
+  assert.deepEqual(say.meal.whys(reasons(a, [a], { people: 1, suits: [] })), ['usually eaten on its own'], 'why a whole meal is one dish');
+  assert.equal(replies('hi').meal.whys(reasons(a, all, ask))[0], 'inmein sabse kam total, sabse jaldi aur sabse acchi rating wala kitchen');
 });
