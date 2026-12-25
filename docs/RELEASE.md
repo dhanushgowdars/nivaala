@@ -1,18 +1,18 @@
 # Release checklist (REL-1, formerly P7.4)
 
-For the branch **`p8-integration`**, not the older `p7-web`, which is contained in it. Rewritten on 25 December 2026. Rehearsed on this computer only. Done since: pull request and CI on GitHub, the backup of Neon and the three migrations. Nothing was changed on Render. "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
+For the branch **`p8-integration`**, not the older `p7-web`, which is contained in it. Rewritten on 25 December 2026. Rehearsed on this computer only. Done since: pull request and CI on GitHub, the backup of Neon and the three migrations. **Release 1 was merged at 14:41 IST and live at 14:45 IST.** "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
 
 ## Before the push
 
 | Item | State | What to do |
 |---|---|---|
-| Candidate | The newest commit of `p8-integration`. Code last changed by the correction after R1b (25 December) | Freeze it. After any change of code: both whole suites again |
+| Candidate | Released as `5afe9b9`, tag `release-1` | Nothing |
 | Real model | R1: 8 of 10, R1b: 4 of 4, R1c: not passed, and after its correction **R1d: passed** ([result](EVALUATION.md#the-choice-stays-open-gate-r1d-25-december)) | Nothing |
 | `main` | At `b216713` and an ancestor of the branch, so there is nothing to resolve. Not protected | Merge only through the pull request |
-| CI | [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1). First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test. All six checks green at `a8ee126` | All three jobs green on the newest commit, for the push and for the pull request |
+| CI | [Pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1): all six checks green at `9589072`, and all three jobs on `main` | Nothing |
 | Does the branch deploy? | No. Checked by the developer on 25 December: Render deploys `main` only, pull request previews are off, and it waits for the CI checks | Nothing |
 | Migrations | **Done on 25 December.** Neon has 0000–0008. 0006 created `access_tokens` and `order_limits`, 0007 added `users.evaluation_until` and `profiles.address_confirmed`, 0008 created `preference_memory` | Nothing |
-| Build command | Present value unknown | `npm ci --include=dev && npm run build` |
+| Build command | Not visible from this computer. The deployed release has its pages, so it builds the website | Nothing |
 | Start command | | `npm start` |
 | Node | `engines` allows 22.13 and later, all tests ran on 24 | `NODE_VERSION=24` |
 | Website files | Built into `dist/web`. Without them every page is 404 while `/health` says ok, and the log says `site_missing` | Open `/` after the deploy |
@@ -160,10 +160,26 @@ On disposable databases, with the deployed release `b216713` built from Git and 
 
 ## Smoke tests on the public address
 
-- [ ] `/`, `/explore`, a dish page reloaded, `/genie`, and an unknown `/api` path that answers with JSON.
-- [ ] Guest visit, sign up, sign out, sign in. The cookie is `Secure`.
-- [ ] Order by hand below ₹2,000 and one above it with the second approval. Follow it live, cancel it.
-- [ ] `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <commit>`. Calls no model.
+Run on 25 December, 14:45 to 14:52 IST, on `5afe9b9`:
+
+| Checked | Result |
+|---|---|
+| Website | Pages and files load, six dish pages also after a reload, an unknown `/api` path answers with JSON, no script error |
+| Accounts | Guest visit, sign up that keeps it, sign out, wrong password refused, sign in. The cookie is `Secure` and `HttpOnly` |
+| MCP | All eight tools with `smoke-mcp.mjs`, 401 without a token, 403 from a foreign origin, a personal key works and stops when removed |
+| Orders | By hand below ₹2,000, and ₹2,288 only after a second yes. Over MCP ₹272 and ₹3,430. Old previews, a foreign person and too high a total are refused |
+| Genie, real model | Veg biryani under ₹150 without meat or peanut, a vague yes changed nothing, "A" added nothing, a preview without an order, then one yes |
+| Live tracking in Genie | Placed to delivered in 91 s, every step without a reload |
+| Streaming | Tool steps arrive one by one through Render's proxy. The text comes after the model has finished |
+| Production data | Every row of the backup is unchanged. New are 14 test users and 5 simulated orders, 4 of them cancelled. The first of these users is from the check after the migration |
+| **Not passed** | A Hinglish search (limit of the provider), and one false "cheapest" in a reason. See [HANDOFF](HANDOFF.md#found-in-production-on-25-december) |
+
+The list for every release. Ticked is what was done this time:
+
+- [x] `/`, `/explore`, a dish page reloaded, `/genie`, and an unknown `/api` path that answers with JSON.
+- [x] Guest visit, sign up, sign out, sign in. The cookie is `Secure`.
+- [x] Order by hand below ₹2,000 and one above it with the second approval. Follow it live, cancel it.
+- [x] `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <commit>`. Calls no model.
 - [ ] `POST /api/eval/token` answers 200 with only `token`. An address that names another city is asked about at sign-up.
 - [ ] MCP: 401 without a token, 403 from a foreign origin, a token of `/connect` works in a client other than ours. The permitted origin is written in `server/mcp/http.ts`, so another domain needs a change there.
 - [ ] Genie, 3 to 5 messages: a search, an allergy, a preview without a yes. Events must arrive one by one through Render's proxy.

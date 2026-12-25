@@ -1,6 +1,6 @@
 # Nivaala | Twiggy Genie
 
-A food-ordering assistant for India AI Open. The backend is built and deployed: accounts, evaluation access, catalogue search and ranking, carts, simulated checkout and tracking, an authenticated MCP server with eight tools, and the Genie conversation API, which orders in English and Hinglish through those same tools. Orders and payments are simulated. The browser app is built and tested on branch `p7-web` and not deployed yet.
+A food-ordering assistant for India AI Open. Release 1 is live at https://nivaala-ojmd.onrender.com with its website: accounts, evaluation access, catalogue search and ranking, carts, simulated checkout and tracking, an authenticated MCP server with eight tools, and the Genie conversation API, which orders in English and Hinglish through those same tools. Orders and payments are simulated.
 
 ## Quick start
 
@@ -256,7 +256,7 @@ Claude Desktop, in `claude_desktop_config.json`, through the community bridge `m
 {"mcpServers":{"nivaala":{"command":"npx","args":["-y","mcp-remote","https://nivaala-ojmd.onrender.com/mcp","--header","Authorization:${NIVAALA_AUTH}"],"env":{"NIVAALA_AUTH":"Bearer TOKEN"}}}}
 ~~~
 
-Web clients that run in a browser, or that need OAuth, cannot connect yet. From P7 a signed-in person creates a key on the "Use another AI assistant" page (not deployed yet).
+Web clients that run in a browser, or that need OAuth, cannot connect yet. From P7 a signed-in person creates a key on the "Use another AI assistant" page.
 
 To rehearse 15 tasks against a local seeded server, run `node scripts/rehearse-mcp.mjs http://127.0.0.1:3000`.
 

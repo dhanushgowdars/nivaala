@@ -55,7 +55,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8D-H (8D.1) | Hinglish through the whole order | Built and TESTED on this computer in 8D.1, accepted locally. Open: in the browser, and with the real model | Search, limits, changes, trade-offs, memory, consent and other subjects work in everyday Hinglish. An unclear yes never orders | 8C | 15–30 min |
 | 8D-V (8D.2) | Voice in and out | Built and TESTED with stand-ins in 8D.2, accepted locally on 25 December. **Open: the real device** | Works with a real microphone on a phone, words are read back, only Send sends | A real device | 20–40 min |
 | 8D-T (8D.3) | Time intelligence | Built and TESTED on this computer in 8D.3 with a fixed clock, accepted locally on 25 December. Open: with the real model | Genie's order follows IST with a fixed-clock test. Eligibility never changes | — | 10–20 min |
-| REL-1 (P7.4) | First grouped release | **Verified on this computer on 25 December**, see [RELEASE](RELEASE.md). Real-model check R1 done: 8 of 10, its four defects corrected, retest R1b 4 of 4, and "veg biryani" kept as a limit (391 server and 113 Chrome tests). Open, each with approval: push and CI, Neon, deployment, phones | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
+| REL-1 (P7.4) | First grouped release | **Live and checked in production on 25 December**, `5afe9b9`, tag `release-1`, see [RELEASE](RELEASE.md#smoke-tests-on-the-public-address). Real-model check R1 done: 8 of 10, its four defects corrected, retest R1b 4 of 4, and "veg biryani" kept as a limit (391 server and 113 Chrome tests). Open: phones and the two findings of the smoke test | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
 | 8E-W | Weather intelligence | Planned | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
 | 8E-M (F5) | Intelligent meal combinations and budget optimization | Planned | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
 | 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
@@ -158,7 +158,7 @@ From the audit of `58f90ce` on 23 December. Evidence is in [CHANGELOG](CHANGELOG
 | N3 | Unexpected errors left no log | Fixed. Sanitized JSON lines and `X-Request-Id` | fallback.test.mjs, http.test.mjs |
 | N4 | A city change kept the old coordinates (ETA 2,522 minutes) | Fixed for all 30 city changes, and for rows saved before the fix | accounts.test.mjs |
 | N5 | Signup needed latitude and longitude | Fixed. Optional, approximate ETAs say so | accounts.test.mjs |
-| N6 | No personal MCP token | Built in P7, see [below](#personal-mcp-tokens-n6). Not deployed | limits.test.mjs, journeys.spec.ts |
+| N6 | No personal MCP token | Built in P7, see [below](#personal-mcp-tokens-n6). Live since 25 December | limits.test.mjs, journeys.spec.ts |
 | N7 | No order list, and a new chat could not find an order | Fixed. `GET /api/orders` and lookup across the user's chats | conversation.test.mjs |
 | N8 | `query: "spicy"` found nothing over MCP | Fixed | mcp.mjs, rehearsal task 4 |
 | N9 | An extra `restaurant_id` was refused | Accepted and checked. A wrong one is `restaurant_mismatch` | mcp.mjs, rehearsal task 2 |
@@ -207,13 +207,15 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | A choice A, B or C was lost after a bare "yes", and the letter could put another dish into the cart ([R1c](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december)) | Corrected on 25 December: `tests/choices.test.mjs`, 403 server tests passed, none skipped, and 113 of 113 in Chrome. Real model: gate R1d | REL-1 |
 | A table by the model is shown as plain lines with bars (R1b) | A small change of the page | P10 |
 | The model asks whether to include vegetarian dishes that were asked for (R1, case R7, not seen in R1b) | The developer's decision | P10 |
-| Migrations, build and all suites on the release candidate | Done on this computer, on GitHub and, for the migrations, on Neon on 25 December. Render is open | REL-1 |
+| Migrations, build and all suites on the release candidate | Done on this computer, on GitHub, Neon and Render on 25 December | Done |
+| **A false "cheapest" in a reason.** "The cheapest large dosa" at ₹231, while a large one costs ₹184 (live, 25 December) | A correction of the check of superlatives | P10 |
+| A Hinglish search with the model on the live site. Refused by Groq (429) on 25 December, probably its limit for a minute | A real-model run, with approval | P10 |
 
 ### Risks and deferred improvements (P7.1D)
 
 | Item | Kind |
 |---|---|
-| Migrations 0006, 0007 and 0008 and Render's build command must come before the push | Release blocker, steps in [RELEASE](RELEASE.md) |
+| Migrations 0006, 0007 and 0008 and Render's build command had to come before the push | Done on 25 December |
 | Since `b216713`, one order has run with a real model, on this computer | P7.2 once, and the 40 intents in P7.3 |
 | The four findings of P7.2 | Corrected and TESTED in correctness.test.mjs, conversation.test.mjs and correctness.spec.ts (P7.2B). A real model has not confirmed them |
 | The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marked every reply with a separate pattern and found none. Two more families of wording were found and closed in the release check of 25 December |
@@ -250,7 +252,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Item | Where |
 |---|---|
 | Migrations 0006, 0007 and 0008 on Neon, done on 25 December | P7.4 |
-| Render's build command | P7.4 |
+| Render's build command, works since the deployment of 25 December | P7.4 |
 | Answer text streamed by Groq itself, and 13 real-model cases | Done in P7.3D. Text shown before the provider has finished was not seen |
 | Addresses are compared with the city in the browser only | Closed in P7.4A |
 | `POST /api/eval/token` has no rate limit and its users are never cleaned up | Closed in P7.4A |
@@ -289,7 +291,7 @@ Checked on 23 December. The code for every row is on branch `p7-web`. The rows m
 | Serving the site and security headers | Built: `server/web.ts` |
 | Browser checks in CI | Job `browser` passed at its first run on GitHub, 25 December ([pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1)) |
 | Migrations 0006, 0007 and 0008 on Neon | **Done on 25 December**, 3.6 s, old rows identical, the old release works with them ([RELEASE](RELEASE.md#release-in-this-order)) |
-| Render build command | **Open.** `npm run build` now needs the development packages (Vite) at build time |
+| Render build command | **Works.** The deployed release has its pages |
 
 ## Agent and bonus decisions after P2
 
@@ -332,9 +334,9 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen. P7.1B: aligned cards, one row per fact, and the difference as marks such as "₹44 less", with its cost. P7.1C: links keep the chosen dish and going back keeps it, every tab tested in final.spec.ts | Portion sizes are not in the data |
 | F5 Meal combinations and budget optimization | Bonus, 8E-M | PLANNED. DEFERRED until 25 December | One kitchen, total within limits, no serving claims | All |
 | Agent boundaries | Scoring, P6, P8 | TESTED in scope.test.mjs, scope.spec.ts, conversation, genie and consent tests | Off-topic, secrets and injected text redirected. Mixed messages keep their food part. An interruption approves and changes nothing | Off-topic and mixed messages, and injection kitchens, on the real model (P9) |
-| G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | Behind Render's proxy |
+| G1 Streaming and visible tools | Signature, P6c, P7 | API and page LIVE VERIFIED on 25 December | Steps shown are the server's own records, with real durations | Behind Render's proxy |
 | G2 Preference memory and "Your usual" | Signature, P7, 8C | TESTED: memory.test.mjs, memory.spec.ts. From delivered orders only, "Order again" TESTED | Absent for new users, explained when it counts, off and reset by the person, no limit loosened, nothing added or ordered | Real model (P9) |
-| G3 Live tracking | Signature, P7, 8B | TESTED on the order page and inside Genie: tracking.test.mjs, tracking.spec.ts | Changes appear without a reload or a question, once, for the owner only | Behind Render's proxy |
+| G3 Live tracking | Signature, P7, 8B | LIVE VERIFIED on 25 December on the order page and inside Genie: tracking.test.mjs, tracking.spec.ts | Changes appear without a reload or a question, once, for the owner only | Behind Render's proxy |
 | Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |
 | Budget remaining | Signature, P7 | TESTED | Live, and shown once | — |
 | Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. 8D.1: whole order, spellings, limits, trade-offs, memory and consent TESTED through the API in hinglish-order.test.mjs | Whole order in Hinglish, in the browser | Browser test, real model (P9) |

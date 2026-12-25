@@ -4,7 +4,7 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 
 ## Current checkpoint · 25 December 2026 IST
 
-**Release candidate on `p8-integration`: TESTED on this computer, not deployed.** P7 was built on branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
+**Release 1 is live since 25 December: `5afe9b9`, tag `release-1`, checked in production.** P7 was built on branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
 
 - [x] P7.1 A limit said in chat holds in browsing, cart, preview, approval and MCP (`order_limits`, migration 0006).
 - [x] P7.2 Guest visits, access keys, dish comparison, live order events, security headers.
@@ -41,9 +41,10 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] R1b, retest with the real model: 4 of 4. One lost constraint found and corrected: 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed.
 - [x] R1c, vegetarian gate with the real model: not passed, a choice was lost after a bare "yes". Corrected: 403 server tests passed, none skipped, and 113 of 113 in Chrome. Gate R1d then passed, all six messages.
 - [x] Pull request 1 green in CI. Neon backed up read-only, restored and compared row for row.
-- [ ] Then, with approval: the production release by [RELEASE](docs/RELEASE.md).
+- [x] Production release by [RELEASE](docs/RELEASE.md).
 - [x] Migrations 0006, 0007 and 0008 on Neon, 25 December. Old rows identical, the old release works with them.
-- [ ] Before a deploy, each with approval: Render's build command and settings, merge into `main`.
+- [x] Render settings, merge into `main`, smoke tests. Open from them: one false "cheapest" and a Hinglish search that Groq's limit refused.
+- [ ] Rotate the Neon password. Pending, not done.
 - [ ] Real phone and microphone.
 - [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).
 
