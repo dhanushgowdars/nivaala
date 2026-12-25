@@ -118,6 +118,10 @@ Keep `.local/r1m`: raw trace, screenshots, dump and `freeze.json`, fingerprints 
 - A letter, also "add A", is always read by the code. It leads to the dish and never into the cart. Without an open choice nothing happens. While one is open, the model may add a listed dish only when the person asks for it or names it.
 - `tests/choices.test.mjs` holds the conversation of R1c. Keep `.local/r1c`, fingerprints in `.local/r1c-evidence.sha256`. 76 of 100 requests were left at 12:12 IST.
 
+## Pending security maintenance
+
+The Neon password has **not** been rotated. The developer accepted this for Release 1 on 25 December. [Steps](RELEASE.md#old-start-up-log-and-credentials).
+
 ## Neon backup
 
 - One read-only transaction on 25 December. All 14 tables were restored on this computer and are identical row for row. `.local/neon` holds the dump, `verify.mjs`, which repeats the restore and the comparison, and `facts.json`. Fingerprint in `.local/neon-before.sha256`. It contains data of accounts: never commit or share it.

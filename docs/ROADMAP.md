@@ -192,6 +192,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Real model: change of kitchen with `replace_cart`, voice. Memory, a trade-off, a Hinglish order and scope were each seen once in R1 | Quota, and the features of phase 8 | P8, P9 |
 | Core benchmark scenarios on GPT-OSS 120B after P6c | About 15 Groq requests, on another day than the full run | P9 |
 | `@cf/openai/gpt-oss-120b` as fallback. Its data terms fit, its quality is unproven. Production fallback stays off until it passes and the developer approves | Cloudflare allowance, resets 05:30 IST | P9, optional |
+| **Rotate the Neon password.** Pending security maintenance, not done ([steps](RELEASE.md#old-start-up-log-and-credentials)) | The developer, in Neon and Render | P10 |
 | Zero data retention in the Groq console | A setting only the developer can change | P10 |
 | Hinglish refusal and one injected restaurant with the production model on Render | Quota | P9 |
 | The 15 additional scenarios and all eight injection restaurants, reported separately | Runner has S1 and S2 only | P9 |

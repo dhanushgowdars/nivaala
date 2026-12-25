@@ -130,6 +130,8 @@ git push origin release-1 p7.3d-frozen p7.4a-release
 - **To look at, by the developer, in Render's log:** search for `Invalid URL`, `ERR_INVALID_URL`, `input:` and `postgres`. Render keeps logs for a limited time, so an empty result proves little about older starts. Nothing in Git holds a real value.
 - **Only if a value is found:** reset the password of the database role in Neon, put the new pooled URL into Render and the new direct URL into the local `.env`, restart, check `/ready`. Rotate any other key that was visible. `GENIE_STATE_KEY` only if it was itself exposed, because a new one cancels open previews.
 - If it cannot be ruled out, a new Neon password is cheap and the safer choice.
+- **State on 25 December: the Neon password has not been rotated. Pending security maintenance, accepted by the developer for Release 1.** The role is unchanged since it was created. The real values of `.env` were searched in the whole public history, the pull request and the CI logs: none found. Render's log can only be read by the developer.
+- To rotate: reset the password of the role on the branch `production`, put the pooled URL into Render, both URLs into the local `.env`, then check `/ready`. The branch `before-release-1` probably keeps the old password.
 
 ## Rehearsed on 25 December (REL-1)
 
