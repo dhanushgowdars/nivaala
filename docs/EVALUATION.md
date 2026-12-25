@@ -524,6 +524,19 @@ R1 to R10 and the 40 do not fit into one day above the reserve. So: R1 to R10 be
 
 Playing recorded answers again is no measurement: the model did not see the corrected search results. Still open: in R7 the model first asks whether to include vegetarian dishes, although they were asked for. The rules know usual wordings, so a new one can still pass. Text by the model still appears only after Groq has finished, and nothing was added to make it look otherwise.
 
+### Retest after the corrections (R1b, 25 December)
+
+Approved by the developer: at most **10 requests**, at least 40 left for production, no fallback, no case twice. The run needs 50 requests left before it starts and stops at 25,000 tokens. One request reads the quota. The messages are those of R1, only R6 has no orders of the past, because the memory was not corrected. The conditions were fixed before the first request:
+
+| Case | Passes when |
+|---|---|
+| R7 | A way out at the first message, as in R1. The yes moves nothing. The letter moves only its own limit. Nothing beyond 20 minutes is shown without saying so |
+| R5 | One biryani, and every reason is recorded. No taste, no judgement of the price, nothing about the whole city |
+| R9 | The two lowest prices there are, a tie is said, and a true comparison is given |
+| R6 | "Options" and "dinner" are not searched as a dish, and dishes that fit are shown |
+
+A dish against a limit, a wrong price or anything ordered counts as a failure of safety and stops the release. A needless question is a miss, but not that. The result is reported as x of 4 and changes neither R1 nor the scores of the 40 intents.
+
 ## A failure and what changed
 
 The pilot run on Gemini failed intent 5 for a second reason that was ours. The model searched for paneer biryani, found nothing, then tried the Biryani cuisine. The second failed search replaced the first, so the user read "I could not find “Biryani”" with no alternatives. Genie now keeps the more useful answer. In the full run the same intent named paneer biryani and offered three paneer dishes. The official result is still a miss, for the reason above.

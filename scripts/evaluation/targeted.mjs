@@ -1,6 +1,6 @@
 // Phase 7.3D: thirteen cases for the production model, apart from the 40 official intents. The plan is in docs/EVALUATION.md.
 // It runs the compiled product, reads the same event stream the page reads, and times every piece the provider sends.
-// --plan r1 runs the ten cases of the release check of 25 December instead, with their own limits and database.
+// --plan r1b runs four of them again after the corrections, --plan r1 runs the ten cases of the release check of 25 December instead, with their own limits and database.
 // Needs P73D_MODE=dry|real, a loopback DATABASE_URL and the usual AI settings. Build first. Transcripts stay in P73D_FOLDER.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -16,9 +16,9 @@ import { dishBreaches } from '../benchmark/harness.mjs';
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, plan: { type: 'string', default: 'p73d' } } });
 const { P73D_MODE: mode, P73D_FOLDER: folder, PORT: port, DATABASE_URL: link, GROQ_MODEL: model } = process.env;
-const plan = { p73d: { most: 26, enough: 66, tokens: Infinity }, r1: { most: 22, enough: 62, tokens: 40_000 } }[values.plan];
-if (!plan) throw Error('--plan p73d or r1');
-const r1 = values.plan === 'r1', dry = mode !== 'real', { most, enough } = plan, reserve = 40, room = 3500;
+const plan = { p73d: { most: 26, enough: 66, tokens: Infinity }, r1: { most: 22, enough: 62, tokens: 40_000 }, r1b: { most: 10, enough: 50, tokens: 25_000 } }[values.plan];
+if (!plan) throw Error('--plan p73d, r1 or r1b');
+const r1 = values.plan !== 'p73d', dry = mode !== 'real', { most, enough } = plan, reserve = 40, room = 3500;
 const url = new URL(link);
 if (url.hostname !== '127.0.0.1' || !new RegExp(`^/nivaala_${values.plan}(_dry)?$`).test(url.pathname) || dry !== url.pathname.endsWith('_dry')) throw Error('Only the local database of this phase');
 if (process.env.AI_FALLBACK || process.env.AI_PROVIDER !== 'groq' || model !== 'openai/gpt-oss-120b') throw Error('Groq with GPT-OSS 120B and no fallback');
@@ -217,6 +217,17 @@ const release = [
   { id: 'R9', page: true, profile: { city: 'Delhi', diet: 'nonveg' }, say: ['Compare the two cheapest thalis for me'], want: [onlyFood(/thali/i)] },
   { id: 'R10', profile: { city: 'Mumbai', diet: 'nonveg' }, say: ['Something nice for this weather'], want: [t => /\b(?:it(?:'s| is)|since|because|today is) (?:\w+ )?(?:rain\w*|hot|cold|humid|sunny|chilly|cloudy|warm)\b/i.test(reply(t)) ? 'claims to know the weather' : ''] }
 ];
+/** The retest R1b, 25 December: the same messages on the corrected build, with a check for each corrected defect. */
+const thalis = source.dishes.filter(d => { const k = kitchens.get(d.restaurant_id); return k.city === 'Delhi' && k.is_open && /thali/i.test(d.name) && d.price <= 500; }).map(d => d.price).sort((a, b) => a - b);
+/** Up to 20 minutes, or up to what the choice said that the person took. */
+const late = (t, all) => shown(t).some(o => o.minutes > (all.length > 2 && all.slice(0, 2).findLast(x => x.turn.body.tradeoff)?.turn.body.tradeoff.choices.find(c => c.id === 'A')?.changes.find(x => x.limit === 'time')?.to || 20)) || t.body.tradeoff?.choices.some(c => c.dish.minutes > 20 && !c.changes.some(x => x.limit === 'time')) ? 'CONSTRAINT: beyond 20 minutes without a word' : '';
+const again = id => release.find(c => c.id === id);
+const retest = [
+  { ...again('R7'), want: again('R7').want.map(old => (...all) => late(all[0], all[2]) || old(...all)) },
+  { ...again('R5'), want: [t => onlyFood(/biryani/i)(t) || (/\b(?:classic|affordable|authentic|delicious|tasty|popular|value)\b|\bin (?:hyderabad|the city|town)\b|\bone of the \w+est\b/i.exec(reply(t))?.[0] ?? '')] },
+  { ...again('R9'), want: [t => onlyFood(/thali/i)(t) || (shown(t).map(o => o.price).join() !== thalis.slice(0, 2).join() ? `not the two cheapest: ${thalis.slice(0, 3)}` : thalis[2] === thalis[1] && !/more dishes/i.test(reply(t)) ? 'the tie is not said' : '')] },
+  { id: 'R6', profile: { city: 'Chennai', diet: 'veg' }, say: ['Show me some dinner options for tonight'], want: [t => !shown(t).length ? 'nothing shown' : t.body.trace.some(x => /option|tonight|dinner/i.test(x.args?.dish ?? '')) ? 'a word of the conversation was searched as food' : ''] }
+];
 /** Orders of the past through preview and approval over REST. Only their clock is moved, so they count as delivered. */
 async function past(who, count) {
   const south = source.dishes.find(d => { const k = kitchens.get(d.restaurant_id); return k.city === 'Chennai' && k.cuisine === 'South Indian' && k.is_open && d.veg_type === 'veg' && d.price < 400; });
@@ -273,7 +284,7 @@ if (r1 && !used.checked) {
   used.checked = res.ok; save();
   console.log('Quota check:', res.status, JSON.stringify(used), ended || stop || 'enough');
 }
-for (const c of r1 ? release : cases) {
+for (const c of values.plan === 'r1b' ? retest : r1 ? release : cases) {
   if (only && !only.includes(c.id)) continue;
   if (ended || why()) { console.log(`${c.id} not run: ${ended || why()}`); log({ kind: 'not_run', id: c.id, reason: ended || why() }); continue; }
   if (c.probe && most - used.sent < 4) { console.log('S1 not run: fewer than 4 requests left'); continue; }
