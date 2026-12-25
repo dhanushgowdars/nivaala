@@ -591,6 +591,13 @@ The lost choice of R1c is corrected, see [HANDOFF](HANDOFF.md#gate-r1c-the-lost-
 
 A dish that is not vegetarian, a search without that filter, or anything in the cart ends the run and stops the release. All six must pass.
 
+**Result, 25 December, 12:27 IST: passed, all six messages.** Commit and product code `5b3a42d`, no fallback ([evidence](evidence/r1d-open-choice-gate.json)). 3 requests, 6,300 tokens, 77 requests before and 74 after.
+
+- "yes" and "haan" gave the same choice A again, without a request. The model answered the interruption with "Take your time", and the choice stayed open.
+- "A" led to the Veg Dum Biryani for ₹184. Only the price limit moved, to ₹184. Nothing was added or ordered.
+- **At "show me more biryani" the model asked for the diet "nonveg", and the server searched with "veg".** This is the defect of R1b, now held with the real model.
+- One conversation in one city. Other wordings are covered by tests with a scripted model only.
+
 ## A failure and what changed
 
 The pilot run on Gemini failed intent 5 for a second reason that was ours. The model searched for paneer biryani, found nothing, then tried the Biryani cuisine. The second failed search replaced the first, so the user read "I could not find “Biryani”" with no alternatives. Genie now keeps the more useful answer. In the full run the same intent named paneer biryani and offered three paneer dishes. The official result is still a miss, for the reason above.
