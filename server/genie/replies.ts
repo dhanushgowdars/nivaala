@@ -1,6 +1,8 @@
 import { strengthOf, type Order } from './choice.js';
 import type { Change, Choice, Tradeoff } from './tradeoffs.js';
 import type { Time } from './daytime.js';
+import type { Weather } from '../weather.js';
+import type { Season } from './sky.js';
 import { isMain, type Meal, type Reason } from './meals.js';
 import type { Learned, Memory, Why } from './memory.js';
 import type { Dish } from './types.js';
@@ -74,6 +76,18 @@ export function replies(lang: Language) {
       return said ? t(`As typical ${food} food, ${which} got a little more weight.`, `${which} ko ${food} ke hisaab se thoda zyada weight diya.`)
         : t(`It is ${moment} in ${city}, so I gave ${which} a little more weight.`, `${city} mein abhi ${hindi} hai, isliye ${which} ko thoda zyada weight diya.`);
     },
+    /** What the weather did to the list, and who says what it is. The provider's words stay the provider's, the person's stay theirs. */
+    weather(s: Season, city: string, raised: string[], fit: string[]) {
+      const which = spoken([...new Set((raised.length ? raised : fit).map(short))], and), r = s.report;
+      const [kind, hindi] = { rainy: ['rainy-day', 'baarish wala'], cool: ['cool-weather', 'thand wala'], hot: ['hot-weather', 'garmi wala'] }[s.sky] as [string, string];
+      const [is, hai] = { rainy: ['it is raining', 'baarish ho rahi hai'], cool: ['it is cold', 'thand hai'], hot: ['it is hot', 'garmi hai'] }[s.sky] as [string, string];
+      const lead = r ? t(`${r.source.name} reports ${r.condition.toLowerCase()} and ${Math.round(r.temperature)} °C in ${city}`, `${r.source.name} ke hisaab se ${city} mein ${Math.round(r.temperature)} °C hai (${r.condition})`) : t(`You said ${is}`, `Aapne kaha ${hai}`);
+      if (raised.length) return lead + (s.asked ? t(`, so usual ${kind} food comes first: ${which}.`, `, isliye ${hindi} khana pehle hai: ${which}.`) : t(`, so I gave ${which} a little more weight.`, `, isliye ${which} ko thoda zyada weight diya.`));
+      return lead + (which ? t(`. Usual ${kind} food in this list: ${which}.`, `. Is list mein ${hindi} khana: ${which}.`) : t(`. Nothing I found within your limits is usual ${kind} food, so this is simply what fits.`, `. Aapki limits mein ${hindi} khana nahi mila, isliye yeh wahi hai jo limits mein aata hai.`));
+    },
+    /** They asked for food for "this weather", and the report names nothing special or there is none. */
+    plainSky: (city: string, r?: Weather) => r ? t(`${r.source.name} reports ${r.condition.toLowerCase()} and ${Math.round(r.temperature)} °C in ${city}. That is neither rainy, cool nor hot, so the weather changed nothing here.`, `${r.source.name} ke hisaab se ${city} mein ${Math.round(r.temperature)} °C hai (${r.condition}). Na baarish, na thand, na garmi, isliye mausam se yahan kuch nahi badla.`)
+      : t(`I cannot see the weather in ${city} right now, so it changed nothing here. Tell me if it is raining, cold or hot and I will go by that.`, `${city} ka mausam abhi mujhe nahi dikh raha, isliye usse yahan kuch nahi badla. Baarish, thand ya garmi hai toh batao, main usi hisaab se dikhaunga.`),
     memory(m: Memory, known: boolean) {
       const rule = t('It only changes the order of my suggestions. What you ask for now, your diet, allergies and budget always come first. You can switch it off or clear it in your profile.',
         'Isse sirf mere suggestions ka order badalta hai. Aap abhi jo bolo, aapki diet, allergies aur budget hamesha pehle hain. Profile mein ise band ya clear kar sakte ho.');

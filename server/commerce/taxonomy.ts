@@ -80,5 +80,15 @@ export function kindOf(name: string, cuisine = ''): Kind {
 export const suitsAll = (kind: Kind, wanted: readonly Suit[]) => wanted.every(s => kind.suits.includes(s));
 /** What dishes can be browsed by, in the order of the site. Kitchens are browsed by their cuisine. */
 export const categories = ['Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Indian', 'Seafood', 'South Indian', 'Street Food', 'Thali'] as const;
+/** Kinds of food many people like in some weather (8E.3). A habit, written down here and nowhere else: fried snacks, noodles and dal when it rains,
+ * curries, dal and parathas when it is cool, salads, idlis, rice dishes and chaat when it is hot. No menu says how a dish is served, and nothing here does. */
+const weathers = {
+  rainy: ['vada', 'pav', 'fritters', 'manchurian', 'noodles', 'khichdi', 'dal', 'chole bhature'],
+  cool: ['chicken curry', 'mutton curry', 'paneer curry', 'seafood curry', 'curry', 'dal', 'paratha', 'khichdi', 'chole bhature'],
+  hot: ['salad', 'bowl', 'idli', 'upma', 'rice', 'chaat', 'custard', 'ice cream']
+};
+export const familiesFor = (weather: keyof typeof weathers): readonly string[] => weathers[weather];
+/** Every other kind, for a search that leaves them out. */
+export const familiesBeside = (weather: keyof typeof weathers) => [...new Set([...Object.values(table).map(row => row[0]), ...hints.map(hint => hint[1])])].filter(f => !weathers[weather].includes(f));
 /** The foods the table knows by name. A test compares them with the dataset. */
 export const classified = Object.keys(table);

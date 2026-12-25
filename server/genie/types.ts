@@ -1,3 +1,5 @@
+import type { Weather } from '../weather.js';
+import type { Marked, Said } from './sky.js';
 import type { Suit } from '../commerce/taxonomy.js';
 import type { Meal } from './daytime.js';
 import type { Meal as Combination, Offer } from './meals.js';
@@ -72,6 +74,8 @@ export type ConversationState = {
   people?: number,
   /** The meals offered last. They are looked up again before anything is added. See meals.ts. */
   meals?: Offer,
+  /** What the person said of the weather, and until when it counts. It comes before the provider's report. */
+  sky?: { said: Exclude<Said, 'this'>, until: string },
   /** Time, rating and loose price wishes the user put a number on. See support.ts. */
   wishes?: { minutes?: number, rating?: number, price?: number, diet?: 'veg' }
 };
@@ -84,7 +88,9 @@ export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean,
   /** Looked for more dishes that past orders speak for. The person's limits are the same as in the search before it. */
   remembered?: true,
   /** Looked for more dishes that suit the time of day, within the same limits. */
-  timed?: true };
+  timed?: true,
+  /** Looked for more dishes that suit the weather, within the same limits. */
+  weather?: true };
 
 export type Usage = {
   provider?: string, model?: string, model_calls: number, model_ms: number,
@@ -128,6 +134,9 @@ export type TurnResult = {
   memory?: { says: string, dishes: string[] },
   /** The meal it is time for, or that was named, moved these listed dishes up. says is the sentence in the reply that explains it. */
   daytime?: { meal: Meal, says: string, dishes: string[] },
+  /** The weather moved these listed dishes up, or the person asked for food by it. by: who says what the weather is. report is the provider's own, with
+      its source and times, and only there when it was used. says is the sentence in the reply that explains it. */
+  weather?: { by: 'person' | 'provider', sky?: Marked, says: string, dishes: string[], report?: Weather },
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage

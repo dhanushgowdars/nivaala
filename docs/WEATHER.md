@@ -1,0 +1,60 @@
+# Weather (8E.3)
+
+The current weather of the delivery city moves some suggestions up a little. It hides nothing, adds nothing and is never needed.
+
+## Provider
+
+[Open-Meteo](https://open-meteo.com/), free API, no key. Its [terms](https://open-meteo.com/en/terms), [licence](https://open-meteo.com/en/licence), [prices](https://open-meteo.com/en/pricing) and [documentation](https://open-meteo.com/en/docs) were read on 25 December 2026. They show no date of their own.
+
+| Question | What the pages say | Here |
+|---|---|---|
+| Who may use it | Non-commercial use only. Apps with subscriptions or advertising count as commercial. Prototyping is named as a use of the free tier. Open source is not mentioned as a category | A simulated hackathon project without payments, advertising or subscriptions. **A commercial Nivaala needs a paid plan or another provider** |
+| Limits | 600 calls a minute, 5,000 an hour, 10,000 a day, 300,000 a month, counted by address and application. Hosts such as Render, whose addresses are shared, may reach them earlier | At most 4 calls an hour for each of six cities and process, 576 a day |
+| Attribution | Data under CC BY 4.0: credit, a link next to the data, the licence and a note of changes | "Weather data by Open-Meteo.com, CC BY 4.0, rounded", with both links, wherever a value is shown |
+| Privacy | Server logs may hold coordinates, deleted after 90 days | Only the reference point of the city is sent, the same for everybody |
+| Reliability | No promise of availability or accuracy for the free tier | Unknown weather changes nothing |
+
+WeatherAPI.com was the alternative and was not needed.
+
+## Adapter
+
+`server/weather.ts`, one instance for the site and Genie.
+
+- Asks `/v1/forecast` for temperature, precipitation and weather code. The answer is checked: units, ranges, known codes. A report older than an hour or from the future is refused.
+- A city's report counts for 15 minutes from its reading. After that it is read again, and an old one is **never** given out in its place.
+- People who ask at the same time share one request. It ends after 4 seconds. Genie waits at most 1.2 seconds for it, and up to 4 when someone asks by the weather. The request goes on and serves the next one.
+- After a failure that city is left alone for 2 minutes. After 429 or 403 all cities, for the time the provider names (1 minute to 1 hour), or else 15 minutes.
+- Failures are logged by kind only. `WEATHER=off` switches the feature off.
+
+## What it means for food
+
+Our own grouping, not the provider's: rain, drizzle, showers and thunderstorms are **rainy**, else 32 °C or more is **hot** and 20 °C or less **cool**. Everything else is neutral and changes nothing.
+
+Which food goes with it is a habit written down in `familiesFor()` in `server/commerce/taxonomy.ts`: fried snacks, noodles and dal for rain, curries, dal and parathas for cool weather, salads, idlis, rice dishes and chaat for heat. It says nothing about how a dish is served, what is in it or whether it is healthy.
+
+## Order of precedence
+
+1. Diet, allergens, budget, delivery time, open kitchens: enforced by the tools as always.
+2. What is asked for: a dish, kitchen, order by price, speed or rating, "light" or "sweet". Weather has no say then. A cuisine or a meal that was named stays in front, and the weather orders what is left.
+3. Weather someone asks by ("baarish ho rahi hai", "something good for this weather"): 50 points, ten are one star.
+4. Past orders: up to 14. The hour: 4. Weather nobody mentioned: 4.
+
+What a person says comes before the report, counts for an hour in that conversation, and is always called theirs. "It is not raining" switches the weather off for that hour. A change of city ends it.
+
+The weather is mentioned only when it moved a listed dish, or when someone asked by it. Without a report Genie says that it cannot see the weather.
+
+In a whole meal the mains count, and a fitting side counts half.
+
+Requests by the weather alone need no model. With other wishes in them, the usual way finds the food and the weather orders it.
+
+## Checks
+
+- Automated tests use made-up reports: `tests/weather.test.mjs`, `tests/weatherchat.test.mjs`, `web/e2e/weather.spec.ts`, `web/e2e/outage-weather.spec.ts`.
+- `npx tsx scripts/weather.mjs` asks the real provider once for each city. Run by hand on 25 December 2026 at 17:50 IST: six cities answered, 6 requests for 12 reads, 216 to 1,276 ms, all six neutral.
+
+## Limits
+
+- The city's reference point is not the person's street. Rain can fall in one part only.
+- The thresholds and the food habits are ours and are not measured with people.
+- Reports are kept in memory for each process, so a restart reads them again.
+- Not tried from Render, whose shared address may be refused, nor with the real language model.

@@ -390,6 +390,10 @@ Simulated provider answers only, zero real requests. `fallback.test.mjs` repeats
 
 Zero real requests. `meals.test.mjs` compares every offered dish, price and sum with the official catalogue in all six cities, with and without a diet and allergens. `mealcart.test.mjs` covers the yes, exchanges, stale prices, closed kitchens, a cart that changed, other people and a database error between two dishes. Such requests no longer reach the model, so a later run with them measures the code and needs its own label.
 
+#### Weather (8E.3)
+
+Zero real model requests. Runs of the scripts have no weather report. Requests by the weather alone no longer reach the model, so R10 and similar messages now measure the code, and a later run needs its own label. A run against the deployed site has real weather, which changes lists from hour to hour.
+
 ### Real model: gemini-3.5-flash-lite on gemini
 
 Commit 1f521ac, code 823dbb5b78c36fb8, marking 200c3a9e9bc1, data 0065382e29282cd8, prompt a4c9beb08c30, default budget ₹500.

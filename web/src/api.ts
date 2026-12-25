@@ -52,6 +52,8 @@ export type Reply = {
   memory?: { says: string, dishes: string[] },
   /** The meal it is time for, or that was named, counted in this list. */
   daytime?: { meal: string, says: string, dishes: string[] },
+  /** What the weather did to the list. by: the provider's report or the person's own word. */
+  weather?: { by: 'person' | 'provider', sky?: string, says: string, dishes: string[], report?: Weather },
   /** Where the person ordered when this was written. Older conversations do not say. */
   city?: City,
   /** An amount for looking around in this conversation. It is no limit of the order. */
@@ -60,6 +62,9 @@ export type Reply = {
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
   tradeoff?: Tradeoff, meals?: Combination[], options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
 };
+/** What the provider reports for a delivery city. The link to it has to stand beside the data. */
+export type Weather = { city: string, sky: 'rainy' | 'cool' | 'hot' | 'neutral', condition: string, temperature: number, precipitation: number, observed_at: string, valid_until: string,
+  source: { name: string, url: string, licence: string, licence_url: string } };
 export type Conversation = { conversation_id: string, title: string, updated_at: string };
 export type Past = { conversation_id: string, last_turn: string | null, busy: boolean, awaiting_approval: boolean,
   turns: (Reply & { turn_id: string, message: string, at: string })[] };

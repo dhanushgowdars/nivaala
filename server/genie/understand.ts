@@ -161,6 +161,8 @@ export const talk = new Set(`option options choice choices suggestion suggestion
 export const foodOnly = (dish: string) => { const all = dish.trim().split(/\s+/), left = all.filter(w => !talk.has(w.toLowerCase())); return left.length === all.length ? dish : left.some(w => !vague.has(w.toLowerCase())) ? left.join(' ') : ''; };
 const contentWords = (text: string) => text.trim().split(' ').filter(word => word && value(word) === undefined && !filler.has(word) && !vague.has(word) && !small.has(word) && !pronoun.test(word) && !measure.test(word) &&
   !quantityWord.test(word) && !verbs.some(([, pattern]) => pattern.test(word)));
+/** The words of a message that are no wish, helper, number, limit or talk. */
+export const unread = (message: string) => contentWords(' ' + digits(clean(message)).replace(/\b(?:under|below|within|less than|upto|up to|max) (?:rs )?\d+\b|\b\d+(?: rup\w*| rs)? (?:min\w*|tak|mein|me|se|ke)\b/g, ' ').replace(/ +/g, ' ') + ' ').filter(w => !talk.has(w));
 /** Whether a message holds any word or bare number beyond wishes, helpers and limits. The weather is a subject of its own. */
 export function content(message: string) {
   const text = ' ' + digits(clean(message)).replace(/\b\d+(?: rup\w*| rs)? (?:min\w*|tak|mein|me|se|ke)\b/g, ' ').replace(/\bhalk[aei] phulk[aei]\b/g, '')

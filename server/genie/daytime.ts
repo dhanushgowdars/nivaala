@@ -34,7 +34,7 @@ export function mealSaid(message: string): Meal | 'none' | undefined {
   if (hits.length > 1 && hits.includes('snacks') && / (?:shaam|sham) /.test(plain) && !/ snacks? /.test(plain)) hits.splice(hits.indexOf('snacks'), 1);
   return hits.length > 1 ? 'none' : hits[0] ?? (plain === text ? undefined : 'none');
 }
-const gentle = / (?:light|halk[aei]|health\w*|diet|protein|plain|sad[aei]|stomach|pet|fever|bukhar|sick|bimar|ill|sweet\w*|meeth[aei]|mithai|desserts?|drinks?) /;
+export const gentle = / (?:light|halk[aei]|health\w*|diet|protein|plain|sad[aei]|stomach|pet|fever|bukhar|sick|bimar|ill|sweet\w*|meeth[aei]|mithai|desserts?|drinks?) /;
 
 export type Time = { meal: Meal, said: boolean };
 /** The meal that may count for this search. A named food or kitchen, an order by price, speed or rating and special wishes come before the clock. */

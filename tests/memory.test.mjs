@@ -176,7 +176,7 @@ test('Genie and the memory of delivered orders', { skip: !url }, async t => {
     const curry = await user.say('show me paneer', find({ dish: 'paneer' }));
     assert.deepEqual([names(curry), curry.memory], [['Paneer Curry'], undefined]);
     // The model read a cuisine out of the message. That is about now, so habit steps back.
-    assert.equal((await user.say('warm food for a rainy evening', find({ cuisine: 'north indian' }))).memory, undefined);
+    assert.equal((await user.say('warm food for a quiet evening', find({ cuisine: 'north indian' }))).memory, undefined);
   });
 
   await t.test('diet, allergens, budget and limits of the order hold for what the memory looks up', async () => {

@@ -80,7 +80,7 @@ const source = {
     food('D9115', 'R915', 'Fruit Bowl', 100, { rating: 4.5 }), food('D9116', 'R915', 'Mini Idli', 95),
     food('D9111', 'R911', 'Rava Idli', 80), food('D9112', 'R912', 'Peanut Upma', 80, { allergens: ['peanut'] }), food('D9113', 'R913', 'Chicken Dosa', 120, { veg_type: 'nonveg' }), food('D9114', 'R914', 'Gold Dosa', 480)]
 };
-const open = 'warm food for a rainy day';
+const open = 'warm food for a quiet day';
 
 test('Genie and the time of day', { skip: !url }, async t => {
   const stage = await stageFor(url, source, 'daytime');
@@ -123,7 +123,7 @@ test('Genie and the time of day', { skip: !url }, async t => {
 
   await t.test('a kitchen whose best dish is for another meal still offers the one that fits', async () => {
     stage.at(ist('08:00:00'));
-    const body = await (await stage.person(veg)).say('warm breakfast for a rainy day', find());
+    const body = await (await stage.person(veg)).say('warm breakfast for a quiet day', find());
     assert.deepEqual(names(body).slice(0, 2).sort(), ['Idli Sambar', 'Mini Idli']);
     assert.equal(new Set(body.options.map(d => d.restaurant_id)).size, 5, 'one dish of each kitchen');
   });
@@ -148,7 +148,7 @@ test('Genie and the time of day', { skip: !url }, async t => {
   await t.test('in Hinglish, and without a model', async () => {
     stage.at(ist('20:00:00'));
     const user = await stage.person(veg);
-    assert.match((await user.say('baarish ke liye garam khana dikhao', find())).daytime.says, /^Pune mein abhi dinner ka time hai, isliye .*Veg Thali ko thoda zyada weight diya\.$/);
+    assert.match((await user.say('ghar jaisa garam khana dikhao', find())).daytime.says, /^Pune mein abhi dinner ka time hai, isliye .*Veg Thali ko thoda zyada weight diya\.$/);
     assert.match((await user.say('subah ke liye kuch dikhao', find())).daytime.says, /ko breakfast ke hisaab se/);
     const plain = await stage.person(veg);
     assert.equal((await plain.say('I am hungry')).asks, 'craving');

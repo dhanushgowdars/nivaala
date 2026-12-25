@@ -39,10 +39,10 @@ export async function openStage(url, source, prefix = 'bench') {
   return {
     database, close,
     /** One listener per task, so its model calls and MCP calls cannot be mixed up with another task's. */
-    async serve(env, log, send, clock) {
+    async serve(env, log, send, clock, weather) {
       const web = express();
       web.use('/mcp', express.json(), (req, _res, next) => { if (req.body?.method === 'tools/call') (log.mcp ??= []).push(req.body.params.name); next(); });
-      web.use('/api/chat', chatRoutes(database.db, { env, send, clock }));
+      web.use('/api/chat', chatRoutes(database.db, { env, send, clock, weather }));
       web.use(app);
       const http = web.listen(0, '127.0.0.1');
       await once(http, 'listening');

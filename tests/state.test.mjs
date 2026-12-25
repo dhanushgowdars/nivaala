@@ -145,6 +145,6 @@ test('budgets, cities and people', { skip: !url || !here }, async t => {
     await query("update orders set placed = placed - interval '95 seconds', observed = observed - interval '95 seconds' where user_id = $1", [id]);
     assert.match((await a.say('what do you know about me')).reply, /Noodles/);
     assert.match((await b.say('what do you know about me')).reply, /not learned anything/);
-    assert.equal((await b.say('warm food for a rainy day', find({}))).memory, undefined);
+    assert.equal((await b.say('warm food for a quiet day', find({}))).memory, undefined);
   });
 });

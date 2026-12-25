@@ -10,6 +10,9 @@ import { orderService } from '../orders/service.js';
 import { localHour, mealAt, mealSaid, suits, timeFor, timePoints, type Time } from './daytime.js';
 import { foodOf, type Suit } from '../commerce/taxonomy.js';
 import { categoryNamed, families, kindOfDish, onlyKind, relation, spokenOf, varied, wants, wantsHeat } from './craving.js';
+import { familiesBeside } from '../commerce/taxonomy.js';
+import type { WeatherService } from '../weather.js';
+import { onlyWeather, saidFor, skyPoints, suitsSky, weatherCounts, weatherSaid, withoutWeather, type Season } from './sky.js';
 import { decide, equal, inOrder, inRank, ranked, reasoned, scoreOf, type Record_, strengths, truthful, type Order } from './choice.js';
 import { asksPraise, asksSafety } from './claims.js';
 import { acknowledges, isApproval, isRefusal } from './consent.js';
@@ -65,7 +68,9 @@ type Input = {
   /** Reserves one model call. False means that provider's daily limit is reached. */
   spend: (provider: string, ceiling: number) => Promise<boolean>, emit?: (event: TurnEvent) => void,
   /** The present moment. Only tests give another one. */
-  clock?: () => Date
+  clock?: () => Date,
+  /** The provider's weather by city. Missing or silent, only what the person says counts. */
+  weather?: WeatherService
 };
 
 /** Keeps the conversation and the user's current order on the same limits, so the site, MCP and Genie enforce one set. */
@@ -126,7 +131,7 @@ async function onMenu(db: NodePgDatabase, message: string) {
   return rows.map(r => r.name);
 }
 
-async function turn({ db, userId, turnId, message: full, unsure = false, run, store, seals, models, resting, attempts = turnCalls, send, spend, emit, clock = () => new Date() }: Input, commerce: Commerce, limits: Limits): Promise<TurnResult> {
+async function turn({ db, userId, turnId, message: full, unsure = false, run, store, seals, models, resting, attempts = turnCalls, send, spend, emit, clock = () => new Date(), weather }: Input, commerce: Commerce, limits: Limits): Promise<TurnResult> {
   const deadline = Date.now() + turnLimit;
   const { state } = run;
   /** The conversation as it was, for a message that turns out not to be about food. */
@@ -158,6 +163,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   let learned: Memory | undefined;
   /** The same for the time of day. */
   let timed: { time: Time, ids: string[] } | undefined;
+  /** The same for the weather. plain: they asked by it, and it is unknown or nothing special. */
+  let skied: { now?: Season, plain?: string, report?: Season['report'], ids: string[] } | undefined;
   /** Choices whose time is over. They are named as over, and never applied. */
   const over = state.asked?.kind === 'tradeoff' && !isOpen(state.asked, clock()) ? state.asked : undefined;
   if (over) delete entry.asked;
@@ -177,7 +184,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     if (!from && state.dishes.length) from = (await db.execute<{ city: string }>(sql`select city::text as city from restaurants where id = ${state.dishes.at(-1)!.restaurant_id}`)).rows[0]?.city;
     state.city = saved.city;
     if (!from || from === saved.city) return;
-    for (const key of ['shown', 'seen', 'query', 'focus', 'replaced', 'swap', 'families', 'rejected', 'craving', 'meals'] as const) { delete state[key]; delete entry[key]; }
+    for (const key of ['shown', 'seen', 'query', 'focus', 'replaced', 'swap', 'families', 'rejected', 'craving', 'meals', 'sky'] as const) { delete state[key]; delete entry[key]; }
     delete entry.asked;
     entry.city = saved.city;
     state.dishes = [];
@@ -192,13 +199,13 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   /** Everything that limits a search now. The amount of a search is no limit of the order. */
   const eff = () => ({ ...state, restrictions: inForce(state) });
   /** The tools read the stored limits, so anything just said is stored first. */
-  async function call(name: string, args: Record<string, unknown> = {}, aim?: 'compared' | 'remembered' | 'timed') {
+  async function call(name: string, args: Record<string, unknown> = {}, aim?: 'compared' | 'remembered' | 'timed' | 'weather') {
     await limits.save();
     return commerceCall(name, args, aim);
   }
-  async function commerceCall(name: string, args: Record<string, unknown> = {}, aim?: 'compared' | 'remembered' | 'timed') {
+  async function commerceCall(name: string, args: Record<string, unknown> = {}, aim?: 'compared' | 'remembered' | 'timed' | 'weather') {
     const start = Date.now();
-    const label = aim === 'compared' ? say.t('Comparing what each limit costs', 'Dekh raha hoon kis limit se kya farak padta hai') : aim === 'timed' ? say.t('Looking at what suits the time of day', 'Dekh raha hoon is time ke liye kya accha hai') : aim ? say.t('Looking at your past orders too', 'Aapke purane orders bhi dekh raha hoon') : activity[name]?.[lang === 'hi' ? 1 : 0] ?? name;
+    const label = aim === 'compared' ? say.t('Comparing what each limit costs', 'Dekh raha hoon kis limit se kya farak padta hai') : aim === 'timed' ? say.t('Looking at what suits the time of day', 'Dekh raha hoon is time ke liye kya accha hai') : aim === 'weather' ? say.t('Looking at what suits the weather', 'Dekh raha hoon is mausam mein kya accha hai') : aim ? say.t('Looking at your past orders too', 'Aapke purane orders bhi dekh raha hoon') : activity[name]?.[lang === 'hi' ? 1 : 0] ?? name;
     emit?.({ type: 'tool', tool: name, state: 'started', label });
     const finish = (ok: boolean, code?: string) => {
       const ms = Date.now() - start;
@@ -232,6 +239,14 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   /** A message that neither answers the open choice nor brings anything new leaves it open, with its old end. */
   const untouched = () => asked?.kind === 'tradeoff' && !wayOut && !offered && !state.asked && !failure && !options.length && !edited && !order && !approval && !cancelled &&
     !isRefusal(message) && asked.under === standing(eff(), saved) ? asked : undefined;
+  /** What is said about the weather, about the dishes this reply really lists. Nothing when it moved none of them and nobody asked by it. */
+  const shone = ({ now, plain, report, ids }: NonNullable<typeof skied>): TurnResult['weather'] => {
+    const shown: Dish[] = meals ? meals.flatMap(m => m.items) : options, names = (of: Dish[]) => of.map(d => d.name);
+    if (!now) return { by: 'provider', says: plain!, dishes: [], ...(report ? { report } : {}) };
+    const up = shown.filter(d => ids.includes(d.id));
+    if (!up.length && !now.asked) return;
+    return { by: now.by, sky: now.sky, dishes: up.map(d => d.id), says: say.weather(now, saved.city, names(up), names(shown.filter(d => suitsSky(d, now.sky)))), ...(now.report ? { report: now.report } : {}) };
+  };
   const done = (kind: TurnResult['kind'], reply: string): TurnResult => {
     const kept = untouched();
     if (kept) state.asked = kept;
@@ -240,10 +255,11 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const memory = up.length ? { says: say.remembered(learned!, up.map(d => ({ name: d.name, why: lifted.get(d.id)! }))), dishes: up.map(d => d.id) } : undefined;
     const now = timed ? options.filter(d => timed!.ids.includes(d.id)) : [];
     const daytime = now.length ? { meal: timed!.time.meal, says: say.timely(timed!.time, saved.city, now.map(d => d.name)), dishes: now.map(d => d.id) } : undefined;
+    const sky = skied && (options.length || meals) ? shone(skied) : undefined;
     const more = tie && options.length === tie.ids.length && options.every(d => tie!.ids.includes(d.id)) && tie.says;
     return { kind, language: lang, city: saved.city, ...(state.search ? { looking: { max_price: Math.min(state.search.cap ?? Infinity, state.search.each ?? Infinity) / 100,
       ...(state.search.cap === undefined ? {} : { max_total: state.search.cap / 100 }), ...(state.search.each === undefined ? {} : { max_dish_price: state.search.each / 100 }) } } : {}), ...(money && kind !== 'cart' ? { over: money } : {}), ...(scope.kind === 'food' ? {} : { scope: scope.kind }),
-    reply: [...notices, reply, more, memory?.says, daytime?.says, kept && say.choiceOpen(kept.choices.map(c => c.id))].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), ...(daytime ? { daytime } : {}), awaiting_approval: !!approval,
+    reply: [...notices, reply, more, memory?.says, daytime?.says, sky?.says, kept && say.choiceOpen(kept.choices.map(c => c.id))].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), ...(daytime ? { daytime } : {}), ...(sky ? { weather: sky } : {}), awaiting_approval: !!approval,
     ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), ...(meals ? { meals } : {}), ...(offered ? { tradeoff: { subject: offered.subject, choices: offered.choices, fixed: fixed() } } : {}), cart, ...(order ? { order } : {}), trace, usage };
   };
   const question = (next: Asked, text: string) => { state.asked = next; return { ...done('question', text), asks: next.kind }; };
@@ -439,13 +455,15 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   let found: Dish[] = [];
   /** Said above the list when the kind of food that was asked for could not be had. */
   let short = '';
+  const skySaid = weatherSaid(message);
+  if (skySaid && skySaid !== 'this') state.sky = { said: skySaid, until: new Date(+clock() + saidFor).toISOString() };
   const craved = wants(message), other = relation(message);
   if (craved) state.craving = craved;
   /** The kinds of food shown before this message. */
   const eaten = state.families ?? [], before = { shown: state.shown ?? [], seen: state.seen ?? [] };
   let misses = 0;
   /** The food the user named, so a refusal and its reason are about that and not about the model's search words. */
-  const named_ = namedFood(message), food = named_ && !onlyKind(named_) ? named_ : '';
+  const named_ = namedFood(withoutWeather(message)), food = named_ && !onlyKind(named_) ? named_ : '';
   let foodChecked = false;
   let fromHome = '';
   const added = new Set<string>();
@@ -627,31 +645,51 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     }
     return { data, dishes };
   }
-  /** Past orders and the time of day move some of the found dishes up. More dishes are looked up with the same query, which carries every limit, or a narrower one.
+  /** The weather that may count for this search. The person's word comes before the report, and a report is only waited for when they ask by the weather. */
+  async function season(query: Record<string, any>): Promise<{ now?: Season, /** What to say when they asked by it and it names nothing special. */ plain?: string, report?: Awaited<ReturnType<WeatherService['read']>> }> {
+    const said = weatherSaid(message), asked = !!said && said !== 'none';
+    if (!weatherCounts(query, message)) return {};
+    const held = state.sky && Date.parse(state.sky.until) > +clock() ? state.sky.said : undefined;
+    // "This weather" after "it is raining" is that rain, whatever the report says.
+    if (held && held !== 'none') return { now: { sky: held, by: 'person', asked } };
+    if (held && said !== 'this') return {};
+    const report = await weather?.read(saved.city, asked ? undefined : 1200);
+    if (report && report.sky !== 'neutral') return { now: { sky: report.sky, by: 'provider', asked, report } };
+    return asked ? { plain: say.plainSky(saved.city, report), ...(report ? { report } : {}) } : {};
+  }
+  /** Past orders, the time of day and the weather move some of the found dishes up. More dishes are looked up with the same query, which carries every limit, or a narrower one.
       Nothing is hidden for good, added or ordered by this, and without it the search stands as it was. */
   async function personal(usual: Dish[], limit = 5): Promise<Dish[]> {
     const query = state.query!.args;
     try {
       try { learned ??= await memoryService(db, userId).read(); } catch (error) { report('memory_unavailable', error); }
-      const use = learned && signals(learned, query, message), time = timeFor(query, message, saved.city, clock());
-      if (!use && !time) return usual;
+      const use = learned && signals(learned, query, message), time = timeFor(query, message, saved.city, clock()), { now: sky, plain, report: seen } = await season(query);
+      if (plain) skied = { plain, report: seen, ids: [] };
+      if (!use && !time && !sky) return usual;
       const { offset: _, ...same } = query;
       const pool = new Map(usual.map(d => [d.id, d]));
-      const look = async (more: Record<string, any>, aim: 'remembered' | 'timed') => { for (const item of (await call('search_restaurants', { ...same, ...more, limit: 50 }, aim)).data.items ?? []) { const d = fromMatch(item); pool.set(d.id, d); } };
+      const look = async (more: Record<string, any>, aim: 'remembered' | 'timed' | 'weather') => { for (const item of (await call('search_restaurants', { ...same, ...more, limit: 50 }, aim)).data.items ?? []) { const d = fromMatch(item); pool.set(d.id, d); } };
       // The best dish of every kitchen that fits, for a favourite cuisine and for the time of day.
       if (use?.cuisines.length) await look({}, 'remembered');
       if (use?.spice) await look(use.spice.level === 'spicy' ? { min_spice: 3 } : { max_spice: 2 }, 'remembered');
       if (use?.dishes[0]) await look({ dish: use.dishes[0].name.toLowerCase().slice(0, 100) }, 'remembered');
       // The best dish of a kitchen may be for another meal, so its food for this one is looked up as well.
       if (time) await look({ suits: [...new Set([...same.suits ?? [], time.meal])] }, 'timed');
+      // The same for the weather. An existing filter leaves the other kinds out, so no tool changes for it.
+      if (sky) await look({ exclude_families: [...new Set([...same.exclude_families ?? [], ...familiesBeside(sky.sky)])] }, 'weather');
       const better = use && favour(usual, [...pool.values()], use, limit);
       const before = better?.dishes ?? usual;
       const now = time && timely(before, [...pool.values()], use, d => suits(d, time.meal), timePoints(time), limit);
-      if (!better && !now) return usual;
-      const list = now?.dishes ?? before;
+      const timedList = now?.dishes ?? before, fits = (d: Dish) => !!sky && suitsSky(d, sky.sky), hour = (d: Dish) => !!time && suits(d, time.meal);
+      // Food for a meal they named stays in front. Within it, or without one, food for the weather they asked by comes first.
+      const under = sky && timely(timedList, [...pool.values()], use, fits, skyPoints(sky), limit,
+        { extra: d => hour(d) ? timePoints(time!) : 0, first: time?.said ? hour : sky.asked ? fits : undefined });
+      const list = under?.dishes ?? timedList;
+      if (sky && (under || sky.asked)) skied = { now: sky, ids: under?.raised ?? [] };
+      if (!better && !now && !under) return usual;
       remember(state, list);
       if (better) lifted = new Map([...better.raised].filter(([id]) => { const was = usual.findIndex(d => d.id === id); return was < 0 || list.findIndex(d => d.id === id) < was; }));
-      if (now) timed = { time: time!, ids: now.raised };
+      if (now) timed = { time: time!, ids: now.raised.filter(id => { const was = before.findIndex(d => d.id === id), at = list.findIndex(d => d.id === id); return at >= 0 && (was < 0 || at < was); }) };
       return list;
     } catch (error) {
       // Finding food must not depend on this.
@@ -1264,7 +1302,10 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const use = learned && signals(learned, { ...query, ...(ask.heat ? { max_spice: 5 } : {}) }, message);
     const all: Bounds = { ...open, ...(home ? { home } : {}), minutes: Math.min(open.minutes ?? Infinity, faster), ...(use ? { liked: (d: Dish) => memoryPoints(matching(d, use)) } : {}) };
     const made = menus.flatMap(m => combine(m.dishes, ask, { ...all, limit: Math.min(bounds(m.id).limit, under) }));
-    const list = chooseMeals(made, ask, all, { seen });
+    // A cheaper or a faster meal was asked for by that alone. A food that was named is in every meal.
+    const { now: sky, plain, report: seen_ } = under < Infinity || faster < Infinity || foods ? {} as Awaited<ReturnType<typeof season>> : await season({});
+    const fitsSky = (d: Dish) => suitsSky(d, sky!.sky), usual = chooseMeals(made, ask, all, { seen });
+    const list = sky ? chooseMeals(made, ask, { ...all, sky: { fits: fitsSky, points: sky.asked ? 30 : 4 } }, { seen }) : usual;
     if (ask.loose && !list.some(m => m.items.length > 1)) return;
     if (!list.length) {
       // Other meals were asked for. The last offer is still there to be answered.
@@ -1276,6 +1317,13 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       return done('refusal', [lead, least !== undefined && least > orderLimit() ? say.meal.over(least, orderLimit(), ask.people) : say.meal.none(saved.city)].filter(Boolean).join(' '));
     }
     delete state.people;
+    if (plain) skied = { plain, report: seen_, ids: [] };
+    if (sky) {
+      const fitting = (ms: Meal[]) => ms.flatMap(m => m.items).filter(fitsSky);
+      // Only a meal that stands higher than it would without the weather was moved by it.
+      const up = fitting(list.filter((m, i) => { const was = usual.findIndex(u => signature(u) === signature(m)); return was < 0 || i < was; }));
+      if (up.length || sky.asked) skied = { now: sky, ids: up.map(d => d.id) };
+    }
     const result = showMeals(list, ask, { lead, seen, notes: ask.sweet === 'yes' && !list.some(m => m.items.some(i => i.role === 'sweet')) ? [say.meal.noSweet] : [] });
     // Past orders counted for these mains, so that is said like in every other list.
     const liked = use ? list.flatMap(m => m.items.filter(i => i.role === 'whole' || i.role === 'curry')).map(d => ({ name: d.name, id: d.id, why: matching(d, use) })).filter(d => memoryPoints(d.why)) : [];
@@ -1394,11 +1442,19 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   }
   /** A new request for a whole meal, read by code. */
   async function wholeMeal() {
-    const ask = mealAsked(message);
+    const ask = mealAsked(withoutWeather(message));
     // The same words can be the name of a dish that was listed.
     if (!ask || run.cancelled && approving || state.dishes.some(d => clean(message).includes(clean(d.name)) && /combo/i.test(d.name))) return;
     if (ask.people === 1 && state.people && !ask.loose) ask.people = Math.min(state.people, 20);
     return buildMeals(ask);
+  }
+
+  /** Food for the weather and nothing more: a search does it, and no model is asked. */
+  async function byWeather() {
+    if (request || ordering || approving || acts(message) || holdsBack(message) || !onlyWeather(message)) return;
+    const { dishes, query } = await hungry('search_restaurants', { ...searchArguments({}, state, message), limit: 5 }, '');
+    const best = dishes.length ? await personal(varied(dishes, 5)) : dishes;
+    return best.length ? done('options', `${list(best, query, true, short || undefined)}\n${say.which(best.length)}`) : failure && unavailable(failure);
   }
 
   const memory = aboutMemory(message);
@@ -1408,7 +1464,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return { ...done('answer', says), memory: { says, dishes: [] } };
   }
   restaurantsNamed();
-  const certain = (request && await existing()) ?? await aboutMeals() ?? await answer() ?? await wholeMeal() ?? await direct() ??
+  const certain = (request && await existing()) ?? await aboutMeals() ?? await answer() ?? await wholeMeal() ?? await byWeather() ?? await direct() ??
     // A yes with nothing waiting opens a preview. It never approves one the user has not seen.
     (approving && cart.items.length ? await checkout() : undefined);
   if (certain) return certain;
@@ -1499,6 +1555,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
         reads.add(key);
         lifted = new Map();
         timed = undefined;
+        skied = undefined;
         tie = undefined;
         // One more than fits a list, so a tie for its last place is seen.
         const top = ranking(message), exact = top && query.mode === top.order && !query.offset ? top.order : undefined, most = top?.count ?? 5;

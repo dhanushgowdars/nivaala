@@ -111,8 +111,9 @@ export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number)
 }
 
 /** The time of day on top of that. `before` is the list without it, so a dish counts as moved by the time only when nothing else explains its place. */
-export function timely(before: Dish[], pool: Dish[], use: Signals | undefined, fits: (d: Dish) => boolean, weight: number, limit: number) {
-  const dishes = ranked(pool, d => (use ? points(matching(d, use)) : 0) + (fits(d) ? weight : 0), limit, weight > 20 ? fits : undefined);
+export function timely(before: Dish[], pool: Dish[], use: Signals | undefined, fits: (d: Dish) => boolean, weight: number, limit: number,
+  /** What counts besides, for the weather on top of the time: its points, and what comes first in any case. */ also?: { extra: (d: Dish) => number, first?: (d: Dish) => boolean }) {
+  const dishes = ranked(pool, d => (use ? points(matching(d, use)) : 0) + (fits(d) ? weight : 0) + (also?.extra(d) ?? 0), limit, also?.first ?? (weight > 20 ? fits : undefined));
   const raised = dishes.filter((d, i) => { const was = before.findIndex(b => b.id === d.id); return fits(d) && (was < 0 || i < was); }).map(d => d.id);
   return raised.length ? { dishes, raised } : undefined;
 }

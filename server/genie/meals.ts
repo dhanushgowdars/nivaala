@@ -62,6 +62,7 @@ export const perPerson = (message: string) => / (?:per (?:person|head|banda)|eac
 export type Bounds = {
   /** Most the whole meal may cost, in rupees. */ limit: number, minutes?: number,
   /** The kitchen of the cart, which needs no exchange. */ home?: string,
+  /** Points for a meal whose mains suit the weather, half of them when only a side does. */ sky?: { fits: (d: Dish) => boolean, points: number },
   /** The meal it is time for, when nobody named one. */ now?: Suit,
   /** Points for what past orders show, where ten are one star. */ liked?: (d: Dish) => number
 };
@@ -76,6 +77,7 @@ export function points(meal: Meal, ask: MealAsk, bounds: Bounds) {
   const joined = meal.items.some(i => i.role === 'base') ? 10 : meal.items.some(i => i.role === 'side') ? 7 : 0;
   return stars * 10 + (meal.rating ?? 3) * 3 + joined * (ask.loose ? 1 : 1.5) - 12 * meal.total / bounds.limit - 0.3 * meal.minutes +
     (bounds.now && mains.every(d => fits(d, [bounds.now!])) ? 4 : 0) + (bounds.home === meal.restaurant_id ? 8 : 0) +
+    (bounds.sky && mains.length ? bounds.sky.points * Math.max(mains.filter(bounds.sky.fits).length / mains.length, meal.items.some(i => i.role === 'side' && bounds.sky!.fits(i)) ? 0.5 : 0) : 0) +
     mains.reduce((all, d) => all + (bounds.liked?.(d) ?? 0), 0) / Math.max(1, mains.length);
 }
 export const isMain = (i: Pick<MealItem, 'role'>) => i.role === 'whole' || i.role === 'curry';

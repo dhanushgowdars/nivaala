@@ -192,6 +192,10 @@ GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting
 
 `city` is where the person ordered when the reply was written (8E.1A). `looking` is an amount that limits this conversation's searches only, with `max_price` and the order limit it would become. `over` is present when money refused a change: `total`, `proposed`, `limit`, `excess` and `source` (`order` or `saved`).
 
+`weather` is present when the weather moved listed food up, or food was asked for by it (8E.3). `by` is `provider` or `person`, `sky` is `rainy`, `cool` or `hot` and missing when nothing special is known, `says` the sentence of `reply` that explains it, `dishes` the IDs that moved. `report` holds the provider's values with `observed_at`, `valid_until` and `source`, only when they were used. Searches made for it have `weather: true` in `trace`. Show the link in `source` beside the values.
+
+`GET /api/weather` (signed in, no parameters) returns `city` and `weather`, the report for the delivery city of the profile, or `null` when it is not known.
+
 `meals` is present when whole meals are offered (8E.2), with `asks` `meal`, or `meal_replace` when the cart holds food of another kitchen. Each has `restaurant_id`, `restaurant`, `cuisine`, `items` (dishes with `quantity` and `role`), `total`, `minutes`, `limit`, `left` and `why`. Answer in words, such as "Add meal 2" or "Replace Jeera Rice in meal 1".
 
 A request may carry `unsure: true` for words from speech that were not heard clearly (8D.2). They search and set limits like any others, and are never a yes. Any other value is refused with 400.

@@ -264,6 +264,10 @@ For several people it counts one main each and a side for two, and says that men
 
 **Adding.** The offer stays in `state.meals` for 15 minutes. A number alone only shows a meal. A yes, or a number with a word for adding, reads the menu again: a changed price or a dish that is gone is said and nothing is added. Then one MCP call with the cart version and every price adds all dishes or none. Unclear speech adds nothing. The order still needs its preview and approval.
 
+### Weather (8E.3)
+
+`server/weather.ts` reads the current weather of a city from Open-Meteo, checks it and keeps it for 15 minutes. `GET /api/weather` and Genie share it. `personal()` in the controller adds it as the last and smallest signal after past orders and the hour, and `buildMeals()` adds it to the points of a meal. Precedence, thresholds, failures and the provider's terms are in [WEATHER](docs/WEATHER.md).
+
 ### Preference memory (8C)
 
 `server/genie/memory.ts` reads the person's newest 20 delivered orders each time it is needed: not cancelled, 90 seconds old, placed after the last reset. What it learns is never stored, so it cannot disagree with the orders or outlive them. `preference_memory` holds one row per user with the two decisions of that person, `enabled` and `since`. No row means on.

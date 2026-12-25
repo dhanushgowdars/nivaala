@@ -595,6 +595,14 @@ footer a:not(.brand){display:block;padding:7px 0;text-underline-offset:4px;text-
 .bill.now{animation:none;margin-bottom:4px}
 .bill.now .two{margin-top:14px}
 .ocp{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.sky{display:flex;gap:8px;align-items:flex-start;margin-top:18px;font-size:15px;text-align:left}
+.sky svg{flex:none;margin-top:2px}
+.sky small,.say small{font-size:13px;color:var(--soft)}
+.sky a,.say small a{color:inherit;text-decoration:underline}
+.meals~.say{margin-top:14px}
+.thread.first .sky{max-width:42em}
+.ht .sky{justify-content:center;color:#fff}
+.ht .sky small{color:#d3e6e4}
 .hi{font-weight:600;margin-bottom:10px;overflow-wrap:anywhere}
 .lead .by{margin-top:6px}
 .lead .by a{font-size:17px}

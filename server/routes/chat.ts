@@ -8,6 +8,7 @@ import { takeTurn, turnCalls } from '../genie/controller.js';
 import { configured } from '../genie/provider.mjs';
 import { sealer, type Sealer } from '../genie/seal.js';
 import { report } from '../log.js';
+import type { WeatherService } from '../weather.js';
 import { identity } from './catalogue.js';
 
 const incoming = z.strictObject({
@@ -50,8 +51,9 @@ function eventStream(res: express.Response) {
   };
 }
 
-type Options = { env?: NodeJS.ProcessEnv, send?: typeof fetch, clock?: () => Date };
-export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock }: Options = {}) {
+type Options = { env?: NodeJS.ProcessEnv, send?: typeof fetch, clock?: () => Date,
+  /** The weather by city. Without it Genie knows only what people say about it, which is how tests and evaluations run. */ weather?: WeatherService };
+export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock, weather }: Options = {}) {
   const router = express.Router();
   // A wrong setting turns the assistant off. It must never take the store, REST or MCP down with it.
   const { list: providers, problems: wrong } = configured(env);
@@ -113,7 +115,7 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock
     const { run } = started;
     stream?.event({ type: 'turn', conversation_id: run.id, turn_id });
     try {
-      const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, unsure, run, store, seals, models, resting, attempts, send, clock, requestId: res.locals.requestId,
+      const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, unsure, run, store, seals, models, resting, attempts, send, clock, weather, requestId: res.locals.requestId,
         endpoint: `http://127.0.0.1:${req.socket.localPort}/mcp`, spend: (provider, most) => store.spend(turn_id, most, provider),
         emit: stream?.event });
       await store.finish(run, turn_id, result);

@@ -13,7 +13,8 @@ import { choose, prompts, seen } from '../prompts.ts';
 import { Rich } from '../rich.tsx';
 import { Sums } from '../refused.tsx';
 import { By, Sign } from '../sign.tsx';
-import { useCart, useFoods, useLimits, useOrders, useProfile, useRemembered, useUser } from '../state.tsx';
+import { Sky, Source } from '../sky.tsx';
+import { useCart, useFoods, useLimits, useOrders, useProfile, useRemembered, useUser, useWeather } from '../state.tsx';
 import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
 import { allergen, cityHour, day, DIETS, dishLink, foodName, inr, listed, plural, SUITS, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
@@ -184,15 +185,16 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
   const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
   // Why past orders counted stands right above the list it is about, never out of sight below it.
-  const memory = first && r.memory, daytime = first && r.daytime;
-  const list = [memory, daytime].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, turn.text);
+  const memory = first && r.memory, daytime = first && r.daytime, weather = (first || r.meals) && r.weather;
+  const list = [memory, daytime, weather].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, turn.text);
   const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : summary ? withoutCart(turn.text) : current(turn.text, r.order, now);
-  const [lead, after] = last && r.tradeoff ? around(text) : [r.meals ? withoutMeals(memoryless(text, r)) : text, ''];
+  const [lead, after] = last && r.tradeoff ? around(text) : [r.meals ? withoutMeals(memoryless(weather ? text.replace(weather.says, '').trim() : text, r)) : text, ''];
   return <>{lead && <Rich>{lead}</Rich>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <Rich>{after}</Rich>}{r.meals && <Meals of={r.meals} last={last} asks={r.asks} hi={r.language === 'hi'} />}
     {r.meals && r.memory && <p className="soft small say">{r.memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {daytime && <p className="soft small say">{daytime.says}</p>}
+    {weather && <p className="soft small say">{weather.says}{weather.report && <> <Source of={weather.report} /></>}</p>}
     {first && <>{small ? <div className="cps">{shown.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
       : <><article className="lead"><Link className="ph" to={dishLink(first)} tabIndex={-1} aria-hidden="true"><Photo name={first.name} sizes="(max-width: 600px) 40vw, 300px" eager /></Link>
         <div><h3><Link to={dishLink(first)}>{first.name}</Link></h3><By id={first.restaurant_id} name={first.restaurant} size={32}><Rating of={first.restaurant_rating} what="Kitchen rated" /></By>
@@ -223,10 +225,10 @@ function Elsewhen({ turn, city }: { turn: Turn, city: string }) {
 export function useStarters(count: number) {
   const foods = useFoods(), { data: limits } = useLimits(), cart = useCart(), { data: past } = useOrders(), remembered = useRemembered();
   const [turn, setTurn] = useState(() => Math.floor(Math.random() * 12));
-  const me = useUser().data?.id, [recent] = useState(() => seen(me)), hour = cityHour(), version = cart?.version;
+  const me = useUser().data?.id, [recent] = useState(() => seen(me)), hour = cityHour(), sky = useWeather()?.sky, version = cart?.version;
   const last = remembered[0]?.items[0]?.name;
   const known = !!foods && !!limits && !!cart && !!past;
-  const list = useMemo(() => known ? choose(prompts({ hour, foods, limits, cart, last: last && foodName(last), seen: recent }), count, turn) : [], [known, hour, version, turn, count, last]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => known ? choose(prompts({ hour, sky, foods, limits, cart, last: last && foodName(last), seen: recent }), count, turn) : [], [known, hour, sky, version, turn, count, last]); // eslint-disable-line react-hooks/exhaustive-deps
   return { list, more: () => setTurn(turn + 1), turn };
 }
 function Starters({ count }: { count: number }) {
@@ -275,7 +277,7 @@ export function Thread({ small }: { small?: boolean }) {
   if (loading) return <div className="thread"><Loading what="Opening the conversation" /></div>;
   if (!turns.length) return <div className={'thread first' + (small ? ' small' : '')}><div className="hello">{small ? <GenieMark size={40} /> : <Scene of="cook" />}<h2>{small ? 'What do you feel like' : 'Tell me what you feel like eating'}{name && `, ${name}`}{small && '?'}</h2>
     <p className="soft">In English or Hinglish. Taste, price, time and anything to avoid can all go in one message. Nothing is ordered until you say yes.</p>
-    <Starters count={small ? 3 : 4} /></div>{also}</div>;
+    <Starters count={small ? 3 : 4} /><Sky /></div>{also}</div>;
   return <div className={'thread' + (small ? ' small' : '')}>{turns.map((t, i) => <section className="turn" key={t.id} ref={i === turns.length - 1 ? end : undefined} aria-label={'Message ' + (i + 1)}>
     <p className="me"><span className="sr">You said: </span>{t.message}</p>
     <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? city && t.result?.city && t.result.city !== city && !t.result.order ? <Elsewhen turn={t} city={city} /> : <Under value={t.result?.looking}><Answer turn={t} tracks={!!t.result?.order && orders.get(t.result.order.order_id) === t.id} last={i === turns.length - 1} before={i < turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /></Under> : t.status === 'failed'

@@ -122,7 +122,7 @@ Use --mode paired instead of --mode hi for matching English controls. To isolate
 
 ## Project guide
 
-[Start here and hand off](PROJECT.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Official evaluation](docs/EVALUATION.md) · [Model comparison](docs/BENCHMARK.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [AI usage](docs/AI_USAGE.md)
+[Start here and hand off](PROJECT.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Official evaluation](docs/EVALUATION.md) · [Model comparison](docs/BENCHMARK.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [AI usage](docs/AI_USAGE.md) · [Weather data by Open-Meteo.com](docs/WEATHER.md)
 
 Before release add live and MCP URLs, deployment and migration commands, isolated demo access, real external-client evidence, browser checks and measured eval results. The backend runs at https://nivaala-ojmd.onrender.com.
 
