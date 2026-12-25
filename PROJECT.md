@@ -29,13 +29,14 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] P7.3E Corrections of the seven defects from P7.3D, no model called. 153 tests in 15 related server files and 27 in three Chrome files passed, none skipped. The full suites were not run. Not measured with the real model. Accepted by the developer.
 - [x] P8 integration on `p8-integration`: P7.3E, 8A and 8B together, and Genie keeps to food. No model called. 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. Accepted by the developer.
 - [x] 8C Preference memory from delivered orders, explained and controlled by the person. No model called, migration 0008. 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped. The whole suites were not run. Waiting for the developer's review.
-- [x] 8D.1 Hinglish through the whole order, rules in code only. 246 server tests in 23 related files passed, 18 of them new, none skipped. Browser tests and whole suites not run. Not measured with the real model. Waiting for the developer's review.
+- [x] 8D.1 Hinglish through the whole order, rules in code only. 246 server tests in 23 related files passed, 18 of them new, none skipped. Browser tests and whole suites not run. Not measured with the real model. Accepted by the developer.
+- [x] 8D.2 Voice and 8D.3 time of day, no model called, no migration. 258 server tests in 22 related files passed, 30 of them new, none skipped. Chrome: 61 tests in ten related files passed, 8 of them new. The new voice tests also passed in Firefox and WebKit. Microphone and voices were stand-ins. The whole suites were not run. Waiting for the developer's review.
 - [x] P7.4A Readiness for the release, without a model: address and city on the server, limits for `POST /api/eval/token`, cleanup of its users by hand, migration 0007, rehearsals of migration and build. 252 server tests passed (241 before), zero skipped. Chrome 90 of 90. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40 as before.
 - [x] P7.4A accepted by the developer on 24 December.
-- [ ] Next, each with approval: review of 8C and 8D.1, voice and time of day (8D), then P7.4 by [RELEASE](docs/RELEASE.md).
+- [ ] Next, each with approval: review of 8C, 8D.2 and 8D.3, then P7.4 by [RELEASE](docs/RELEASE.md).
 - [ ] Before a deploy, each with approval: migrations 0006, 0007 and 0008 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
-- [ ] P8: group link, weather, meal combinations, time of day inside Genie.
+- [ ] P8: group link, weather, meal combinations.
 
 ### P6e
 

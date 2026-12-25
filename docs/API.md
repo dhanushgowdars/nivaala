@@ -186,6 +186,10 @@ GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting
 
 `memory` is present when past orders moved listed dishes up, or were asked about (8C). `says` is the sentence of `reply` that explains it, `dishes` the IDs that moved. Searches made for it have `remembered: true` in `trace`.
 
+`daytime` is present when the time of day, or a meal the person named, moved listed dishes up (8D.3). `meal` is `breakfast`, `lunch`, `snacks`, `dinner` or `late`, `says` the sentence of `reply` that explains it, `dishes` the IDs that moved. Searches made for it have `timed: true` in `trace`.
+
+A request may carry `unsure: true` for words from speech that were not heard clearly (8D.2). They search and set limits like any others, and are never a yes. Any other value is refused with 400.
+
 `scope` is present when a message was not only about food. `outside`: nothing of it was. The reply says so, no tool runs except the `view_cart` every reply needs, and a list, an open question or a waiting preview stays as it was. A preview that is shown again keeps its old `expires_at`. `mixed`: the food part was handled and the rest left out, which the reply says.
 
 Send `Accept: text/event-stream` to the same POST for events:

@@ -13,8 +13,9 @@ import { choose, prompts, seen } from '../prompts.ts';
 import { By, Sign } from '../sign.tsx';
 import { useCart, useFoods, useLimits, useOrders, useRemembered, useUser } from '../state.tsx';
 import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
-import { allergen, day, DIETS, dishLink, foodName, inr, listed, plural, upTo } from '../words.ts';
+import { allergen, cityHour, day, DIETS, dishLink, foodName, inr, listed, plural, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
+import { hush, useSpeaking } from '../speech.ts';
 import { canListen, VoiceDialog } from '../voice.tsx';
 
 export function Composer({ big, placeholder = 'Ask Genie for food', onSent }: { big?: boolean, placeholder?: string, onSent?: () => void }) {
@@ -23,13 +24,16 @@ export function Composer({ big, placeholder = 'Ask Genie for food', onSent }: { 
   const [text, setText] = useState('');
   const box = useRef<HTMLTextAreaElement>(null), long = useId();
   const over = text.trim().length - LONGEST;
-  const send = (words: string) => { if (!words.trim() || words.trim().length > LONGEST || working) return box.current?.focus(); ask(words); setText(''); onSent?.(); };
+  const speaking = useSpeaking(), waiting = useWaiting();
+  const type = (words: string) => { setText(words); box.current?.focus(); };
+  const send = (words: string, unsure = false) => { if (!words.trim() || words.trim().length > LONGEST || working) return box.current?.focus(); ask(words, unsure); setText(''); onSent?.(); };
   // Grows with the message. Browsers with field-sizing do this in CSS.
   useLayoutEffect(() => { const b = box.current!; if (CSS.supports('field-sizing', 'content')) return; b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight, 132) + 'px'; }, [text]);
   return <form className={'composer' + (big ? ' big' : '')} onSubmit={e => { e.preventDefault(); send(text); }}>
     <textarea ref={box} rows={1} aria-label="Message to Genie" aria-invalid={over > 0} aria-describedby={over > 0 ? long : undefined} autoComplete="off" enterKeyHint="send" placeholder={placeholder} value={text} onChange={e => setText(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
-    {canListen && <button type="button" className="mic" aria-label="Speak instead" title="Speak instead" onClick={() => ui.show(<VoiceDialog onSend={send} onEdit={words => { setText(words); box.current?.focus(); }} />)}><Icon name="mic" /></button>}
+    {speaking && <button type="button" className="mic" aria-label="Stop reading aloud" title="Stop reading aloud" onClick={hush}><Icon name="mute" /></button>}
+    {canListen && <button type="button" className="mic" aria-label="Speak instead" title="Speak instead" onClick={() => ui.show(<VoiceDialog waiting={waiting} onSend={(words, unsure) => working ? type(words) : send(words, unsure)} onEdit={words => type(words || text)} />)}><Icon name="mic" /></button>}
     <button className="send" aria-label="Send" title="Send" disabled={working || !text.trim() || over > 0}><Icon name="send" /></button>{over > 0 && <p className="long" id={long} role="status">Too long by {plural(over, 'character')}. Genie reads up to {LONGEST} at once.</p>}</form>;
 }
 
@@ -48,12 +52,12 @@ function said(args: Record<string, unknown> = {}) {
 function Trace({ trace }: { trace?: Reply['trace'] }) {
   if (!trace?.length) return null;
   return <details className="trace"><summary>What Genie did, {plural(trace.length, 'step')}</summary><ol>{trace.map((t, i) => <li key={i} className={t.ok ? '' : 'no'}><Icon name={t.ok ? toolIcons[t.tool] ?? 'check' : 'x'} size={18} />
-    <div><b>{t.compared ? 'Compared what a limit costs' : t.remembered ? 'Looked for what you often order' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
+    <div><b>{t.compared ? 'Compared what a limit costs' : t.remembered ? 'Looked for what you often order' : t.timed ? 'Looked for what suits the time of day' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
     <small>{t.ok ? 'done' : outcomes[t.code ?? ''] ?? 'refused'}, {t.ms} ms</small></li>)}</ol>
     <p className="soft small">These are the server’s records. An AI model may read your words, but prices, limits and orders come from Nivaala.</p></details>;
 }
 /** What the last search looked for beyond the limits. Read from the search itself, not from the message. */
-const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared && !t.remembered)?.args as Asked | undefined;
+const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared && !t.remembered && !t.timed)?.args as Asked | undefined;
 export function tastes(turns: Turn[]) {
   const args = askedFor(turns.at(-1)?.result);
   if (!args) return [];
@@ -141,12 +145,14 @@ function Answer({ turn, last, small, previous, tracks }: { turn: Turn, last: boo
   const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
   // Why past orders counted stands right above the list it is about, never out of sight below it.
-  const memory = first && r.memory;
-  const text = first ? prose(memory ? turn.text.replace(memory.says, '').trim() : turn.text).replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
+  const memory = first && r.memory, daytime = first && r.daytime;
+  const list = [memory, daytime].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, turn.text);
+  const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : current(turn.text, r.order, now);
   const [lead, after] = last && r.tradeoff ? around(text) : [text, ''];
   return <>{lead && <p className="say">{lead}</p>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <p className="say">{after}</p>}
     {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
+    {daytime && <p className="soft small say">{daytime.says}</p>}
     {first && <>{small ? <div className="cps">{group.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
       : <><article className="lead"><Link className="ph" to={dishLink(first)} tabIndex={-1} aria-hidden="true"><Photo name={first.name} sizes="(max-width: 600px) 40vw, 300px" eager /></Link>
         <div><h3><Link to={dishLink(first)}>{first.name}</Link></h3><By id={first.restaurant_id} name={first.restaurant} size={32}><Rating of={first.restaurant_rating} what="Kitchen rated" /></By>
@@ -168,7 +174,7 @@ function Answer({ turn, last, small, previous, tracks }: { turn: Turn, last: boo
 export function useStarters(count: number) {
   const foods = useFoods(), { data: limits } = useLimits(), cart = useCart(), { data: past } = useOrders(), remembered = useRemembered();
   const [turn, setTurn] = useState(() => Math.floor(Math.random() * 12));
-  const [recent] = useState(seen), hour = new Date().getHours(), version = cart?.version;
+  const [recent] = useState(seen), hour = cityHour(), version = cart?.version;
   const last = remembered[0]?.items[0]?.name;
   const known = !!foods && !!limits && !!cart && !!past;
   const list = useMemo(() => known ? choose(prompts({ hour, foods, limits, cart, last: last && foodName(last), seen: recent }), count, turn) : [], [known, hour, version, turn, count, last]); // eslint-disable-line react-hooks/exhaustive-deps

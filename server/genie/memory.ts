@@ -93,15 +93,26 @@ export const matching = (d: Dish, use: Signals): Why => {
 /** In the points of best_match, where ten are one star. All three together are less than a star and a half of ten, so a clearly better kitchen stays ahead. */
 const points = (w: Why) => (w.cuisine ? 6 : 0) + (w.spice ? 3 : 0) + (w.dish ? 5 : 0);
 
-/** The best of `pool` with that weight, one dish for each kitchen, and which of them are higher than in `usual`, the order without it. */
-export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number) {
-  const score = (d: Dish) => Math.round(10 * ((d.rating ?? 0) + (d.restaurant_rating ?? 0))) + points(matching(d, use));
+/** The order of best_match with extra points, one dish for each kitchen. */
+function ranked(pool: Dish[], extra: (d: Dish) => number, limit: number) {
+  const score = (d: Dish) => Math.round(10 * ((d.rating ?? 0) + (d.restaurant_rating ?? 0))) + extra(d);
   const kitchens = new Set<string>();
-  const dishes = [...pool].sort((a, b) => score(b) - score(a) || (b.restaurant_rating ?? 0) - (a.restaurant_rating ?? 0) || (a.minutes ?? 0) - (b.minutes ?? 0) || a.price - b.price || a.id.localeCompare(b.id))
+  return [...pool].sort((a, b) => score(b) - score(a) || (b.restaurant_rating ?? 0) - (a.restaurant_rating ?? 0) || (a.minutes ?? 0) - (b.minutes ?? 0) || a.price - b.price || a.id.localeCompare(b.id))
     .filter(d => !kitchens.has(d.restaurant_id) && !!kitchens.add(d.restaurant_id)).slice(0, limit);
+}
+/** The best of `pool` with that weight, and which of them are higher than in `usual`, the order without it. */
+export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number) {
+  const dishes = ranked(pool, d => points(matching(d, use)), limit);
   const raised = new Map<string, Why>();
   dishes.forEach((d, i) => { const before = usual.findIndex(u => u.id === d.id), why = matching(d, use); if (points(why) && (before < 0 || i < before)) raised.set(d.id, why); });
   return raised.size ? { dishes, raised } : undefined;
+}
+
+/** The time of day on top of that. `before` is the list without it, so a dish counts as moved by the time only when nothing else explains its place. */
+export function timely(before: Dish[], pool: Dish[], use: Signals | undefined, fits: (d: Dish) => boolean, weight: number, limit: number) {
+  const dishes = ranked(pool, d => (use ? points(matching(d, use)) : 0) + (fits(d) ? weight : 0), limit);
+  const raised = dishes.filter((d, i) => { const was = before.findIndex(b => b.id === d.id); return fits(d) && (was < 0 || i < was); }).map(d => d.id);
+  return raised.length ? { dishes, raised } : undefined;
 }
 
 /** "What do you remember about me?" and "forget my taste". Only a question gets an answer here. Switching off and clearing stay on the profile page. */

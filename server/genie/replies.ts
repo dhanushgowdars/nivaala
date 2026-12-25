@@ -1,4 +1,5 @@
 import type { Change, Choice, Tradeoff } from './tradeoffs.js';
+import type { Time } from './daytime.js';
 import type { Learned, Memory, Why } from './memory.js';
 import type { Dish } from './types.js';
 
@@ -63,6 +64,14 @@ export function replies(lang: Language) {
       const which = spoken([...new Set(raised.map(r => short(r.name)))], and);
       return deliveries(l.orders) + spoken(habits(used), and) + t(`, so I gave ${which} a little more weight. You can switch this off in your profile.`, `, isliye ${which} ko thoda zyada weight diya. Yeh profile mein band kar sakte ho.`);
     },
+    /** Why the time of day moved some of the listed dishes up. */
+    timely({ meal, said }: Time, city: string, raised: string[]) {
+      const which = spoken([...new Set(raised.map(short))], and);
+      const [food, moment, hindi] = { breakfast: ['breakfast', 'breakfast time', 'breakfast ka time'], lunch: ['lunch', 'lunch time', 'lunch ka time'], snacks: ['evening snack', 'evening snack time', 'shaam ke snacks ka time'],
+        dinner: ['dinner', 'dinner time', 'dinner ka time'], late: ['late-night', 'late at night', 'der raat'] }[meal] as [string, string, string];
+      return said ? t(`As typical ${food} food, ${which} got a little more weight.`, `${which} ko ${food} ke hisaab se thoda zyada weight diya.`)
+        : t(`It is ${moment} in ${city}, so I gave ${which} a little more weight.`, `${city} mein abhi ${hindi} hai, isliye ${which} ko thoda zyada weight diya.`);
+    },
     memory(m: Memory, known: boolean) {
       const rule = t('It only changes the order of my suggestions. What you ask for now, your diet, allergies and budget always come first. You can switch it off or clear it in your profile.',
         'Isse sirf mere suggestions ka order badalta hai. Aap abhi jo bolo, aapki diet, allergies aur budget hamesha pehle hain. Profile mein ise band ya clear kar sakte ho.');
@@ -70,6 +79,7 @@ export function replies(lang: Language) {
       if (!known) return t('I have not learned anything about your taste yet. That takes at least two delivered orders with something in common.', 'Maine abhi aapki pasand ke baare mein kuch nahi seekha. Uske liye kam se kam do delivered orders chahiye jinme kuch common ho.');
       return `${deliveries(m.orders)}${spoken(habits(m), and)}. ${rule}`;
     },
+    unsureYes: t('That was not heard clearly, so I did nothing. Say it again, or type or press your answer.', 'Awaaz saaf nahi aayi, isliye maine kuch nahi kiya. Dobara boliye, ya jawab type ya press kijiye.'),
     memoryPlace: t('Only you can do that, in your profile under “What Genie remembers”. I changed nothing.', 'Yeh sirf aap kar sakte ho, profile mein “What Genie remembers” ke neeche. Maine kuch nahi badla.'),
     options: (dishes: Dish[], lead = t('Here is what I found:', 'Yeh mila:')) => [lead, ...dishes.map(option)].join('\n'),
     which: (dishes: number) => dishes === 1 ? t('Shall I add it?', 'Add kar doon?') : t('Which one would you like?', 'Kaunsa chahiye?'),

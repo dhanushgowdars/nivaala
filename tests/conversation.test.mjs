@@ -72,7 +72,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
   };
   const web = express();
   web.use('/mcp', express.json(), (req, _res, next) => { if (req.body?.params?.name) seen.push(req.body.params.name); next(); });
-  web.use('/api/chat', chatRoutes(db, { env, send }));
+  web.use('/api/chat', chatRoutes(db, { env, send, clock: () => new Date('2026-12-25T13:00:00+05:30') }));
   web.use(app);
   const server = web.listen(0, '127.0.0.1');
   await once(server, 'listening');

@@ -35,7 +35,7 @@ test('from a spoken-style request to a tracked order, approved in the conversati
   await expect(page.locator('.limits')).toContainText('Up to ₹300 in total');
   // What Genie did is the server's own record of its tool calls.
   await page.getByText(/What Genie did/).click();
-  await expect(page.locator('.trace code').filter({ hasText: 'search_restaurants' })).toContainText('"min_spice":3');
+  await expect(page.locator('.trace code').filter({ hasText: 'search_restaurants' }).first()).toContainText('"min_spice":3');
   await lead.getByRole('button', { name: /^Add/ }).click();
   await expect(page.locator('.rail .lines li')).toHaveCount(1);
   await expect(page.locator('.rail .budget')).toContainText('Your limit for this order: up to ₹300');
@@ -215,13 +215,13 @@ test('an access key is shown once, works on MCP and stops when removed', async (
 
 test('spoken words are read back before they are sent', async ({ page }) => {
   await page.addInitScript(() => {
-    class Fake { onresult?: (e: unknown) => void; onend?: () => void; start() { setTimeout(() => { this.onresult?.({ results: [Object.assign([{ transcript: 'kuch meetha 150 tak' }], { isFinal: true })] }); this.onend?.(); }, 100); } abort() {} }
+    class Fake { onresult?: (e: unknown) => void; onend?: () => void; stop() {} start() { setTimeout(() => { this.onresult?.({ results: [Object.assign([{ transcript: 'kuch meetha 150 tak' }], { isFinal: true })] }); this.onend?.(); }, 100); } abort() {} }
     Object.assign(window, { SpeechRecognition: Fake });
   });
   await visit(page);
   await page.goto('/genie');
   await page.getByRole('button', { name: 'Speak instead' }).click();
-  await expect(page.locator('#heard')).toHaveText('kuch meetha 150 tak');
+  await expect(page.getByRole('textbox', { name: 'What was heard' })).toHaveValue('kuch meetha 150 tak');
   // This browser offers no microphone level here, so no moving bars are shown.
   await expect(page.locator('.wave.live')).toHaveCount(0);
   await expect(page.locator('.turn')).toHaveCount(0);

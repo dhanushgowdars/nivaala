@@ -6,10 +6,11 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 | | |
 |---|---|
-| Accepted code | The P8 integration at `0986d84` on `p8-integration`, with P7.3E, 8A and 8B in it. Local only |
-| Waiting for review | On `p8-integration`: 8C, preference memory, at `2406d84`, which needs migration 0008. 8D.1, Hinglish, the newest commit of code, no migration. `p7-web` and `p8-features` are unchanged |
+| Accepted code | The P8 integration at `0986d84` on `p8-integration`, with P7.3E, 8A and 8B in it, and 8D.1, Hinglish, at `86b234e`. Local only |
+| Waiting for review | On `p8-integration`: 8C, preference memory, at `2406d84`, which needs migration 0008. 8D.2, voice, and 8D.3, time of day, the newest commit of code, no migration. `p7-web` and `p8-features` are unchanged |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
+| Checks of 8D.2 and 8D.3 | 258 server tests in 22 related files passed, 30 of them new, none skipped. Chrome: 61 tests in ten related files passed, 8 of them new. The new voice tests also passed in Firefox and WebKit. Typecheck and build passed |
 | Checks of 8D.1 | 246 server tests in 23 related files passed, 18 of them new, none skipped. Typecheck and build passed. No browser test was run |
 | Checks of 8C | 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped. The whole suites were not repeated |
 | Last full checks (P8 integration, before 8C) | 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. MCP rehearsal 15 of 15, catalogue 28 of 28 and scripted evaluation 38/40 are from P7.4A and were not repeated. Firefox and WebKit last ran in P7.3C |
@@ -23,11 +24,11 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 Each step needs the developer's go-ahead in that session.
 
-1. **8C and 8D.1.** Review, see below. The P8 integration is accepted.
-2. **8D-V and 8D-T**, voice and time of day. Not started.
+1. **8C, 8D.2 and 8D.3.** Review, see below.
+2. **Voice on real devices**, by the developer: [list](#voice-checks-by-hand).
 3. **P7.4, public deployment**, after both whole suites on the final commit.
 
-The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.1.
+The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.
 
 ## P7.3D, finished
 
@@ -38,7 +39,7 @@ The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.1.
 - Keep the tag `p7.3d-frozen`, the worktree `../Nivaala-p7.3d`, `.local/p7.3d` and the database `nivaala_p73d` as evidence. The state before the resumption is in `.local/p7.3d-before-resume`. `resume.mjs` must not be run again.
 - 8A and 8B are not in this result.
 
-The commands to start PostgreSQL again are in `.local/SESSION.md` on the developer's computer. Its data directory already exists and must never be initialised again.
+The commands to start PostgreSQL again are in `.local/SESSION.md` on the developer's computer, see also [Evidence database](#evidence-database).
 
 ## P7.3E, corrections
 
@@ -52,7 +53,7 @@ The commands to start PostgreSQL again are in `.local/SESSION.md` on the develop
 - Genie's scope is in `server/genie/topic.ts` and in `aside()` of the controller. New wordings go into the tests first.
 - Not measured with the real model. For wording no rule knows, the model decides what to look up and its text is checked. A harmless sentence can be lost there.
 - Every reply reads the cart once, so `view_cart` runs even for a question that is not about food. Nothing else does.
-- **Drive C: was full on 24 December (18 MB left), and PostgreSQL on port 55440 with `nivaala_p73d` lies there.** Nothing was deleted. The final checks used a disposable server on D:, port 56440, in `.local/p8i/pg`. Make room before writing to 55440 again.
+- The final checks used a disposable server on D:, port 56440, in `.local/p8i/pg`.
 
 ## 8C, preference memory
 
@@ -68,7 +69,29 @@ The commands to start PostgreSQL again are in `.local/SESSION.md` on the develop
 - `server/genie/spelling.ts` makes one spelling and digits first. The rules stayed where they were. New wordings go into the tables of `tests/hinglish-order.test.mjs` first.
 - Not measured with the real model. For wording no rule knows, the model decides as before, inside the same limits.
 - Known limits: Latin script only, Devanagari is answered in Hinglish but its limits are not read by rules. "250 me" is a price from three digits on. "Isme anda to nahi hai?" is taken as "no egg", the careful reading. "Upar wala", "dono add kar do" and "kitna hua" go to the model.
-- Databases: that server and the review site on 3310 were stopped and stayed stopped. Tests used the disposable server in `.local/p8c/pg` on D:, port 56450, stopped afterwards. Free on 25 December: C: 8.5 GB, D: 16.5 GB.
+- Tests used the disposable server in `.local/p8c/pg` on D:, port 56450, stopped afterwards.
+
+## 8D.2 voice and 8D.3 time of day
+
+- Rules, weights and limits of both are in [ARCHITECTURE](../ARCHITECTURE.md#time-of-day-8d3). New wordings for meals go into the tables of `tests/daytime.test.mjs` first.
+- Speech is recognised as Indian English, which writes Hinglish in Latin letters in Chrome. A device that writes Hindi letters gets a hint, and the words cannot be sent until they are changed.
+- Which confidence counts as doubtful (below 0.6) is a guess. Many browsers report none, and then only partial speech is doubtful.
+- Three more searches for each open question. On Neon they take longer than the 50 ms measured here. To be looked at before the release.
+- At some hours the catalogue says `is_open` for a kitchen whose `open_hours` text says otherwise. Genie follows `is_open`, as the store does, and quotes no hours.
+- Not measured with the real model.
+
+### Voice checks by hand
+
+Only a person with the device can do these. None of them has been done.
+
+1. Chrome on Android, Safari on an iPhone, Chrome or Edge on the computer. The phones need an `https` address, so this waits for a deployment or a tunnel.
+2. First use: the browser asks for the microphone. Refuse once and read the message. Then allow it.
+3. Say "kuch teekha 300 tak", "masala dosa under 200" and "moongfali nahi". Are the words right, and in Latin letters?
+4. Stop in the middle of a sentence. Let someone else talk nearby. Is the doubtful hint there when it should be?
+5. With a preview open, say "yes", press Close: nothing may be ordered. Say it again and press Send: the simulated order is placed.
+6. Read aloud on: does the voice sound pleasant, are amounts right, does the button stop it at once? On an iPhone, does the first reply speak at all?
+7. Open the microphone while a reply is read. The voice must stop before it listens.
+8. A Bluetooth headset, and a screen reader (TalkBack or VoiceOver) once through the window.
 
 ## Evidence database
 
@@ -99,7 +122,7 @@ Follow [RELEASE](RELEASE.md) line by line. In short:
 
 ## Still to build
 
-The order, acceptance and the proposed, stretch and deferred ideas (X-01 to X-07) are in the [roadmap](ROADMAP.md#remaining-work). In short: 8D voice and time of day, after Hinglish. Then the first grouped release. Then 8E weather, meal combinations, group order. Then 9 independent testing, 10 final evaluation and deployment, 11 submission. No X idea is promised or built.
+The order, acceptance and the proposed, stretch and deferred ideas (X-01 to X-07) are in the [roadmap](ROADMAP.md#remaining-work). In short: the first grouped release after 8D. Then 8E weather, meal combinations, group order. Then 9 independent testing, 10 final evaluation and deployment, 11 submission. No X idea is promised or built.
 
 If time runs out, the [cut order](ROADMAP.md#scope-and-cut-order) applies. A cut stays visible in the roadmap as deferred.
 
@@ -126,5 +149,5 @@ Migrations 0006, 0007 and 0008 on Neon, Render's build command, and the 12 open 
 - Until the deployment, the live release prints a malformed `DATABASE_URL` in its log, password included. Take care when changing that setting.
 - Guests and older evaluation users are never removed. Cleanup of the others is by hand.
 - Intents 5 and 6 cannot be met with this dataset and the hard budget.
-- Not tested: real phones, Safari on a device, a screen reader, a real microphone.
+- Not tested: real phones, Safari on a device, a screen reader, a real microphone or speaker.
 - Everything else is under [Outstanding checks](ROADMAP.md#outstanding-checks).

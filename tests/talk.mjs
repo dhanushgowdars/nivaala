@@ -8,7 +8,11 @@ export const use = (name, args = {}) => ({ calls: [[name, args]] });
 export const find = (args = {}) => use('search_restaurants', args);
 export const names = body => (body.options ?? []).map(d => d.name);
 
+/** One in the afternoon in India. The hour counts in Genie's lists, so tests never use the real one. */
+export const noon = new Date('2026-12-25T13:00:00+05:30');
+
 export async function stageFor(url, source, prefix) {
+  let now = noon;
   const stage = await openStage(url, source, prefix);
   const log = { mcp: [] };
   let steps = [];
@@ -27,16 +31,18 @@ export async function stageFor(url, source, prefix) {
     const message = step.text ? { content: step.text } : { content: null, tool_calls: step.calls.map(([name, args], i) => ({ id: 'c' + i, type: 'function', function: { name, arguments: JSON.stringify(args) } })) };
     return Response.json({ choices: [{ message }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
   };
-  const http = await stage.serve({ AI_PROVIDER: 'groq', GROQ_API_KEY: 'fixture', GENIE_STATE_KEY: randomBytes(32).toString('base64'), AI_DAILY_CALLS: '100000' }, log, send);
+  const http = await stage.serve({ AI_PROVIDER: 'groq', GROQ_API_KEY: 'fixture', GENIE_STATE_KEY: randomBytes(32).toString('base64'), AI_DAILY_CALLS: '100000' }, log, send, () => now);
   const json = { 'content-type': 'application/json' };
   return {
+    /** Moves the clock of the whole stage. */
+    at(time) { now = new Date(time); },
     base: http.base, log, sent, database: stage.database,
     async close() { http.close(); await stage.close(); },
     async person(profile = {}) {
       const issued = await fetch(http.base + '/api/eval/token', { method: 'POST', headers: json, body: JSON.stringify({ city: 'Pune', diet: 'nonveg', allergens: [], budget: 500, ...profile }) });
       const { token } = await issued.json();
       const headers = { ...json, authorization: 'Bearer ' + token };
-      let conversation, last;
+      let conversation, last, unsure = false;
       const read = async path => (await fetch(http.base + '/api/' + path, { headers })).json();
       return {
         token, read,
@@ -45,7 +51,7 @@ export async function stageFor(url, source, prefix) {
           steps = script;
           extra = 0;
           spare = undefined;
-          const res = await fetch(http.base + '/api/chat', { method: 'POST', headers, body: JSON.stringify({ turn_id: crypto.randomUUID(), message, ...(conversation ? { conversation_id: conversation, reply_to: last } : {}) }) });
+          const res = await fetch(http.base + '/api/chat', { method: 'POST', headers, body: JSON.stringify({ turn_id: crypto.randomUUID(), message, ...(unsure ? { unsure } : {}), ...(conversation ? { conversation_id: conversation, reply_to: last } : {}) }) });
           const body = await res.json();
           assert.equal(res.status, 200, JSON.stringify(body));
           conversation = body.conversation_id;
@@ -76,6 +82,8 @@ export async function stageFor(url, source, prefix) {
           if (body) { conversation = body.conversation_id; last = body.turn_id; assert.equal(extra, 0, `model calls without a script: ${message}: ${body.reply}`); }
           return { events, body, turn, conversation: events[0]?.data.conversation_id, early: events.filter(e => e.name === 'reply').map(e => e.data.text) };
         },
+        /** The same message as speech that the browser was not sure of. */
+        async mumble(message, ...script) { unsure = true; try { return await this.say(message, ...script); } finally { unsure = false; } },
         /** For a model that may stop early: unused steps are fine, and a missing one is a plain sentence. */
         async free(message, ...script) {
           const run = this.say(message, ...script);

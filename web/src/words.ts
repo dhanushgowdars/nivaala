@@ -26,8 +26,11 @@ export const version = (name: string) => [...name.matchAll(/\(([^()]*)\)/g)].map
 export const slug = (name: string) => foodName(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const dishLink = (d: Pick<Dish, 'id' | 'name'>) => `/dish/${slug(d.name)}?d=${d.id}`;
 
-/** Suggestions by the clock on this device. They never hide anything. */
-export function meal(hour = new Date().getHours()) {
+/** The hour where the food goes. Every city Nivaala delivers to keeps Indian time, whatever clock this device has. */
+export const cityHour = (now = new Date()) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(now));
+/** Suggestions by that hour, with the same meals as Genie's (server/genie/daytime.ts). They never hide anything. */
+export function meal(hour = cityHour()) {
+  if (hour < 5 || hour >= 23) return { name: 'a late meal', hello: hour < 5 ? 'Hello' : 'Good evening', foods: ['chicken-kathi-roll', 'veg-hakka-noodles', 'schezwan-fried-rice', 'egg-fried-rice', 'veg-manchurian', 'pav-bhaji', 'veg-dum-biryani', 'millet-khichdi'] };
   if (hour < 11) return { name: 'breakfast', hello: 'Good morning', foods: ['idli-sambar', 'masala-dosa', 'medu-vada', 'rava-upma', 'mysore-masala-dosa', 'aloo-paratha'] };
   if (hour < 16) return { name: 'lunch', hello: hour < 12 ? 'Good morning' : 'Good afternoon', foods: ['chole-bhature', 'veg-thali', 'hyderabadi-chicken-biryani', 'dal-makhani', 'lemon-rice', 'veg-dum-biryani', 'paneer-biryani', 'pav-bhaji'] };
   if (hour < 19) return { name: 'the evening', hello: hour < 17 ? 'Good afternoon' : 'Good evening', foods: ['pav-bhaji', 'vada-pav', 'pani-puri', 'bhel-puri', 'dabeli', 'medu-vada', 'gulab-jamun'] };

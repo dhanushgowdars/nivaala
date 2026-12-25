@@ -2,6 +2,15 @@
 
 ## 25 December 2026
 
+- 8D.1 accepted by the developer as a local implementation.
+- 8D.2 and 8D.3 TESTED on this computer from `d5f5f47`, branch `p8-integration`, scripted model only, nothing deployed. 258 server tests in 22 related files passed, 30 of them new, none skipped. Chrome: 61 tests in ten related files passed, 8 of them new. The new voice tests also passed in Firefox and WebKit. Typecheck and build passed. The whole suites were not run.
+- 8D.2, voice: the window names every state, can be stopped, closes by itself and lets the words be changed before they are sent. Problems with permission, network, microphone or silence are said, and typing takes over with the words that were there.
+- 8D.2, **a yes that was not heard clearly approves nothing**, on the server: not an order, not either approval above ₹2,000, not another kitchen, not a cancellation.
+- 8D.2, reading aloud: a button stops it, and so do the microphone and the next message. Before, Genie went on speaking into its own microphone. Long replies were cut in the middle of a word after 600 characters. "₹170" was read as "rupees 170".
+- 8D.3, time of day: food that suits the hour in the delivery city moves up a little in Genie's lists, and the reply says so only when it did. The home page used the clock of the device and called the night "breakfast". It now uses the city's.
+- 8D.3, tests have a fixed clock, because the hour now counts in lists.
+- Evidence database recovered on a copy, see [HANDOFF](HANDOFF.md#evidence-database). Nothing in the original was changed.
+
 - 8D.1 TESTED on this computer from `c5aa85d`, branch `p8-integration`, scripted model only, nothing deployed. 246 server tests in 23 related files passed, 18 of them new, none skipped. Typecheck and build passed. Browser tests, whole suites, Firefox and WebKit not run.
 - 8D.1, spelling: "nhi", "krdo", "chaiye", "jyada", "phela", "moongphalli" and other usual variants are read as one word (`server/genie/spelling.ts`). Names on the menu are never respelled, checked on the whole catalogue.
 - 8D.1, limits that were lost: "300 se zyada nahi", "zyada se zyada 300", "300 ka budget", "250 me", "do sau tak", "dhai sau", "20 minute se zyada nahi" and "20 min me chahiye" now hold. "300 se kam nahi" is a lower bound and was taken for a limit.

@@ -51,7 +51,7 @@ test('order limits, guests and access keys on every path', { skip: !url }, async
     return Response.json({ choices: [{ message }], usage: {} });
   };
   const web = express();
-  web.use('/api/chat', chatRoutes(db, { env, send }));
+  web.use('/api/chat', chatRoutes(db, { env, send, clock: () => new Date('2026-12-25T13:00:00+05:30') }));
   web.use(app);
   server = web.listen(0, '127.0.0.1');
   await once(server, 'listening');

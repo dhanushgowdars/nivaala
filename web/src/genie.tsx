@@ -8,9 +8,9 @@ import { useRefresh, useUser } from './state.tsx';
 /** What the server accepts in one message. */
 export const LONGEST = 500;
 export type Step = { tool: string, label: string, done: boolean, ok?: boolean, ms?: number };
-export type Turn = { id: string, message: string, status: 'working' | 'done' | 'failed', steps: Step[], text: string, result?: Reply, error?: string };
+export type Turn = { id: string, message: string, status: 'working' | 'done' | 'failed', /** Spoken, and the browser was not sure of the words. */ unsure?: boolean, steps: Step[], text: string, result?: Reply, error?: string };
 type Genie = { turns: Turn[], id?: string, working: boolean, loading: boolean, speak: boolean, setSpeak(on: boolean): void,
-  ask(message: string): void, again(turn: Turn): void, open(id: string): Promise<void>, fresh(): void };
+  ask(message: string, unsure?: boolean): void, again(turn: Turn): void, open(id: string): Promise<void>, fresh(): void };
 
 const Context = createContext<Genie>(null!);
 export const useGenie = () => useContext(Context);
@@ -54,6 +54,7 @@ export function GenieProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback(async (conversation: string) => {
     if (talk.current.busy) return;
+    hush();
     setLoading(true);
     try {
       let past = await api<Past>('chat/' + conversation);
@@ -64,19 +65,23 @@ export function GenieProvider({ children }: { children: ReactNode }) {
         result: { ...t, awaiting_approval: past.awaiting_approval && t.turn_id === past.last_turn } })));
     } catch (error) { if (error instanceof ApiError && error.status === 404) { point(); setTurns([]); } } finally { setLoading(false); }
   }, [point]);
-  const fresh = useCallback(() => { if (talk.current.busy) return; point(); setTurns([]); }, [point]);
+  const fresh = useCallback(() => { if (talk.current.busy) return; hush(); point(); setTurns([]); }, [point]);
 
   // The last conversation comes back after a reload, for the same person only.
   const owner = user?.id;
   useEffect(() => {
     talk.current = { busy: false };
+    hush();
     setTurns([]);
     setId(undefined);
     const [who, last] = (store.get('nivaala.chat') ?? '').split(':');
     if (owner && who === owner && last) void open(last);
   }, [owner]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const run = useCallback(async (turn: string, message: string) => {
+  // A voice may go on after its page is gone.
+  useEffect(() => { addEventListener('pagehide', hush); return () => removeEventListener('pagehide', hush); }, []);
+
+  const run = useCallback(async (turn: string, message: string, unsure = false) => {
     talk.current.busy = true;
     const fail = (error: string) => change(turn, t => ({ ...t, status: 'failed', error }));
     try {
@@ -85,7 +90,7 @@ export function GenieProvider({ children }: { children: ReactNode }) {
         try {
           const res = await fetch('/api/chat', { method: 'POST', credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Nivaala': '1' },
-            body: JSON.stringify({ turn_id: turn, message, ...(talk.current.id ? { conversation_id: talk.current.id } : {}), ...(talk.current.last ? { reply_to: talk.current.last } : {}) }) });
+            body: JSON.stringify({ turn_id: turn, message, ...(unsure ? { unsure: true } : {}), ...(talk.current.id ? { conversation_id: talk.current.id } : {}), ...(talk.current.last ? { reply_to: talk.current.last } : {}) }) });
           if (!res.ok) {
             const body = await res.json().catch(() => ({}));
             if (body.code === 'busy' && attempt < 40) { await wait(2000); continue; }
@@ -123,18 +128,19 @@ export function GenieProvider({ children }: { children: ReactNode }) {
     } finally { talk.current.busy = false; }
   }, [point, q, refresh, owner]);
 
-  const ask = useCallback((text: string) => {
+  const ask = useCallback((text: string, unsure?: boolean) => {
     // Sent exactly as written. The page says when it is too long, and nothing is cut here.
     const message = text.trim();
     if (!message || message.length > LONGEST || talk.current.busy) return;
-    const turn = crypto.randomUUID();
-    setTurns(all => [...all.filter(t => t.status !== 'failed'), { id: turn, message, status: 'working', steps: [], text: '' }]);
-    void run(turn, message);
+    hush();
+    const turn = crypto.randomUUID(), doubt = unsure === true;
+    setTurns(all => [...all.filter(t => t.status !== 'failed'), { id: turn, message, status: 'working', ...(doubt ? { unsure: true } : {}), steps: [], text: '' }]);
+    void run(turn, message, doubt);
   }, [run]);
   const again = useCallback((t: Turn) => {
     if (talk.current.busy) return;
     change(t.id, t => ({ ...t, status: 'working', steps: [], text: '', error: undefined }));
-    void run(t.id, t.message);
+    void run(t.id, t.message, t.unsure);
   }, [run]);
 
   const value = useMemo(() => ({ turns, id, loading, speak, setSpeak, ask, again, open, fresh, working: turns.some(t => t.status === 'working') }),

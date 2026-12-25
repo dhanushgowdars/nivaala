@@ -103,6 +103,7 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | server/routes/chat.ts | Authentication, input, rate limit and status mapping |
 | server/genie/conversations.ts | Turn records, ownership, lease, journal and saved replies |
 | server/genie/controller.ts | Tool loop, approvals, recovery and all order and preview text |
+| server/genie/daytime.ts | The hour in the delivery city, the meal it means or the person names, and which food suits it |
 | server/genie/spelling.ts | One spelling for common Hinglish words, and amounts in words as digits, before any rule reads them |
 | server/genie/understand.ts | Reads short English and Hinglish messages: picks, quantities, comparisons, ordering and cancelling |
 | server/genie/replies.ts | Every reply that code writes, in English and Hinglish |
@@ -259,6 +260,29 @@ The unit is that of `best_match`, where 10 is one star. All of it together is le
 **Explained.** When a listed dish stands higher than it would have, the reply says which orders did it, with their counts, and `memory` marks those dishes. When nothing moved, nothing is claimed. The model is told neither: the sentence is cut from the history it reads.
 
 **Control.** `/api/memory` takes the browser session only. In the chat Genie answers what it knows but switches and clears nothing. There is no MCP tool, so a connected assistant cannot read it. Nothing here writes to a cart or an order.
+
+### Time of day (8D.3)
+
+`server/genie/daytime.ts` reads the hour from the time zone of the delivery city, not from the server or the device. All six cities keep Indian time. Breakfast is 5 to 11, lunch 11 to 16, evening snacks 16 to 19, dinner 19 to 23, and the rest is late night. A meal the person names replaces the clock.
+
+**The same way as habits.** The normal search runs first. The same query is then asked again through MCP with all its limits: once for the best dish of every kitchen and twice for typical foods of that meal. Food that suits the meal gets 4 points of `best_match`, 10 when the meal was named, or 6 when it was named and habits count too, so all of a person's habits together stay ahead. Ten points are one star.
+
+**A signal, never a limit.** Nothing is hidden, and diet, allergens, budget and closed kitchens hold as in every search. A named dish or kitchen, an order by price, speed or rating, "light", "sweet" and an upset stomach leave the clock out.
+
+**Explained only when it counted.** The list is compared with the one that habits alone would give. Only a dish that stands higher because of the time is named, in `daytime`.
+
+**What it does not know.** The menus have no field for a meal, so "suits breakfast" is a rule of this file over dish names. Availability is the catalogue's `is_open`. Its `open_hours` text is neither used nor quoted, because the two disagree at some hours and only `is_open` is the rule of the store.
+
+It costs three more searches for an open question, about 50 ms together on this computer. Every one stands in `trace` with `timed: true`.
+
+### Voice (8D.2)
+
+The browser turns speech into text (`web/src/voice.tsx`) and reads replies out (`web/src/speech.ts`). The server gets text only, through the same `POST /api/chat`, so every limit and the consent rules are the same.
+
+- Words can be sent only after listening has ended, and only by a press. They can be changed first.
+- When a part was not final, the browser gave a low confidence, or the recording broke off, the message carries `unsure: true`. The server then takes no yes from it: a waiting preview stays and asks again, another open question stays open, and "cancel my order" asks first. Words the person changed by hand count as typed.
+- The microphone closes after 30 seconds, when the page goes to the background and when the window closes. While it is open nothing is read out.
+- Only finished replies are read, never text that is still arriving.
 
 ### Browser app (P7)
 

@@ -1,3 +1,4 @@
+import type { Meal } from './daytime.js';
 import type { OpenTradeoff, Tradeoff } from './tradeoffs.js';
 
 export type Diet = 'veg' | 'jain' | 'eggetarian' | 'nonveg';
@@ -64,7 +65,9 @@ export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean,
   /** Asked only to compare what a limit costs. It is not the search the person is looking at. */
   compared?: true,
   /** Looked for more dishes that past orders speak for. The person's limits are the same as in the search before it. */
-  remembered?: true };
+  remembered?: true,
+  /** Looked for more dishes that suit the time of day, within the same limits. */
+  timed?: true };
 
 export type Usage = {
   provider?: string, model?: string, model_calls: number, model_ms: number,
@@ -96,6 +99,8 @@ export type TurnResult = {
   scope?: 'outside' | 'mixed',
   /** Past orders moved these listed dishes up, or were asked about. says is the sentence in the reply that explains it. */
   memory?: { says: string, dishes: string[] },
+  /** The meal it is time for, or that was named, moved these listed dishes up. says is the sentence in the reply that explains it. */
+  daytime?: { meal: Meal, says: string, dishes: string[] },
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage

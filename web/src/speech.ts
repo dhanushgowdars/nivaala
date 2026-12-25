@@ -34,17 +34,62 @@ const ready = () => new Promise<SpeechSynthesisVoice[]>(done => {
   const end = () => { clearTimeout(timer); s.removeEventListener('voiceschanged', end); done(s.getVoices()); }, timer = setTimeout(end, 1500);
   s.addEventListener('voiceschanged', end);
 });
-let latest = 0;
-export const hush = () => { latest++; synth()?.cancel(); };
+/** A reply as it is said: amounts with their unit behind them, and no signs that a voice would spell out. */
+export const spoken = (text: string) => text.replace(/₹\s?(\d+(?:,\d+)*(?:\.\d+)?)/g, '$1 rupees').replace(/(\d)\/5\b/g, '$1 of 5').replace(/(\d+) × /g, '$1 ').replace(/[*_#•]+/g, '').replace(/[ \t]+/g, ' ').trim();
+/** Short pieces that end where a sentence or a line ends. Some browsers stop in the middle of a long one. After `most` characters it ends with a whole piece. */
+export function pieces(text: string, size = 180, most = 1500) {
+  const out: string[] = [];
+  let used = 0;
+  for (const sentence of spoken(text).split(/(?<=[.!?।])\s+|\n+/)) for (const part of sentence.trim().match(new RegExp(`.{1,${size}}(?=\\s|$)|\\S+`, 'gu')) ?? []) {
+    if (used + part.length > most) return out;
+    used += part.length;
+    out.push(part.trim());
+  }
+  return out;
+}
+
+let latest = 0, aloud = false, ears = false;
+const tellers = new Set<() => void>();
+const voice = (on: boolean) => { if (aloud !== on) { aloud = on; for (const tell of tellers) tell(); } };
+/** Whether a reply is being read out now. */
+export const useSpeaking = () => useSyncExternalStore(tell => { tellers.add(tell); return () => tellers.delete(tell); }, () => aloud);
+export const hush = () => { latest++; synth()?.cancel(); voice(false); };
+/** While the microphone listens nothing is read out, or Genie would hear itself. */
+export const listening = (on: boolean) => { ears = on; if (on) hush(); };
 export async function speak(text: string, language: 'en' | 'hi', name = savedVoice()) {
   const s = synth();
   if (!s) return;
   hush();
-  const mine = latest, voice = pick(await ready(), language, name);
-  if (mine !== latest) return;
-  const words = new SpeechSynthesisUtterance(text.replace(/₹\s?/g, 'rupees ').slice(0, 600));
-  words.lang = voice?.lang ?? (language === 'hi' ? 'hi-IN' : 'en-IN');
-  if (voice) words.voice = voice;
-  words.rate = .98;
-  s.speak(words);
+  if (ears) return;
+  const mine = latest, chosen = pick(await ready(), language, name), parts = pieces(text);
+  if (mine !== latest || !parts.length) return;
+  voice(true);
+  // An error ends it as well, for example when a browser refuses to speak before the first press.
+  const over = () => { if (mine === latest) voice(false); };
+  parts.forEach((part, i) => {
+    const words = new SpeechSynthesisUtterance(part);
+    words.lang = chosen?.lang ?? (language === 'hi' ? 'hi-IN' : 'en-IN');
+    if (chosen) words.voice = chosen;
+    words.rate = .98;
+    if (i === parts.length - 1) words.onend = over;
+    words.onerror = over;
+    s.speak(words);
+  });
 }
+
+type Results = ArrayLike<ArrayLike<{ transcript: string, confidence?: number }> & { isFinal: boolean }>;
+/** What the browser has understood so far. `sure` only when every part is final and none was given a low confidence. Many browsers
+ * give none, which is 0 and says nothing. */
+export function heard(results: Results) {
+  let words = '', sure = results.length > 0;
+  for (const r of Array.from(results)) {
+    const said = r[0]?.transcript.trim().replace(/\s+/g, ' ') ?? '';
+    if (!r.isFinal || (r[0]?.confidence ?? 0) > 0 && r[0]!.confidence! < .6) sure = false;
+    if (!said) continue;
+    // Some phones repeat everything so far in each result.
+    words = `${said} `.toLowerCase().startsWith(`${words} `.toLowerCase()) ? said : `${words} ${said}`.trim();
+  }
+  return { words, sure: sure && !!words };
+}
+/** Genie reads English and Hindi in Latin letters. Some devices write Hindi in its own script. */
+export const otherScript = (words: string) => /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(words);

@@ -23,8 +23,9 @@ const lease = sql`now() + interval '90 seconds'`;
 const recent = (db: NodePgDatabase, id: string, limit: number, food = false) => db.select().from(turns)
   .where(and(eq(turns.conversationId, id), sql`${turns.result} is not null`, food ? sql`coalesce(${turns.result} ->> 'scope', '') <> 'outside'` : undefined)).orderBy(desc(turns.createdAt)).limit(limit);
 
-/** What past orders say about a person is for them only. The model reads the reply without it, and nothing of it outlives a reset there. */
-const forget = ({ reply, memory }: TurnResult) => memory ? reply.replace(memory.says, '').trim() || 'Okay.' : reply;
+/** What past orders say about a person is for them only. The model reads the reply without it, and nothing of it outlives a reset there.
+    What the hour did is left out too: at the next message it may be another. */
+const forget = ({ reply, memory, daytime }: TurnResult) => [memory, daytime].reduce((text, why) => why ? text.replace(why.says, '').trim() || 'Okay.' : text, reply);
 
 export function conversationStore(db: NodePgDatabase, userId: string) {
   async function begin(input: Incoming, keeps: boolean, retry = true): Promise<Begin> {
@@ -107,8 +108,8 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
       return { conversation_id: id, last_turn: row.lastTurn, busy: row.busy,
         awaiting_approval: !!row.pending && Date.parse(row.pending.expires) > Date.now(),
         turns: items.map(({ id, message, createdAt, result }) => {
-          const { reply, kind, asks, language, options, approval, order, tradeoff, memory } = result!;
-          return { turn_id: id, message, reply, at: createdAt, kind, asks, language, options, approval, order, tradeoff, memory };
+          const { reply, kind, asks, language, options, approval, order, tradeoff, memory, daytime } = result!;
+          return { turn_id: id, message, reply, at: createdAt, kind, asks, language, options, approval, order, tradeoff, memory, daytime };
         }) };
     },
     /** Reserves one model call before it is made, so retries, crashes and other processes on this database all count.

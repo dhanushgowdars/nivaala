@@ -109,7 +109,7 @@ test('Genie and the memory of delivered orders', { skip: !url }, async t => {
     assert.equal(names(body)[0], 'Masala Dosa');
     assert.equal(names(body).length, 5);
     assert.match(body.memory.says, /^Of your last 3 delivered orders, 3 were South Indian, 3 were mild and 2 had Masala Dosa, so I gave .*Masala Dosa.* a little more weight/);
-    assert.ok(body.reply.endsWith(body.memory.says));
+    assert.ok(body.reply.includes('\n\n' + body.memory.says), 'before what the time of day did');
     assert.ok(body.memory.dishes.includes('D8007'));
     assert.deepEqual([await user.cart(), await user.orders(), body.awaiting_approval], [before, 3, false], 'nothing was added or ordered');
     assert.ok(body.trace.every(x => ['search_restaurants', 'view_cart'].includes(x.tool)));

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { best, better, current, deltas, later, opening, prose, reasons, tradeoff, unlike, wins } from '../web/src/logic.ts';
 import { choose, prompts } from '../web/src/prompts.ts';
-import { fitting, pick } from '../web/src/speech.ts';
-import { filterName, otherCity, room, strict, upTo, version, whyNot, within } from '../web/src/words.ts';
+import { fitting, heard, otherScript, pick, pieces, spoken } from '../web/src/speech.ts';
+import { cityHour, filterName, meal, otherCity, room, strict, upTo, version, whyNot, within } from '../web/src/words.ts';
 
 const dish = (id, price, minutes, rating, more = {}) => ({ id, name: `Dosa ${id}`, price, minutes, rating, restaurant: 'Kitchen ' + id, restaurant_id: 'R' + id, spice: 2, allergens: [], veg_type: 'veg', ...more });
 
@@ -103,4 +103,35 @@ test('the text beside the choices of a trade-off and beside an order loses its l
   assert.equal(prose(`${choices}\nOther food that fits your limits:\n1. Vada Pav, Snack Stop: ₹60\nChecked: ₹99 each.\nWhich one would you like?`), `${choices}\nOther food that fits your limits:\nWhich one would you like?`);
   const tracked = 'Your order from Dosa Point is ACCEPTED. The restaurant accepted it. Total ₹95. You can still cancel it.';
   assert.equal(prose(tracked), tracked);
+});
+
+const part = (transcript, isFinal = true, confidence = .9) => Object.assign([{ transcript, confidence }], { isFinal });
+test('what was heard counts as sure only when all of it is final and nothing was doubtful', () => {
+  assert.deepEqual(heard([]), { words: '', sure: false });
+  assert.deepEqual(heard([part(' kuch meetha ')]), { words: 'kuch meetha', sure: true });
+  assert.deepEqual(heard([part('kuch meetha', false)]), { words: 'kuch meetha', sure: false }, 'only a part');
+  assert.deepEqual(heard([part('two dosas'), part('and', false)]), { words: 'two dosas and', sure: false });
+  assert.deepEqual(heard([part('yes', true, .41)]), { words: 'yes', sure: false }, 'low confidence');
+  assert.deepEqual(heard([part('yes', true, 0)]), { words: 'yes', sure: true }, 'many browsers give no confidence');
+  assert.deepEqual(heard([part('')]), { words: '', sure: false });
+  assert.equal(heard([part('kuch'), part('kuch meetha'), part('Kuch meetha 150 tak')]).words, 'Kuch meetha 150 tak', 'phones that repeat everything so far');
+  assert.equal(heard([part('two dosa'), part('two idli')]).words, 'two dosa two idli');
+});
+test('words in another script are noticed, and Hinglish in Latin letters is not', () => {
+  for (const words of ['kuch meetha 150 tak', '₹300 se kam, please!', 'crème brûlée', '']) assert.equal(otherScript(words), false, words);
+  for (const words of ['कुछ मीठा', 'dosa चाहिए', 'ದೋಸೆ']) assert.equal(otherScript(words), true, words);
+});
+test('a reply is read out in short whole pieces, with amounts as people say them', () => {
+  assert.equal(spoken('2 × Masala Dosa, ₹1,240.50. **Total** ₹95'), '2 Masala Dosa, 1,240.50 rupees. Total 95 rupees');
+  assert.deepEqual(pieces('Here is what I found:\n1. Masala Dosa: ₹95. It is mild.\nWhich one?'), ['Here is what I found:', '1.', 'Masala Dosa: 95 rupees.', 'It is mild.', 'Which one?']);
+  assert.equal(spoken('Udupi Corner: ₹170, spice 2/5, up to ₹300.'), 'Udupi Corner: 170 rupees, spice 2 of 5, up to 300 rupees.');
+  const long = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} is about a dish that has quite a long name and costs ₹${i}.`).join(' '), all = pieces(long);
+  assert.ok(all.every(p => p.length <= 180) && all.join('').length <= 1500);
+  assert.match(all.at(-1), /rupees\.$/, 'it ends with a whole sentence');
+  assert.equal(pieces('a'.repeat(400)).join('').length, 400, 'a word that is too long is not lost');
+  assert.deepEqual(pieces(' \n '), []);
+});
+test('the meal on the home page follows the hour in the city and not the clock of the device', () => {
+  assert.deepEqual(['2026-12-25T02:00:00Z', '2026-12-24T18:30:00Z', '2026-12-25T13:29:59Z'].map(t => cityHour(new Date(t))), [7, 0, 18]);
+  assert.deepEqual([4, 5, 10, 11, 15, 16, 18, 19, 22, 23, 0].map(h => meal(h).name), ['a late meal', 'breakfast', 'breakfast', 'lunch', 'lunch', 'the evening', 'the evening', 'dinner', 'dinner', 'a late meal', 'a late meal']);
 });

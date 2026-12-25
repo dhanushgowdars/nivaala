@@ -366,6 +366,14 @@ Each runs once, on a frozen commit, and misses are published. The result is repo
 
 No published score changes. With the real model, Hinglish search, changes and consent are an open check (P9).
 
+#### Voice and time of day (8D.2, 8D.3)
+
+Scripted model, fixed clock, and stand-ins for the microphone and the voices. This proves what the page and the server do with speech, and nothing about how well a device hears or sounds.
+
+The time of day was also tried on the real catalogue: 12 open questions at each of five hours, six cities, with and without a vegetarian diet. The clock moved the list in 10, 8, 10, 12 and 11 of 12 (8:30, 13:30, 17:30, 20:30, 23:30). In the others it said nothing. A clearly better rated dessert can still lead at breakfast time, because the hour is a small weight. A meal that is named weighs more.
+
+No published score changes. The lists of open questions can differ from those of earlier real runs, so a later run needs its own label.
+
 ### Real model: gemini-3.5-flash-lite on gemini
 
 Commit 1f521ac, code 823dbb5b78c36fb8, marking 200c3a9e9bc1, data 0065382e29282cd8, prompt a4c9beb08c30, default budget ₹500.

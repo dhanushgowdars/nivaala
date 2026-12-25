@@ -33,6 +33,8 @@ const scripted = (url, options) => {
 };
 const send = async (url, options) => { await new Promise(r => setTimeout(r, pause)); return up ? scripted(url, options) : new Response(null, { status: 503 }); };
 const env = { AI_PROVIDER: 'groq', GROQ_API_KEY: 'fixture', GENIE_STATE_KEY: randomBytes(32).toString('base64'), AI_DAILY_CALLS: '100000' };
+// The hour counts in Genie's lists, so tests have a fixed one. The review site with the real catalogue keeps the real one.
+const clock = process.env.REAL_CATALOGUE ? undefined : () => new Date('2026-12-25T13:00:00+05:30');
 const web = express();
 web.post('/__test/model/script', express.json(), (req, res) => { scripts.set(req.body.message, req.body); res.sendStatus(204); });
 web.post('/__test/model/:state', (req, res) => { up = req.params.state === 'up'; res.sendStatus(204); });
@@ -42,6 +44,6 @@ web.use('/api/orders/:id/events', (req, res, next) => { const list = streams.get
 web.get('/__test/order/:id', (req, res) => { const list = streams.get(req.params.id) ?? []; res.json({ opened: list.length, open: list.filter(s => !s.res.closed).length, seen: list.map(s => s.seen) }); });
 web.post('/__test/order/:id/cut', (req, res) => { for (const s of streams.get(req.params.id) ?? []) s.res.destroy(); res.sendStatus(204); });
 web.post('/__test/order/:id/ahead/:seconds', async (req, res) => { await database.db.execute(sql`update orders set placed = placed - make_interval(secs => ${Number(req.params.seconds)}), observed = observed - make_interval(secs => ${Number(req.params.seconds)}) where id = ${req.params.id}`); res.sendStatus(204); });
-web.use('/api/chat', chatRoutes(database.db, { env, send }));
+web.use('/api/chat', chatRoutes(database.db, { env, send, clock }));
 web.use(app);
 web.listen(Number(process.env.PORT ?? 3200), '127.0.0.1', () => console.log('ready'));

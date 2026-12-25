@@ -55,7 +55,7 @@ test('a limit said in chat is shown, removed in one press and put back', async (
 test('the microphone bars follow real sound and the microphone is released', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'The WebKit build for Windows has no audio stream to stand in for a microphone');
   await page.addInitScript(() => {
-    class Fake { onend?: () => void; start() {} abort() { this.onend?.(); } stop() {} }
+    class Fake { onstart?: () => void; onend?: () => void; start() { setTimeout(() => this.onstart?.(), 10); } abort() { this.onend?.(); } stop() {} }
     // A real audio stream from a tone, in place of a microphone.
     const getUserMedia = async () => {
       const sound = new AudioContext(), out = sound.createMediaStreamDestination(), tone = sound.createOscillator();

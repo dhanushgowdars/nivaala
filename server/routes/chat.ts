@@ -12,7 +12,9 @@ import { identity } from './catalogue.js';
 
 const incoming = z.strictObject({
   conversation_id: z.uuid().optional(), turn_id: z.uuid(), reply_to: z.uuid().optional(),
-  message: z.string().trim().min(1).max(500).regex(/^[^\x00]+$/)
+  message: z.string().trim().min(1).max(500).regex(/^[^\x00]+$/),
+  /** The words come from speech and the browser was not sure of them, or heard only a part. Such words never agree to anything. */
+  unsure: z.literal(true).optional()
 }).refine(body => body.conversation_id || !body.reply_to);
 
 const problems = {
@@ -48,8 +50,8 @@ function eventStream(res: express.Response) {
   };
 }
 
-type Options = { env?: NodeJS.ProcessEnv, send?: typeof fetch };
-export function chatRoutes(db?: NodePgDatabase, { env = process.env, send }: Options = {}) {
+type Options = { env?: NodeJS.ProcessEnv, send?: typeof fetch, clock?: () => Date };
+export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock }: Options = {}) {
   const router = express.Router();
   // A wrong setting turns the assistant off. It must never take the store, REST or MCP down with it.
   const { list: providers, problems: wrong } = configured(env);
@@ -96,7 +98,7 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send }: Opt
 
     const store = conversationStore(db!, userId);
     const started = await store.begin(input.data, isApproval(input.data.message) || acknowledges(input.data.message));
-    const { turn_id, message } = input.data;
+    const { turn_id, message, unsure = false } = input.data;
     // The same endpoint streams when asked to. Refusals before the turn starts stay plain JSON with their status.
     const wanted = req.accepts(['json', 'text/event-stream']) === 'text/event-stream' && ['replay', 'run'].includes(started.kind);
     const stream = wanted ? eventStream(res) : undefined;
@@ -109,7 +111,7 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send }: Opt
     const { run } = started;
     stream?.event({ type: 'turn', conversation_id: run.id, turn_id });
     try {
-      const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, run, store, seals, models, resting, send, requestId: res.locals.requestId,
+      const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, unsure, run, store, seals, models, resting, send, clock, requestId: res.locals.requestId,
         endpoint: `http://127.0.0.1:${req.socket.localPort}/mcp`, spend: (provider, most) => store.spend(turn_id, most, provider),
         emit: stream?.event });
       await store.finish(run, turn_id, result);

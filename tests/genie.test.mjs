@@ -68,7 +68,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
   async function serve(settings = env) {
     const web = express();
     web.use('/mcp', express.json(), faulty);
-    web.use('/api/chat', chatRoutes(db, { env: settings, send }));
+    web.use('/api/chat', chatRoutes(db, { env: settings, send, clock: () => new Date('2026-12-25T13:00:00+05:30') }));
     web.use(app);
     const server = web.listen(0, '127.0.0.1');
     await once(server, 'listening');
