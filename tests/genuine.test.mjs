@@ -138,7 +138,8 @@ test('the four defects in whole conversations', { skip: !url }, async t => {
   await t.test('veg food stays veg through a yes and a choice, until the person asks for something else', async () => {
     const user = await stage.person();
     await user.say('Veg thali under 200', find({ dish: 'thali', diet: 'veg', max_price: 200 }));
-    const shown = await user.say('yes', find({ dish: 'thali', diet: 'nonveg', max_price: 200 }));
+    assert.equal((await user.say('yes')).tradeoff.fixed.diet, 'veg', 'answered without the model since R1c');
+    const shown = await user.say('show me thali again', find({ dish: 'thali', diet: 'nonveg', max_price: 200 }));
     assert.equal(shown.tradeoff.fixed.diet, 'veg');
     assert.ok(shown.tradeoff.choices.every(c => !/Fish/.test(c.dish.name)), 'the cheaper fish thali is no way out');
     const moved = await user.say('A');

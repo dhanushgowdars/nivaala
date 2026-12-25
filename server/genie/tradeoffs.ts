@@ -12,8 +12,11 @@ export type Choice = { id: string, say: string, dish: Dish, changes: Change[] };
 export type Tradeoff = { subject: string, choices: Choice[],
   /** What stays whatever is chosen. */
   fixed: { diet?: string, allergens: string[], budget: number } };
-/** The open question, with the search it is about and the limits it was asked under. */
-export type OpenTradeoff = { name: string, query: Args, subject: string, choices: Choice[], under: string };
+/** The open question, with the search it is about and the limits it was asked under. until is set once, when it is offered, and never moved. */
+export type OpenTradeoff = { name: string, query: Args, subject: string, choices: Choice[], under: string, until: string };
+/** How long an offer can be taken. Everything it rests on is looked up again anyway before a limit moves. */
+export const offerMinutes = 15;
+export const isOpen = (offer: { until?: string }, now: Date) => Date.parse(offer.until ?? '') > now.getTime();
 
 type Args = Record<string, any>;
 type State = Pick<ConversationState, 'restrictions' | 'wishes'>;
@@ -84,9 +87,11 @@ export function relaxed(query: Args, list: Change[]) {
   return out;
 }
 
-const letter = /^(?:(?:i(?:ll| will)?|please|okay|ok|haan|yes) )*(?:(?:(?:choose|pick|take|go with|want) )?option ([a-d])|(?:choose|pick|take|go with) ([a-d])|([a-d]))(?: (?:please|hi|wala|wali|chahiye|theek hai|sahi hai|chalega|chalegi|karo|kar do|kardo|lelo|le lo|de do))*$/;
+const letter = /^(?:(?:i(?:ll| will)?|please|okay|ok|haan|yes|choose|pick|take|go with|want|add|order|get|give me|the|option|choice) )*([a-d])(?: (?:please|hi|wala|wali|one|option|chahiye|theek hai|sahi hai|chalega|chalegi|karo|kar do|kardo|lelo|le lo|de do|add|order|it|daal do|daalo))*$/;
 /** The letter of a choice, when the whole message is one. */
-export const lettered = (message: string) => { const m = letter.exec(clean(message)); return (m?.[1] ?? m?.[2] ?? m?.[3])?.toUpperCase(); };
+export const lettered = (message: string) => letter.exec(clean(message))?.[1]?.toUpperCase();
+/** More than one letter and nothing else. It names no single choice. */
+export const undecided = (message: string) => /^(?:either )?[a-d](?: (?:or|ya|and|aur) (?:maybe )?[a-d])+$/.test(clean(message));
 /** The one choice the message names. A yes, a number or a wish in other words is not one. */
 export const picked = (message: string, choices: Choice[]) => choices.find(c => clean(c.say) === clean(message)) ?? choices.find(c => c.id === lettered(message));
 

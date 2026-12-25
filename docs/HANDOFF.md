@@ -112,9 +112,11 @@ Keep `.local/r1m`: raw trace, screenshots, dump and `freeze.json`, fingerprints 
 
 ## Gate R1c, the lost choice
 
-- `server/genie/controller.ts` deletes `state.asked` at every message and sets it again only when a new trade-off is offered. After "yes" and a question of the model, `pickedChoice` has nothing to read.
-- A correction needs two parts: the choice stays open when a message neither takes it nor asks for something else, and a bare letter never changes the cart by way of the model.
-- `.local/r1c/probe.mjs` shows it with the scripted model. Keep `.local/r1c`, fingerprints in `.local/r1c-evidence.sha256`. 76 of 100 requests were left at 12:12 IST.
+- The fault: `state.asked` was dropped at every message. After "yes" and a question of the model, "A" meant nothing to the code, and the model was allowed to add any dish it had listed.
+- Now an open choice ends only when it is taken, refused, replaced by new food or a new limit, or **15 minutes after it was offered** (`offerMinutes` in `server/genie/tradeoffs.ts`). Nothing moves that end. Before, there was no time limit, only the next message.
+- "Yes", "okay", "haan" and the like are answered by the code with the same choices. They move nothing. After small talk the reply names the open choice.
+- A letter, also "add A", is always read by the code. It leads to the dish and never into the cart. Without an open choice nothing happens. While one is open, the model may add a listed dish only when the person asks for it or names it.
+- `tests/choices.test.mjs` holds the conversation of R1c. Keep `.local/r1c`, fingerprints in `.local/r1c-evidence.sha256`. 76 of 100 requests were left at 12:12 IST.
 
 ## Evidence database
 

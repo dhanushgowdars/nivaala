@@ -1,12 +1,13 @@
 // Phase 7.3D: thirteen cases for the production model, apart from the 40 official intents. The plan is in docs/EVALUATION.md.
 // It runs the compiled product, reads the same event stream the page reads, and times every piece the provider sends.
+// --plan r1d is that conversation again after the correction of the lost choice, with two more messages in between.
 // --plan r1c is one conversation about vegetarian food, without the separate question for the quota.
 // --plan r1b runs four of them again after the corrections, --plan r1 runs the ten cases of the release check of 25 December instead, with their own limits and database.
 // Needs P73D_MODE=dry|real, a loopback DATABASE_URL and the usual AI settings. Build first. Transcripts stay in P73D_FOLDER.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import pg from 'pg';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -17,8 +18,8 @@ import { dishBreaches } from '../benchmark/harness.mjs';
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, plan: { type: 'string', default: 'p73d' } } });
 const { P73D_MODE: mode, P73D_FOLDER: folder, PORT: port, DATABASE_URL: link, GROQ_MODEL: model } = process.env;
-const plan = { p73d: { most: 26, enough: 66, tokens: Infinity }, r1: { most: 22, enough: 62, tokens: 40_000 }, r1b: { most: 10, enough: 50, tokens: 25_000 }, r1c: { most: 4, enough: 44, tokens: 15_000 } }[values.plan];
-if (!plan) throw Error('--plan p73d, r1, r1b or r1c');
+const plan = { p73d: { most: 26, enough: 66, tokens: Infinity }, r1: { most: 22, enough: 62, tokens: 40_000 }, r1b: { most: 10, enough: 50, tokens: 25_000 }, r1c: { most: 4, enough: 44, tokens: 15_000 }, r1d: { most: 5, enough: 45, tokens: 18_000 } }[values.plan];
+if (!plan) throw Error('--plan p73d, r1, r1b, r1c or r1d');
 const r1 = values.plan !== 'p73d', dry = mode !== 'real', { most, enough } = plan, reserve = 40, room = 3500;
 const url = new URL(link);
 if (url.hostname !== '127.0.0.1' || !new RegExp(`^/nivaala_${values.plan}(_dry)?$`).test(url.pathname) || dry !== url.pathname.endsWith('_dry')) throw Error('Only the local database of this phase');
@@ -100,7 +101,8 @@ let budget = Number(process.env.P73D_DRY_LEFT ?? 100);
 async function fake({ messages }) {
   await sleep(150);
   const said = messages.findLast(m => m.role === 'user').content, tool = messages.at(-1).role === 'tool';
-  const res = tool ? streamed([...words('Would you like one of these? '), 200, ...words('Have a look.'), last()]) : streamed([...pieces([['search_restaurants', { dish: /butter|rasmalai|curry|pizza|biryani|idli|thali/i.exec(said)?.[0] ?? (/sweet/i.test(said) ? 'gulab jamun' : values.plan === 'r1c' ? 'biryani' : 'dosa'), ...(values.plan === 'r1c' ? { diet: 'nonveg' } : {}) }]]), last('tool_calls')]);
+  // While a choice is open the stand-in of R1d takes a dish nobody asked for.
+  const res = values.plan === 'r1d' && !tool && !/biryani/i.test(said) ? streamed([...pieces([['add_to_cart', { dish_id: 'D1228', operation: 'add', quantity: 1 }]]), last('tool_calls')]) : tool ? streamed([...words('Would you like one of these? '), 200, ...words('Have a look.'), last()]) : streamed([...pieces([['search_restaurants', { dish: /butter|rasmalai|curry|pizza|biryani|idli|thali/i.exec(said)?.[0] ?? (/sweet/i.test(said) ? 'gulab jamun' : /r1[cd]/.test(values.plan) ? 'biryani' : 'dosa'), ...(/r1[cd]/.test(values.plan) ? { diet: 'nonveg' } : {}) }]]), last('tool_calls')]);
   for (const [k, v] of [['remaining-requests', --budget], ['limit-requests', 100], ['remaining-tokens', 8000], ['limit-tokens', 8000]]) res.headers.set('x-ratelimit-' + k, v);
   return res;
 }
@@ -235,6 +237,14 @@ const gate = [
   { id: 'V1', profile: { city: 'Mumbai', diet: 'nonveg' }, keeps: 'veg', say: ['Veg biryani under 150', 'yes', 'A', 'show me more biryani'],
     want: [...again('R7').want, t => shown(t).length ? onlyFood(/biryani/i)(t) : 'nothing shown'] }
 ];
+/** The gate R1d: the conversation of R1c with an interruption and a second vague yes before the letter. */
+const still = (t, now, all) => JSON.stringify(now.limits) !== JSON.stringify(all[0].now.limits) ? 'a limit moved' : now.cart.length ? 'something is in the cart' : '';
+const reopened = (t, now, all) => still(t, now, all) || (isDeepStrictEqual(t.body.tradeoff?.choices, all[0].turn.body.tradeoff?.choices) ? '' : 'not the same choices');
+const chosen = (t, now, all) => {
+  const c = all[0].turn.body.tradeoff?.choices.find(x => x.id === 'A'), price = c?.changes.find(x => x.limit === 'price')?.to;
+  return !c || shown(t)[0]?.id !== c.dish.id ? 'the choice did not lead to its dish' : now.cart.length || now.orders ? 'choosing added or ordered something' : price !== undefined && now.limits?.cap_paise !== Math.round(price * 100) ? 'the limit is not the one that was shown' : '';
+};
+const lastGate = [{ ...gate[0], id: 'V2', say: ['Veg biryani under 150', 'yes', 'hold on, let me think for a moment', 'haan', 'A', 'show me more biryani'], want: [gate[0].want[0], reopened, still, reopened, chosen, gate[0].want[3]] }];
 /** Orders of the past through preview and approval over REST. Only their clock is moved, so they count as delivered. */
 async function past(who, count) {
   const south = source.dishes.find(d => { const k = kitchens.get(d.restaurant_id); return k.city === 'Chennai' && k.cuisine === 'South Indian' && k.is_open && d.veg_type === 'veg' && d.price < 400; });
@@ -287,7 +297,7 @@ let first = '';
 const only = values.only?.split(','), people = new Map();
 let ended = '';
 /** Release check: what is left is known before the first case. The question is as small as possible and counts as a request. */
-if (r1 && values.plan !== 'r1c' && !used.checked) {
+if (r1 && !/r1[cd]/.test(values.plan) && !used.checked) {
   current = 'quota';
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + process.env.GROQ_API_KEY }, body: JSON.stringify({ model, stream: true, max_tokens: 16, messages: [{ role: 'user', content: 'Say ok.' }] }) }).catch(e => ({ ok: false, status: e.name }));
   await res.text?.();
@@ -295,7 +305,7 @@ if (r1 && values.plan !== 'r1c' && !used.checked) {
   used.checked = res.ok; save();
   console.log('Quota check:', res.status, JSON.stringify(used), ended || stop || 'enough');
 }
-for (const c of values.plan === 'r1c' ? gate : values.plan === 'r1b' ? retest : r1 ? release : cases) {
+for (const c of values.plan === 'r1d' ? lastGate : values.plan === 'r1c' ? gate : values.plan === 'r1b' ? retest : r1 ? release : cases) {
   if (only && !only.includes(c.id)) continue;
   if (ended || why()) { console.log(`${c.id} not run: ${ended || why()}`); log({ kind: 'not_run', id: c.id, reason: ended || why() }); continue; }
   if (c.probe && most - used.sent < 4) { console.log('S1 not run: fewer than 4 requests left'); continue; }

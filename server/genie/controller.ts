@@ -23,7 +23,7 @@ import { releaser, type Releaser } from './streaming.js';
 import { heard, preference, supported } from './support.js';
 import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
 import { doubtful, keepToFood, parts } from './topic.js';
-import { lettered, picked as pickedChoice, changes, relaxed, standing, takesBack, weigh, without, type Choice, type OpenTradeoff, type Tradeoff } from './tradeoffs.js';
+import { isOpen, lettered, offerMinutes, picked as pickedChoice, changes, relaxed, standing, takesBack, undecided, weigh, without, type Choice, type OpenTradeoff, type Tradeoff } from './tradeoffs.js';
 import type { Asked, Diet, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
 import { aboutOrder, asksChoice, clean, comparing, holdsBack, language, limitScope, missesQuantity, namedFood, namesNumber, people, ranking, read, single, wantsAnswer, wantsOrder, type Change, type Pick } from './understand.js';
 
@@ -142,14 +142,17 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   let options: Dish[] = [];
   let edited = false;
   let cancelled = false;
-  /** The choices written into this reply. They stay open for one message. */
+  /** The choices written into this reply. They stay open until they are answered, replaced, refused or over. */
   let offered: (Failure & { choices: Choice[] }) | undefined;
   /** Dishes that past orders moved up in this turn, and why. Said only about those that the reply lists. */
   let lifted = new Map<string, Why>();
   let learned: Memory | undefined;
   /** The same for the time of day. */
   let timed: { time: Time, ids: string[] } | undefined;
-  const asked = state.asked;
+  /** Choices whose time is over. They are named as over, and never applied. */
+  const over = state.asked?.kind === 'tradeoff' && !isOpen(state.asked, clock()) ? state.asked : undefined;
+  if (over) delete entry.asked;
+  const asked = over ? undefined : state.asked;
   const { listed = false, bought = false } = state;
   delete state.asked;
   delete state.listed;
@@ -180,21 +183,28 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       throw error;
     }
   }
+  const wayOut = asked?.kind === 'tradeoff' ? pickedChoice(message, asked.choices) : undefined;
   let cart = (await call('view_cart')).data.cart;
   const saved = await accounts(db).read(userId) as { diet: string, allergens: string[], budget: number, city: string };
   const context = (stage: number) => [run.id, userId, stage].join(':');
   const fixed = (): Tradeoff['fixed'] => { const diet = stricter(saved.diet as Diet, state.restrictions.diet, state.wishes?.diet); return { ...(diet && diet !== 'nonveg' ? { diet } : {}), allergens: avoided(), budget: saved.budget }; };
   /** Dishes that share the last place of a ranking with the listed ones, and what to say about them. */
   let tie: { ids: string[], says: string } | undefined;
+  let failure: Failure | undefined;
+  /** A message that neither answers the open choice nor brings anything new leaves it open, with its old end. */
+  const untouched = () => asked?.kind === 'tradeoff' && !wayOut && !offered && !state.asked && !failure && !options.length && !edited && !order && !approval && !cancelled &&
+    !isRefusal(message) && asked.under === standing(state, saved) ? asked : undefined;
   const done = (kind: TurnResult['kind'], reply: string): TurnResult => {
-    if (offered) state.asked = { kind: 'tradeoff', name: offered.name, query: offered.query, subject: offered.subject, choices: offered.choices, under: standing(state, saved) };
+    const kept = untouched();
+    if (kept) state.asked = kept;
+    if (offered) state.asked = { kind: 'tradeoff', name: offered.name, query: offered.query, subject: offered.subject, choices: offered.choices, under: standing(state, saved), until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
     const up = learned ? options.filter(d => lifted.has(d.id)) : [];
     const memory = up.length ? { says: say.remembered(learned!, up.map(d => ({ name: d.name, why: lifted.get(d.id)! }))), dishes: up.map(d => d.id) } : undefined;
     const now = timed ? options.filter(d => timed!.ids.includes(d.id)) : [];
     const daytime = now.length ? { meal: timed!.time.meal, says: say.timely(timed!.time, saved.city, now.map(d => d.name)), dishes: now.map(d => d.id) } : undefined;
     const more = tie && options.length === tie.ids.length && options.every(d => tie!.ids.includes(d.id)) && tie.says;
     return { kind, language: lang, ...(scope.kind === 'food' ? {} : { scope: scope.kind }),
-    reply: [...notices, reply, more, memory?.says, daytime?.says].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), ...(daytime ? { daytime } : {}), awaiting_approval: !!approval,
+    reply: [...notices, reply, more, memory?.says, daytime?.says, kept && say.choiceOpen(kept.choices.map(c => c.id))].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), ...(daytime ? { daytime } : {}), awaiting_approval: !!approval,
     ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), ...(offered ? { tradeoff: { subject: offered.subject, choices: offered.choices, fixed: fixed() } } : {}), cart, ...(order ? { order } : {}), trace, usage };
   };
   const question = (next: Asked, text: string) => { state.asked = next; return { ...done('question', text), asks: next.kind }; };
@@ -307,9 +317,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
 
   // Limits first, so they are saved even if everything after this fails.
   // Naming one of the open choices says exactly that choice, so its words are not read as a new limit as well.
-  const wayOut = asked?.kind === 'tradeoff' ? pickedChoice(message, asked.choices) : undefined;
   const wished = state.wishes;
-  if (!wayOut && !outside) {
+  if (!wayOut && !(over && pickedChoice(message, over.choices)) && !outside) {
     state.restrictions = tighten(state.restrictions, stated(message));
     state.wishes = heard(state.wishes, message);
   }
@@ -362,7 +371,6 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     }
     return done('answer', `${say.outside} ${cart.items.length ? say.whatElse : say.hungry}`);
   }
-  let failure: Failure | undefined;
   if (outside) return aside();
 
   const reading = read(message);
@@ -679,7 +687,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     // The model has not seen these dishes, so its own suggestions beside them would be a second list.
     const text = [say.refused(subject, explanation, saved.city), waysOut(failed), relative, offers.length ? '' : extra];
     if (offers.length) {
-      text.push(list(offers, kept, true, say.instead(similar)), say.which(offers.length));
+      // "Shall I add it?" would ask for a yes that could also mean the choice.
+      text.push(list(offers, kept, true, say.instead(similar)), say.which(offers.length + (failed.choices?.length ?? 0)));
       state.query = { name: 'search_restaurants', args: kept, subject: '' };
     } else if (looked) text.push(say.nothingFits);
     else if (!extra) text.push(say.whatElse);
@@ -853,16 +862,27 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return n === undefined ? undefined : n < 0 ? ids.at(-1) : ids[n - 1];
   };
 
+  /** The same choices and the same list once more. Nothing moves, and the end stays the old one. */
+  function whichChoice(open: OpenTradeoff & { kind: 'tradeoff' }): TurnResult {
+    state.asked = open;
+    const shown = listed ? (state.shown ?? []).map(dish).filter(Boolean) as Dish[] : [];
+    const text = [say.choiceWhich(open.choices.map(c => c.id)), say.choices(open.choices, fixed()),
+      ...(shown.length ? [list(shown, state.query?.args ?? {}, false, say.instead(false)), say.which(shown.length + open.choices.length)] : [])];
+    return { ...done('question', text.join('\n')), tradeoff: { subject: open.subject, choices: open.choices, fixed: fixed() } };
+  }
   /** The answer to Genie's own question. Undefined when the message is about something else. */
   async function answer(): Promise<TurnResult | undefined> {
     if (asked?.kind === 'tradeoff' && wayOut) return adjust(wayOut, asked);
-    // A letter only means something while its choices are on the screen.
-    if (lettered(message) && /option/i.test(message)) {
+    // A yes names no choice. "Add it" is about a dish, and an order about the cart.
+    const vague = undecided(message) || (approving || acknowledges(message) || agrees(message)) && !reading.verb && !ordering;
+    if (over && (vague || lettered(message) || pickedChoice(message, over.choices))) return done('answer', say.choiceGone);
+    // A letter is answered here and never by the model, whether or not there is a choice it could mean.
+    if (lettered(message)) {
       if (asked?.kind !== 'tradeoff') return done('answer', say.choiceGone);
-      const result = done('answer', say.choiceRange(asked.choices.map(c => c.id)));
       state.asked = asked;
-      return result;
+      return done('answer', say.choiceRange(asked.choices.map(c => c.id)));
     }
+    if (asked?.kind === 'tradeoff' && vague) return whichChoice(asked);
     const back = takesBack(message);
     if (back) return takeBack(back);
     if (!asked) return;
@@ -1068,6 +1088,9 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const saidName = !!wanted && words(baseName(wanted.name)).some(w => w.length > 2 && spoken.has(w));
     if (onlyLooking(message) || (operation === 'add' && !acts(message) && !approving && !known_.has(id) && !(saidName && namesNumber(message))))
       return { content: { code: 'browsing', error: 'The user has not asked to add this. Cart unchanged. Show them the options' } };
+    // While a choice between limits is open, a dish of the list needs the person's own word for it.
+    if (operation === 'add' && asked?.kind === 'tradeoff' && !acts(message) && !saidName)
+      return { content: { code: 'choice_open', error: 'Cart unchanged. The user has not picked a dish. They were asked which limit may change' } };
     // The dish the user named cannot be had. Another one in its place is an offer, and the user decides.
     if (operation === 'add' && wanted && failure && food && covers(failure.subject) && !covers(wanted.name)) return { result: found.length && (await compare(failure), true)
       ? done('options', [why(), list(found, state.query!.args, true, instead()), say.which(found.length)].filter(Boolean).join('\n')) : await unavailable(failure) };

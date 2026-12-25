@@ -2,6 +2,7 @@
 
 ## 25 December 2026
 
+- The lost choice of R1c corrected, tests first and without a model: a choice between limits outlives a vague yes and small talk for at most 15 minutes, its letter is read by the code only, and choosing adds and orders nothing. 403 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed.
 - R1c, vegetarian gate with GPT-OSS 120B: not passed, 3 requests, 76 left. Vegetarian food stayed vegetarian, but after a bare "yes" the choice "A" was lost and a Vada Pav went into the cart. The release stopped before Neon. [Result](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december). The backup command in RELEASE named a setting that `.env` does not have, corrected and tried on a local database.
 - Branch pushed and [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) opened, not merged. First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test.
 - R1b, retest with GPT-OSS 120B: 4 of 4 corrected cases, 8 requests, 77 left. It showed that after "veg biryani" the model could search with meat. Corrected with tests first: veg food that was asked for stays veg until the person asks for something else. 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. [Result](EVALUATION.md#retest-after-the-corrections-r1b-25-december). R1 stays 8 of 10.

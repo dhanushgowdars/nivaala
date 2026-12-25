@@ -203,7 +203,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Answer text before the provider has finished. Not seen in P7.3D. Report buffering as it is and never weaken a check for it | A real run | P10 |
 | Whether an old credential was ever exposed in a log or in the history, without printing it | The release | REL-1 |
 | "Veg biryani" kept as a limit with the real model | R1c, 25 December: it held in the three messages that ran. The follow-up after a choice is not measured | P10 |
-| **A choice A, B or C is lost after a bare "yes", and the letter can put another dish into the cart** ([R1c](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december)) | A correction, before the release | REL-1 |
+| A choice A, B or C was lost after a bare "yes", and the letter could put another dish into the cart ([R1c](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december)) | Corrected on 25 December: `tests/choices.test.mjs`, 403 server tests passed, none skipped, and 113 of 113 in Chrome. Real model: gate R1d | REL-1 |
 | A table by the model is shown as plain lines with bars (R1b) | A small change of the page | P10 |
 | The model asks whether to include vegetarian dishes that were asked for (R1, case R7, not seen in R1b) | The developer's decision | P10 |
 | Migrations, build and all suites on the release candidate | Done on this computer on 25 December. The same on GitHub, Neon and Render is open | REL-1 |
