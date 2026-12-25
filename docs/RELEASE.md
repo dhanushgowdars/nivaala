@@ -180,7 +180,7 @@ The list for every release. Ticked is what was done this time:
 - [x] Guest visit, sign up, sign out, sign in. The cookie is `Secure`.
 - [x] Order by hand below ₹2,000 and one above it with the second approval. Follow it live, cancel it.
 - [x] `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <commit>`. Calls no model.
-- [ ] `POST /api/eval/token` answers 200 with only `token`. An address that names another city is asked about at sign-up.
+- [x] `POST /api/eval/token` answers 200 with only `token`. An address that names another city is asked about at sign-up.
 - [ ] MCP: 401 without a token, 403 from a foreign origin, a token of `/connect` works in a client other than ours. The permitted origin is written in `server/mcp/http.ts`, so another domain needs a change there.
 - [ ] Genie, 3 to 5 messages: a search, an allergy, a preview without a yes. Events must arrive one by one through Render's proxy.
 - [ ] `scripts/smoke-genie.mjs` costs 15 to 25 requests. Only with enough quota.
