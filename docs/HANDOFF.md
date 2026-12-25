@@ -68,7 +68,8 @@ The commands to start PostgreSQL again are in `.local/SESSION.md` on the develop
 - `server/genie/spelling.ts` makes one spelling and digits first. The rules stayed where they were. New wordings go into the tables of `tests/hinglish-order.test.mjs` first.
 - Not measured with the real model. For wording no rule knows, the model decides as before, inside the same limits.
 - Known limits: Latin script only, Devanagari is answered in Hinglish but its limits are not read by rules. "250 me" is a price from three digits on. "Isme anda to nahi hai?" is taken as "no egg", the careful reading. "Upar wala", "dono add kar do" and "kitna hua" go to the model.
-- Databases: the evidence server on 55440 and the review site on 3310 were stopped and stayed stopped. Their files were not opened. Tests used the disposable server in `.local/p8c/pg` on D:, port 56450, stopped afterwards. Free on 25 December: C: 8.5 GB, D: 16.5 GB.
+- **The evidence server on 55440 will probably not start as it is.** Its folder lies in a temporary directory, and empty subfolders PostgreSQL needs (`pg_notify`, `pg_tblspc`, `pg_replslot` and others) were gone on 25 December, probably removed by a cleanup at 09:35. The data files are there, with the mark of a server that did not stop cleanly. Nothing was repaired or changed. Before any start: copy the whole folder to D:, add the missing empty folders in the copy only, and start the copy. The dumps in `.local/p7.3d` and `.local/p7.2-backup` can be listed, 16 tables each. The original may lose more until it is copied.
+- Databases: that server and the review site on 3310 were stopped and stayed stopped. Tests used the disposable server in `.local/p8c/pg` on D:, port 56450, stopped afterwards. Free on 25 December: C: 8.5 GB, D: 16.5 GB.
 
 ## P7.4, deployment
 
