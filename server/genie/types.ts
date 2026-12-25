@@ -55,6 +55,8 @@ export type ConversationState = {
   /** An amount said while looking for food ("something under 150"). It belongs to this conversation, is replaced by the next amount, and
       is no limit of the order until food found under it is added. See restrictions.ts. */
   search?: Pick<Restrictions, 'cap' | 'each' | 'unclear'>,
+  /** Foods the person does not want to see in the name of a dish: "no onion", "without paneer". No menu lists ingredients. See allergies.ts. */
+  leave?: string[],
   /** The delivery city this conversation last searched in. */
   city?: string,
   /** What the person is hungry for, until they name something else. See craving.ts. */

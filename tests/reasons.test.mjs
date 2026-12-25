@@ -129,10 +129,11 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
     for (const failed_generation of [undefined, 'search(', { reason: 'not valid', attempted_arguments: '{}' }, JSON.stringify({ name: 'place_order', arguments: {} }), JSON.stringify({ ...call, arguments: { max_price: 'cheap' } })])
       assert.equal((await user.say('show me jain food again', { refused: { failed_generation } }, find({ diet: 'jain' }))).usage.model_calls, 2);
     const lost = await user.say('show me jain dinner', new TypeError('fetch failed'), new TypeError('fetch failed'));
-    assert.equal(lost.kind, 'unavailable');
-    assert.match(lost.reply, /Nothing was ordered[\s\S]*menu/);
+    // Without the model the code reads this plain wish, says so and keeps the diet (8E.3A).
+    assert.deepEqual([lost.kind, lost.usage.unaided, lost.options.every(d => d.jain_friendly)], ['options', true, true]);
+    assert.match(lost.reply, /comes straight from the menus/);
     const fresh = await stage.person();
-    assert.match((await fresh.say('show me dosas', new TypeError('fetch failed'), new TypeError('fetch failed'))).reply, /browse the menu/);
+    assert.match((await fresh.say('show me dosas', new TypeError('fetch failed'), new TypeError('fetch failed'))).reply, /could not find “dosa” on any menu in Pune/);
     assert.deepEqual([await user.orders(), (await user.cart()).items], [0, []]);
   });
 });

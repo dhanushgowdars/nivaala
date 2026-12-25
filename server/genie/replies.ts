@@ -100,11 +100,12 @@ export function replies(lang: Language) {
     options: (dishes: Dish[], lead = t('Here is what I found:', 'Yeh mila:')) => [lead, ...dishes.map(option)].join('\n'),
     which: (dishes: number) => dishes === 1 ? t('Shall I add it?', 'Add kar doon?') : t('Which one would you like?', 'Kaunsa chahiye?'),
     /** What was applied to a list, so the user can see why these dishes fit. */
-    checked(q: Record<string, any>, extra: { diet?: string, allergens: string[] }) {
+    checked(q: Record<string, any>, extra: { diet?: string, allergens: string[], /** The amount may still mean the whole order. */ open?: boolean }) {
       const order: Record<string, [string, string]> = { fastest: ['fastest first', 'sabse jaldi pehle'], lowest_price: ['cheapest first', 'sabse sasta pehle'], highest_rated: ['best rated first', 'sabse acchi rating pehle'] };
       const avoid = names([...new Set([...extra.allergens, ...q.allergens ?? []])]);
       const parts = [extra.diet && extra.diet !== 'nonveg' && extra.diet, avoid.length && t(`no ${spoken(avoid, or)} listed`, `${spoken(avoid, or)} listed nahi`),
-        q.max_price && t(`${most(q.max_price)} each`, `har dish ${most(q.max_price)}`),
+        // While it is open whether an amount is for a dish or for the order, the line does not decide it.
+        q.max_price && (extra.open ? t(most(q.max_price), most(q.max_price)) : t(`${most(q.max_price)} each`, `har dish ${most(q.max_price)}`)),
         q.max_eta_minutes && t(`within ${q.max_eta_minutes} minutes`, `${q.max_eta_minutes} minute ke andar`),
         q.min_rating && t(`rated ${q.min_rating} or more`, `rating ${q.min_rating} ya zyada`), order[q.mode] && t(...order[q.mode]!)].filter(Boolean);
       return parts.length ? t('Checked: ', 'Check kiya: ') + parts.join(', ') + '.' : '';
@@ -223,6 +224,13 @@ export function replies(lang: Language) {
       `Ab aap ${to} mein order kar rahe ho. Pehle jo dikhaya tha woh ${from} ka tha aur yahan order nahi ho sakta, isliye nayi shuruaat. Cart aur limits waise hi hain.`),
     home: (restaurant: string) => t(`${restaurant} comes first because your cart is from there.`, `${restaurant} pehle hai kyunki aapka cart wahin se hai.`),
     swapHint: (name: string) => t(`Pick one and I will swap it for ${name}.`, `Ek chuno, main ${name} ki jagah daal doonga.`),
+    /** A food that is enforced as the declared allergen it belongs to. */
+    broad: (list: { said: string, as: string }[]) => t(`Menus list ${spoken(names([...new Set(list.map(x => x.as))]), and)} and not ${spoken(list.map(x => x.said), or)}, so I leave out every dish that lists ${spoken(names([...new Set(list.map(x => x.as))]), or)}.`,
+      `Menu mein ${spoken(list.map(x => x.said), or)} alag se nahi likha hota, sirf ${spoken(names([...new Set(list.map(x => x.as))]), and)}. Isliye jis dish mein ${spoken(names([...new Set(list.map(x => x.as))]), or)} listed hai, woh nahi dikhaunga.`),
+    /** An allergy the menus do not record. It is never passed over in silence. */
+    cannotCheck: (list: string[]) => t(`I cannot check for ${spoken(list, or)}, because menus here do not record it. I leave out dishes with ${spoken(list, or)} in the name. Any other dish may still contain it, so please ask the restaurant before you order.`,
+      `${spoken(list, or)} main check nahi kar sakta, kyunki yahan menu mein yeh likha nahi hota. Jis dish ke naam mein ${spoken(list, or)} hai, woh nahi dikhaunga. Baaki dishes mein phir bhi ho sakta hai, isliye order se pehle restaurant se zaroor pooch lo.`),
+    leftOutFood: (list: string[]) => t(`I leave out dishes with ${spoken(list, or)} in the name. Menus do not list ingredients, so I cannot rule it out in the others.`, `Jis dish ke naam mein ${spoken(list, or)} hai, woh nahi dikhaunga. Menu mein ingredients nahi likhe hote, isliye baaki mein hone ki guarantee nahi de sakta.`),
     skipped: (restaurant: string) => t(`Okay, I will leave out ${restaurant}.`, `Theek hai, ${restaurant} nahi dikhaunga.`),
     changed(before: any, after: any) {
       const was = new Map<string, any>(before.items.map((i: any) => [i.dish_id, i]));
@@ -317,6 +325,7 @@ export function replies(lang: Language) {
       }
     },
     violation: { avoid: (name: string, list: string[]) => t(`${name} lists ${names(list).join(', ')}, which you asked to avoid`, `${name} mein ${names(list).join(', ')} hai, jo aapne mana kiya hai`),
+      named: (name: string, list: string[]) => t(`${name} has ${spoken(list, and)} in its name, which you asked to avoid`, `${name} ke naam mein ${spoken(list, and)} hai, jo aapne mana kiya hai`),
       diet: (name: string, diet: string) => t(`${name} is not ${diet}`, `${name} ${diet} nahi hai`),
       cap: (total: number, cap: number) => total === saidAs(cap) ? t(`the total ${rupees(total)} is not under ${rupees(total)}`, `total ${rupees(total)} hai, ${rupees(total)} se kam nahi`)
         : t(`the total ${rupees(total)} is over your ${rupees(saidAs(cap))} limit`, `total ${rupees(total)} aapki ${rupees(saidAs(cap))} limit se zyada hai`),
@@ -332,6 +341,7 @@ export function replies(lang: Language) {
       change: (name: string) => t(`What should I change about ${name}: how many, or a different dish?`, `${name} mein kya badlun: kitni, ya koi aur dish?`),
       portions: (name: string, people: number) => t(`For ${people} people, how many ${name} should I add?`, `${people} logon ke liye ${name} kitni plate daalun?`),
       more: (name: string) => t(`Do you want one more ${name}, or a different dish?`, `Ek aur ${name} chahiye, ya koi alag dish?`),
+      whichMany: (n: number, list: string[]) => t(`${n} of which dish?`, `Kaunsi dish ${n} chahiye?`) + '\n' + list.map((name, i) => `${i + 1}. ${name}`).join('\n'),
       scope: (cap: number) => t(`Is ${strict(cap) ? 'under ' : ''}${rupees(saidAs(cap))} the limit for one dish or for the whole order?`, `${rupees(saidAs(cap))}${strict(cap) ? ' se kam' : ''} ek dish ki limit hai ya poore order ki?`),
       replace: (dish: string, quantity: number, total: number) => { const what = `${quantity > 1 ? `${quantity} × ` : ''}${dish} (${rupees(total)})`;
         return t(`Shall I empty the cart and add ${what} instead?`, `Cart khali karke ${what} daal doon?`); },
@@ -359,11 +369,15 @@ export function replies(lang: Language) {
     /** Found by the code alone, because the model could not be asked. */
     direct: (busy: boolean) => (busy ? t('The assistant is busy right now, so this comes straight from the menus.', 'Assistant abhi busy hai, isliye yeh seedha menu se hai.')
       : t('The assistant is unavailable right now, so this comes straight from the menus.', 'Assistant abhi available nahi hai, isliye yeh seedha menu se hai.')),
+    /** A plain change, taken word for word while no model could be asked. */
+    literal: (busy: boolean) => busy ? t('The assistant is busy right now, so I went by your exact words.', 'Assistant abhi busy hai, isliye maine aapke shabdon ke hisaab se kiya.') : t('The assistant is unavailable right now, so I went by your exact words.', 'Assistant abhi available nahi hai, isliye maine aapke shabdon ke hisaab se kiya.'),
+    canRead: t('Until it is back I can look food up by dish, cuisine, meal, taste, price, rating or time. Try “spicy paneer under ₹300” or “light dinner in 30 minutes”.', 'Tab tak main dish, cuisine, meal, taste, price, rating ya time se khana dhoondh sakta hoon. Jaise “₹300 tak spicy paneer” ya “30 minute mein halka dinner”.'),
     dailyLimit: t('The assistant has reached its limit for today.', 'Assistant ki aaj ki limit poori ho gayi.'),
     stillWorks: t('You can still change quantities, say "order" to check out, or browse the menu.', 'Aap ab bhi quantity badal sakte ho, "order" bolkar checkout kar sakte ho, ya menu dekh sakte ho.'),
     browse: t('You can still browse the menu and order from there.', 'Aap ab bhi menu dekh sakte ho aur wahan se order kar sakte ho.'),
     limitSet: (cap: number, dish: boolean) => dish ? t(`Okay, ${most(cap)} for each dish.`, `Theek hai, har dish ${most(cap)}.`)
       : t(`Okay, ${most(cap)} for the whole order.`, `Theek hai, poora order ${most(cap)}.`),
+    limitShare: (each: number, people: number, total: number) => t(`Okay, ${rupees(each)} for each of ${people} people, so ${rupees(total)} for the whole order.`, `Theek hai, ${people} logon ke liye ${rupees(each)} har ek, yaani poora order ${rupees(total)} tak.`),
     profileBudget: (budget: number) => t(`Your profile budget is ${rupees(saidAs(budget))}, and only you can change it, in your profile. Nothing changed.`,
       `Aapki profile ka budget ${rupees(saidAs(budget))} hai, aur ise sirf aap apni profile mein badal sakte ho. Kuch nahi badla.`),
     limitKept: t('I could not change the limit, so it stays as it was.', 'Limit nahi badal paya, isliye pehle wali hi hai.'),

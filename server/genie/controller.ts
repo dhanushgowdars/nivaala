@@ -24,10 +24,12 @@ import { aboutMemory, favour, knows, matching, memoryService, points as memoryPo
 import { converse, type config } from './provider.mjs';
 import { replies, saidAs } from './replies.js';
 import { lasting, raised, stated, stricter, tighten, violations } from './restrictions.js';
+import { wantsAgain } from './allergies.js';
+import { plainWish } from './unaided.js';
 import type { Sealer } from './seal.js';
 import { releaser, type Releaser } from './streaming.js';
 import { heard, preference, supported } from './support.js';
-import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, inForce, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
+import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, inForce, modelTools, onlyLooking, remember, searchArguments, withoutNames } from './tools.js';
 import { doubtful, keepToFood, parts } from './topic.js';
 import { isOpen, lettered, offerMinutes, picked as pickedChoice, changes, relaxed, standing, takesBack, undecided, weigh, without, type Choice, type OpenTradeoff, type Tradeoff } from './tradeoffs.js';
 import type { Asked, Diet, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
@@ -118,6 +120,7 @@ const agrees = (message: string) => isApproval(message) || /^(?:ok|okay|sure|ji|
 /** A yes to giving up the cart for the dish that was named. Any other word may mean another dish, or a no. */
 const givesUpCart = (message: string) => agrees(message) || /^(?:(?:yes|haan|ha|ok|okay|sure|ji|please) )*(?:(?:replace|empty|clear)(?: (?:it|the|my|cart|basket|order|and|add|that|this|please))*|(?:cart |ise |isko |ko )*(?:khali|badal\w*)(?: (?:karo|kar|do|kardo|karke|daal|dalo|daalo|add|please))*)$/.test(clean(message));
 
+const turnedDown = / (?:dont|do not|not|never|no|mat|nahi|nahin|instead|except|jagah|badle) /;
 type Outcome = { ok: boolean, code?: string, error?: string, data?: any, dish?: any, quantity?: number, edit: Edit };
 type Failure = { subject: string, explanation: any, suggestions: Dish[], near: { conflict: string, dish: Dish }[], query: Record<string, any>, name: string,
   /** What each limit costs, once it was looked up. Empty when no limit a person may move is in the way. */
@@ -204,6 +207,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return commerceCall(name, args, aim);
   }
   async function commerceCall(name: string, args: Record<string, unknown> = {}, aim?: 'compared' | 'remembered' | 'timed' | 'weather') {
+    if (name === 'search_restaurants' || name === 'get_menu') args = withoutNames(args, state);
     const start = Date.now();
     const label = aim === 'compared' ? say.t('Comparing what each limit costs', 'Dekh raha hoon kis limit se kya farak padta hai') : aim === 'timed' ? say.t('Looking at what suits the time of day', 'Dekh raha hoon is time ke liye kya accha hai') : aim === 'weather' ? say.t('Looking at what suits the weather', 'Dekh raha hoon is mausam mein kya accha hai') : aim ? say.t('Looking at your past orders too', 'Aapke purane orders bhi dekh raha hoon') : activity[name]?.[lang === 'hi' ? 1 : 0] ?? name;
     emit?.({ type: 'tool', tool: name, state: 'started', label });
@@ -374,7 +378,17 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   // Naming one of the open choices says exactly that choice, so its words are not read as a new limit as well.
   const wished = state.wishes;
   if (!wayOut && !(over && pickedChoice(message, over.choices)) && !outside) {
-    const { unclear, ...said } = stated(message), { cap: heardCap, each: heardEach, ...rest } = said;
+    // "Paneer hata do" is about the dish in the cart, or in the meal on screen.
+    const held = [...cart.items.map((i: any) => i.name), ...(state.meals?.list ?? []).flatMap(m => m.items.map(i => i.name))];
+    const { unclear, broad, leave, ...said } = stated(message, held), { cap: heardCap, each: heardEach, ...rest } = said;
+    const unknown = (said.untracked ?? []).filter(x => !state.restrictions.untracked.includes(x)), wider = broad.filter(x => !avoided().includes(x.as));
+    const dropped = leave.filter(x => !said.untracked?.includes(x) && !state.leave?.includes(x) && !broad.some(b => b.said === x));
+    if (wider.length) notices.push(say.broad(wider));
+    if (unknown.length) notices.push(say.cannotCheck(unknown));
+    if (dropped.length) notices.push(say.leftOutFood(dropped));
+    // Asking for the food again takes back a wish. It never takes back an allergy.
+    const kept = [...new Set([...(state.leave ?? []).filter(x => !wantsAgain(message, x)), ...leave])].slice(-12);
+    if (kept.length) state.leave = kept; else delete state.leave;
     // "₹300 per person" for four people is ₹1,200 for the meal.
     const eaters = perPerson(message) && people(message), share = heardEach ?? heardCap;
     const cap = eaters && share !== undefined ? (share % 100 === 99 ? (share + 1) * eaters - 1 : share * eaters) : heardCap, each = eaters ? undefined : heardEach;
@@ -486,8 +500,10 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   }
   const list = (dishes: Dish[], query: Record<string, any>, fresh = true, lead?: string) => {
     show(dishes, fresh);
-    return [say.options(dishes, lead), say.checked(query, { diet: stricter(saved.diet as Diet, state.restrictions.diet, query.diet), allergens: avoided() })].filter(Boolean).join('\n');
+    return [say.options(dishes, lead), say.checked(query, { diet: stricter(saved.diet as Diet, state.restrictions.diet, query.diet), allergens: avoided(), open: open_(query) })].filter(Boolean).join('\n');
   };
+  /** The amount this list was looked up under may still mean the whole order. */
+  const open_ = (query: Record<string, any>) => { const { cap, each, unclear } = inForce(state); return !!unclear && cap !== undefined && query.max_price === cap / 100 && (each === undefined || each > cap); };
 
   async function edit(args: Edit & Record<string, any>): Promise<Outcome> {
     args = { ...args, operation: args.operation ?? 'add' };
@@ -1123,20 +1139,33 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
         ordering ||= !!asked.order;
         return startOver(asked);
       case 'which': {
+        // "Make it two" says how many and leaves open of what. The number is kept, and only the dish is asked for.
+        if (whole && quantity && !reading.pick && (reading.pronoun || reading.measured) && asked.edit.operation === 'add')
+          return question({ ...asked, edit: { ...asked.edit, quantity } }, say.ask.whichMany(quantity, asked.ids.map(id => { const d = dish(id) ?? line(id); return `${d.name}, ${d.restaurant ?? d.restaurant_name}`; })));
         const id = picked(asked.ids) ?? named(asked.ids, id => line(id)?.name ?? dish(id)?.name);
         if (!id || (!whole && !named(asked.ids, id => line(id)?.name ?? dish(id)?.name))) return;
         ordering ||= !!asked.order;
         if (asked.edit.operation === 'add' && asked.edit.quantity === 1 && state.people) return addListed(id);
         return asked.edit.quantity === undefined && asked.edit.operation !== 'remove' ? question({ kind: 'quantity', dish_id: id }, say.ask.quantity(line(id)?.name ?? dish(id)?.name))
-          : apply({ ...asked.edit, dish_id: id });
+          : apply({ ...asked.edit, dish_id: id, ...(typeof reading.pick === 'number' && quantity && asked.edit.operation === 'add' ? { quantity } : {}) });
       }
       case 'scope': {
-        // "Order it" is a request, not an answer about the limit.
-        const command = !limitScope(message) && (reading.verb === 'order' && reading.pronoun || reading.checkout);
-        const scope = command ? undefined : limitScope(message, true);
+        // "Order it" and "order kar do" are requests, not answers about the limit.
+        const scope = limitScope(message) ?? (reading.checkout ? undefined : limitScope(message, true));
         const { cap } = state.restrictions;
         const held = state.restrictions;
         if (!scope || cap === undefined) return;
+        // "Per person" is neither. For several people it is their share of the order.
+        const eaters = perPerson(message) ? people(message) ?? state.people ?? 1 : 1;
+        if (eaters > 1) {
+          ordering ||= !!asked.order;
+          const { unclear: _, ...clear } = held, share = saidAs(cap / 100);
+          state.restrictions = { ...clear, cap: cap % 100 === 99 ? (cap + 1) * eaters - 1 : cap * eaters };
+          if (!await relimit()) { state.restrictions = held; return done('refusal', `${say.limitKept} ${say.cart(cart)}`); }
+          notices.push(say.limitShare(share, eaters, saidAs(state.restrictions.cap! / 100)));
+          const outcome = await edit(asked.edit);
+          return outcome.ok ? changed() : refuse(outcome);
+        }
         ordering ||= !!asked.order;
         const { unclear: _, ...clear } = held;
         state.restrictions = clear;
@@ -1767,21 +1796,63 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return done(asks && !seen.length ? 'question' : seen.length ? 'options' : 'answer', [seen.length && (failure?.explanation.reason === 'limits' || !/\b(?:not|no|nahin?|couldn.t|isn.t|don.t|unavailable)\b/i.test(text)) && why(), text, note].filter(Boolean).join('\n'));
   }
   const fallback = async (text: string) => {
-    if (!found.length || edited) return done('unavailable', `${text} ${say.cart(cart)} ${cart.items.length || lastList.length ? say.stillWorks : say.browse}`);
+    if (!found.length || edited) return done('unavailable', [text, say.cart(cart), !edited && say.canRead, cart.items.length || lastList.length ? say.stillWorks : say.browse].filter(Boolean).join(' '));
     if (blocked()) await compare(failure);
     return done('options', [...asksChoice(message) ? chosen() : [why(), list(found, state.query!.args, true, instead()), contrast()], say.which(found.length)].filter(Boolean).join('\n'));
   };
 
-  /** Without a model a plain wish for food is still looked up: its dish, taste and limits are read by the code. Nothing else is guessed. */
-  const unaided = async (busy: boolean, text: string) => {
-    if (!found.length && !edited && scope.kind === 'food' && !acts(message) && !wantsOrder(message)) {
-      const food = namedFood(message);
-      if (food || wants(message)?.length || wantsHeat(message)) {
-        await act('search_restaurants', food ? { dish: food } : {});
-        if (found.length) { usage.unaided = true; return done('options', [say.direct(busy), list(found, state.query!.args, true, instead()), say.which(found.length)].filter(Boolean).join('\n')); }
-      }
+  /** Without a model: a change that names exactly one dish of the list or of the cart. Every check of an ordinary change applies. */
+  async function byName(busy: boolean) {
+    const { verb } = reading;
+    // "Don't add it" and "the dosa instead of the idli" are for a model, or for the person's own hand.
+    if (unsure || !single(message) || holdsBack(message) || turnedDown.test(` ${clean(message)} `) || wantsAnswer(message) || !['add', 'order', 'remove'].includes(verb ?? '')) return;
+    const said = new Set(words(message)), many = namesNumber(message);
+    const hits = <T extends { name: string }>(all: T[]) => { const full = all.filter(d => words(baseName(d.name)).every(w => said.has(w))); return full.length === 1 ? full[0] : undefined; };
+    if (many && !reading.quantity) return;
+    if (verb === 'remove') {
+      const it = hits(cart.items as { name: string, dish_id: string }[]);
+      if (!it || many) return;
+      notices.push(say.literal(busy));
+      return apply({ operation: 'remove', dish_id: it.dish_id });
     }
-    return fallback(text);
+    const it = listed ? hits(lastList) : undefined;
+    if (!it) return;
+    notices.push(say.literal(busy));
+    return addListed(it.id, reading.quantity);
+  }
+  /** Without a model a plain wish for food is still looked up: its dish, taste and limits are read by the code, see unaided.ts. Nothing else is guessed. */
+  const unaided = async (busy: boolean, text: string) => {
+    if (found.length || edited || last) return fallback(text);
+    const literal = await byName(busy);
+    if (literal) return literal;
+    // A request to add or to order something that was not found on the list is looked up. Adding it stays the person's choice.
+    if (acts(message) && (turnedDown.test(` ${clean(message)} `) || reading.verb !== 'add' && reading.verb !== 'order')) return fallback(text);
+    const direct = (parts: (string | false | undefined)[]) => { usage.unaided = true; return done('options', [say.direct(busy), ...parts, say.which(found.length)].filter(Boolean).join('\n')); };
+    const { cap, each } = stated(message), fresh = Object.entries(state.wishes ?? {}).some(([key, value]) => (wished as Record<string, any> | undefined)?.[key] !== value);
+    const wish = plainWish(message, (cap ?? each) !== undefined || fresh || !!stated(message).diet), pointing = / (?:which|kaun\w*|kons[aei]|these|those|them|in ?mein|dono|both|out of) /.test(` ${clean(message)} `);
+    // A question about the list on screen is answered from the facts of its dishes.
+    if (lastList.length > 1 && state.query && !wish?.foods.length && !wish?.unknown && (asksChoice(message) || pointing && (matters || comparing(message)))) {
+      found = lastList;
+      return direct(comparing(message) ? [list(found, state.query.args, true), say.contrast(found)] : chosen());
+    }
+    if (!wish || acts(message) && !wish.foods.length && !wish.unknown) return fallback(text);
+    const { dish: was, cuisine, category, suits, restaurant } = state.query?.args ?? {};
+    const base = wish.refines && lastList.length ? Object.fromEntries(Object.entries({ dish: was, cuisine, category, suits, restaurant }).filter(([, v]) => v !== undefined && (!Array.isArray(v) || v.length))) : {};
+    const all: Dish[] = [];
+    for (const name of wish.foods.length ? wish.foods : [wish.unknown]) {
+      found = [];
+      await act('search_restaurants', { ...base, ...wish.args, ...(name ? { dish: name } : {}) });
+      all.push(...found.slice(0, wish.foods.length > 1 ? 2 : 5).filter(d => !all.some(x => x.id === d.id)));
+    }
+    found = all;
+    if (found.length) {
+      if (blocked()) await compare(failure);
+      return direct(asksChoice(message) ? chosen() : [why(), list(found, state.query!.args, true, instead()), contrast(), asksSafety(message) && say.declared, praiseNote()]);
+    }
+    if (!failure) return fallback(text);
+    usage.unaided = true;
+    notices.push(say.direct(busy));
+    return unavailable(failure);
   };
 
   const tools = modelTools(commerce.tools);

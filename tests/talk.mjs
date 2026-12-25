@@ -11,7 +11,8 @@ export const names = body => (body.options ?? []).map(d => d.name);
 /** One in the afternoon in India. The hour counts in Genie's lists, so tests never use the real one. */
 export const noon = new Date('2026-12-25T13:00:00+05:30');
 
-export async function stageFor(url, source, prefix, weather) {
+/** settings: environment of the app. An empty AI_PROVIDER runs it without any model. */
+export async function stageFor(url, source, prefix, weather, settings = {}) {
   let now = noon;
   const stage = await openStage(url, source, prefix);
   const log = { mcp: [] };
@@ -31,7 +32,7 @@ export async function stageFor(url, source, prefix, weather) {
     const message = step.text ? { content: step.text } : { content: null, tool_calls: step.calls.map(([name, args], i) => ({ id: 'c' + i, type: 'function', function: { name, arguments: JSON.stringify(args) } })) };
     return Response.json({ choices: [{ message }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
   };
-  const http = await stage.serve({ AI_PROVIDER: 'groq', GROQ_API_KEY: 'fixture', GENIE_STATE_KEY: randomBytes(32).toString('base64'), AI_DAILY_CALLS: '100000' }, log, send, () => now, weather);
+  const http = await stage.serve({ AI_PROVIDER: 'groq', GROQ_API_KEY: 'fixture', GENIE_STATE_KEY: randomBytes(32).toString('base64'), AI_DAILY_CALLS: '100000', ...settings }, log, send, () => now, weather);
   const json = { 'content-type': 'application/json' };
   return {
     /** Moves the clock of the whole stage. */

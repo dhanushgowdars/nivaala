@@ -1,4 +1,5 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { spellings } from './allergies.js';
 import { lasting, mentionsAvoidance, mentionsPrice, stated, stricter, tighten } from './restrictions.js';
 import { respell } from './spelling.js';
 import { clean, limitScope } from './understand.js';
@@ -71,6 +72,14 @@ const foods = new Set(['biryani', 'biriyani', 'dosa', 'chaat', 'dessert', 'desse
 
 /** Everything that limits a search now: the limits of the order and the amount said for looking around. */
 export const inForce = (state: Pick<ConversationState, 'restrictions' | 'search'>) => state.search ? tighten(state.restrictions, state.search) : state.restrictions;
+
+/** What a dish may not carry in its name goes with every search: an unwanted food, and an allergy that no menu records. */
+export function withoutNames(args: Record<string, any>, { leave = [], restrictions }: Pick<ConversationState, 'leave' | 'restrictions'>) {
+  const names = [...new Set([...restrictions.untracked, ...leave].flatMap(spellings))];
+  if (!names.length) return args;
+  const kept = String(args.exclude_dish ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  return { ...args, exclude_dish: [...new Set([...kept, ...names])].join(',').slice(0, 300) };
+}
 
 /** Moves descriptive words into their own filters and applies every limit stated so far. */
 export function searchArguments(args: Record<string, any>, state: ConversationState, message: string) {

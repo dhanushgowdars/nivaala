@@ -23,6 +23,23 @@ const ordinals: [RegExp, number | 'cheapest' | 'mildest' | 'spiciest' | 'fastest
   [new RegExp(` (?:last|aakhri|akhri)${wala} `), -1]
 ];
 
+// "Number 2", "option two", "2 number wala" and "2 wala" name a place in the list. "Number of plates" and "2 plates" are quantities.
+const plates = '(?! (?:plates?|portions?|pieces?|servings?|more|aur|of|extra) )';
+const upTo = '(?:[1-9]|[12]\\d|one|two|three|four|five|six|seven|eight|nine|ten)';
+const numbered = [new RegExp(` (?:the )?(?:dish |item |option |choice |wala )?(?:number|num|nambar) (${number})(?= )${plates}${wala}(?= )`), new RegExp(` (?:the )?(?:option|choice|item|dish|entry|result) (${upTo})(?= )${plates}${wala}(?= )`),
+  new RegExp(` (${number}) (?:number|num|nambar)(?= )${wala}(?= )`), / ([1-9]) wal[aeiy]\w*(?= )/];
+/** The place in a list a message names by its number, and the message without it. Two numbers are for the model. */
+function placed(text: string) {
+  const hits: number[] = [];
+  for (const pattern of numbered) for (let m; (m = pattern.exec(text)) && hits.length < 3;) {
+    const n = value(m[1]!);
+    if (n === undefined || n > 20) break;
+    hits.push(n);
+    text = text.replace(m[0], ' ');
+  }
+  return { hits, text };
+}
+
 const hot = '(?:spicy|teekh\\w*|tikh\\w*|mirch\\w*)';
 const place = '(?:restaurants?|hotel|place|jagah|dukaan)';
 // Longer phrases first. Each match is taken out before single words are read.
@@ -73,7 +90,9 @@ export type Reading = {
   change?: Change, previous: boolean, clear: boolean, view: boolean, done: boolean, checkout: boolean, vague: boolean
 };
 
-export const clean = (message: string) => respell(message.normalize('NFKC').toLowerCase().replace(/['’]/g, '')).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(' ');
+/** "#2" and "no. 2" are how a list is numbered. */
+const counted = (text: string) => text.replace(/#\s*(?=\d{1,2}\b)|\bno\.\s*(?=\d{1,2}\b)/g, ' number ');
+export const clean = (message: string) => respell(counted(message.normalize('NFKC').toLowerCase()).replace(/['’]/g, '')).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join(' ');
 // "do" is "two" and also the helper in "kar do" (please do it).
 const helper = / (kar|karke|de|daal|dal|hata|bana|dikha|badal|nikal|laga|rakh|la|bhej|mangwa|manga|badha|ghata|le|clear|empty|khali|add|remove|delete|change|order|bhej|rehne|jaane|hone|aane|khila|suna|bata|likh|chhod|dila) do(?= )/g;
 
@@ -103,6 +122,12 @@ export function read(message: string): Reading {
     text = text.replace(pattern, tag === 'more' && /add another/.test(match[0]) ? ' add ' : ' ');
   }
   if (!choose(ordinals.filter(x => typeof x[1] === 'number'))) return out;
+  // "Make the number 2" sets a quantity. With any other verb a number of the list is that dish.
+  if (!/ (?:make|set|keep) (?:it |the |my )*(?:number|num) /.test(text)) {
+    const at = placed(text);
+    if (at.hits.length > 1 || at.hits.length && out.pick !== undefined) return out;
+    if (at.hits.length) { out.pick = at.hits[0]; text = at.text.replace(/  +/g, ' '); }
+  }
   const found = new Set<string>();
   // "Make it one instead" is "make it one". With any other verb, "instead" exchanges a dish and the model reads it.
   const instead = / instead /.test(text);
@@ -219,7 +244,7 @@ export const comparing = (message: string) => / (?:compare|comparing|comparison|
 
 /** A number that can be a quantity. Prices and minutes do not count. */
 export function namesNumber(message: string) {
-  const text = (' ' + digits(clean(message)) + ' ').replace(helper, ' $1')
+  const text = placed(' ' + digits(clean(message)) + ' ').text.replace(helper, ' $1')
     // "For two" says how many people eat, not how many plates.
     .replace(new RegExp(` for ${number}(?: (?:people|persons?|of us))? | ${number} (?:people|persons?|log|logo|logon)(?: (?:ke|k) liye)? `, 'g'), ' ')
     .replace(/ (?:under|below|within|upto|up to|max|budget|rs|inr) \d+ /g, ' ').replace(/ \d+ (?:min\w*|km|rs|rup\w*|tak|se (?:kam|zyada|upar|neeche|niche)|ke (?:andar|neeche|under)) | \d{3,} (?:mein|me) /g, ' ');
@@ -288,16 +313,22 @@ export function aboutOrder(message: string): OrderRequest {
   return undefined;
 }
 
+/** Asks for the order itself: "order kar do", "place the order", "order it now". The words "the order" alone are an answer about a limit. */
+export const commandsOrder = (message: string) => wantsOrder(message) && / (?:(?:order|buy|book|place) (?:it|this|that|these|now|please|abhi|kar\w*|place|de|do|laga\w*|bhej\w*)|(?:isko|ise|yeh?|abhi|ab|now|just|please|lets|to) (?:order|buy|book)|place (?:the |my |this |an )?order|check ?out|proceed|mangwa\w*|manga(?:o|na|ni|do)|(?:show|dikha\w*) (?:me )?(?:the )?preview|preview dikha\w*) /.test(` ${clean(message)} `);
+
 const share = / (?:each|per (?:dish|plate|item|person|piece|portion)|apiece|har (?:ek|dish|plate|item)|ek (?:dish|plate|item) (?:ka|ke|ki)|(?:one|single) (?:dish|plate|item)|per head|dish) /;
 /** Straight after an amount, these words say it is for one dish: "300 a plate", "300 for each item". */
 const portion = '(?:plate|dish|item|piece|portion|serving)';
 export const perDish = `(?:/ ?(?:${portion}|person|head)|(?:for )?(?:an?|one|a single|one single|each|every|per) ${portion}|per (?:person|head)|(?:for )?each|apiece|har (?:ek|${portion})|(?:ki |ka )?(?:ek|prati) ${portion})s?\\b`;
+/** An answer that says nothing but "one", "per plate", "har dish ki". */
+const alone = new RegExp(`^(?: (?:its|it|is|just|only|sirf|bas|for|the|an?|limit|price|ki|ke|ka|k|liye|hai|one|ek|single|each|every|per|har|individual\\w*|alag|yes|haan|ji|please|${portion}s?))+ $`);
 const amountEach = new RegExp(` \\d+(?: \\d{1,2})?(?: (?:rs|rupees?|rupaye|inr))? ${perDish}`);
 const whole = / (?:total|altogether|in all|overall|whole|entire|full order|for the order|pura|poora|pure|poore|sab (?:mila\w*|ka)|kul|everything|sabka) /;
 /** Whether a spending limit covers one dish or the whole order. Undefined when the user did not say.
  * "Order something under 300" does not say. As an answer to our question, "the order" does. */
 export function limitScope(message: string, answer = false): 'dish' | 'order' | undefined {
   const text = ' ' + clean(message) + ' ';
-  return whole.test(text) || answer && / (?:order|full) /.test(text) ? 'order'
-    : share.test(text) || amountEach.test(text) || answer && new RegExp(`^ (?:for )?an? ${portion} $`).test(text) ? 'dish' : undefined;
+  if (answer && commandsOrder(message)) return;
+  return whole.test(text) || answer && / (?:order|full|cart|basket|combined|together|sab|saara|sara) /.test(text) ? 'order'
+    : share.test(text) || amountEach.test(text) || answer && alone.test(text) && / (?:an?|each|every|per|single|one|ek|har|dish|plate|item|individual\w*|alag) /.test(text) ? 'dish' : undefined;
 }

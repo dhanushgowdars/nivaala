@@ -83,9 +83,15 @@ function ofKind({ restaurant: r, dish: d }: Row, q: Filters) {
   return (!q.category || kind.categories.some(c => sameWords(c.toLowerCase(),q.category!))) && suitsAll(kind,q.suits);
 }
 
+/** One phrase to leave out, or several with commas between them. */
+const unwanted = (phrases = '') => {
+  const list = phrases.split(',').map(p => p.trim()).filter(Boolean).map(p => [p,words(p)] as const);
+  return (name: string) => list.some(([phrase,all]) => name.includes(phrase) || includesWords(name,all));
+};
+
 function classify(rows: Row[], q: Filters, profile?: Profile) {
   const worded = wording(rows,q);
-  const unwanted = words(q.exclude_dish ?? '');
+  const leftOut = unwanted(q.exclude_dish);
   const diets = [...new Set<Diet>([profile?.diet ?? 'nonveg', ...(q.diet ? [q.diet] : []),
     ...(q.veg ? ['veg'] as const : [])])];
   const excluded = [...new Set([...(profile?.allergens ?? []), ...q.allergens])];
@@ -103,7 +109,7 @@ function classify(rows: Row[], q: Filters, profile?: Profile) {
         !r.name.toLowerCase().includes(q.restaurant ?? '') ||
         (q.cuisine && !sameWords(cuisine,q.cuisine)) ||
         (q.exclude_cuisine && sameWords(cuisine,q.exclude_cuisine)) ||
-        (q.exclude_dish && (name.includes(q.exclude_dish) || includesWords(name,unwanted))) ||
+        leftOut(name) ||
         r.rating < (q.min_rating ?? 0) || d.rating < (q.min_dish_rating ?? 0) ||
         d.spice_level < (q.min_spice ?? 0) || d.spice_level > (q.max_spice ?? 5) ||
         (q.spice != null && d.spice_level !== q.spice) ||
@@ -194,7 +200,7 @@ function blockers({ restaurant: r, dish: d }: Row, q: Filters, profile?: Profile
   const name = d.name.toLowerCase();
   if (q.exclude_restaurants.includes(r.id) || q.exclude_dishes.includes(d.id) || q.exclude_families.includes(kindOf(d.name,r.cuisine).family) ||
       (q.exclude_cuisine && sameWords(r.cuisine.toLowerCase(),q.exclude_cuisine)) ||
-      (q.exclude_dish && (name.includes(q.exclude_dish) || includesWords(name,words(q.exclude_dish))))) block('excluded','request');
+      unwanted(q.exclude_dish)(name)) block('excluded','request');
   return found;
 }
 

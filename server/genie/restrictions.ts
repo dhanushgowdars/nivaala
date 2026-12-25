@@ -1,3 +1,4 @@
+import { avoided, carries, latin, type Avoided } from './allergies.js';
 import { stricter } from '../commerce/limits.js';
 import { compatible } from '../commerce/search.js';
 import { replies, type Replies } from './replies.js';
@@ -6,58 +7,8 @@ import { plain, respell } from './spelling.js';
 import type { Diet, Restrictions } from './types.js';
 
 // Reads limits straight from the user's words, so they hold even when the model omits them.
-// It only recognizes clear statements, and only ever tightens. Unrecognized wording is left to the model.
-export const vocabulary: Record<string, string[]> = {
-  peanut: ['peanut', 'moongfali', 'mungfali', 'moongphali', 'mungphali', 'groundnut', 'singdana'], nut: ['peanut', 'tree_nut'],
-  tree_nut: ['tree_nut'], cashew: ['tree_nut'], kaju: ['tree_nut'], almond: ['tree_nut'], badam: ['tree_nut'],
-  walnut: ['tree_nut'], akhrot: ['tree_nut'], pista: ['tree_nut'], pistachio: ['tree_nut'],
-  dairy: ['dairy'], milk: ['dairy'], doodh: ['dairy'], lactose: ['dairy'],
-  gluten: ['gluten'], wheat: ['gluten'], maida: ['gluten'], soy: ['soy'], soya: ['soy'],
-  egg: ['egg'], anda: ['egg'], ande: ['egg'],
-  shellfish: ['shellfish'], prawn: ['shellfish'], shrimp: ['shellfish'], crab: ['shellfish'], jhinga: ['shellfish']
-};
-for (const word of vocabulary.peanut!.slice(1)) vocabulary[word] = ['peanut'];
-vocabulary.peanut = ['peanut'];
-
-const before = new Set(['no', 'without', 'avoid', 'exclude', 'skip', 'bina', 'allergic']);
-const after = new Set(['nahi', 'nahin', 'mat', 'na', 'free', 'allergy', 'allergic', 'intolerant', 'intolerance', 'bina', 'dikkat', 'problem', 'parhez', 'pareshani']);
-const connectors = new Set(['and', 'or', 'aur', 'ya', 'to', 'any', 'at', 'all', 'bilkul', 'koi', 'bhi', 'se', 'ke', 'ki', 'ka',
-  'hai', 'wala', 'also', 'mujhe', 'an', 'a', 'the', 'have', 'i', 'nor']);
-const negative = new Set(['not', 'nahi', 'nahin']);
-const listed = (word: string) => Object.hasOwn(vocabulary, word) ? vocabulary[word]
-  : word.endsWith('s') && Object.hasOwn(vocabulary, word.slice(0, -1)) ? vocabulary[word.slice(0, -1)] : undefined;
-
-function statedAllergens(text: string) {
-  const found = new Set<string>();
-  const words = text.replace(/tree[ -]?nuts?/g, 'tree_nut').split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
-  words.forEach((word, i) => {
-    const allergens = listed(word);
-    if (!allergens) return;
-    const cue = (step: 1 | -1, cues: Set<string>) => {
-      for (let at = i + step; at >= 0 && at < words.length; at += step) {
-        const other = words[at]!;
-        // "not allergic to soy" and "soy allergy nahi hai" are not restrictions.
-        if (cues.has(other)) return !(step < 0 ? other === 'allergic' && negative.has(words[at - 1] ?? '')
-          : /^(?:allerg|dikkat|problem|parhez|pareshani)/.test(other) && negative.has(words[at + 1] ?? ''));
-        if (!connectors.has(other) && !listed(other)) return false;
-      }
-      return false;
-    };
-    // "no egg fried rice" still excludes egg. That is the safe reading.
-    if (cue(-1, before) || cue(1, after)) allergens.forEach(a => found.add(a));
-  });
-  if (/\beggless\b/.test(text)) found.add('egg');
-  if (/\bvegan\b/.test(text)) { found.add('dairy'); found.add('egg'); }
-  return [...found];
-}
-
-function untrackedAllergens(text: string) {
-  const list = /(?<!not )\ballergic to ([^.;!?]+)/.exec(text)?.[1] ?? /([a-z]+)(?: se)? allergy(?! nahi)/.exec(text)?.[1] ?? '';
-  const ignored = /^(food|foods|my|an|a|the|any|no|have|some|please|items?|things?|stuff|products?|nuts?|tree|me|give|order|show|want|under|in|for|with|is|am|hai|mujhe|se|has|severe|bad|meri|mera|koi|this|that|it|so|i|but|get|find)$/;
-  return list.split(/,|\band\b|\bor\b|\baur\b/).map(part => part.trim().split(/\s+/)[0] ?? '')
-    .filter(word => /^[a-z]{3,}$/.test(word) && !listed(word) && !ignored.test(word)).slice(0, 3);
-}
-
+// It only recognizes clear statements, and only ever tightens. Unrecognized wording is left to the model. Allergies are in allergies.ts.
+export { mentionsAvoidance, vocabulary } from './allergies.js';
 export { stricter };
 
 function statedDiet(text: string): Diet | undefined {
@@ -125,13 +76,13 @@ export function tighten(old: Restrictions, more: Partial<Restrictions>): Restric
 /** The words make an amount a limit of the order itself: a budget, a total, the whole order. "Dosa under 200" only says what to look for. */
 export const lasting = (message: string) => limitScope(message) === 'order' || /\b(?:budget|limit|mere paas|i (?:only |just )?have (?:only |just )?(?=\W*(?:rs|inr)?\W*\d))/i.test(respell(message));
 
-export function stated(message: string): Partial<Restrictions> {
-  const text = plain(message)
-    // "No, egg fried rice" answers a question. It does not exclude egg.
-    .replace(/^\s*(no|nahi|nahin)\s*[,.!]/, ' ');
+/** held: names of the dishes in the cart, see allergies.ts. */
+export function stated(message: string, held: string[] = []): Partial<Restrictions> & Pick<Avoided, 'broad' | 'leave'> {
+  // "No, egg fried rice" answers a question. It is no limit.
+  const text = plain(latin(message)).replace(/^\s*(no|nahi|nahin)\s*[,.!]/, ' ');
   const { cap, each, unclear } = statedAmounts(text);
   // "300 each" limits a dish. Without such words the amount limits the basket until the user says otherwise.
-  return { allergens: statedAllergens(text), diet: statedDiet(text), untracked: untrackedAllergens(text),
+  return { ...avoided(message, held), diet: statedDiet(text),
     cap, ...(each !== undefined ? { each } : {}), ...(cap !== undefined && unclear ? { unclear } : {}) };
 }
 
@@ -147,9 +98,6 @@ export function raised(message: string): number | undefined {
   return amounts.length ? Math.round(amounts.at(-1)! * 100) : undefined;
 }
 
-/** Whether the user's own words back a restriction the model proposed but the reader above missed. */
-export const mentionsAvoidance = (message: string) =>
-  /\b(no|not|without|avoid|allerg\w*|intoleran\w*|free|nahi|nahin|mat|bina|problem|dikkat|parhez|cant|can't|dont|don't|except)\b/i.test(respell(message));
 export const mentionsPrice = (message: string) =>
   /\b(under|below|less|max\w*|budget|kam|tak|andar|within|upto|up to|limit|hundred|sau|rs|rupees?|rupaye|upar|zyada)\b|₹/i.test(respell(message)) &&
   limitScope(message) !== 'dish';
@@ -162,6 +110,9 @@ export function violations(items: Line[], total: number, limits: Restrictions, s
     const line = item as Parameters<typeof compatible>[0];
     if (held.length) return [say.avoid(item.name, held)];
     if (!compatible(line, limits.diet ?? 'nonveg', limits.allergens)) return [say.diet(item.name, limits.diet ?? 'veg')];
+    // The menu does not record this allergy, but a name that says it is enough.
+    const named = limits.untracked.filter(food => carries(item.name, food));
+    if (named.length) return [say.named(item.name, named)];
     return limits.each !== undefined && Math.round((item.unit_price ?? 0) * 100) > limits.each ? [say.each(item.name, item.unit_price!, limits.each / 100)] : [];
   });
   if (limits.cap !== undefined && Math.round(total * 100) > limits.cap)

@@ -87,11 +87,11 @@ From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the
 
 | Finding | Priority | What was found | State and evidence |
 |---|---|---|---|
-| A-01 | P0 | A number of the list ("add number 2", "option 2") is read as a quantity, and "make it two" repeats the question | Open |
-| A-02 | P0 | "order kar do" answers the question about the limit instead of asking for the order | Open |
-| A-03 | P0 | A list "under ₹300 each" and a refusal of three portions as "over ₹300": dish, person and order are mixed | Open |
-| A-04 | P0 | Cheese, paneer, ghee and butter are not known as dairy. "Can't have", "don't eat" and Hindi forms are not read. Unknown allergies must be said | Open |
-| A-05 | P0 | Without a model 17 of 32 ordinary requests end in "unavailable" | Open |
+| A-01 | P0 | A number of the list ("add number 2", "option 2") is read as a quantity, and "make it two" repeats the question | **Fixed**. "Number 2", "option two", "#3", "2 number wala" are places, "2 plates" and "make it two" quantities. A quantity said before the dish is kept while the dish is asked for once. plainwords.test.mjs |
+| A-02 | P0 | "order kar do" answers the question about the limit instead of asking for the order | **Fixed**. "Order kar do" and nine other commands open the preview and never answer the question about the limit. Nothing is ordered without its yes. plainwords.test.mjs |
+| A-03 | P0 | A list "under ₹300 each" and a refusal of three portions as "over ₹300": dish, person and order are mixed | **Fixed**. While it is open what an amount covers, the list no longer says "each", and going over it asks once. Dish, whole order and "per person for 3" each work. plainwords.test.mjs |
+| A-04 | P0 | Cheese, paneer, ghee and butter are not known as dairy. "Can't have", "don't eat" and Hindi forms are not read. Unknown allergies must be said | **Fixed** for the words in allergies.ts. Foods made of a declared allergen are enforced as that allergen, "can't have", "don't eat" and Hindi forms are read, and an allergy that no menu records is said at once and before the order, and kept out by name. No list of words is complete, and menus record seven allergens only. plainwords.test.mjs |
+| A-05 | P0 | Without a model 17 of 32 ordinary requests end in "unavailable" | **Fixed** for plain requests. The same 32 phrases in six cities: none ends in "unavailable" and none lists food that breaks the request (159 lists, 33 refusals with a true reason). 25 further phrases: 106 lists, 44 refusals, two rules were corrected after reading those. Every such reply says that no assistant took part. `scripts/evaluation/unaided.mjs`, unaided.test.mjs |
 | A-06 | P0 | README: live and MCP address, test access, feature status, results, AI log | Open |
 | A-07 | P0 | Rotate the database credential, and keep its state out of public notes | Open |
 | A-08 | P0 | Migration 0009 on Neon, deployment of 8E, smoke tests | Open |
@@ -107,7 +107,7 @@ From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the
 | A-18 | P2 | MCP Inspector in its direct browser mode is refused by its origin | Open |
 | A-19 | P2 | The weather never changes the food on Home | Open |
 | A-20 | P2 | "Its pouring outside" and "I am freezing" are not read as weather | Open |
-| A-21 | P2 | "Go for it" cancels a waiting preview | Open |
+| A-21 | P2 | "Go for it" cancels a waiting preview | **Fixed**. It keeps the preview and asks for a clear yes. It is no approval. plainwords.test.mjs |
 | A-22 | P2 | The trace does not tell the model's part from what code checked | Open |
 | A-23 | P2 | No quick start for a judge | Open |
 | A-24 | P3 | `controller.ts` is one function of 1,800 lines | Open |

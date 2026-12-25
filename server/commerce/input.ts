@@ -44,7 +44,7 @@ export const filters = z.strictObject({
   category: term.optional().describe('Kind of dish, whatever the kitchen: Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food or Thali. cuisine is the kitchen.'),
   suits: list(z.enum(suitable)).describe('What the food must suit, all of them. Derived from the kind of dish, not from portion size or nutrition.'),
   exclude_families: list(term).describe('Kinds of food to leave out, such as dosa or biryani'),
-  exclude_dish: term.optional().describe('Dish name words to leave out'),
+  exclude_dish: z.string().trim().min(1).max(300).toLowerCase().optional().describe('Dish name words to leave out. Several with commas between them.'),
   exclude_cuisine: term.optional().describe('Cuisine to leave out'),
   allergens: list(allergen).describe('Extra allergens to exclude. Stored allergens always apply.'),
   exclude_restaurants: list(restaurantId).describe('Restaurant IDs to leave out'),
