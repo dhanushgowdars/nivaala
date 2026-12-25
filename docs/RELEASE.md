@@ -1,17 +1,17 @@
 # Release checklist (REL-1, formerly P7.4)
 
-For the branch **`p8-integration`**, not the older `p7-web`, which is contained in it. Rewritten on 25 December 2026. Rehearsed on this computer only. Nothing here was run against GitHub, Render or Neon. "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
+For the branch **`p8-integration`**, not the older `p7-web`, which is contained in it. Rewritten on 25 December 2026. Rehearsed on this computer only. Done since: pull request and CI on GitHub, and the backup of Neon. Nothing was changed on Render or Neon. "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
 
 ## Before the push
 
 | Item | State | What to do |
 |---|---|---|
 | Candidate | The newest commit of `p8-integration`. Code last changed by the correction after R1b (25 December) | Freeze it. After any change of code: both whole suites again |
-| Real model | R1: 8 of 10, R1b: 4 of 4, **gate R1c: not passed** ([result](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december)). Vegetarian food stayed vegetarian, but a choice was lost after a bare "yes" and another dish went into the cart | Correct it and check again before the backup |
+| Real model | R1: 8 of 10, R1b: 4 of 4, R1c: not passed, and after its correction **R1d: passed** ([result](EVALUATION.md#the-choice-stays-open-gate-r1d-25-december)) | Nothing |
 | `main` | At `b216713` and an ancestor of the branch, so there is nothing to resolve. Not protected | Merge only through the pull request |
-| CI | [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1). First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test, then passed in a fresh clone without `dist` | All three jobs green on the newest commit, for the push and for the pull request |
+| CI | [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1). First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test. All six checks green at `a8ee126` | All three jobs green on the newest commit, for the push and for the pull request |
 | Does the branch deploy? | No. Checked by the developer on 25 December: Render deploys `main` only, pull request previews are off, and it waits for the CI checks | Nothing |
-| Migrations | Neon had 0000–0005 at the last release. 0006 creates `access_tokens` and `order_limits`. 0007 adds `users.evaluation_until` and `profiles.address_confirmed`. 0008 creates `preference_memory`. All only add | Run all three before the merge. The new code answers 503 on `/ready` until then |
+| Migrations | Neon has 0000–0005, seen on 25 December. 0006 creates `access_tokens` and `order_limits`. 0007 adds `users.evaluation_until` and `profiles.address_confirmed`. 0008 creates `preference_memory`. All only add | Run all three before the merge. The new code answers 503 on `/ready` until then |
 | Build command | Present value unknown | `npm ci --include=dev && npm run build` |
 | Start command | | `npm start` |
 | Node | `engines` allows 22.13 and later, all tests ran on 24 | `NODE_VERSION=24` |
@@ -59,23 +59,39 @@ gh pr checks --watch                    # test, postgres and browser, all green
 gh pr diff --name-only                  # read it, then the diff on GitHub
 ```
 
-**3. Neon: backup, then migrations.** `.env` holds the direct URL of the branch `production` as `DATABASE_URL_UNPOOLED`. `DIRECT_DATABASE_URL` is not in it and would win if set, so it is cleared first. No URL is typed or printed. The backup command was tried on a local database on 25 December. On Neon nothing has been run.
+**3. Neon: backup, then migrations.** `.env` holds the direct URL of the branch `production` as `DATABASE_URL_UNPOOLED`. `DIRECT_DATABASE_URL` would win if set, so it is cleared. No URL is typed or printed.
 
-1. Note `X-Release-Commit` of the live `/health` and the row counts of every table.
-2. Make a Neon branch from now in the console, and a dump with the first command below. Restore it into a local database and compare the counts. Without a restored backup, stop.
-3. Migrate with the second command. It gives up instead of blocking the shop. If it fails, nothing was applied: read the message and run it again. If Neon refuses `PGOPTIONS`, leave it out and choose a quiet moment.
-4. Run it a second time: no change. Then 9 rows in `drizzle.__drizzle_migrations`, the same row counts, and the live site still works on the old code.
+**Backup: done on 25 December, 12:40 IST.** The live release was `b216713`.
+
+| Checked | Result |
+|---|---|
+| Source | Neon PostgreSQL 17.12, one read-only transaction with a verified certificate |
+| Dump | 124,560 bytes, 14 tables, SHA-256 starts with `bb3be575504fc17f` |
+| Restored on this computer | All 14 tables identical row for row: 120 restaurants, 3,000 dishes, 276 users, 276 profiles, 61 carts, 56 orders, 56 order items, 12 conversations, 46 turns, 275 evaluation tokens, 1 cart item, 1 approval, 0 sessions, 6 migrations |
+| Structure | 92 columns, 28 indexes and the sequence identical. 44 constraints, two of them printed with other brackets and the same meaning |
+| Migrations on a copy of it | 0006 to 0008 in 1.7 s, 9 rows, a second run changed nothing, every old row identical |
+
+To restore it outside Neon, the setting `pg_attver` must be left out: `node .local/neon/verify.mjs` shows how. If orders come in before the migration and matter, make a new backup first.
+
+**Before the migration:**
+
+1. Make a Neon branch from now in the console, named for example `before-release-1`. It is the quickest way back. Only the developer can do this.
+2. The DNS server of this computer refuses the Neon address, so the migration cannot connect. Set the DNS of the network connection to 1.1.1.1 and 8.8.8.8, or use another network such as a phone hotspot. Then this must print `ok`:
+
+```bash
+node --env-file=.env -e 'require("dns").lookup(new URL(process.env.DATABASE_URL_UNPOOLED).hostname, e => console.log(e ? e.code : "ok"))'
+```
+
+**The migration, with approval:**
 
 ```bash
 unset DIRECT_DATABASE_URL
-OUT=.local/r1/neon-before.dump node --env-file=.env -e '
-const { spawnSync } = require("node:child_process"), u = new URL(process.env.DATABASE_URL_UNPOOLED);
-if (u.hostname.includes("-pooler.")) throw Error("direct endpoint only");
-const env = { ...process.env, PGHOST: u.hostname, PGPORT: u.port || "5432", PGUSER: decodeURIComponent(u.username), PGPASSWORD: decodeURIComponent(u.password), PGDATABASE: u.pathname.slice(1), PGSSLMODE: u.searchParams.get("sslmode") || "require" };
-process.exit(spawnSync("C:/Program Files/PostgreSQL/18/bin/pg_dump", ["-Fc", "--no-owner", "--no-acl", "-f", process.env.OUT], { env, stdio: "inherit" }).status ?? 1);'
-# restore into an empty local database with pg_restore --no-owner --no-acl --exit-on-error, compare every count, then, with approval:
-PGOPTIONS="-c lock_timeout=5000" npm run db:migrate
+git status --short && git log --oneline -1                 # clean, the approved commit
+PGOPTIONS="-c lock_timeout=5000" npm run db:migrate         # applies 0006, 0007 and 0008
+PGOPTIONS="-c lock_timeout=5000" npm run db:migrate         # a second time: no change
 ```
+
+It gives up instead of blocking the shop. If it fails, nothing was applied: read the message and run it again. If Neon refuses `PGOPTIONS`, leave it out and choose a quiet moment. Afterwards: 9 rows in `drizzle.__drizzle_migrations`, no fewer rows than above in any table, and the live site still works on the old code.
 
 **4. Render:** the settings below, the build and start command, `NODE_VERSION`. Note the old values first. Saving may start a build of the old commit; the old code builds with the new command too.
 

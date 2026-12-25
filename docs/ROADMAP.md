@@ -202,11 +202,11 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Safe demo logins for judges | P7 signup screens | P10 |
 | Answer text before the provider has finished. Not seen in P7.3D. Report buffering as it is and never weaken a check for it | A real run | P10 |
 | Whether an old credential was ever exposed in a log or in the history, without printing it | The release | REL-1 |
-| "Veg biryani" kept as a limit with the real model | R1c, 25 December: it held in the three messages that ran. The follow-up after a choice is not measured | P10 |
+| "Veg biryani" kept as a limit with the real model | Seen in R1d on 25 December: the model asked for "nonveg", the server searched with "veg" | Done |
 | A choice A, B or C was lost after a bare "yes", and the letter could put another dish into the cart ([R1c](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december)) | Corrected on 25 December: `tests/choices.test.mjs`, 403 server tests passed, none skipped, and 113 of 113 in Chrome. Real model: gate R1d | REL-1 |
 | A table by the model is shown as plain lines with bars (R1b) | A small change of the page | P10 |
 | The model asks whether to include vegetarian dishes that were asked for (R1, case R7, not seen in R1b) | The developer's decision | P10 |
-| Migrations, build and all suites on the release candidate | Done on this computer on 25 December. The same on GitHub, Neon and Render is open | REL-1 |
+| Migrations, build and all suites on the release candidate | Done on this computer and on GitHub on 25 December. Neon and Render are open | REL-1 |
 
 ### Risks and deferred improvements (P7.1D)
 
@@ -287,7 +287,7 @@ Checked on 23 December. The code for every row is on branch `p7-web`. The rows m
 | Live order status | Built: `/api/orders/:id/events`, shown inside Genie since 8B |
 | Serving the site and security headers | Built: `server/web.ts` |
 | Browser checks in CI | Job `browser` passed at its first run on GitHub, 25 December ([pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1)) |
-| Migrations 0006, 0007 and 0008 on Neon | **Open.** Three new tables, two new empty columns, no row changed. Must run before the new code is deployed |
+| Migrations 0006, 0007 and 0008 on Neon | **Open.** Three new tables, two new empty columns, no row changed. Must run before the new code is deployed. Backup made, restored and compared on 25 December, and the migrations tried on a copy of it |
 | Render build command | **Open.** `npm run build` now needs the development packages (Vite) at build time |
 
 ## Agent and bonus decisions after P2

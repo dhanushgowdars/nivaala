@@ -2,6 +2,8 @@
 
 ## 25 December 2026
 
+- Neon backed up in one read-only transaction and restored on this computer: 14 tables identical row for row. Migrations 0006 to 0008 tried on a copy of it. Production was not changed. [Details](RELEASE.md#release-in-this-order).
+- R1d with GPT-OSS 120B: passed, all six messages, 3 requests, 74 left. The model asked for "nonveg" once and the server kept "veg". [Result](EVALUATION.md#the-choice-stays-open-gate-r1d-25-december).
 - The lost choice of R1c corrected, tests first and without a model: a choice between limits outlives a vague yes and small talk for at most 15 minutes, its letter is read by the code only, and choosing adds and orders nothing. 403 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed.
 - R1c, vegetarian gate with GPT-OSS 120B: not passed, 3 requests, 76 left. Vegetarian food stayed vegetarian, but after a bare "yes" the choice "A" was lost and a Vada Pav went into the cart. The release stopped before Neon. [Result](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december). The backup command in RELEASE named a setting that `.env` does not have, corrected and tried on a local database.
 - Branch pushed and [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) opened, not merged. First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test.
