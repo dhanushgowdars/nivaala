@@ -25,7 +25,7 @@ Each step needs the developer's go-ahead in that session.
 1. **Render** is checked by the developer: branch `main`, pull request previews off, deployment only after the CI checks pass.
 2. **[Pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) is merged and deployed.**
 3. **The lost choice is corrected** (see [below](#gate-r1c-the-lost-choice)), pushed, CI green, checked with the real model.
-4. **Open after the release:** the false "cheapest" and the Hinglish search below, the [Neon password](#pending-security-maintenance), then voice and layout on real phones: [list](#voice-checks-by-hand).
+4. **Open after the release:** the false "cheapest" and the Hinglish search below, the [credential](#pending-security-maintenance), then voice and layout on real phones: [list](#voice-checks-by-hand).
 5. **Review of 8E.3**, then the rest of 8E and the other intelligent features, in the order of the [roadmap](ROADMAP.md#remaining-work).
 
 The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.
@@ -160,7 +160,7 @@ Keep `.local/r1m`: raw trace, screenshots, dump and `freeze.json`, fingerprints 
 
 ## Pending security maintenance
 
-The Neon password has **not** been rotated. The developer accepted this for Release 1 on 25 December. [Steps](RELEASE.md#old-start-up-log-and-credentials).
+Rotation of the database credential is a task of the developer. [Steps](RELEASE.md#old-start-up-log-and-credentials). Its state is not kept in this public repository.
 
 ## Neon backup
 
@@ -221,7 +221,6 @@ Known: the two findings [above](#found-in-production-on-25-december). Before the
 - The free Render instance sleeps, and the first visitor waits 20 to 30 seconds. An always-on instance or a keep-alive is the developer's decision.
 - The address check compares city names and is no address verification.
 - How many proxies Render adds is unknown. Look for `evaluation_limited` in its log, see [ARCHITECTURE](../ARCHITECTURE.md#implemented-identity-boundary).
-- Until the deployment, the live release prints a malformed `DATABASE_URL` in its log, password included. Take care when changing that setting.
 - Guests and older evaluation users are never removed. Cleanup of the others is by hand.
 - Intents 5 and 6 cannot be met with this dataset and the hard budget.
 - Not tested: real phones, Safari on a device, a screen reader, a real microphone or speaker.

@@ -59,6 +59,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8E.1 | Core product intelligence, from the owner's production test | **8E.1A and 8E.1B built, TESTED on this computer and accepted by the developer as local implementations at `1af92f7`.** Every open check stays open. Not deployed, not tried with the real model. Every finding is in [its own table](#owner-findings-from-production-8e1) | Each finding meets its row there, without a model call, migration on production or deployment | REL-1 | 1 day |
 | 8E-W, 8E.3 | Weather intelligence | **Built and TESTED on this computer, waiting for the developer's review**: weather.test.mjs, weatherchat.test.mjs (six cities), weather.spec.ts, outage-weather.spec.ts, and six real requests by hand. Not deployed. [Terms, rules and limits](WEATHER.md) | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
 | 8E-M (F5), 8E.2 | Intelligent meal combinations and budget optimization | **Built, TESTED on this computer and accepted by the developer as a local implementation at `cf8d1e6`**, open checks unchanged. CI passed on the branch: meals.test.mjs (six cities), mealcart.test.mjs, mcp.mjs, meals.spec.ts. Not deployed, not tried with the real model | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
+| 8E.3A | Corrections from the independent audit, before group ordering | **In work since 25 December**, authorized by the developer. [Every finding](#audit-corrections-8e3a) | The audit's cases are regression tests in English and Hinglish, each finding is fixed or stays listed | [Audit](INDEPENDENT_AUDIT.md) accepted | 3–6 h |
 | 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
 | 9 | Independent testing: external MCP client, 15 additional scenarios, eight hostile kitchens, a rehearsal in the judges' way | Open | Each reported apart from the 40 | REL-1 | 45–90 min |
 | 10 | Final evaluation on the final candidate, reliability, devices, accessibility, final grouped deployment | Open | Own label and quota approval. Earlier scores stay as they are | 8E, 9 | 2–4 h |
@@ -79,6 +80,39 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | X-07 | One checkout for several kitchens | Deferred | Needs explicit approval. Must solve partial failure, approval and each kitchen's lifecycle | 4–8 h or more |
 
 What the addendum changed here: the grouped release now stands between 8D and 8E, a second one after the final evaluation, and meal combinations went from DEFERRED to planned. Its other release checks were already under [Outstanding checks](#outstanding-checks) or were added there. Freeze, submission and deadline are at the top of this page.
+
+## Audit corrections (8E.3A)
+
+From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the developer on 25 December. Its evidence and limits are there. A row changes only with evidence. Nothing planned was removed: group ordering (8E-G) comes next, and every X row stays.
+
+| Finding | Priority | What was found | State and evidence |
+|---|---|---|---|
+| A-01 | P0 | A number of the list ("add number 2", "option 2") is read as a quantity, and "make it two" repeats the question | Open |
+| A-02 | P0 | "order kar do" answers the question about the limit instead of asking for the order | Open |
+| A-03 | P0 | A list "under ₹300 each" and a refusal of three portions as "over ₹300": dish, person and order are mixed | Open |
+| A-04 | P0 | Cheese, paneer, ghee and butter are not known as dairy. "Can't have", "don't eat" and Hindi forms are not read. Unknown allergies must be said | Open |
+| A-05 | P0 | Without a model 17 of 32 ordinary requests end in "unavailable" | Open |
+| A-06 | P0 | README: live and MCP address, test access, feature status, results, AI log | Open |
+| A-07 | P0 | Rotate the database credential, and keep its state out of public notes | Open |
+| A-08 | P0 | Migration 0009 on Neon, deployment of 8E, smoke tests | Open |
+| A-09 | P1 | The 40 intents have not run since `accd56d`. 8E never ran with a real model | Open |
+| A-10 | P1 | Lists by the weather repeat one dish, up to four times of five | Open |
+| A-11 | P1 | `HEAD /` and `GET /` without `text/html` answer 404 | Open |
+| A-12 | P1 | One person can use the whole daily AI quota | Open |
+| A-13 | P1 | Keep-alive that asks `/health` and never `/ready` | Open |
+| A-14 | P1 | ARCHITECTURE calls the web app planned and misses tables | Open |
+| A-15 | P1 | Voice on one real phone | Open |
+| A-16 | P2 | Meal replies announce meals before naming one, and some reasons say nothing | Open |
+| A-17 | P2 | Claude Desktop or Cursor as a client | Open |
+| A-18 | P2 | MCP Inspector in its direct browser mode is refused by its origin | Open |
+| A-19 | P2 | The weather never changes the food on Home | Open |
+| A-20 | P2 | "Its pouring outside" and "I am freezing" are not read as weather | Open |
+| A-21 | P2 | "Go for it" cancels a waiting preview | Open |
+| A-22 | P2 | The trace does not tell the model's part from what code checked | Open |
+| A-23 | P2 | No quick start for a judge | Open |
+| A-24 | P3 | `controller.ts` is one function of 1,800 lines | Open |
+| A-25 | P3 | Only one of the 40 intents tests an injection. The 15 further scenarios and the eight hostile kitchens are open | Open |
+| A-26 | P3 | No OAuth, so hosted assistants cannot connect | Open |
 
 ## Owner findings from production (8E.1)
 
@@ -221,7 +255,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Real model: change of kitchen with `replace_cart`, voice. Memory, a trade-off, a Hinglish order and scope were each seen once in R1 | Quota, and the features of phase 8 | P8, P9 |
 | Core benchmark scenarios on GPT-OSS 120B after P6c | About 15 Groq requests, on another day than the full run | P9 |
 | `@cf/openai/gpt-oss-120b` as fallback. Its data terms fit, its quality is unproven. Production fallback stays off until it passes and the developer approves | Cloudflare allowance, resets 05:30 IST | P9, optional |
-| **Rotate the Neon password.** Pending security maintenance, not done ([steps](RELEASE.md#old-start-up-log-and-credentials)) | The developer, in Neon and Render | P10 |
+| Rotation of the database credential ([how](RELEASE.md#old-start-up-log-and-credentials)) | The developer, in Neon and Render | P10 |
 | Zero data retention in the Groq console | A setting only the developer can change | P10 |
 | Hinglish refusal and one injected restaurant with the production model on Render | Quota | P9 |
 | The 15 additional scenarios and all eight injection restaurants, reported separately | Runner has S1 and S2 only | P9 |

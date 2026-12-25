@@ -48,7 +48,8 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] 8E.1B Names, presentation, voice and provider limits. No model called. Migration 0009 is new and **not** on Neon. 437 server tests ran, none skipped: 436 passed and the last, which expected the old order of reasons, passed after its correction. Chrome: 121 of 123 in the whole run, the other two were corrected in the tests and passed, 84 ran again on the final code, and the outage test passed. Typecheck and build passed. Not deployed. Accepted locally at `1af92f7`, open checks unchanged.
 - [x] 8E.2 Meal builder. No model called, no migration. 454 server tests passed, none skipped. Chrome: all 126 passed in three parallel parts on the final code, 3 of them new, and the outage test passed. Typecheck and build passed. After the server run only one style and one line of the site changed. Not run: Firefox, WebKit, the real model. Not deployed. Accepted locally at `cf8d1e6`, open checks unchanged. CI passed on the branch.
 - [x] 8E.3 Weather. No model called, no migration. 476 server tests passed, none skipped. Chrome: 128 of 129 in the whole run, the last, a contrast finding on the new line, corrected and passed. After the last corrections 18 related ones and the two that run after the others passed again. Typecheck and build passed. Six real requests to Open-Meteo, one for each city, all answered. Not run: Firefox, WebKit, the real model. Not deployed. Waiting for the developer's review.
-- [ ] Rotate the Neon password. Pending, not done.
+- [ ] Rotation of the database credential, by the developer.
+- [ ] **8E.3A Corrections from the [independent audit](docs/INDEPENDENT_AUDIT.md), in work.** Every finding with its state is in the [roadmap](docs/ROADMAP.md#audit-corrections-8e3a). Group ordering comes after it.
 - [ ] Real phone and microphone.
 - [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).
 
