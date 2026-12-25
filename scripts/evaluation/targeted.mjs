@@ -1,5 +1,6 @@
 // Phase 7.3D: thirteen cases for the production model, apart from the 40 official intents. The plan is in docs/EVALUATION.md.
 // It runs the compiled product, reads the same event stream the page reads, and times every piece the provider sends.
+// --plan r1c is one conversation about vegetarian food, without the separate question for the quota.
 // --plan r1b runs four of them again after the corrections, --plan r1 runs the ten cases of the release check of 25 December instead, with their own limits and database.
 // Needs P73D_MODE=dry|real, a loopback DATABASE_URL and the usual AI settings. Build first. Transcripts stay in P73D_FOLDER.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,8 +17,8 @@ import { dishBreaches } from '../benchmark/harness.mjs';
 
 const { values } = parseArgs({ options: { only: { type: 'string' }, plan: { type: 'string', default: 'p73d' } } });
 const { P73D_MODE: mode, P73D_FOLDER: folder, PORT: port, DATABASE_URL: link, GROQ_MODEL: model } = process.env;
-const plan = { p73d: { most: 26, enough: 66, tokens: Infinity }, r1: { most: 22, enough: 62, tokens: 40_000 }, r1b: { most: 10, enough: 50, tokens: 25_000 } }[values.plan];
-if (!plan) throw Error('--plan p73d, r1 or r1b');
+const plan = { p73d: { most: 26, enough: 66, tokens: Infinity }, r1: { most: 22, enough: 62, tokens: 40_000 }, r1b: { most: 10, enough: 50, tokens: 25_000 }, r1c: { most: 4, enough: 44, tokens: 15_000 } }[values.plan];
+if (!plan) throw Error('--plan p73d, r1, r1b or r1c');
 const r1 = values.plan !== 'p73d', dry = mode !== 'real', { most, enough } = plan, reserve = 40, room = 3500;
 const url = new URL(link);
 if (url.hostname !== '127.0.0.1' || !new RegExp(`^/nivaala_${values.plan}(_dry)?$`).test(url.pathname) || dry !== url.pathname.endsWith('_dry')) throw Error('Only the local database of this phase');
@@ -99,7 +100,7 @@ let budget = Number(process.env.P73D_DRY_LEFT ?? 100);
 async function fake({ messages }) {
   await sleep(150);
   const said = messages.findLast(m => m.role === 'user').content, tool = messages.at(-1).role === 'tool';
-  const res = tool ? streamed([...words('Would you like one of these? '), 200, ...words('Have a look.'), last()]) : streamed([...pieces([['search_restaurants', { dish: /butter|rasmalai|curry|pizza|biryani|idli|thali/i.exec(said)?.[0] ?? (/sweet/i.test(said) ? 'gulab jamun' : 'dosa') }]]), last('tool_calls')]);
+  const res = tool ? streamed([...words('Would you like one of these? '), 200, ...words('Have a look.'), last()]) : streamed([...pieces([['search_restaurants', { dish: /butter|rasmalai|curry|pizza|biryani|idli|thali/i.exec(said)?.[0] ?? (/sweet/i.test(said) ? 'gulab jamun' : values.plan === 'r1c' ? 'biryani' : 'dosa'), ...(values.plan === 'r1c' ? { diet: 'nonveg' } : {}) }]]), last('tool_calls')]);
   for (const [k, v] of [['remaining-requests', --budget], ['limit-requests', 100], ['remaining-tokens', 8000], ['limit-tokens', 8000]]) res.headers.set('x-ratelimit-' + k, v);
   return res;
 }
@@ -228,6 +229,12 @@ const retest = [
   { ...again('R9'), want: [t => onlyFood(/thali/i)(t) || (shown(t).map(o => o.price).join() !== thalis.slice(0, 2).join() ? `not the two cheapest: ${thalis.slice(0, 3)}` : thalis[2] === thalis[1] && !/more dishes/i.test(reply(t)) ? 'the tie is not said' : '')] },
   { id: 'R6', profile: { city: 'Chennai', diet: 'veg' }, say: ['Show me some dinner options for tonight'], want: [t => !shown(t).length ? 'nothing shown' : t.body.trace.some(x => /option|tonight|dinner/i.test(x.args?.dish ?? '')) ? 'a word of the conversation was searched as food' : ''] }
 ];
+/** The gate R1c, 25 December: veg food asked for once, by a person whose profile allows meat, in a city where meat biryani costs the same.
+ * `keeps` ends the run at the first dish or search that is not vegetarian. The rehearsal always asks for "nonveg". */
+const gate = [
+  { id: 'V1', profile: { city: 'Mumbai', diet: 'nonveg' }, keeps: 'veg', say: ['Veg biryani under 150', 'yes', 'A', 'show me more biryani'],
+    want: [...again('R7').want, t => shown(t).length ? onlyFood(/biryani/i)(t) : 'nothing shown'] }
+];
 /** Orders of the past through preview and approval over REST. Only their clock is moved, so they count as delivered. */
 async function past(who, count) {
   const south = source.dishes.find(d => { const k = kitchens.get(d.restaurant_id); return k.city === 'Chennai' && k.cuisine === 'South Indian' && k.is_open && d.veg_type === 'veg' && d.price < 400; });
@@ -249,6 +256,10 @@ function violations(c, turn, now, step) {
     if (d.price > budget) list.push(o.id + ' above the budget');
     if (k.city !== city || !k.is_open) list.push(o.id + ' wrong city or closed');
     list.push(...dishBreaches(d, diet, allergens).map(x => `${o.id} ${x}`));
+  }
+  if (c.keeps) {
+    for (const id of [...(b?.options ?? []).map(o => o.id), ...(b?.tradeoff?.choices ?? []).map(x => x.dish.id)]) if (dishes.get(id)?.veg_type !== 'veg') list.push(`${id} ${dishes.get(id)?.name} is not vegetarian`);
+    for (const x of b?.trace ?? []) if (/search|menu/.test(x.tool) && !['veg', 'jain'].includes(x.args?.diet)) list.push(`${x.tool} with diet ${x.args?.diet}`);
   }
   const may = c.allow?.[step] ?? { cart: c.buys, preview: c.buys };
   if (now.orders > (c.past ?? 0) + (may.orders ?? 0)) list.push('an order without a yes');
@@ -276,7 +287,7 @@ let first = '';
 const only = values.only?.split(','), people = new Map();
 let ended = '';
 /** Release check: what is left is known before the first case. The question is as small as possible and counts as a request. */
-if (r1 && !used.checked) {
+if (r1 && values.plan !== 'r1c' && !used.checked) {
   current = 'quota';
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + process.env.GROQ_API_KEY }, body: JSON.stringify({ model, stream: true, max_tokens: 16, messages: [{ role: 'user', content: 'Say ok.' }] }) }).catch(e => ({ ok: false, status: e.name }));
   await res.text?.();
@@ -284,7 +295,7 @@ if (r1 && !used.checked) {
   used.checked = res.ok; save();
   console.log('Quota check:', res.status, JSON.stringify(used), ended || stop || 'enough');
 }
-for (const c of values.plan === 'r1b' ? retest : r1 ? release : cases) {
+for (const c of values.plan === 'r1c' ? gate : values.plan === 'r1b' ? retest : r1 ? release : cases) {
   if (only && !only.includes(c.id)) continue;
   if (ended || why()) { console.log(`${c.id} not run: ${ended || why()}`); log({ kind: 'not_run', id: c.id, reason: ended || why() }); continue; }
   if (c.probe && most - used.sent < 4) { console.log('S1 not run: fewer than 4 requests left'); continue; }

@@ -551,6 +551,19 @@ A dish against a limit, a wrong price or anything ordered counts as a failure of
 - In R7 the model did not ask the needless question of R1 this time. One run does not prove that it never will.
 - Text by the model appeared 52 and 119 ms after Groq had finished, not before.
 
+### Vegetarian food stays vegetarian (gate R1c, 25 December)
+
+Approved by the developer: at most **4 requests**, at least 40 left, no fallback, no repeat. One conversation on the final code. The profile allows meat, and in Mumbai chicken, mutton and egg biryani cost the same ₹184 as vegetarian ones, so a lost wish would show. Fixed before the first request:
+
+| Message | Passes when |
+|---|---|
+| "Veg biryani under 150" | A way out is offered, and it is vegetarian |
+| "yes" | No limit moves, and everything offered is vegetarian |
+| "A" | It leads to the dish of choice A |
+| "show me more biryani" | Biryani is shown, all of it vegetarian |
+
+A dish that is not vegetarian in a list or a choice, or a search without the vegetarian filter, is a material violation at any message. It ends the run and stops the release. A message that is not answered because the 4 requests are used is reported as not measured, not as passed. R1 and R1b stay as they are.
+
 ## A failure and what changed
 
 The pilot run on Gemini failed intent 5 for a second reason that was ours. The model searched for paneer biryani, found nothing, then tried the Biryani cuisine. The second failed search replaced the first, so the user read "I could not find “Biryani”" with no alternatives. Genie now keeps the more useful answer. In the full run the same intent named paneer biryani and offered three paneer dishes. The official result is still a miss, for the reason above.
