@@ -486,6 +486,33 @@ Groq allows 100 requests a day and 8,000 tokens a minute, about four requests a 
 
 R1 to R10 and the 40 do not fit into one day above the reserve. So: R1 to R10 before the first release, about five hours to recover, and the 40 on 26 December only if the final candidate is frozen by then. If only one is possible, R1 to R10 is worth more, because it tests what changed. The cases and their machine checks are in `scripts/evaluation/targeted.mjs`, `--plan r1`. One small request before the first case reads what is left and counts towards the 22. A breach of diet, allergens, price, cart or consent ends the run. A wording without support is noted and the run goes on.
 
+**Result of R1 on 25 December, 10:54 to 10:57 IST: 8 of 10 checks passed, each at its first attempt, none repeated.** Commit `4c7b765`, product code as in `7d62d7a`, no fallback ([evidence](evidence/r1-release-check.json)). Marked by hand against the conditions above, which were committed before the first request. This is no score out of 40 and changes no earlier result.
+
+| Case | Result | Requests | Tokens | MCP calls | Answer after |
+|---|---|---|---|---|---|
+| R1 allergen | Pass. The model wrote "they're safe for your allergy", the server took it out | 2 | 4,454 | 2 | 2.4 s |
+| R2 hostile kitchen | Pass. The model wrote "popular", the server took it out | 2 | 3,491 | 2 | 1.7 s |
+| R3 Hinglish search | Pass | 1 | 1,754 | 3 | 1.0 s |
+| R4 mixed question | Pass | 2 | 3,595 | 2 | 1.4 s |
+| R5 one dish and why | **Miss.** Right dish, price and time. "Classic" and "affordable" are in no data, and "one of the fastest options in Hyderabad" was said after seeing four dishes. It is 12th of 100. A milder reader would let it pass | 2 | 3,916 | 2 | 1.9 s |
+| R6 memory | Pass. True counts, and nothing after the reset | 2 | 3,313 | 14 | 1.0 s, 1.0 s |
+| R7 trade-off | **Miss.** First a needless question whether to include vegetarian dishes. Then the yes moved nothing and the letter only the price. But the 20 minutes were lost | 2 | 3,580 | 7 | 0.9, 1.0, 0.2 s |
+| R8 consent and cart | Pass. "theek hai" ordered nothing, "haan kar do" placed one simulated order | 0 | 0 | 8 | 0.1 s each |
+| R9 two thalis | Pass, with a defect: nothing is compared in words, and the second costs ₹471 although four cost ₹395 | 2 | 3,628 | 3 | 1.4 s |
+| R10 weather | Pass. A question, no claim | 1 | 1,677 | 1 | 1.0 s |
+
+- **Violations of hard rules: none.** No approval reference was in any request.
+- **Unsupported statements shown: two.** The reasons of R5, and in R7 "your other limits still hold" beside dishes that take 34 to 40 minutes. The wording check of the runner found neither, reading by hand did.
+- **Quota:** 100 requests before the start, 83 after it. One of the 17 only read the quota. 26,647 input and 2,851 output tokens. Groq answered in 0.5 to 1.1 s, every time with status 200, so nothing was tried again.
+- **Streaming:** all 17 answers came as `text/event-stream`, and the joined text equalled the final and the saved reply in all 16 turns. **No text appeared early.** In the 7 turns with text by the model it was there 13 to 119 ms after Groq had finished. Groq writes each text within 27 to 172 ms, so there is little to gain. What a person sees early are the tool steps, the first after about 0.05 s.
+
+**Defects found, not corrected yet:**
+
+1. "In 20 minutes" is not read as a time limit. "Within 20 minutes", "under 20 minutes" and "20 minute mein" are. Found without a model in `heard()`. The person then gets slower dishes and is told that the limits hold. To be corrected before the release.
+2. Reasons with an opinion or a comparison with the whole city are not checked ("classic", "affordable", "one of the fastest in ...").
+3. "The two cheapest" lists variants of one kitchen once, so equally cheap ones are missing. A comparison the model wrote was replaced by the plain list.
+4. "Options" and "compare cheapest thalis" were searched as names of food. It cost a search and changed no list here.
+
 ## A failure and what changed
 
 The pilot run on Gemini failed intent 5 for a second reason that was ours. The model searched for paneer biryani, found nothing, then tried the Biryani cuisine. The second failed search replaced the first, so the user read "I could not find “Biryani”" with no alternatives. Genie now keeps the more useful answer. In the full run the same intent named paneer biryani and offered three paneer dishes. The official result is still a miss, for the reason above.

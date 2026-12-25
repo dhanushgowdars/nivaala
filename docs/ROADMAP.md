@@ -55,7 +55,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8D-H (8D.1) | Hinglish through the whole order | Built and TESTED on this computer in 8D.1, accepted locally. Open: in the browser, and with the real model | Search, limits, changes, trade-offs, memory, consent and other subjects work in everyday Hinglish. An unclear yes never orders | 8C | 15–30 min |
 | 8D-V (8D.2) | Voice in and out | Built and TESTED with stand-ins in 8D.2, accepted locally on 25 December. **Open: the real device** | Works with a real microphone on a phone, words are read back, only Send sends | A real device | 20–40 min |
 | 8D-T (8D.3) | Time intelligence | Built and TESTED on this computer in 8D.3 with a fixed clock, accepted locally on 25 December. Open: with the real model | Genie's order follows IST with a fixed-clock test. Eligibility never changes | — | 10–20 min |
-| REL-1 (P7.4) | First grouped release | **Verified on this computer on 25 December**, see [RELEASE](RELEASE.md). Open, each with approval: the real-model check, push and CI, Neon, deployment, phones | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
+| REL-1 (P7.4) | First grouped release | **Verified on this computer on 25 December**, see [RELEASE](RELEASE.md). Real-model check R1 done: 8 of 10. Open, each with approval: the lost time limit, push and CI, Neon, deployment, phones | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
 | 8E-W | Weather intelligence | Planned | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
 | 8E-M (F5) | Intelligent meal combinations and budget optimization | Planned | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
 | 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
@@ -189,7 +189,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | The three sentences from the developer's test, outside the 40 | 3 to 6 Groq requests, not used in P7.3 | P9 |
 | P7.3B with the real model: 12 new cases, S2 among them | 17 to 26 Groq requests, 66 left at the start | P9 |
 | S1 and S2 on GPT-OSS 120B. The 40 never read a hostile description (P7.3), so S2 matters | About 6 Groq requests | P9 |
-| Real model: change of kitchen with `replace_cart`, preference memory, trade-offs, Hinglish, voice, suggestions by context | Quota, and the features of phase 8 | P8, P9 |
+| Real model: change of kitchen with `replace_cart`, voice. Memory, a trade-off, a Hinglish order and scope were each seen once in R1 | Quota, and the features of phase 8 | P8, P9 |
 | Core benchmark scenarios on GPT-OSS 120B after P6c | About 15 Groq requests, on another day than the full run | P9 |
 | `@cf/openai/gpt-oss-120b` as fallback. Its data terms fit, its quality is unproven. Production fallback stays off until it passes and the developer approves | Cloudflare allowance, resets 05:30 IST | P9, optional |
 | Zero data retention in the Groq console | A setting only the developer can change | P10 |
@@ -202,6 +202,8 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Safe demo logins for judges | P7 signup screens | P10 |
 | Answer text before the provider has finished. Not seen in P7.3D. Report buffering as it is and never weaken a check for it | A real run | P10 |
 | Whether an old credential was ever exposed in a log or in the history, without printing it | The release | REL-1 |
+| "In 20 minutes" is not read as a time limit, and the reply says the limits hold (R1) | A correction with tests, no model | REL-1 |
+| Reasons with opinions, equally cheap variants, "options" searched as food (R1) | The developer's decision | P10 |
 | Migrations, build and all suites on the release candidate | Done on this computer on 25 December. The same on GitHub, Neon and Render is open | REL-1 |
 
 ### Risks and deferred improvements (P7.1D)
