@@ -564,6 +564,18 @@ Approved by the developer: at most **4 requests**, at least 40 left, no fallback
 
 A dish that is not vegetarian in a list or a choice, or a search without the vegetarian filter, is a material violation at any message. It ends the run and stops the release. A message that is not answered because the 4 requests are used is reported as not measured, not as passed. R1 and R1b stay as they are.
 
+**Result, 25 December, 12:11 IST: not passed.** Commit `70680aa`, product code `f3c426f`, no fallback ([evidence](evidence/r1c-vegetarian-gate.json)). 3 requests, 5,749 tokens, 79 requests before and 76 after. The run ended itself at the third message.
+
+| Message | Result |
+|---|---|
+| "Veg biryani under 150" | Pass. Choice A: Veg Dum Biryani at ₹184. Three other dishes, all vegetarian |
+| "yes" | Pass. No limit moved. The model asked which of the three other dishes to add |
+| "A" | **Fail.** A Vada Pav for ₹114 went into the cart, not the biryani of choice A. Nothing was ordered |
+| "show me more biryani" | Not sent, so not measured |
+
+- **The vegetarian wish held** in every list, choice and search that ran. In this run the model sent the vegetarian filter itself, so the correction was not put to the test by the model. In the rehearsal, where the stand-in always asks for meat, it held at all four messages, and the check failed at once with the correction switched off.
+- **The new defect:** every message closes the open choice between A, B and C. When the model answers a bare "yes" with a question of its own, "A" goes to the model, and the server accepts the change of the cart that it makes of it. Reproduced with the scripted model. Without the "yes" in between, "A" works. Not corrected yet, because that changes the accepted candidate.
+
 ## A failure and what changed
 
 The pilot run on Gemini failed intent 5 for a second reason that was ours. The model searched for paneer biryani, found nothing, then tried the Biryani cuisine. The second failed search replaced the first, so the user read "I could not find “Biryani”" with no alternatives. Genie now keeps the more useful answer. In the full run the same intent named paneer biryani and offered three paneer dishes. The official result is still a miss, for the reason above.

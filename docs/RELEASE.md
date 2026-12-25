@@ -7,7 +7,7 @@ For the branch **`p8-integration`**, not the older `p7-web`, which is contained 
 | Item | State | What to do |
 |---|---|---|
 | Candidate | The newest commit of `p8-integration`. Code last changed by the correction after R1b (25 December) | Freeze it. After any change of code: both whole suites again |
-| Real model | R1: 8 of 10. After the corrections R1b: 4 of 4 ([result](EVALUATION.md#retest-after-the-corrections-r1b-25-december)) | The correction of "veg biryani" came after it and is tested without a model |
+| Real model | R1: 8 of 10, R1b: 4 of 4, **gate R1c: not passed** ([result](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december)). Vegetarian food stayed vegetarian, but a choice was lost after a bare "yes" and another dish went into the cart | Correct it and check again before the backup |
 | `main` | At `b216713` and an ancestor of the branch, so there is nothing to resolve. Not protected | Merge only through the pull request |
 | CI | [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1). First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test, then passed in a fresh clone without `dist` | All three jobs green on the newest commit, for the push and for the pull request |
 | Does the branch deploy? | No. Checked by the developer on 25 December: Render deploys `main` only, pull request previews are off, and it waits for the CI checks | Nothing |
@@ -59,12 +59,23 @@ gh pr checks --watch                    # test, postgres and browser, all green
 gh pr diff --name-only                  # read it, then the diff on GitHub
 ```
 
-**3. Neon: backup, then migrations.** `DIRECT_DATABASE_URL` is the direct URL, never typed into a file or printed.
+**3. Neon: backup, then migrations.** `.env` holds the direct URL of the branch `production` as `DATABASE_URL_UNPOOLED`. `DIRECT_DATABASE_URL` is not in it and would win if set, so it is cleared first. No URL is typed or printed. The backup command was tried on a local database on 25 December. On Neon nothing has been run.
 
 1. Note `X-Release-Commit` of the live `/health` and the row counts of every table.
-2. Make a Neon branch from now in the console, and a dump: `pg_dump -Fc -f .local/r1/neon-before.dump "$DIRECT_DATABASE_URL"`. Restore it into a local database and compare the counts. Without a restored backup, stop.
-3. `PGOPTIONS="-c lock_timeout=5000" npm run db:migrate`. It gives up instead of blocking the shop. If it fails, nothing was applied: read the message and run it again. If Neon refuses `PGOPTIONS`, leave it out and choose a quiet moment.
+2. Make a Neon branch from now in the console, and a dump with the first command below. Restore it into a local database and compare the counts. Without a restored backup, stop.
+3. Migrate with the second command. It gives up instead of blocking the shop. If it fails, nothing was applied: read the message and run it again. If Neon refuses `PGOPTIONS`, leave it out and choose a quiet moment.
 4. Run it a second time: no change. Then 9 rows in `drizzle.__drizzle_migrations`, the same row counts, and the live site still works on the old code.
+
+```bash
+unset DIRECT_DATABASE_URL
+OUT=.local/r1/neon-before.dump node --env-file=.env -e '
+const { spawnSync } = require("node:child_process"), u = new URL(process.env.DATABASE_URL_UNPOOLED);
+if (u.hostname.includes("-pooler.")) throw Error("direct endpoint only");
+const env = { ...process.env, PGHOST: u.hostname, PGPORT: u.port || "5432", PGUSER: decodeURIComponent(u.username), PGPASSWORD: decodeURIComponent(u.password), PGDATABASE: u.pathname.slice(1), PGSSLMODE: u.searchParams.get("sslmode") || "require" };
+process.exit(spawnSync("C:/Program Files/PostgreSQL/18/bin/pg_dump", ["-Fc", "--no-owner", "--no-acl", "-f", process.env.OUT], { env, stdio: "inherit" }).status ?? 1);'
+# restore into an empty local database with pg_restore --no-owner --no-acl --exit-on-error, compare every count, then, with approval:
+PGOPTIONS="-c lock_timeout=5000" npm run db:migrate
+```
 
 **4. Render:** the settings below, the build and start command, `NODE_VERSION`. Note the old values first. Saving may start a build of the old commit; the old code builds with the new command too.
 

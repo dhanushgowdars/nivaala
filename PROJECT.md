@@ -39,7 +39,8 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] R1, real model on the candidate: 8 of 10 checks passed at the first attempt with GPT-OSS 120B, 17 requests, 29,498 tokens, no breach of diet, allergens, price, cart or consent. Misses R5 and R7.
 - [x] R1 accepted by the developer at `f02ab6c`. Its four defects are corrected.
 - [x] R1b, retest with the real model: 4 of 4. One lost constraint found and corrected: 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed.
-- [ ] Next, with approval: the production release by [RELEASE](docs/RELEASE.md).
+- [ ] R1c, vegetarian gate with the real model: not passed. Vegetarian food stayed vegetarian, but "A" after a bare "yes" put another dish into the cart. To be corrected before the release.
+- [ ] Then, with approval: the production release by [RELEASE](docs/RELEASE.md).
 - [ ] Before a deploy, each with approval: migrations 0006, 0007 and 0008 on Neon, Render's build command, push to `main`.
 - [ ] Real phone and microphone.
 - [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).

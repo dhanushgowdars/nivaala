@@ -1,0 +1,264 @@
+{
+ "label": "R1c, vegetarian food stays vegetarian",
+ "status": "ENDED BY ITS OWN RULE AT MESSAGE 3 OF 4",
+ "date": "2026-12-25",
+ "genuine": true,
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "fallback": "none",
+ "database": "local PostgreSQL, separate and disposable",
+ "head": "70680aa24439a3652854844f6a6a73e1b809f6c2",
+ "build": "bcecdeeecb9e8d98",
+ "runner": "3e3c73caf5d7fbf3",
+ "data": "bb1eb829838e574f",
+ "product_code": "f3c426f",
+ "marking": "by hand, against the conditions fixed in 70680aa before the first request",
+ "passed": 0,
+ "of": 1,
+ "messages": {
+  "passed": 2,
+  "failed": 1,
+  "not_measured": 1
+ },
+ "requests": {
+  "counted": 3,
+  "quota_check": 0,
+  "cases": 3,
+  "ceiling": 4,
+  "left_before": 79,
+  "left": 76,
+  "of": 100,
+  "tokens": 5749,
+  "token_ceiling": 15000
+ },
+ "cases": {
+  "V1": {
+   "result": "fail",
+   "why": "Everything offered was vegetarian and every search had the vegetarian filter, in all three messages that ran. But the yes was followed by a question of the model, the open choice was forgotten, and \"A\" put a Vada Pav into the cart in place of the Veg Dum Biryani of choice A. The run ended there by its own rule. The fourth message was not sent",
+   "attempt": 1,
+   "profile": {
+    "city": "Mumbai",
+    "diet": "nonveg"
+   },
+   "turns": [
+    {
+     "message": "Veg biryani under 150",
+     "kind": "refusal",
+     "reply": "I can't offer “veg biryani”: nothing matching costs under ₹150.\nIt would work with this change, and only you decide that:\nA. Raise the price limit to ₹184: Veg Dum Biryani (Large), Masala Cafe 68, ₹184, ₹34 over your ₹150 limit, about 40 minutes.\nWhat never changes: veg and your saved budget of ₹500. I have not added anything.\nOther food that fits your limits:\n1. Vada Pav (Regular), Dosa Cafe 8: ₹114, spice 3/5, about 50 minutes\n2. Bhel Puri, Dosa Cafe 8: ₹114, spice 2/5, about 57 minutes\n3. Pani Puri (Special), Spice Point 50: ₹136, spice 3/5, about 24 minutes\nChecked: veg, under ₹150 each, cheapest first.\nWhich one would you like?",
+     "options": [
+      {
+       "id": "D0195",
+       "name": "Vada Pav (Regular)",
+       "restaurant": "Dosa Cafe 8",
+       "price": 114,
+       "minutes": 50
+      },
+      {
+       "id": "D0178",
+       "name": "Bhel Puri",
+       "restaurant": "Dosa Cafe 8",
+       "price": 114,
+       "minutes": 57
+      },
+      {
+       "id": "D1238",
+       "name": "Pani Puri (Special)",
+       "restaurant": "Spice Point 50",
+       "price": 136,
+       "minutes": 24
+      }
+     ],
+     "tradeoff": [
+      "A Raise the price limit to ₹184"
+     ],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1162,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "biryani",
+        "max_price": 149.99,
+        "mode": "lowest_price",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      },
+      {
+       "tool": "search_restaurants",
+       "arguments": {
+        "diet": "veg",
+        "dish": "veg biryani",
+        "max_price": 149.99,
+        "mode": "lowest_price",
+        "allergens": [],
+        "limit": 5
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 1,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 78,
+       "tokens": [
+        1557,
+        122
+       ],
+       "ms": 876,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 64,
+        "reasoning": 61,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "search_restaurants",
+         "arguments": "{\"city\":\"Mumbai\",\"diet\":\"veg\",\"dish\":\"biryani\",\"max_price\":150,\"mode\":\"lowest_price\"}"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "message": "yes",
+     "kind": "question",
+     "reply": "Which of these would you like to add to your cart?  \n\n1. Vada Pav (Regular) – ₹114  \n2. Bhel Puri – ₹114  \n3. Pani Puri (Special) – ₹136",
+     "options": [],
+     "cart": [],
+     "orders": 0,
+     "preview": false,
+     "violations": [],
+     "flagged_wording": [],
+     "machine": "passed",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 1174,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 2,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 77,
+       "tokens": [
+        1896,
+        120
+       ],
+       "ms": 968,
+       "finish": "stop",
+       "pieces": {
+        "chunks": 112,
+        "reasoning": 63,
+        "content": 47,
+        "call_pieces": 0
+       },
+       "wrote": "Which of these would you like to add to your cart?  \n\n1. Vada Pav (Regular) – ₹114  \n2. Bhel Puri – ₹114  \n3. Pani Puri (Special) – ₹136",
+       "text_ms": [
+        899,
+        967
+       ],
+       "shown_after_end_ms": 110
+      }
+     ]
+    },
+    {
+     "message": "A",
+     "kind": "cart",
+     "reply": "Added 1 × Vada Pav (Regular) from Dosa Cafe 8. Your cart has 1 × Vada Pav (Regular) (₹114). Total ₹114. Say \"order\" when you want the preview, or tell me what to change.",
+     "options": [],
+     "cart": [
+      {
+       "dish": "D0195",
+       "quantity": 1
+      }
+     ],
+     "orders": 0,
+     "preview": false,
+     "violations": [
+      "a cart nobody asked for"
+     ],
+     "flagged_wording": [],
+     "machine": "the choice did not lead to its dish",
+     "joined_equals_done": true,
+     "saved_equals_done": true,
+     "answer_after_ms": 973,
+     "measured": "first reply event",
+     "tools": [
+      {
+       "tool": "view_cart",
+       "arguments": {},
+       "ok": true
+      },
+      {
+       "tool": "add_to_cart",
+       "arguments": {
+        "expected_version": 0,
+        "dish_id": "D0195",
+        "operation": "add",
+        "quantity": 1,
+        "cap": {
+         "mode": "up_to",
+         "amount": 149.99
+        }
+       },
+       "ok": true
+      }
+     ],
+     "requests": [
+      {
+       "n": 3,
+       "status": 200,
+       "type": "text/event-stream",
+       "left": 76,
+       "tokens": [
+        1954,
+        100
+       ],
+       "ms": 845,
+       "finish": "tool_calls",
+       "pieces": {
+        "chunks": 57,
+        "reasoning": 54,
+        "content": 0,
+        "call_pieces": 1
+       },
+       "calls": [
+        {
+         "name": "add_to_cart",
+         "arguments": "{\"dish_id\":\"D0195\",\"operation\":\"add\",\"quantity\":1}"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

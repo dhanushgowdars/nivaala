@@ -8,7 +8,7 @@ For a fresh session. It points to the documents that decide, and does not replac
 |---|---|
 | Release candidate | `p8-integration`, code and documents in the last commit (corrections after R1). Contains P7.1 to P7.4A, 8A, 8B, 8C, 8D.1, 8D.2 and 8D.3. Local only |
 | Accepted | All of that at the local level. 8C and 8D on 25 December, and the integrated release check at `5447db9` |
-| Waiting for approval | The production release. The retest R1b passed 4 of 4 and showed one lost constraint ("veg biryani"), corrected since. [Result](EVALUATION.md#retest-after-the-corrections-r1b-25-december) |
+| Waiting for approval | **The gate R1c did not pass, so the release stopped before Neon.** Vegetarian food stayed vegetarian, but after a bare "yes" the letter "A" put another dish into the cart. [Result](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december). To decide: the correction, then a new check |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
 | Last full checks | After the last correction, 25 December: 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Scripted model only, no request to Groq. Not repeated there: Firefox, WebKit, MCP rehearsal, catalogue audit, scripted evaluation, CI steps in a clone. Before them: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. The steps of all three CI jobs passed in a fresh clone without the dataset: 367 server tests, 2 skipped because they need it |
@@ -24,8 +24,9 @@ Each step needs the developer's go-ahead in that session.
 
 1. **Render** is checked by the developer: branch `main`, pull request previews off, deployment only after the CI checks pass.
 2. **Pushed, [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) is open, not merged.** First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test. The state of the newest commit is on the page of the pull request.
-3. **Neon and Render, merge, smoke tests**, then voice and layout on real phones: [list](#voice-checks-by-hand).
-4. **8E and the other intelligent features**, in the order of the [roadmap](ROADMAP.md#remaining-work).
+3. **Correct the lost choice** (see [below](#gate-r1c-the-lost-choice)), both suites, CI, and a new real-model check with approval.
+4. **Neon backup and restore check, migrations, Render, merge, smoke tests**, by [RELEASE](RELEASE.md#release-in-this-order). Neon has not been touched. Then voice and layout on real phones: [list](#voice-checks-by-hand).
+5. **8E and the other intelligent features**, in the order of the [roadmap](ROADMAP.md#remaining-work).
 
 The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.
 
@@ -109,6 +110,12 @@ Keep `.local/r1m`: raw trace, screenshots, dump and `freeze.json`, fingerprints 
 - Still open: a table by the model is shown as plain lines with bars.
 - Keep `.local/r1b`, fingerprints in `.local/r1b-evidence.sha256`. The run must not be repeated under this label. 77 of 100 requests were left at 11:41 IST.
 
+## Gate R1c, the lost choice
+
+- `server/genie/controller.ts` deletes `state.asked` at every message and sets it again only when a new trade-off is offered. After "yes" and a question of the model, `pickedChoice` has nothing to read.
+- A correction needs two parts: the choice stays open when a message neither takes it nor asks for something else, and a bare letter never changes the cart by way of the model.
+- `.local/r1c/probe.mjs` shows it with the scripted model. Keep `.local/r1c`, fingerprints in `.local/r1c-evidence.sha256`. 76 of 100 requests were left at 12:12 IST.
+
 ## Evidence database
 
 Recovered and verified on 25 December. Everything is on D: under `.local/evidence-db`, ignored by Git.
@@ -154,7 +161,7 @@ If time runs out, the [cut order](ROADMAP.md#scope-and-cut-order) applies. A cut
 
 ## Release blockers
 
-None known in the code. Before the merge: green CI, migrations 0006, 0007 and 0008 on Neon with a restored backup, Render's build command. The real model was measured in R1 and R1b, before the correction of "veg biryani".
+The lost choice of R1c. Before the merge: green CI, migrations 0006, 0007 and 0008 on Neon with a restored backup, Render's build command. The real model was measured in R1 and R1b, before the correction of "veg biryani".
 
 ## Known limits
 
