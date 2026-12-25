@@ -5,7 +5,7 @@ import type { OrderLimits } from './limits.js';
 // because dish and restaurant names are untrusted text and an error is often read by a model.
 type Basket = ReturnType<typeof assess>;
 type Rules = { profile: { city: string, diet: string, allergens: string[], budgetPaise: number }, limits: OrderLimits,
-  products: Map<string, { restaurant: { city: string } }> };
+  products: Map<string, { restaurant: { city: string } }>, /** The food is a group's, so nothing is said about whose rule it was. */ party?: unknown };
 /** The dish an add or a set is about, and how many were in the cart before. */
 type Target = { id: string, before: number };
 export type Details = {
@@ -17,7 +17,7 @@ export const most = 99;
 const paise = (rupees: number) => Math.round(rupees * 100);
 const list = (values: string[]) => values.join(', ').replaceAll('_', ' ');
 
-export function describe(basket: Basket, { profile, limits, products }: Rules, held?: string, target?: Target) {
+export function describe(basket: Basket, { profile, limits, products, party }: Rules, held?: string, target?: Target) {
   const details: Details = {};
   const said: string[] = [];
   const has = (code: string) => basket.conflicts.includes(code);
@@ -25,8 +25,13 @@ export function describe(basket: Basket, { profile, limits, products }: Rules, h
     if (held) details.restaurant_id = held;
     said.push(`One order comes from one restaurant${held ? `, and the cart has dishes from ${held}` : ''}. To change restaurant, ask the user whether to give up the current cart, then use replace_cart.`);
   }
+  if (has('group_changed')) said.push('This cart no longer matches its group. The host has to open the group on the Nivaala website and check out from there again.');
   for (const item of basket.items) for (const code of item.conflicts) {
     details.dish_id ??= item.dish_id;
+    if (party && ['diet', 'allergen', 'dish_limit'].includes(code)) {
+      said.push(`${item.dish_id} does not fit the ${code === 'diet' ? 'diet' : code === 'allergen' ? 'allergens' : 'price limit'} of everyone it is for.`);
+      continue;
+    }
     if (code === 'closed') said.push(`${item.dish_id} is from a restaurant that is closed now.`);
     if (code === 'wrong_city') {
       details.city = profile.city;
@@ -48,6 +53,7 @@ export function describe(basket: Basket, { profile, limits, products }: Rules, h
     }
     if (code === 'quantity_limit') said.push(`${item.dish_id} would have ${item.quantity} portions. A cart holds 1 to ${most} of a dish.`);
   }
+  if (has('personal_budget')) said.push('Somebody in the group would pay more than their own limit.');
   const line = target && basket.items.find(i => i.dish_id === target.id);
   // With another rule broken no quantity helps, so none is offered.
   const countable = line && basket.conflicts.every(code => ['budget_exceeded', 'quantity_limit'].includes(code)) &&

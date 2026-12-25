@@ -1,6 +1,6 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { api, ApiError, getFoods, offline, type Cart, type Dish, type Edit, type Limits, type Memory, type Order, type Profile, type Reply, type User, type Weather } from './api.ts';
+import { api, ApiError, getFoods, offline, type GroupBrief, type Cart, type Dish, type Edit, type Limits, type Memory, type Order, type Profile, type Reply, type User, type Weather } from './api.ts';
 import { OtherKitchen, OverLimit } from './refused.tsx';
 import { forget } from './trail.tsx';
 import { useUi } from './ui.tsx';
@@ -11,7 +11,10 @@ export const client = new QueryClient({ defaultOptions: { queries: {
 } } });
 
 /** Someone signed in or out. Nothing read for the previous person is kept. The user entry itself stays, because open components watch it. */
+/** The person signed out themselves. Then the next sign-in starts at home, and does not lead to the page of whoever was here before. */
+export let left = false;
 export function become(user: User | null) {
+  left = !user;
   const id = user?.id ?? null;
   if (owner && owner !== id) forget();
   owner = id;
@@ -53,12 +56,14 @@ export function useWeather() {
 export const useLimits = mine<Limits>('limits', 'limits');
 export const useOrders = mine<{ orders: Order[], total: number }>('orders', 'orders?limit=50');
 export const useMemory = mine<Memory>('memory', 'memory');
+/** Groups this person hosts or joined, the newest first. */
+export const useGroups = mine<{ groups: GroupBrief[] }>('groups', 'groups');
 const useCartQuery = mine<{ cart: Cart }>('cart', 'cart');
 export const useCart = () => useCartQuery().data?.cart;
 /** Delivered orders the page may draw on for ideas. None while memory is off or unknown, and none from before a reset. */
 export function useRemembered() {
   const { data } = useOrders(), { data: memory } = useMemory();
-  return memory?.enabled ? (data?.orders ?? []).filter(o => o.status === 'DELIVERED' && (!memory.since || Date.parse(o.placed_at) > Date.parse(memory.since))) : [];
+  return memory?.enabled ? (data?.orders ?? []).filter(o => o.status === 'DELIVERED' && !o.group && (!memory.since || Date.parse(o.placed_at) > Date.parse(memory.since))) : [];
 }
 /** Everything that can be ordered now, within every limit. Shared by the pages that need it. */
 export const useFoods = () => { const { data: user } = useUser(); return useQuery({ queryKey: ['food', 'all', {}], queryFn: () => getFoods({}), enabled: !!user }).data?.foods; };
@@ -151,6 +156,8 @@ export function useOrdering() {
       try { await edit({ operation: 'swap', dish_id: from, replacement_dish_id: to.id }); ui.close(); ui.say(`Replaced with ${to.name}.`); }
       catch (error) { explain(error, foodName(to.name)); }
     });
-    return { add, set, swap, replace, busy };
+    /** Takes a group's food out of the order. The group itself stays as it is. */
+    const letGo = () => once(async () => { try { await edit({ operation: 'clear', expected_version: seen()?.version }); ui.close(); ui.say('Taken out of your order. The group is still locked.'); } catch (error) { explain(error); } });
+    return { add, set, swap, replace, letGo, busy };
   }, [q, ui, refresh, busy]);
 }

@@ -3,6 +3,7 @@ import { and, eq, inArray, getTableColumns } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { carts, cartItems, profiles, dishes, restaurants } from '../db/schema.js';
 import { evaluation } from '../auth/input.js';
+import { eaters, readParty, shares, together, type Party } from '../groups/party.js';
 import { dishId, paise, restaurantId } from './input.js';
 import { presentLimits, readLimits, sameLimits, stricter, writeLimits, type OrderLimits } from './limits.js';
 import { describe, most, type Details } from './refusals.js';
@@ -56,9 +57,10 @@ export const editFields = z.strictObject({
 type Product = { dish:typeof dishes.$inferSelect, restaurant:Omit<typeof restaurants.$inferSelect,'description'> };
 type Lines = Map<string,number>;
 
+/** party: the food is a group's. Every dish is then checked for those who eat it, and the profile and limits are the host's. */
 export function assess(lines:Lines, products:Map<string,Product>, profile:typeof profiles.$inferSelect,
-                       cap:number|null, version:number, limits:OrderLimits) {
-  const limit = Math.min(profile.budgetPaise, cap ?? Infinity, limits.cap ?? Infinity);
+                       cap:number|null, version:number, limits:OrderLimits, party?:Party) {
+  const limit = Math.min(profile.budgetPaise, cap ?? Infinity, limits.cap ?? Infinity, party?.group.budgetPaise ?? Infinity);
   const diet = stricter(profile.diet,limits.diet)!;
   const avoided = [...profile.allergens,...limits.allergens];
   const stated = presentLimits(limits);
@@ -69,11 +71,12 @@ export function assess(lines:Lines, products:Map<string,Product>, profile:typeof
     const {dish:d,restaurant:r} = products.get(dish_id)!;
     places.add(r.id);
     const issues:string[] = [];
+    const eating = party ? eaters(party,dish_id) : [{diet,allergens:avoided,each:limits.each}];
     if (!available(r)) issues.push('closed');
     if (profile.city !== r.city) issues.push('wrong_city');
-    if (!compatible(d,diet,[])) issues.push('diet');
-    if (!compatible(d,'nonveg',avoided)) issues.push('allergen');
-    if (limits.each!==undefined && d.price_paise>limits.each) issues.push('dish_limit');
+    if (eating.some(p=>!compatible(d,p.diet,[]))) issues.push('diet');
+    if (eating.some(p=>!compatible(d,'nonveg',p.allergens))) issues.push('allergen');
+    if (eating.some(p=>p.each!==undefined && d.price_paise>p.each)) issues.push('dish_limit');
     if (!Number.isInteger(quantity) || quantity<1 || quantity>most) issues.push('quantity_limit');
     conflicts.push(...issues);
     const cost = quantity*d.price_paise;
@@ -84,9 +87,14 @@ export function assess(lines:Lines, products:Map<string,Product>, profile:typeof
   });
   if (places.size>1) conflicts.unshift('restaurant_conflict');
   if (total>limit) conflicts.push('budget_exceeded');
+  if (party) {
+    const parts = shares(party,id=>products.get(id)!.dish.price_paise);
+    if (party.people.some(p=>parts.get(p.id)!.total>p.budget)) conflicts.push('personal_budget');
+  }
   return {items, version, total:total/100, budget:limit/100, remaining:(limit-total)/100,
     excess:Math.max(0,total-limit)/100, valid:!conflicts.length, conflicts:[...new Set(conflicts)],
-    additional_approval_required:total>200000, ...(stated?{order_limits:stated}:{})};
+    additional_approval_required:total>200000, ...(stated?{order_limits:stated}:{}),
+    ...(party?{group:{id:party.group.id,people:party.people.length}}:{})};
 }
 
 export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
@@ -102,23 +110,34 @@ export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
     if (edit?.operation==='replace') ids.push(...edit.lines.map(l=>l.dish_id));
     else if (edit && 'items' in edit) ids.push(...edit.items.map(i=>i.dish_id));
     else if (edit && edit.operation!=='clear' && edit.operation!=='set_limit') ids.push(edit.operation==='swap'?edit.replacement_dish_id:edit.dish_id);
+    // Everything that locks a group locks the host's profile before it and the dishes after it.
+    const party = saved?.groupId ? await readParty(tx,saved.groupId,true) : undefined;
     const {description,...restaurant} = getTableColumns(restaurants);
     const products = new Map((await tx.select({dish:dishes,restaurant}).from(dishes)
       .innerJoin(restaurants,eq(dishes.restaurant_id,restaurants.id))
       .where(inArray(dishes.id,ids)).orderBy(dishes.id).for('share')).map(p=>[p.dish.id,p]));
     const limits = await readLimits(tx,userId);
-    const current = assess(lines,products,profile,previous,version,limits);
-    return {current,profile,products,lines,previous,version,limits};
+    const current = assess(lines,products,profile,previous,version,limits,party);
+    // The cart is a copy of what the group locked. Should the two ever differ, nothing can be ordered from it.
+    const chosen = party && together(party.chosen);
+    if (party && (party.group.status!=='locked' || chosen!.size!==lines.size || [...chosen!].some(([id,n])=>lines.get(id)!==n))) {
+      current.valid = false;
+      current.conflicts.unshift('group_changed');
+    }
+    return {current,profile,products,lines,previous,version,limits,party};
 }
 
 export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
   return db.transaction(async tx=>{
-    const {current,profile,products,lines,previous,version,limits} = await lockedBasket(tx,userId,edit);
+    const {current,profile,products,lines,previous,version,limits,party} = await lockedBasket(tx,userId,edit);
     const reject = (code:string,error:string,proposal?:typeof current,details?:Details)=>
       ({cart:current,code,error:'Cart unchanged. '+error,...(details && Object.keys(details).length?{details}:{}),proposal});
     if (!edit) return {cart:current};
     if (edit.expected_version!=null && edit.expected_version!==version)
       return reject('stale_version',`It is now at version ${version}. Read it again before editing.`,undefined,{version});
+    // Friends chose this food and the host locked it, so no dish of it changes here. Emptying the cart leaves the group as it is.
+    if (party && edit.operation!=='clear')
+      return reject('group_cart','It holds a locked group order. Only its host can change it, by reopening the group on the Nivaala website. To start something else, ask the user whether to give up this cart, then use clear.');
     const next = new Map(lines);
     let cap = previous;
     let held = limits;
@@ -183,7 +202,7 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
 
     if (!sameLimits(held,limits)) await writeLimits(tx,userId,held);
     const updatedAt = new Date();
-    const change = {version:version+1,cap,updatedAt};
+    const change = {version:version+1,cap,groupId:null,updatedAt};
     await tx.insert(carts).values({userId,...change}).onConflictDoUpdate({target:carts.userId,set:change});
     for (const dishId of lines.keys()) {
       if (!next.has(dishId)) await tx.delete(cartItems)

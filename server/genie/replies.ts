@@ -299,6 +299,8 @@ export function replies(lang: Language) {
         `Aapke cart mein ${short(items[0].restaurant_name)} ka ${items.map(i => `${i.quantity} × ${short(i.name)}`).join(', ')} hai, aur ek order ek hi kitchen se aata hai. Cart khali karke yeh poora meal (${rupees(m.total)}) daal doon?`),
       mains: (m: Meal) => m.items.filter(isMain).map(i => short(i.name))
     },
+    together: t('In a group order everybody chooses their own food from one kitchen. You start it and share a link. Each person adds dishes within their own diet, allergens and budget, and you check and approve the whole order at the end. Start it on the group order page. Nothing is ordered here.',
+      'Group order mein sab ek hi kitchen se apna khana khud chunte hain. Aap shuru karke link bhejte ho. Har koi apni diet, allergens aur budget ke andar dishes daalta hai, aur aakhir mein aap poora order check karke approve karte ho. Group order page par shuru karo. Yahan kuch order nahi hua.'),
     /** partial: an earlier step of the same message did change the cart. */
     problem(code: string, data: { cart: any, proposal?: any, dish?: Dish | any, quantity?: number, details?: string, partial?: boolean }) {
       const { dish, proposal, quantity } = data;
@@ -325,6 +327,9 @@ export function replies(lang: Language) {
         case 'diet': return t('That dish does not fit your saved diet.', 'Woh dish aapki saved diet mein nahi aati.') + ' ' + same;
         case 'allergen': return t('That dish lists something your saved profile avoids.', 'Us dish mein aisi cheez hai jo aapki profile mein mana hai.') + ' ' + same;
         case 'stated_limit': return `${(data.details ?? '').replace(/^./, c => c.toUpperCase())}. ${same}`;
+        case 'group_cart': return t('Your cart holds a group order, and what friends chose is not changed or approved in this chat. Check it out or reopen it on the group order page, or say "empty my cart" to give it up here.', 'Aapke cart mein group order hai, aur doston ki pasand is chat mein na badalti hai na approve hoti hai. Group order page par checkout karo ya use dobara kholo, ya yahan chhodne ke liye "cart khali karo" bolo.') + ' ' + same;
+        case 'group_changed': return t('This cart no longer matches its group order. Open the group and check out from there again.', 'Yeh cart ab group order se match nahi karta. Group kholkar wahan se dobara checkout karo.') + ' ' + same;
+        case 'personal_budget': return t('Somebody in the group would pay more than their own limit.', 'Group mein kisi ka hissa unki apni limit se zyada ho jayega.') + ' ' + same;
         case 'uncertain': return t('I got no answer for that change, so I checked your cart.', 'Us badlaav ka jawab nahi mila, isliye maine cart check kiya.') + ' ' + cart(data.cart);
         default: return t('I could not make that change.', 'Main woh badlaav nahi kar paya.') + ' ' + same;
       }

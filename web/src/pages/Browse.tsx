@@ -146,7 +146,7 @@ export function Kitchen() {
   const menu = groups(data.dishes, d => foodName(d.name)), shown = menu.filter(g => g[0]!.name.toLowerCase().includes(words.trim().toLowerCase()));
   return <><Back to="/explore?show=kitchens">All kitchens</Back>
     <header className="rh" style={{ '--wall': wall(k.cuisine) } as CSSProperties}><Shopfront id={k.id} name={k.name} cuisine={k.cuisine} /><div><h1>{k.name}</h1><p className="lede">{k.cuisine} in {k.city}</p><p className="facts big"><Rating of={k.rating} what="Kitchen rated" />{data.dishes[0]?.travel !== undefined && <span className="mins"><Icon name="scooter" size={18} />{data.dishes[0].travel} min away</span>}<span className={k.is_open ? 'yes' : 'no'}><Icon name={k.is_open ? 'check' : 'x'} size={17} />{k.is_open ? 'Open now' : 'Closed now'}</span></p>
-      {menu.length > 0 && <p>{plural(menu.length, 'dish', 'dishes')} that fit your limits, from {inr(Math.min(...data.dishes.map(d => d.price)))}</p>}</div>
+      {menu.length > 0 && <p>{plural(menu.length, 'dish', 'dishes')} that fit your limits, from {inr(Math.min(...data.dishes.map(d => d.price)))}</p>}{k.is_open && menu.length > 0 && <Link className="link" to={'/group/new?kitchen=' + k.id}>Order from here with friends</Link>}</div>
       {menu.length > 1 && <div className="rm" aria-hidden="true">{menu.slice(0, 2).map(g => <Photo key={g[0]!.id} name={g[0]!.name} sizes="260px" eager />)}</div>}</header>
     {data.notice && <p className="alert">{data.notice}</p>}
     <div className="mbar">{menu.length > 0 && <label className="msearch"><span className="sr">Search this menu</span><Icon name="search" size={18} /><input value={words} onChange={e => setWords(e.target.value)} placeholder="Search this menu" /></label>}<LimitsLine /></div>

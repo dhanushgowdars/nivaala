@@ -19,7 +19,7 @@ import { acknowledges, isApproval, isRefusal } from './consent.js';
 import type { conversationStore, Run } from './conversations.js';
 import { baseName, grounded, honest, imitatesPreview, mentioned } from './grounding.js';
 import { withCommerce, type Commerce } from './mcp.js';
-import { allows, choose as chooseMeals, combine, exchange, kitchens, mealAnswer, mealAsked, namesMeal, partOf, perPerson, reasons, scaled, signature, totals, type Bounds, type Meal, type MealAsk } from './meals.js';
+import { allows, choose as chooseMeals, combine, exchange, kitchens, mealAnswer, mealAsked, namesMeal, ordersTogether, partOf, perPerson, reasons, scaled, signature, totals, type Bounds, type Meal, type MealAsk } from './meals.js';
 import { aboutMemory, favour, knows, matching, memoryService, points as memoryPoints, signals, timely, type Memory, type Why } from './memory.js';
 import { converse, type config } from './provider.mjs';
 import { replies, saidAs, type Without } from './replies.js';
@@ -281,6 +281,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   }
 
   async function preview(reason = ''): Promise<{ result?: TurnResult, problem?: string }> {
+    // What friends chose is on the group's page, and so is the approval. Genie shows neither.
+    if (cart.group) return { problem: say.problem('group_cart', { cart, partial: true }).trim().replace(/\.$/, '') };
     const problem = broken();
     if (problem.length) return { problem: problem.join('. ') };
     const { ok, data, reference } = await call('preview_order');
@@ -1479,6 +1481,9 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return buildMeals(ask);
   }
 
+  /** An order in which everybody chooses for themselves has its own page. "Dinner for four friends" is one person's order and stays a meal. */
+  const together = () => ordersTogether(message) && !(run.cancelled && approving) ? { ...done('answer', say.together), group: true as const } : undefined;
+
   /** Food for the weather and nothing more: a search does it, and no model is asked. */
   async function byWeather() {
     if (request || ordering || approving || acts(message) || holdsBack(message) || !onlyWeather(message)) return;
@@ -1494,7 +1499,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return { ...done('answer', says), memory: { says, dishes: [] } };
   }
   restaurantsNamed();
-  const certain = (request && await existing()) ?? await aboutMeals() ?? await answer() ?? await wholeMeal() ?? await byWeather() ?? await direct() ??
+  const certain = (request && await existing()) ?? await aboutMeals() ?? await answer() ?? together() ?? await wholeMeal() ?? await byWeather() ?? await direct() ??
     // A yes with nothing waiting opens a preview. It never approves one the user has not seen.
     (approving && cart.items.length ? await checkout() : undefined);
   if (certain) return certain;

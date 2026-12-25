@@ -349,3 +349,29 @@ Show the exact preview before a deliberate approval. Never put IDs for approval 
 At elapsed seconds 0/15/35/60/90 the demo reaches PLACED/ACCEPTED/PREPARING/OUT_FOR_DELIVERY/DELIVERED. Cancel strictly before 35 seconds. CANCELLED is terminal and leaves the cart alone. ETA is independent.
 
 Errors carry error and normally code. Expect 400 invalid_input, 401 unauthorized, 403 missing_header, 415 media_type, 404 not_found for absent or inaccessible orders, 503 unavailable for connection failures and generic 500 for unexpected errors. Resolve 409 empty_cart or cart conflicts (closed, wrong_city, diet, allergen, quantity_limit, restaurant_conflict, budget_exceeded) before retry. Request a new preview after invalid_confirmation, expired_confirmation, changed_cart, changed_profile or changed_snapshot. A late cancel returns 409 cancellation_unavailable with the reconciled order.
+
+## Group orders (8E.4)
+
+For people in a browser: only the session cookie counts, and a request with `Authorization` gets 401. Writes need `X-Nivaala: 1` and JSON. Amounts are INR. Rules and privacy are in [ARCHITECTURE](../ARCHITECTURE.md#group-orders-8e4).
+
+| Route | Who | Body | Does |
+|---|---|---|---|
+| GET `/api/groups` | Member | | The last 20 groups: id, title, status, kitchen, host, people |
+| POST `/api/groups` | Account | `restaurant_id`, `city`, `budget`, optional `title`, `name`, `hours` (1–24, 6) | 201 with `group` and `invitation`. The invitation is shown only here and by `invite` |
+| POST `/api/groups/invitation` | Anyone | `invitation` | Title, city, kitchen and end of the link. `group_id` for a member. Works without a session |
+| POST `/api/groups/join` | Session | `invitation`, optional `name`, `diet`, `allergens`, `budget` | `group`. Repeating it changes nothing |
+| GET `/api/groups/:id?since=` | Member | | `group`, or 204 when its `stamp` is still the one given |
+| GET `/api/groups/:id/menu` | Member | | Dishes that fit this person, `table` when they fit everybody, and `meals` for `mine` and, for the host, `table` |
+| POST `/api/groups/:id/items` | Member | `operation` `add` with `items` of `{dish_id, quantity, expected_price}`, `set` with `dish_id` and `quantity`, or `remove`. `shared: true` for the table, host only | Changes the person's own choice, fully or not at all |
+| POST `/api/groups/:id/me` | Member | `name`, `diet`, `allergens`, `budget` | The person's name and what they add to their limits for this group |
+| POST `/api/groups/:id/leave` | Guest of the group | `{}` | Leaves and takes their food along |
+| POST `/api/groups/:id/remove` | Host | `person` | Takes a person out for good |
+| POST `/api/groups/:id/invite`, `/revoke` | Host | `hours`, `{}` | A new link that ends the old one, or none |
+| POST `/api/groups/:id/budget` | Host | `budget` | Up to the saved budget |
+| POST `/api/groups/:id/lock` | Host | `expected_version` | Ends the choosing, only when everything fits |
+| POST `/api/groups/:id/unlock`, `/cancel` | Host | `{}` | Also takes the food out of the cart, which ends an approval |
+| POST `/api/groups/:id/checkout` | Host | `expected_version`, optional `replace_cart` | Copies the food into the cart. Then `POST /api/orders/preview` and `POST /api/orders` as always |
+
+A refusal has `code` and `error`, sometimes `details` and the `group` as it is now. 400 `invalid_input`. 401 `unauthorized`. 403 `account_needed`, `host_only`, `missing_header`. 404 `not_found` (also for other people's groups) and `invitation_invalid`. 429 `rate_limited` with `Retry-After`: 240 requests a minute for a person, 60 tries of invitations a minute for an address. 409 for the rest: `stale_version`, `group_closed`, `group_full`, `not_locked`, `empty_group`, `cart_not_empty` with `details.version`, `over_saved_budget`, `wrong_city`, `closed`, `restaurant_conflict`, `changed_price`, `diet`, `allergen`, `dish_limit`, `budget_exceeded`, `personal_budget`, `quantity_limit`, `missing_line`, `too_many_groups`, `host_stays`.
+
+Additions elsewhere, all optional: `cart.group` and `order.group` with `id` and `people`, on REST and MCP. A Genie reply has `group: true` when the person asks to order together. Cart edits other than `clear` answer `group_cart` while the cart holds a group. `group_changed` and `personal_budget` can appear in `conflicts`.

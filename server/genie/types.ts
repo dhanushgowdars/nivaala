@@ -134,6 +134,8 @@ export type TurnResult = {
   tradeoff?: Tradeoff,
   /** outside: the message was not about food, so nothing was done. mixed: only its food part was handled. */
   scope?: 'outside' | 'mixed',
+  /** The person wants to order together with others. That happens on its own page, where everybody chooses for themselves. */
+  group?: true,
   /** Past orders moved these listed dishes up, or were asked about. says is the sentence in the reply that explains it. */
   memory?: { says: string, dishes: string[] },
   /** The meal it is time for, or that was named, moved these listed dishes up. says is the sentence in the reply that explains it. */

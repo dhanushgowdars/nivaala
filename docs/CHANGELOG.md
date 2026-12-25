@@ -2,6 +2,8 @@
 
 ## 25 December 2026
 
+- **8E.4, group ordering**, on `p8e1-intelligence`, not deployed, no model called. Migration 0010, additive, **not** on Neon. A host starts a group for one kitchen, friends join by an expiring link, choose within their own limits, and the host locks, checks out and approves as always. Rules: [ARCHITECTURE](../ARCHITECTURE.md#group-orders-8e4). The MCP interface keeps its eight tools and gets one optional field.
+- 8E.4, corrected on the way: after signing up or in, the page could go Home instead of to the page the person came for. After signing out on purpose it goes Home. Ideas for the table named an amount from which another person's limit could be worked out.
 - **8E.3A, audit corrections: words, allergies, no model**, on `p8e1-intelligence`, not deployed, no model called, no migration. List numbers, order commands and the reach of an amount are read as meant. Foods made of a declared allergen are enforced, and unknown allergies are said. Without a model, plain wishes are read by the code and the reply says so. `exclude_dish` takes several words with commas between them.
 - **8E.3A, weather and reliability**, not deployed, no model called, no migration. No dish twice in a list of ideas. Home counts the weather and says what it moved. The daily calls of the model are shared fairly between people. The site answers HEAD and link checkers. `MCP_BROWSER_ORIGINS` can let exact browser origins call MCP.
 - **8E.3A, presentation and documents**, not deployed. Meals stand before the question about them, with shorter reasons. "What Genie did" tells the model, MCP, checks and calculation apart. `/tour` for a quick look. README and ARCHITECTURE describe the present state.

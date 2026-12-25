@@ -23,6 +23,12 @@ Record meaningful contributions with an actual date, tool, accepted and rejected
 | 21 Dec 2026 | Cloudflare and Gemini paired checks with Codex-assisted reporting | Baseline a0624d0. Developer ran both providers independently. Cloudflare 7/12 raw and 12/12 normalized, mean 2.13 s. Gemini returned two 503s, ten skipped. Retained strict scoring and chose Cloudflare for development. Keep backup disabled until verified. |
 | 21 Dec 2026 | Codex implemented P1a on base `61e5472` | Split Express composition from startup so real HTTP tests can use ephemeral ports. Kept provider ESM and environment files intact. Verified clean npm install, typecheck, build, 27/27 offline tests, dataset audit and both dev and production health checks on Windows. No live model calls. Hosted HTTPS and the expanded remote CI run remain pending. |
 
+### 25 December 2026 · 8E.4
+
+The developer ordered group ordering with its requirements and limits: core first, no model calls, no production data, no deployment. Claude Code (Claude Opus 5.6) designed and wrote it with its tests.
+
+Rejected on the way: a second place to approve, in the group itself, because one checkout is easier to trust than two. Letting everybody add shared food, because it spends other people's money. Found by reading the own work again: an idea for two people named an amount that gave the other person's limit away. The first full run failed in 27 tests because the shared test database lacked the new migration, which also shows what happens if the code is deployed before it. Not checked: the real model, a real phone, the deployed site.
+
 ### 25 December 2026 · 8E.3A
 
 A separate Claude Code session (Claude Opus 5.6) audited `26a8748` without changing it. The developer accepted the audit and ordered the corrections, their priority and their limits: no model calls, no production data, no broad refactoring. Claude Code made them with the audit's cases as regression tests.

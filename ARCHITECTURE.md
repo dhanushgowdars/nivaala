@@ -268,6 +268,24 @@ For several people it counts one main each and a side for two, and says that men
 
 **Adding.** The offer stays in `state.meals` for 15 minutes. A number alone only shows a meal. A yes, or a number with a word for adding, reads the menu again: a changed price or a dish that is gone is said and nothing is added. Then one MCP call with the cart version and every price adds all dishes or none. Unclear speech adds nothing. The order still needs its preview and approval.
 
+### Group orders (8E.4)
+
+Friends choose, one host approves. The rules are in `server/groups/`, the routes in `server/routes/groups.ts`, the page in `web/src/pages/Group.tsx`.
+
+- **States.** `open`, then `locked`, then `ordered`, or `cancelled`. A group has one kitchen, one city, one host and up to 12 people. Only an account hosts, a guest can join. The city has to be the host's saved one.
+- **Nothing is ordered here.** Locking ends the choosing. Checkout copies the food into the host's cart in one transaction, and `carts.group_id` says so. From there the usual preview, approval and second approval above INR 2,000 follow. `orders.group_id` is unique, so a group cannot be ordered twice, whatever the code does.
+- **One judgement.** `assess` in `server/commerce/cart.ts` takes the people of a group. The group's page, the lock, the cart, the preview and the placement all use it. Each dish is checked for the person who chose it, and shared food for everybody. The approval is bound to every person's limits and choices, so any change of them asks for a new one.
+- **Limits only add up.** A person's limits are the saved profile, what they said to Genie, and what they add for this group. The total has to fit the group's budget, the host's saved budget and the host's limit for this order. Shared food is split evenly to the paisa, and each part has to fit that person's own budget.
+- **Someone joins whom shared food does not fit.** That is allowed, shown, and blocks the lock until it is put right. Taking food away is always possible.
+- **Locks.** Always the host's profile, then the group, then the dishes. Other profiles are only read. Two people who host each other's groups do not wait for each other.
+- **The cart.** While it holds a group, only emptying it is allowed, for the site, MCP and Genie alike. A cart with other food is given up only with its exact version, which the page sends after asking.
+- **Invitation.** 32 random bytes, stored as a digest, for 1 to 24 hours. It stands behind the `#` of the link, so it reaches no server log and no referrer. A new link ends the old one. A wrong, expired, withdrawn or closed invitation gets the same answer.
+- **What others see.** Names, choices and sums, and what shared food has to leave out, without a name. Never another person's own diet, allergens or budget. In a group of two the combined rules still tell the other person's, and a host who tries many amounts can find where somebody's limit is. Both follow from enforcing the limits, and the join page says what is shown.
+- **Live.** The page asks every 3 seconds, more rarely up to every 15 while nothing changes, and not at all while hidden or after the end. An unchanged group costs one small query and answers 204.
+- **Ideas.** The meal builder (8E.2) gets only food that fits one person, or everybody for the table. No model takes part.
+- **Genie and assistants.** Genie recognises the wish by code and links to the page. It neither shows nor approves a group order. There is no new MCP tool, and access keys cannot open a group. Through MCP the host's cart shows only that it holds a group and how many people. As with any cart, an assistant can preview and place it with the same approvals. Names are never sent to a model.
+- Orders of a group do not count in the preference memory, because others chose the food.
+
 ### Weather (8E.3)
 
 `server/weather.ts` reads the current weather of a city from Open-Meteo, checks it and keeps it for 15 minutes. `GET /api/weather` and Genie share it. `personal()` in the controller adds it as the last and smallest signal after past orders and the hour, and `buildMeals()` adds it to the points of a meal. Precedence, thresholds, failures and the provider's terms are in [WEATHER](docs/WEATHER.md).
@@ -401,6 +419,14 @@ erDiagram
   CARTS ||--o| APPROVALS : previews
   USERS ||--o{ ORDERS : owns
   ORDERS ||--|{ ORDER_ITEMS : snapshots
+  USERS ||--o{ GROUP_ORDERS : hosts
+  RESTAURANTS ||--o{ GROUP_ORDERS : "cooks for"
+  GROUP_ORDERS ||--|{ GROUP_PEOPLE : gathers
+  USERS ||--o{ GROUP_PEOPLE : joins
+  GROUP_PEOPLE ||--o{ GROUP_ITEMS : chooses
+  DISHES ||--o{ GROUP_ITEMS : identifies
+  GROUP_ORDERS ||--o| CARTS : "is copied into"
+  GROUP_ORDERS ||--o| ORDERS : becomes
 ~~~
 
 Use one active cart per user, a unique cart/dish pair and a unique final confirmation per order. There is no events table: status is calculated from the placement time. Reconcile simulator milestones at elapsed 0, 15, 35, 60 and 90 seconds on reads and active streams, using persisted placement time. Show the accelerated demo separately from ETA. Permit cancellation only in PLACED or ACCEPTED after reconciling time under lock.

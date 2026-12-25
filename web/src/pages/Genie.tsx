@@ -18,6 +18,7 @@ import { useCart, useFoods, useLimits, useOrders, useProfile, useRemembered, use
 import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
 import { allergen, cityHour, day, DIETS, dishLink, foodName, inr, listed, plural, SUITS, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
+import { MealCard } from '../meal.tsx';
 import { hush, useSpeaking } from '../speech.ts';
 import { canListen, VoiceDialog } from '../voice.tsx';
 
@@ -131,15 +132,9 @@ function around(text: string) {
 function Meals({ of, last, asks, hi, says }: { of: Combination[], last: boolean, asks?: string, hi: boolean, /** What was checked, and the question. */ says: string }) {
   const { ask, working } = useGenie();
   const open = last && asks === 'meal', button = (kind: string, name: string, words: string, label?: string) => <button className={kind} disabled={working} aria-label={label} onClick={() => ask(words)}>{name}</button>;
-  return <><div className="meals">{of.map((m, i) => { const n = i + 1; return <section className="meal" key={n} aria-label={`Meal ${n} from ${m.restaurant}`}>
-    <header><Sign id={m.restaurant_id} name={m.restaurant} size={40} /><div><h3>{of.length > 1 && `${n}. `}<Link to={'/restaurant/' + m.restaurant_id}>{m.restaurant}</Link></h3><p className="facts"><Minutes of={m.minutes} /><Rating of={m.rating} what="Kitchen rated" /></p></div></header>
-    <ul>{m.items.map(d => <li key={d.id}><Link to={dishLink(d)} tabIndex={-1} aria-hidden="true"><Photo name={d.name} sizes="64px" /></Link>
-      <div><h4><Link to={dishLink(d)}>{d.quantity > 1 && `${d.quantity} × `}{d.name}</Link></h4><p className="facts"><DietMark type={d.veg_type} /><b>{inr(+(d.price * d.quantity).toFixed(2))}</b>{d.quantity > 1 && <span>{inr(d.price)} each</span>}<Heat level={d.spice} /></p><Lists dish={d} />
-        {open && <p className="edit">{button('link', 'Replace', hi ? `meal ${n} mein ${d.name} badal do` : `Replace ${d.name} in meal ${n}`, `Replace ${d.name}`)}{m.items.length > 1 && button('link', 'Remove', hi ? `meal ${n} se ${d.name} hata do` : `Remove ${d.name} from meal ${n}`, `Remove ${d.name}`)}</p>}</div></li>)}</ul>
-    <p className="sum"><span>Total</span><b>{inr(m.total)}</b></p>
-    <p className="spare">{inr(m.left)} left of your {inr(Math.ceil(m.limit))}</p>
-    {m.why.length > 0 && <p className="soft small why"><b>Why it fits:</b> {m.why.join(', ')}.</p>}
-    {open && button('btn go wide', `Add this meal, ${inr(m.total)}`, hi ? `meal ${n} add kar do` : `Add meal ${n}`)}</section>; })}</div>{says && <Rich>{says}</Rich>}
+  return <><div className="meals">{of.map((m, i) => { const n = i + 1; return <MealCard key={n} of={m} label={`Meal ${n} from ${m.restaurant}`} lead={of.length > 1 ? `${n}. ` : undefined} left={`${inr(m.left)} left of your ${inr(Math.ceil(m.limit))}`}
+    part={open ? d => <p className="edit">{button('link', 'Replace', hi ? `meal ${n} mein ${d.name} badal do` : `Replace ${d.name} in meal ${n}`, `Replace ${d.name}`)}{m.items.length > 1 && button('link', 'Remove', hi ? `meal ${n} se ${d.name} hata do` : `Remove ${d.name} from meal ${n}`, `Remove ${d.name}`)}</p> : undefined}>
+    {open && <>{button('btn go wide', `Add this meal, ${inr(m.total)}`, hi ? `meal ${n} add kar do` : `Add meal ${n}`)}<Link className="link with" to={'/group/new?kitchen=' + m.restaurant_id}>Order from here with friends</Link></>}</MealCard>; })}</div>{says && <Rich>{says}</Rich>}
     {last && asks === 'meal_replace' && <div className="next">{button('', 'Yes, start a new order', 'yes')}{button('', 'Keep my order', 'no')}</div>}
     {open && <div className="next">{button('', 'Another combination', hi ? 'koi aur combination dikhao' : 'another combination')}{button('', 'Cheaper', 'cheaper')}{button('', 'Faster', 'faster')}</div>}</>;
 }
@@ -215,6 +210,7 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
       {group.length > shown.length && <button className="tool again" onClick={() => { opened.add(turn.id); setAll(true); }}><Icon name="plus" size={18} />Show {group.length - shown.length} more</button>}
       {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
     {!first && !r.meals && r.memory && <div className="next"><Link to="/profile">See what Genie remembers</Link></div>}
+    {r.group && <div className="next"><Link to="/group/new">Start a group order</Link></div>}
     {last && <Approval reply={r} />}
     {r.order && tracks && <OrderStrip id={r.order.order_id} past={past} />}
     {summary && <CartNow />}

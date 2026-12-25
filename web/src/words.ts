@@ -85,9 +85,16 @@ export function problem(code: string, name = 'This dish') {
     case 'invalid_confirmation': return 'A newer check replaced this one. Check the order again.';
     case 'empty_cart': return 'Your order is empty.';
     case 'address_city': return 'Your address names another city. Check it first.';
+    case 'group_cart': return 'Your order holds a group order. Reopen the group to change its food, or take it out of your order.';
+    case 'group_changed': return 'This order no longer matches its group. Open the group and check out again.';
+    case 'personal_budget': return 'Somebody in the group would pay more than their own limit.';
     default: return 'That did not work. Your order is unchanged.';
   }
 }
+
+/** The same for food that a group chose. It never says whose diet, allergy or money it is about. */
+export const together = (code: string, name = 'A dish') => ({ allergen: `${name} lists something that a person it is for avoids.`, diet: `${name} does not fit the diet of a person it is for.`, dish_limit: `${name} costs more than a person it is for allows for one dish.`,
+  budget_exceeded: 'The food costs more than the group’s limit.', wrong_city: `${name} cannot be delivered to the host’s city.` } as Record<string, string>)[code] ?? problem(code, name);
 
 /** The dataset's scale in words. 3 and more is what Genie and the tools call spicy. */
 export const HEAT = ['Not spicy', 'Mild', 'Medium', 'Spicy', 'Extra spicy', 'Extra spicy'] as const;

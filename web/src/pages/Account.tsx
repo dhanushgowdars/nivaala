@@ -14,10 +14,12 @@ import { CITIES, day, otherCity } from '../words.ts';
 /** Optional, and asked for in plain words. The server checks it with the same rule. */
 const NameField = ({ value }: { value?: string }) => <label className="fl"><span>What should we call you? <span className="soft">Optional</span></span><input name="name" maxLength={40} autoComplete="given-name" defaultValue={value ?? ''} pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>;
 const CityField = ({ value }: { value?: string }) => <label className="fl">City<select name="city" required defaultValue={value ?? ''}><option value="" disabled>Choose your city</option>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>;
-const Welcome = ({ children }: { children: ReactNode }) => <div className="wel"><div className="wp"><Link className="brand" to="/welcome"><Logo /><span>nivaala</span></Link>
+export const Welcome = ({ children }: { children: ReactNode }) => <div className="wel"><div className="wp"><Link className="brand" to="/welcome"><Logo /><span>nivaala</span></Link>
   <div className="pitch"><p className="q">“Kuch teekha, 300 tak”</p><p>Say it like that. Genie finds the food, shows why it fits, and waits for your yes.</p></div>
   <div className="street few" aria-hidden="true">{['Biryani', 'South Indian', 'Desserts', 'Chinese'].map(c => <Window key={c} cuisine={c} />)}</div></div><main id="main" tabIndex={-1}>{children}</main></div>;
 
+/** Where the person was going. Only an address of this site, never another one. */
+const target = (q: URLSearchParams) => { const to = q.get('next'); return to?.startsWith('/') && !/^\/[\/\\]/.test(to) ? to : '/'; };
 function useEnter() {
   const go = useNavigate();
   const [q] = useSearchParams();
@@ -30,14 +32,13 @@ function useEnter() {
     try {
       const user = await api<User>(path, read(new FormData(e.currentTarget)));
       become(user);
-      const to = q.get('next');
-      void go(to?.startsWith('/') && !to.startsWith('//') ? to : '/', { replace: true });
+      void go(target(q), { replace: true });
     } catch (e) {
       setError(e instanceof ApiError ? words[e.status] ?? 'Check the details and try again.' : 'We could not reach the server. Try again.');
       setBusy(false);
     }
   };
-  return { enter, busy, error: error && <p className="alert" role="alert"><b>{error}</b></p>, next: q.size ? '?' + q : '' };
+  return { enter, busy, to: target(q), error: error && <p className="alert" role="alert"><b>{error}</b></p>, next: q.size ? '?' + q : '' };
 }
 const Credentials = ({ fresh }: { fresh?: boolean }) => <><label className="fl">Email<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
   <Password fresh={fresh} /></>;
@@ -49,32 +50,33 @@ function Password({ fresh }: { fresh?: boolean }) {
 
 export function SignIn() {
   useTitle('Welcome');
-  const { enter, busy, error, next } = useEnter();
+  const { enter, busy, error, next, to } = useEnter();
   const { data: user } = useUser();
-  if (user?.email) return <Navigate to="/" replace />;
+  if (user?.email) return <Navigate to={to} replace />;
   return <Welcome><h1>Welcome to Nivaala</h1><p className="lede">Say what you feel like eating, in English or Hinglish. You approve every order.</p><Link className="btn go wide" to={'/welcome/guest' + next}>Try as a guest</Link><p className="soft small">No email needed. Your visit lasts 24 hours.</p><p className="or"><span>or sign in</span></p>
     <form className="form" onSubmit={enter('auth/login', f => ({ email: f.get('email'), password: f.get('password') }), { 401: 'That email and password do not match.', 429: 'Too many tries. Wait a minute.' })}><Credentials />{error}<button className="btn deep wide" disabled={busy}>Sign in</button></form>
     <p>New here? <Link className="link" to={'/welcome/new' + next}>Create an account</Link></p><p className="soft small">Reviewing Nivaala? <Link className="link" to="/tour">Take the short tour</Link> as a guest.</p></Welcome>;
 }
 export function Guest() {
   useTitle('Start as a guest');
-  const { enter, busy, error, next } = useEnter();
+  const { enter, busy, error, next, to } = useEnter();
   const { data: user } = useUser();
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={to} replace />;
   return <Welcome><h1>A few things before you eat</h1><p className="lede">Nivaala hides everything that does not fit. You can change these at any time.</p>
     <form className="form" onSubmit={enter('auth/guest', f => ({ city: f.get('city'), ...readLimits(f) }), { 429: 'Many people are starting right now. Try again in a minute.' })}><CityField /><LimitFields start />{error}<button className="btn go wide" disabled={busy}>Show me food</button></form>
     <p><Link className="link" to={'/welcome' + next}>Back to sign in</Link></p></Welcome>;
 }
 export function SignUp() {
   useTitle('Create your account');
-  const { enter, busy, error, next } = useEnter();
+  const { enter, busy, error, next, to } = useEnter();
   const { data: user, isPending } = useUser();
   const { data: profile } = useProfile();
   const [place, setPlace] = useState<{ address: string, city: string }>();
   const form = useRef<HTMLFormElement>(null), found = place && otherCity(place.address, place.city);
   /** The address and city the person said belong together. */
   const kept = useRef('');
-  if (user?.email) return <Navigate to="/" replace />;
+  // The page it leads to may still be loading when the new account is known, so both ways lead to the same place.
+  if (user?.email) return <Navigate to={to} replace />;
   if (isPending || (user && !profile)) return <Welcome><Loading /></Welcome>;
   return <Welcome><h1>Create your account</h1><p className="lede">{user ? 'Your order, conversations and limits from this visit are kept.' : 'Your food limits and orders are saved for next time.'}</p>
     <form className="form" ref={form} onSubmitCapture={e => {

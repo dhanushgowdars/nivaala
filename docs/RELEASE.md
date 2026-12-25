@@ -192,9 +192,13 @@ The list for every release. Ticked is what was done this time:
 - [ ] Voice and layout on real phones, see [the list](HANDOFF.md#voice-checks-by-hand).
 - [ ] `/health` after 20 minutes without visitors. Write down how long the first page takes.
 
-## The next release: migration 0009
+## The next release: migrations 0009 and 0010
 
 `0009_display_name.sql` adds the nullable `profiles.name` with a length check. Apply it before the code, like 0006 to 0008, because `/ready` needs the column. It changes no row, and the code of Release 1 ignores it. Applied on this computer to a database at 0008. Not rehearsed on a copy of production and **not applied to Neon**.
+
+`0010_group_orders.sql` adds three tables and the nullable `carts.group_id` and `orders.group_id`, both unique. It changes no row. Apply both before the code, because the new code reads these columns in every cart: without them the cart fails and `/ready` answers 503. On this computer a database at 0008 with a cart and an order took both, kept its rows, and still accepted what Release 1 writes. Not rehearsed on a copy of production and **not applied to Neon**.
+
+Going back to the old code is safe for the data, but a cart that holds a group is then an ordinary cart, checked for the host alone. Before going back, empty such carts: `delete from cart_items where user_id in (select user_id from carts where group_id is not null)`, then `update carts set group_id = null, version = version + 1 where group_id is not null`.
 
 ## A cleaner address (O-21)
 

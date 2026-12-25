@@ -13,6 +13,7 @@ import { correlate } from './log.js';
 import { weatherRoutes } from './routes/weather.js';
 import { secured, site } from './web.js';
 import { weather } from './weather.js';
+import { groupRoutes } from './routes/groups.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -27,6 +28,7 @@ app.use('/api', accountRoutes(database?.db));
 app.use('/api', catalogueRoutes(database?.db));
 app.use('/api/cart', cartRoutes(database?.db));
 app.use('/api/orders',orderRoutes(database?.db));
+app.use('/api/groups', groupRoutes(database?.db));
 app.use('/api/chat', chatRoutes(database?.db, { weather }));
 app.use('/mcp', mcpRoutes(database?.db));
 app.use(site());

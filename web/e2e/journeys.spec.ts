@@ -189,7 +189,7 @@ test('signing up from a visit keeps it, and signing in brings it back', async ({
   await expect(page.locator('.dock')).toContainText('₹90');
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/welcome/);
+  await expect(page).toHaveURL(/\/welcome$/);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('not the password');
   await page.getByRole('button', { name: 'Sign in' }).click();

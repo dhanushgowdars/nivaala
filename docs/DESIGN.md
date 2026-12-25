@@ -135,6 +135,9 @@ Left out on purpose: section fade-ins while scrolling, page transitions, paralla
 | 13 | Profile | `/profile` | Avatar |
 | 14 | Past conversations | `/genie`, list | Beside the chat, button on phones |
 | 15 | Connect an AI assistant | `/connect` | Profile, footer |
+| 16 | Start a group order | `/group/new` | Orders, a kitchen, a meal by Genie, "order with friends" in the chat |
+| 17 | A group | `/group/:id` | Orders, after joining. Own food first, the whole table beside it, below it on phones |
+| 18 | An invitation | `/join` | The host's link |
 
 ## Finding, returning and claims (P7.2C)
 

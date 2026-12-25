@@ -55,7 +55,8 @@ export function memoryService(db: NodePgDatabase, userId: string) {
     // An order is delivered when its time has passed and nobody cancelled it, whether or not someone looked at it since.
     const past = await db.select({ id: orders.id, cuisine: restaurants.cuisine }).from(orders)
       .leftJoin(restaurants, sql`${restaurants.id} = ${orders.summary} -> 'restaurant' ->> 'id'`)
-      .where(and(eq(orders.userId, userId), isNull(orders.cancelled), sql`${orders.placed} + make_interval(secs => ${deliveredAfter}) <= clock_timestamp()`,
+      // What friends chose together says little about this person.
+      .where(and(eq(orders.userId, userId), isNull(orders.cancelled), isNull(orders.groupId), sql`${orders.placed} + make_interval(secs => ${deliveredAfter}) <= clock_timestamp()`,
         sql`${orders.placed} > coalesce((select ${preferenceMemory.since} from ${preferenceMemory} where ${mine}), '-infinity'::timestamptz)`))
       .orderBy(desc(orders.placed), desc(orders.id)).limit(span);
     const lines = past.length ? await db.select({ order: orderItems.orderId, detail: orderItems.detail }).from(orderItems).where(inArray(orderItems.orderId, past.map(o => o.id))) : [];

@@ -196,6 +196,11 @@ function everyReason(meal: Meal, all: Meal[], ask: MealAsk, home?: string): Reas
     ...(first(m => -m.total) ? [{ why: 'cheapest' as const }] : []), ...(first(m => -m.minutes) ? [{ why: 'fastest' as const }] : []), ...(first(m => m.rating ?? 0) ? [{ why: 'rated' as const }] : [])];
 }
 
+/** Several people who each choose their own food. A meal for several people is something else, so the words have to say that it is about ordering together. */
+const friends = '(?:friends?|colleagues?|team|teammates?|roommates?|flatmates?|classmates?|family|office|group|dost\\w*|yaar\\w*|parivaar)';
+const groupOrder = new RegExp(` (?:group order(?:s|ing)?|order (?:food |lunch |dinner |something )?(?:together|as a group|in a group)|order (?:food |lunch |dinner |something |it )?(?:together )?with (?:my |our |some |the )?${friends}|invite (?:my |some |a )?${friends}|(?:mere |apne |hamare )?${friends} ke (?:saath|sath) (?:milkar |milke |khana |kuch )*order|(?:milkar|milke) (?:khana )?order) `);
+export const ordersTogether = (message: string) => groupOrder.test(spaced(message)) && !/ (?:not?|dont|without|nahi|mat|cancel|track|status|where|kahan) /.test(spaced(message));
+
 export type MealAnswer = { act: 'add' | 'pick' | 'another' | 'cheaper' | 'faster', n?: number } | { act: 'part', n?: number, at: number } |
   { act: 'remove' | 'replace', n?: number, part: string, wish?: string };
 const counted: Record<string, number> = { one: 1, two: 2, three: 3, ek: 1, do: 2, teen: 3, '1': 1, '2': 2, '3': 3, first: 1, second: 2, third: 3, '1st': 1, '2nd': 2, '3rd': 3, pehla: 1, pehli: 1, pehle: 1, pahla: 1, doosra: 2, doosri: 2, dusra: 2, dusri: 2, teesra: 3, teesri: 3, tisra: 3 };

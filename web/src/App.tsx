@@ -9,12 +9,12 @@ import { Home } from './pages/Home.tsx';
 import { PlaceDialog } from './limits.tsx';
 import { OrderDialog, OrderPanel } from './order.tsx';
 import { Trail } from './trail.tsx';
-import { client, useCart, useProfile, useUser } from './state.tsx';
+import { client, left, useCart, useProfile, useUser } from './state.tsx';
 import { Failed, GenieMark, Icon, Loading, Logo, Roll, UiProvider, useMarker, useUi } from './ui.tsx';
 import { inr, plural } from './words.ts';
 
 // Food and Genie come with the first download. The other pages follow once the first one is on screen, or when they are opened.
-const load = { account: () => import('./pages/Account.tsx'), checkout: () => import('./pages/Checkout.tsx'), orders: () => import('./pages/Orders.tsx') };
+const load = { account: () => import('./pages/Account.tsx'), checkout: () => import('./pages/Checkout.tsx'), orders: () => import('./pages/Orders.tsx'), group: () => import('./pages/Group.tsx') };
 const page = <M,>(from: () => Promise<M>, pick: (m: M) => ComponentType) => lazy(async () => ({ default: pick(await from().catch(error => {
   // After a release the old files are gone. One reload picks up the new ones.
   if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') throw error;
@@ -24,6 +24,7 @@ const page = <M,>(from: () => Promise<M>, pick: (m: M) => ComponentType) => lazy
 const Connect = page(load.account, m => m.Connect), Guest = page(load.account, m => m.Guest), ProfilePage = page(load.account, m => m.ProfilePage), SignIn = page(load.account, m => m.SignIn), SignUp = page(load.account, m => m.SignUp);
 const Tour = page(load.account, m => m.Tour);
 const Checkout = page(load.checkout, m => m.Checkout), Orders = page(load.orders, m => m.Orders), Track = page(load.orders, m => m.Track);
+const GroupPage = page(load.group, m => m.GroupPage), NewGroup = page(load.group, m => m.NewGroup), Join = page(load.group, m => m.Join);
 addEventListener('load', () => setTimeout(() => { for (const get of Object.values(load)) void get().catch(() => {}); }, 2500), { once: true });
 
 const pages = [['/', 'Home', 'home'], ['/explore', 'Explore', 'grid'], ['/genie', 'Genie', 'chat'], ['/orders', 'Orders', 'list']] as const;
@@ -53,7 +54,7 @@ function Shell() {
   const open = (next: Panel) => { setGone(null); opener.current = document.activeElement as HTMLElement; kept.set(next); setPanel(next); requestAnimationFrame(() => side.current?.focus({ preventScroll: true })); };
   const shut = () => { setGone(panel); setTimeout(() => setGone(null), 280); kept.set(null); setPanel(null); requestAnimationFrame(() => { if (opener.current?.isConnected) opener.current.focus({ preventScroll: true }); else document.querySelector<HTMLElement>('.ob')?.focus({ preventScroll: true }); }); };
   const showOrder = () => { if (browse && wideEnough()) { if (panel === 'order') shut(); else open('order'); } else if (chat && count > 0 && wideEnough()) side.current?.focus(); else ui.show(<OrderDialog chat={chat} />); };
-  const dock = count > 0 && !['checkout', 'profile', 'connect'].includes(name) && !chat;
+  const dock = count > 0 && !['checkout', 'profile', 'connect', 'group'].includes(name) && !chat;
   useEffect(() => { document.body.classList.toggle('has-order', count > 0); return () => document.body.classList.remove('has-order'); }, [count]);
   return <div data-route={name}><a className="skip" href="#main">Skip to content</a>
     <header className="top"><div className="in"><Link className="brand" to="/" aria-label="Nivaala, home"><Logo /><span>nivaala</span></Link>
@@ -83,7 +84,7 @@ function Members({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
   if (isPending) return <Loading what="Opening Nivaala" />;
   if (error && user === undefined) return <main className="mid"><Failed retry={refetch}>We cannot reach Nivaala. It may be waking up, which can take a minute.</Failed></main>;
-  if (!user) return <Navigate to={'/welcome' + (pathname === '/' ? '' : '?next=' + encodeURIComponent(pathname + search))} replace />;
+  if (!user) return <Navigate to={'/welcome' + (pathname === '/' || left ? '' : '?next=' + encodeURIComponent(pathname + search))} replace />;
   return children;
 }
 /** True while the person scrolls down to read, so the floating button can make itself small. */
@@ -93,7 +94,7 @@ function useCalm() {
   return calm;
 }
 export const App = () => <QueryClientProvider client={client}><BrowserRouter><GenieProvider><UiProvider><Trail /><Suspense fallback={<Loading what="Opening Nivaala" />}><Routes>
-  <Route path="/welcome" element={<SignIn />} /><Route path="/welcome/guest" element={<Guest />} /><Route path="/welcome/new" element={<SignUp />} />
+  <Route path="/welcome" element={<SignIn />} /><Route path="/welcome/guest" element={<Guest />} /><Route path="/welcome/new" element={<SignUp />} /><Route path="/join" element={<Join />} />
   <Route element={<Members><Shell /></Members>}><Route index element={<Home />} /><Route path="explore" element={<Explore />} /><Route path="dish/:name" element={<DishPage />} /><Route path="restaurant/:id" element={<Kitchen />} />
-    <Route path="genie" element={<GeniePage />} /><Route path="checkout" element={<Checkout />} /><Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<Track />} /><Route path="profile" element={<ProfilePage />} /><Route path="connect" element={<Connect />} /><Route path="tour" element={<Tour />} />
+    <Route path="genie" element={<GeniePage />} /><Route path="checkout" element={<Checkout />} /><Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<Track />} /><Route path="group/new" element={<NewGroup />} /><Route path="group/:id" element={<GroupPage />} /><Route path="profile" element={<ProfilePage />} /><Route path="connect" element={<Connect />} /><Route path="tour" element={<Tour />} />
     <Route path="*" element={<div className="mid"><h1>There is nothing at this address</h1><Link className="btn go" to="/">Go home</Link></div>} /></Route></Routes></Suspense></UiProvider></GenieProvider></BrowserRouter></QueryClientProvider>;

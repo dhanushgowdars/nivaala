@@ -27,13 +27,13 @@ export type Food = { name: string, slug: string, versions: number, kitchens: num
 export type Line = { dish_id: string, name: string, restaurant_id: string, restaurant_name: string, quantity: number, unit_price: number, line_total: number,
   veg_type: Dish['veg_type'], spice_level: number, allergens: string[], conflicts: string[] };
 export type Cart = { items: Line[], version: number, total: number, budget: number, remaining: number, excess: number, valid: boolean, conflicts: string[],
-  additional_approval_required: boolean, order_limits?: OrderLimits };
+  additional_approval_required: boolean, order_limits?: OrderLimits, /** The food of a locked group. Its dishes are fixed here. */ group?: { id: string, people: number } };
 type Eta = { origin: 'profile' | 'city_reference', minutes: number, prep_minutes: number, travel_minutes: number };
 export type Preview = { preview: Cart & { restaurant: { id: string, name: string }, destination: { city: City, source: string }, eta: Eta },
   confirmation_id: string, expires_at: string, stage: 1 | 2, code: string };
 export type Status = 'PLACED' | 'ACCEPTED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 export type Order = { order_id: string, restaurant: { id: string, name: string }, destination: { city: City }, eta: Eta, items: Line[], total: number,
-  placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, history: { status: Status, at: string }[] };
+  placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, group?: { id: string, people: number }, history: { status: Status, at: string }[] };
 export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dish_id?: string, quantity?: number, replacement_dish_id?: string, expected_version?: number } |
   { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number };
 /** What the server worked out from this person's delivered orders. Empty while it is switched off. */
@@ -62,6 +62,8 @@ export type Reply = {
   looking?: { max_price: number, max_total?: number, max_dish_price?: number },
   /** A change refused because of money. */
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
+  /** The person wants to order together with others, which has its own page. */
+  group?: true,
   tradeoff?: Tradeoff, meals?: Combination[], options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[], usage?: Usage
 };
 /** What the provider reports for a delivery city. The link to it has to stand beside the data. */
@@ -70,6 +72,17 @@ export type Weather = { city: string, sky: 'rainy' | 'cool' | 'hot' | 'neutral',
 export type Conversation = { conversation_id: string, title: string, updated_at: string };
 export type Past = { conversation_id: string, last_turn: string | null, busy: boolean, awaiting_approval: boolean,
   turns: (Reply & { turn_id: string, message: string, at: string })[] };
+
+export type GroupLine = { dish_id: string, name: string, quantity: number, unit_price: number, line_total: number, veg_type: Dish['veg_type'], spice_level: number, allergens: string[] };
+/** A group as one member sees it. What others may not eat or how much they can pay is never in it, only that something has to change. */
+export type Group = { id: string, title: string | null, status: 'open' | 'locked' | 'ordered' | 'cancelled', version: number, stamp: string, city: City, host: boolean, me: string, restaurant: Place,
+  budget: number, limit: number, total: number, remaining: number, valid: boolean, conflicts: string[], additional_approval_required: boolean, table: { diet: Diet, allergens: string[] },
+  people: { id: string, name: string, host: boolean, items: GroupLine[], own: number, shared: number, total: number, attention: boolean }[], shared: (GroupLine & { conflicts: string[] })[],
+  mine: { name: string | null, diet: Diet, allergens: string[], budget: number, remaining: number, over: boolean, conflicts: Record<string, string[]>, saved: { diet: Diet, allergens: string[], budget: number }, extra: { diet: Diet | null, allergens: string[], budget: number | null } },
+  invitation?: { expires_at: string } | null, in_cart?: boolean, order?: { status: Status, placed_at: string, order_id?: string } };
+export type GroupMenu = { version: number, hidden: number, dishes: (Dish & { table: boolean })[], meals: { mine: Combination[], table: Combination[] } };
+export type GroupBrief = { id: string, title: string | null, status: Group['status'], restaurant: { id: string, name: string }, host: boolean, people: number, updated_at: string };
+export type Invited = { title: string | null, city: City, expires_at: string, restaurant: { id: string, name: string, cuisine: string }, group_id?: string };
 
 export class ApiError extends Error {
   constructor(readonly status: number, readonly body: { code?: string, error?: string, cart?: Cart, proposal?: Cart, [key: string]: unknown }) {

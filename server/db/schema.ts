@@ -113,10 +113,65 @@ const times = () => ({
   updatedAt: timestamp('updated_at',{withTimezone:true}).defaultNow().notNull()
 });
 
+/** One order that several people choose for together (8E.4). The group is apart from every personal cart until its host checks out. */
+export const groupOrders = pgTable('group_orders', {
+  id: uuid().primaryKey().defaultRandom(),
+  hostId: uuid('host_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: text(),
+  city: city().notNull(),
+  restaurantId: text('restaurant_id').notNull().references(() => restaurants.id),
+  /** Most the whole order may cost. The host's saved budget always applies on top. */
+  budgetPaise: integer('budget_paise').notNull(),
+  status: text({ enum: ['open', 'locked', 'ordered', 'cancelled'] }).notNull().default('open'),
+  /** Counts every change that somebody has to see before the host approves. */
+  version: integer().notNull().default(1),
+  /** Only the digest of the invitation is kept. Without one nobody can join. */
+  inviteDigest: text('invite_digest').unique(),
+  inviteExpires: timestamp('invite_expires', { withTimezone: true }),
+  ...times()
+}, t => [
+  index().on(t.hostId),
+  check('group_title', sql`length(trim(${t.title})) between 1 and 40`),
+  check('group_limits', sql`${t.budgetPaise} > 0 and ${t.version} > 0`),
+  check('group_status', sql`${t.status} in ('open','locked','ordered','cancelled')`),
+  check('group_invite', sql`(${t.inviteDigest} is null) = (${t.inviteExpires} is null)`)
+]);
+
+/** Somebody in a group. Diet, allergens and budget here only add to the person's saved profile, which is read again at every check. */
+export const groupPeople = pgTable('group_people', {
+  id: uuid().primaryKey().defaultRandom(),
+  groupId: uuid('group_id').notNull().references(() => groupOrders.id, { onDelete: 'cascade' }),
+  userId: owner(),
+  name: text(),
+  diet: diet(),
+  allergens: text().array().notNull(),
+  budgetPaise: integer('budget_paise'),
+  joined: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  /** Taken out by the host. The row stays, so the same person cannot come back with the link. */
+  removed: timestamp({ withTimezone: true })
+}, t => [
+  unique().on(t.groupId, t.userId), index().on(t.userId),
+  check('group_person_name', sql`length(trim(${t.name})) between 1 and 40`),
+  check('group_person_budget', sql`${t.budgetPaise} > 0`)
+]);
+
+/** What somebody chose. Shared food is for everyone in the group and is paid for by all. */
+export const groupItems = pgTable('group_items', {
+  personId: uuid('person_id').notNull().references(() => groupPeople.id, { onDelete: 'cascade' }),
+  dishId: text('dish_id').notNull().references(() => dishes.id),
+  shared: boolean().notNull(),
+  quantity: integer().notNull()
+}, t => [
+  primaryKey({ columns: [t.personId, t.dishId, t.shared] }), index().on(t.dishId),
+  check('group_quantity', sql`${t.quantity} between 1 and 99`)
+]);
+
 export const carts = pgTable('carts', {
   userId: owner().primaryKey(),
   version: integer().notNull(),
   cap: integer('cap_paise'),
+  /** The locked group whose food this cart holds. The cart is then checked for everybody in it, and only emptying it is allowed. */
+  groupId: uuid('group_id').unique().references(() => groupOrders.id, { onDelete: 'set null' }),
   ...times()
 }, t => [check('cart_limits', sql`${t.version} > 0 and ${t.cap} >= 0`)]);
 
@@ -146,6 +201,8 @@ export const orders = pgTable('orders',{
   userId:owner(),
   digest:text().unique().notNull(),
   version:integer().notNull(),
+  /** Unique, so the database itself refuses a second order for the same group. */
+  groupId:uuid('group_id').unique().references(()=>groupOrders.id,{onDelete:'set null'}),
   total:integer('total_paise').notNull(),
   summary:jsonb().$type<OrderSummary>().notNull(),
   placed:timestamp({withTimezone:true}).notNull(),

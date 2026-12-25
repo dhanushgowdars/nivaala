@@ -59,13 +59,13 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8E.1 | Core product intelligence, from the owner's production test | **8E.1A and 8E.1B built, TESTED on this computer and accepted by the developer as local implementations at `1af92f7`.** Every open check stays open. Not deployed, not tried with the real model. Every finding is in [its own table](#owner-findings-from-production-8e1) | Each finding meets its row there, without a model call, migration on production or deployment | REL-1 | 1 day |
 | 8E-W, 8E.3 | Weather intelligence | **Built and TESTED on this computer, waiting for the developer's review**: weather.test.mjs, weatherchat.test.mjs (six cities), weather.spec.ts, outage-weather.spec.ts, and six real requests by hand. Not deployed. [Terms, rules and limits](WEATHER.md) | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
 | 8E-M (F5), 8E.2 | Intelligent meal combinations and budget optimization | **Built, TESTED on this computer and accepted by the developer as a local implementation at `cf8d1e6`**, open checks unchanged. CI passed on the branch: meals.test.mjs (six cities), mealcart.test.mjs, mcp.mjs, meals.spec.ts. Not deployed, not tried with the real model | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
-| 8E.3A | Corrections from the independent audit, before group ordering | **Built and TESTED on this computer, waiting for the developer's review.** 16 findings fixed, one partly, nine open or deferred, each with its evidence: [every finding](#audit-corrections-8e3a). Not deployed, not tried with the real model | The audit's cases are regression tests in English and Hinglish, each finding is fixed or stays listed | [Audit](INDEPENDENT_AUDIT.md) accepted | 3–6 h |
-| 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
+| 8E.3A | Corrections from the independent audit, before group ordering | **Built, TESTED on this computer and accepted by the developer at `ec00e33`, with its documented limits.** CI passed on the branch. 16 findings fixed, one partly, nine open or deferred, each with its evidence: [every finding](#audit-corrections-8e3a). Not deployed, not tried with the real model | The audit's cases are regression tests in English and Hinglish, each finding is fixed or stays listed | [Audit](INDEPENDENT_AUDIT.md) accepted | 3–6 h |
+| 8E-G, 8E.4 | Shared group ordering | **Core built and TESTED on this computer, waiting for the developer's review**: groups.test.mjs, groups.spec.ts. Each requirement: [table](#group-ordering-8e4). Migration 0010 is new and not on Neon. Not deployed | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
 | 9 | Independent testing: external MCP client, 15 additional scenarios, eight hostile kitchens, a rehearsal in the judges' way | Open | Each reported apart from the 40 | REL-1 | 45–90 min |
 | 10 | Final evaluation on the final candidate, reliability, devices, accessibility, final grouped deployment | Open | Own label and quota approval. Earlier scores stay as they are | 8E, 9 | 2–4 h |
 | 11 | README, architecture, evidence, demonstration, walkthrough, submission | Open | See [release and walkthrough](#release-and-walkthrough) | 10 | 1–3 h |
 
-**Next after the first grouped release**, as the developer listed it on 25 December: weather (8E-W, built in 8E.3), meal combinations with budget (8E-M, built in 8E.2), "Why Genie chose this" (X-01), group ordering (8E-G), smart repeat (X-02), safety receipt (X-03), surprise me (X-04), and multi-kitchen planning (X-05) as a stretch. X-06 and X-07 stay future work without explicit approval. Nothing of this was built during the release check.
+**Next after the first grouped release**, as the developer listed it on 25 December: weather (8E-W, built in 8E.3), meal combinations with budget (8E-M, built in 8E.2), "Why Genie chose this" (X-01), group ordering (8E-G, core built in 8E.4), smart repeat (X-02), safety receipt (X-03), surprise me (X-04), and multi-kitchen planning (X-05) as a stretch. X-06 and X-07 stay future work without explicit approval. Nothing of this was built during the release check.
 
 **Proposed, stretch and deferred.** None of these is built or promised. A row moves up only when the developer says so.
 
@@ -81,9 +81,39 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 
 What the addendum changed here: the grouped release now stands between 8D and 8E, a second one after the final evaluation, and meal combinations went from DEFERRED to planned. Its other release checks were already under [Outstanding checks](#outstanding-checks) or were added there. Freeze, submission and deadline are at the top of this page.
 
+## Group ordering (8E.4)
+
+TESTED means on this computer, with the scripted model, in Chrome. Whole suites after the last change of behaviour: 529 server tests and 140 in Chrome passed, none skipped. Server: `tests/groups.test.mjs`. Browser: `web/e2e/groups.spec.ts`.
+
+| Requirement | State | Evidence |
+|---|---|---|
+| Host with an account, isolated group, city, kitchen, combined budget | TESTED | "only an account hosts", "strangers, assistants and people who were removed see nothing" |
+| Secure, expiring, revocable invitation | TESTED | "an invitation is stored as a digest", browser: "a withdrawn link leads nowhere" |
+| Guests and accounts, optional names | TESTED | "a guest who signs up stays in the group", browser: joining on a phone |
+| Own diet, allergens and budget, enforced for own and for shared food | TESTED | "own food fits the person, shared food fits everybody" |
+| Add, edit and remove own food. Shared food, sums, parts, what is left | TESTED | "people choose for themselves", "split to the paisa" |
+| Meal builder for one person and for the table | TESTED | "the meal builder suggests food" |
+| Budget and people at the same moment | TESTED | "simultaneous choices never pass the budget", "room for twelve", "two people who host each other's groups" |
+| One kitchen | TESTED | "one kitchen, true prices" |
+| Host alone reviews, locks, checks out. Usual consent, second approval above INR 2,000 | TESTED | "the host reviews, locks and orders", "above INR 2,000", browser: both |
+| No stale approval, no second order | TESTED | same test, "ordering and reopening at the same time", "a price or kitchen that changes after the lock" |
+| Personal cart never given up unasked | TESTED | "a personal cart is given up only", browser: the question |
+| Updates by themselves | TESTED | "a page asks what changed", browser: two people |
+| Phone layout, Genie, meal cards, kitchen page | TESTED at 360 px, with axe | groups.spec.ts |
+| Eight MCP tools, older calls unchanged | TESTED | "an assistant still has eight tools", the whole server suite |
+
+**Not finished or not checked:**
+
+- Real phones, sharing through a phone's own menu, Firefox, WebKit, the live site, the real model. Migration 0010 on Neon.
+- No notice outside the page: a friend whose page is closed learns nothing of a lock or an order.
+- "Order from here with friends" on a meal opens the kitchen with the meal's dishes not chosen yet.
+- A host cannot hand the group to somebody else. A guest visit of 24 hours that ends takes the guest's access with it.
+- A reopened group needs a new link when the old one has expired. A removed person can come back as somebody new if they still have a link, so the page advises to replace it.
+- The limits in memory (requests per minute) belong to one process, as everywhere in Nivaala.
+
 ## Audit corrections (8E.3A)
 
-From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the developer on 25 December. Its evidence and limits are there. A row changes only with evidence. Nothing planned was removed: group ordering (8E-G) comes next, and every X row stays.
+From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the developer on 25 December. Its evidence and limits are there. A row changes only with evidence. Nothing planned was removed: group ordering (8E-G) followed in 8E.4, and every X row stays.
 
 | Finding | Priority | What was found | State and evidence |
 |---|---|---|---|
@@ -94,7 +124,7 @@ From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the
 | A-05 | P0 | Without a model 17 of 32 ordinary requests end in "unavailable" | **Fixed** for plain requests. The same 32 phrases in six cities: none ends in "unavailable" and none lists food that breaks the request (159 lists, 33 refusals with a true reason). 25 further phrases: 106 lists, 44 refusals, two rules were corrected after reading those. Every such reply says that no assistant took part. `scripts/evaluation/unaided.mjs`, unaided.test.mjs |
 | A-06 | P0 | README: live and MCP address, test access, feature status, results, AI log | **Fixed**: addresses, test access, what is live and what is only built, setup, results with their commit, AI log. Older checks moved to [DEVELOPMENT](DEVELOPMENT.md). To be read again after the deployment, when "Built" becomes "Live" |
 | A-07 | P0 | Rotate the database credential, and keep its state out of public notes | Open, for the developer. Its sentences were taken out of the present documents, the git history still has them |
-| A-08 | P0 | Migration 0009 on Neon, deployment of 8E, smoke tests | Deferred to the release, for the developer. 8E.3A adds no migration |
+| A-08 | P0 | Migrations 0009 and 0010 on Neon, deployment of 8E, smoke tests | Deferred to the release, for the developer. 8E.3A adds no migration, 8E.4 adds 0010 |
 | A-09 | P1 | The 40 intents have not run since `accd56d`. 8E never ran with a real model | Deferred to the final evaluation, which needs the developer's approval of the calls |
 | A-10 | P1 | Lists by the weather repeat one dish, up to four times of five | **Fixed**. 24 lists on the real catalogue, six cities by rainy, cool, hot and neutral: no dish twice. Where a city has only one or two fitting foods the usual ones join and are not called fitting. craving.test.mjs, weatherchat.test.mjs, [WEATHER](WEATHER.md#on-home-8e3a) |
 | A-11 | P1 | `HEAD /` and `GET /` without `text/html` answer 404 | **Fixed** on this computer, not deployed. The pages of the site answer HEAD, `*/*` and no Accept. Unknown addresses, `/api`, `/mcp` and requests for JSON alone stay 404 for them. access.test.mjs |
@@ -365,7 +395,7 @@ Support English and Hinglish only. Politely explain the supported languages for 
 3. Add voice ordering with speech input and output, retaining explicit confirmation.
 4. Consider simplified shared-link group orders only after all mandatory functionality is complete and time permits.
 
-Contextual rankers may reorder only the exact items from commerce eligibility. Keep alternatives separate and revalidate selections against availability, diet, allergens and spending limits. Weather, speech and group ordering remain future work.
+Contextual rankers may reorder only the exact items from commerce eligibility. Keep alternatives separate and revalidate selections against availability, diet, allergens and spending limits. Weather (8E.3), speech (8D.2) and group ordering (8E.4) follow this.
 
 ## Feature checklist
 
@@ -410,7 +440,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Names, safe replies, live cart card, voice by language | Scoring, 8E.1B | TESTED: presentation.spec.ts, web-logic.test.mjs, accounts.test.mjs | Nothing raw, nothing invented, checkout only on request | Real devices |
 | Provider limits | Reliability, 8E.1B | TESTED: fallback.test.mjs | No request while a pause runs, at most 9 in a message, no change made twice | Real Groq |
 | Weather | Bonus, 8E-W | TESTED: weather.test.mjs, weatherchat.test.mjs, weather.spec.ts | Open-Meteo by city, cached, falls back to time of day | From Render, real model, real devices |
-| Group ordering by link | Bonus, 8E-G | PLANNED | Two people, expiring link, everyone's allergies apply, host checks out | All |
+| Group ordering by link | Bonus, 8E-G | TESTED: groups.test.mjs, groups.spec.ts | Two people, expiring link, everyone's allergies apply, host checks out | Neon migration, live site, real devices |
 | Unified "Why Genie chose this" | Signature, X-01 | PROPOSED | See [remaining work](#remaining-work), as for all X rows | Decision |
 | Smart repeat of a previous meal | Optional, X-02 | PROPOSED | | Decision |
 | Improved safety receipt | Optional, X-03 | PROPOSED | | Decision |
