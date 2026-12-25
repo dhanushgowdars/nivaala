@@ -35,6 +35,7 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | 8B | 24 | An order followed inside Genie: every step pushed by the server to one card, with cancelling while it is possible and the simulation named. One connection for each order, no repeated step, right again after a lost connection or a reload, nothing after the end. No model called, no migration, eight tools. TESTED on this computer on branch `p8-features` with targeted tests, see [CHANGELOG](CHANGELOG.md). Firefox and WebKit not run. Not deployed. Waiting for the developer's review |
 | P8 integration | 24 | P7.3E, 8A and 8B on one branch, `p8-integration`, and Genie keeps to food: other subjects turned down, mixed messages split, interruptions leave the conversation, the cart and a waiting preview as they were and approve nothing. English and Hinglish. No model called, no migration, eight tools. 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. [CHANGELOG](CHANGELOG.md). Not measured with the real model. Not deployed. Accepted by the developer as a local implementation |
 | 8C | 24 | Preference memory: cuisine, heat and dishes from the person's own delivered orders, at least two that agree. It only moves food up in Genie's lists, says so with true counts, and can be read, switched off and cleared in the profile. What is asked for now, diet, allergens and budget come first. Never adds or orders. TESTED on this computer on branch `p8-integration` with targeted tests: 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped. No model called, eight tools, **migration 0008**. Whole suites, Firefox and WebKit not run. Not measured with the real model. Not deployed. [CHANGELOG](CHANGELOG.md). Waiting for the developer's review |
+| 8D.1 | 25 | Hinglish through the whole order (8D-H): spellings, amounts in words, limits, changes, trade-offs, memory, yes and no. Rules in code only, no model called, no migration, eight tools. TESTED on this computer on branch `p8-integration`: 246 server tests in 23 related files passed, 18 of them new, none skipped. Typecheck and build passed. Browser tests and whole suites not run. Not measured with the real model. Not deployed. [CHANGELOG](CHANGELOG.md). Waiting for the developer's review |
 | P7.4 | Needs approval | Production migrations 0006, 0007 and 0008, build command, push and release. [Checklist](RELEASE.md) |
 | P8 | 24 | Why this fits, eligible alternatives, tracking SSE and delivered-order memory are built (8A to 8C). Time ranking is open. |
 | P9 | 24–25 | Run 25 or more official cases end to end, target all 40. Publish real counts and a regression example. Recheck public MCP from outside the app. |
@@ -49,7 +50,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 
 | ID | Work | State | Accepted when | Depends on | Effort |
 |---|---|---|---|---|---|
-| 8D-H (8D.1) | Hinglish through the whole order | Partly built, in work | Search, limits, changes, trade-offs, memory, consent and other subjects work in everyday Hinglish. An unclear yes never orders | 8C | 15–30 min |
+| 8D-H (8D.1) | Hinglish through the whole order | Built and TESTED on this computer in 8D.1, waiting for review. Open: in the browser, and with the real model | Search, limits, changes, trade-offs, memory, consent and other subjects work in everyday Hinglish. An unclear yes never orders | 8C | 15–30 min |
 | 8D-V | Voice in and out | Partly built | Works with a real microphone on a phone, words are read back, only Send sends | A real device | 20–40 min |
 | 8D-T | Time intelligence | Partly built: Home only | Genie's order follows IST with a fixed-clock test. Eligibility never changes | — | 10–20 min |
 | REL-1 (P7.4) | First grouped release | Needs approval | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
@@ -229,7 +230,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 |---|---|
 | Check with the real model, 13 cases | **Done in P7.3D**, 11 of 13. [Result](EVALUATION.md#plan-for-a-check-with-the-real-model-p73d) |
 | A time or rating limit can be dropped only in chat, with words such as "no rush". The page shows it but has no button for it | **Closed in 8A**, `web/e2e/tradeoffs.spec.ts` |
-| Prices in words are recognised by "hundred" or "sau" and not worked out | Accepted. The model's number is then used |
+| Prices in words are recognised by "hundred" or "sau" and not worked out | **Closed in 8D.1** for the usual forms ("do sau", "dhai sau", "ek hazaar", "two hundred"), `tests/hinglish-order.test.mjs` |
 | The chooser that weighs price against time | **Closed in 8A**, `tests/tradeoffs.test.mjs` |
 | Answer text streamed from the provider | Built in P7.3C, seen with Groq in P7.3D |
 | A price or a time in an answer belongs to its own dish | **Fixed in P7.3D**, `tests/figures.test.mjs`. A dish called by a short name ("the dosa") is not recognised, so its price is left out |
@@ -327,7 +328,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | G3 Live tracking | Signature, P7, 8B | TESTED on the order page and inside Genie: tracking.test.mjs, tracking.spec.ts | Changes appear without a reload or a question, once, for the owner only | Behind Render's proxy |
 | Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |
 | Budget remaining | Signature, P7 | TESTED | Live, and shown once | — |
-| Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. Refusals TESTED | Whole order in Hinglish, in the browser | Real model in the browser (P9) |
+| Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. 8D.1: whole order, spellings, limits, trade-offs, memory and consent TESTED through the API in hinglish-order.test.mjs | Whole order in Hinglish, in the browser | Browser test, real model (P9) |
 | Voice | Bonus, P7 | PARTIALLY IMPLEMENTED. Browser speech input with read-back TESTED with a stand-in recogniser, level bars TESTED with a real audio signal. Spoken replies: voice choice, memory, late lists and fallback TESTED with stand-in voices | Words are read back and sent only when the person presses Send | Real microphone and phone, how each voice sounds |
 | Time of day | Bonus, P7, P8 | PARTIALLY IMPLEMENTED. Home greets and orders its rows by meal time | Order changes, eligibility does not | Fixed-clock test, use inside Genie |
 | Weather | Bonus, 8E-W | PLANNED | Open-Meteo by city, cached, falls back to time of day | All |

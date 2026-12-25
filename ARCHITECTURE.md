@@ -103,6 +103,7 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | server/routes/chat.ts | Authentication, input, rate limit and status mapping |
 | server/genie/conversations.ts | Turn records, ownership, lease, journal and saved replies |
 | server/genie/controller.ts | Tool loop, approvals, recovery and all order and preview text |
+| server/genie/spelling.ts | One spelling for common Hinglish words, and amounts in words as digits, before any rule reads them |
 | server/genie/understand.ts | Reads short English and Hinglish messages: picks, quantities, comparisons, ordering and cancelling |
 | server/genie/replies.ts | Every reply that code writes, in English and Hinglish |
 | server/genie/grounding.ts | Checks facts and claims in text the model wrote |

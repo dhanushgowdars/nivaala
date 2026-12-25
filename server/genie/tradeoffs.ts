@@ -84,12 +84,12 @@ export function relaxed(query: Args, list: Change[]) {
   return out;
 }
 
-const letter = /^(?:(?:i(?:ll| will)?|please|okay|ok|haan|yes) )*(?:(?:(?:choose|pick|take|go with|want) )?option ([a-d])|(?:choose|pick|take|go with) ([a-d])|([a-d]))(?: (?:please|wala|wali|chahiye|theek hai|karo|kar do|lelo))*$/;
+const letter = /^(?:(?:i(?:ll| will)?|please|okay|ok|haan|yes) )*(?:(?:(?:choose|pick|take|go with|want) )?option ([a-d])|(?:choose|pick|take|go with) ([a-d])|([a-d]))(?: (?:please|hi|wala|wali|chahiye|theek hai|sahi hai|chalega|chalegi|karo|kar do|kardo|lelo|le lo|de do))*$/;
 /** The letter of a choice, when the whole message is one. */
 export const lettered = (message: string) => { const m = letter.exec(clean(message)); return (m?.[1] ?? m?.[2] ?? m?.[3])?.toUpperCase(); };
 /** The one choice the message names. A yes, a number or a wish in other words is not one. */
 export const picked = (message: string, choices: Choice[]) => choices.find(c => clean(c.say) === clean(message)) ?? choices.find(c => c.id === lettered(message));
 
-const gone: [Limit & ('time' | 'rating'), RegExp][] = [['time', /^(?:no time limit|no rush|no hurry|any time is fine|time limit hata do|koi jaldi nahi(?: hai)?)$/], ['rating', /^(?:no rating limit|any rating|any rating is fine|rating limit hata do)$/]];
+const gone: [Limit & ('time' | 'rating'), RegExp][] = [['time', /^(?:no time limit|no rush|no hurry|any time is fine|time (?:ki )?limit hata (?:do|dijiye)|(?:koi )?jaldi nahi(?: hai)?|time koi bhi chalega|time ki (?:koi )?(?:chinta|dikkat|limit) nahi(?: hai)?)$/], ['rating', /^(?:no rating limit|any rating|any rating is fine|rating (?:ki )?limit hata (?:do|dijiye)|rating koi bhi chaleg[ai]|rating se (?:koi )?(?:farak|fark) nahi padta|rating ki (?:koi )?(?:chinta|limit) nahi(?: hai)?)$/]];
 /** The whole message takes back a time or a rating limit. */
 export const takesBack = (message: string) => gone.find(([, words]) => words.test(clean(message)))?.[0];

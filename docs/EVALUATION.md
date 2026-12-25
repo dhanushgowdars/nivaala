@@ -360,6 +360,12 @@ The reader was also tried without a model on the 40 official intents and on abou
 
 Each runs once, on a frozen commit, and misses are published. The result is reported as "x of 13 checks" and never as a new score out of 40. A new full run would need its own label, about 55 requests and its own approval.
 
+#### Everyday Hinglish (8D.1)
+
+`tests/hinglish-order.test.mjs`, scripted model, so this measures the rules in code and not how a model understands Hinglish. All nine tables of phrases failed on the code before. With them, eight conversations through HTTP, MCP and PostgreSQL: a whole order, unclear answers, refusals, two approvals, a craving, allergies, a trade-off and mixed messages. The model in them claims orders and fills the cart on purpose.
+
+No published score changes. With the real model, Hinglish search, changes and consent are an open check (P9).
+
 ### Real model: gemini-3.5-flash-lite on gemini
 
 Commit 1f521ac, code 823dbb5b78c36fb8, marking 200c3a9e9bc1, data 0065382e29282cd8, prompt a4c9beb08c30, default budget ₹500.

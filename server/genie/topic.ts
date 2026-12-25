@@ -3,7 +3,7 @@ import { baseName, escaped } from './grounding.js';
 import { vocabulary } from './restrictions.js';
 import { statesNothing } from './streaming.js';
 import type { Dish } from './types.js';
-import { clean, read, wantsOrder } from './understand.js';
+import { clean, content, read, wantsOrder } from './understand.js';
 
 // Whether a message is about food, clause by clause. A subject word alone decides nothing: the clause has to ask for that
 // subject, outside of a phrase such as "for the cricket match", and must hold no sign of food. When in doubt it counts as food and the
@@ -104,6 +104,8 @@ export function doubtful(message: string, names: string[] = []): 'all' | 'some' 
     const text = spaced(c.text);
     // "Is it good?" is about what is on the screen.
     if (!plain[i] || / (?:it|its|this|that|these|those|they|them|their|both|dono|inme|inmein|unme|one|first|second|third|last|isko|ise|ye|yeh|wo|woh|iska|uska) /.test(text)) return false;
+    // "Jaldi chahiye" and "zyada mehnga nahi chahiye" name no subject at all.
+    if (!content(c.text)) return false;
     return (asking.test(text) || /\?/.test(c.after)) && !statesNothing(text.replace(new RegExp(`(?<= )(?:${question}|${request})(?= )`, 'g'), ' '));
   });
   const about = has(subject).test(spaced(message));

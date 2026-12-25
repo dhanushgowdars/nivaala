@@ -1,5 +1,18 @@
 # Significant milestones
 
+## 25 December 2026
+
+- 8D.1 TESTED on this computer from `c5aa85d`, branch `p8-integration`, scripted model only, nothing deployed. 246 server tests in 23 related files passed, 18 of them new, none skipped. Typecheck and build passed. Browser tests, whole suites, Firefox and WebKit not run.
+- 8D.1, spelling: "nhi", "krdo", "chaiye", "jyada", "phela", "moongphalli" and other usual variants are read as one word (`server/genie/spelling.ts`). Names on the menu are never respelled, checked on the whole catalogue.
+- 8D.1, limits that were lost: "300 se zyada nahi", "zyada se zyada 300", "300 ka budget", "250 me", "do sau tak", "dhai sau", "20 minute se zyada nahi" and "20 min me chahiye" now hold. "300 se kam nahi" is a lower bound and was taken for a limit.
+- 8D.1, allergies: "doodh se dikkat hai" now counts, "doodh se koi dikkat nahi" does not. Nothing said in chat takes an allergy back, as before.
+- 8D.1, found and corrected, English too: "don't raise my limit to 600" and "budget mat badhao 900" **raised** the limit for the order, up to the saved budget.
+- 8D.1, found and corrected: "haan, order theek karo" (put the order right) counted as a yes. "Biryani khane ka man kar raha hai" and "suggest karo" counted as leave to change the cart. "Rehne do" (leave it) was read as the number two.
+- 8D.1, yes and no: "haan kardo", "haan, theek hai kar do", "haan bilkul", "haan pakka", "haan mangwa do" and "confirm kar do" are clear. "Theek hai kar do", "chalega", "accha theek hai", "haa", "hmm" and "bilkul" keep the preview and ask again. "Nahi rehne do", "nahi chahiye" and "order nahi karna" end it without a model call. 4.8 million combinations of common words were tried: none with a no, a doubt, a question or a change in it is a yes.
+- 8D.1, changes: "ek kam kar do", "bas ek kar do", "dusra dikhao", "ye wala nahi", "budget 400 kar do" and "a chalega" are read without a model. An okay after "shall I show the preview?" shows it, and orders nothing.
+- 8D.1, old and new rules compared on 1,966 messages from the tests and the official intents: 54 differ, all looked at. Of the official ones only a stray "minutes" went from a food name.
+- The roadmap was reconciled with the developer's addendum in `c5aa85d`. Proposals stay proposals.
+
 ## 24 December 2026
 
 - P8 integration at `0986d84` accepted by the developer as a local implementation.

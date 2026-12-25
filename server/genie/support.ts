@@ -1,5 +1,6 @@
 import { includesWords, wantsSweet, words } from '../commerce/text.js';
 import type { Order } from './choice.js';
+import { plain, respell } from './spelling.js';
 import type { ConversationState } from './types.js';
 import { clean } from './understand.js';
 
@@ -14,7 +15,7 @@ type Args = Record<string, any>;
 const values: Record<string, number> = { ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90, das: 10, pandrah: 15, bees: 20, tees: 30, chalis: 40, pachas: 50 };
 const count = `(\\d{1,3}|${Object.keys(values).join('|')})(?: (five))?`;
 const minutes = (text: string) => text
-  .replace(/ (?:half an hour|half hour|aadh[aei] ghant[aei]|adh[aei] ghant[aei]) /g, ' 30 minutes ').replace(/ (?:dedh ghant[aei]|one and a half hours?|1 5 hours?) /g, ' 90 minutes ')
+  .replace(/ (?:half an hour|half hour|aadh[aei] ghant[aei]|adh[aei] ghant[aei]) /g, ' 30 minutes ').replace(/ paune? ghant[aei] /g, ' 45 minutes ').replace(/ (?:dedh ghant[aei]|one and a half hours?|1 5 hours?) /g, ' 90 minutes ')
   .replace(/ (?:an|one|1|ek) (?:hour|ghant[aei]) /g, ' 60 minutes ').replace(/ (?:two|2|do) (?:hours|ghant[aei]) /g, ' 120 minutes ');
 const spaced = (message: string) => ' ' + clean(message) + ' ';
 
@@ -23,8 +24,8 @@ function durations(message: string) {
   const text = minutes(spaced(message));
   return [...text.matchAll(new RegExp(` ${count} ?(?:min|mins|minutes?|minat) `, 'g'))].map(m => {
     const before = text.slice(0, m.index + 1), after = text.slice(m.index + m[0].length - 1);
-    const longer = / (?:over|above|after|least|since|(?<!no |not )more than|been|waiting|waited)(?: \w+)? $/.test(before) || /^ (?:ago|se zyada|se jyada|or more|baad) /.test(after);
-    const limit = !longer && (/ (?:within|under|below|less than|max|maximum|at most|up ?to|by|not? (?:more|longer) than)(?: the next)? $/.test(before) || /^ (?:tak|ke andar|se kam|se pehle|max|maximum|or less|or faster|delivery|mein (?:chahiye|chaiye|aa\w*|pahunch\w*|mil\w*)) /.test(after)
+    const longer = !/^ se zyada (?:nahi|na|mat) /.test(after) && (/ (?:over|above|after|least|since|(?<!no |not )more than|been|waiting|waited)(?: \w+)? $/.test(before) || /^ (?:ago|se zyada|se jyada|or more|baad) /.test(after));
+    const limit = !longer && (/ (?:within|under|below|less than|max|maximum|at most|up ?to|by|not? (?:more|longer) than)(?: the next)? $| zyada se zyada $/.test(before) || /^ (?:se zyada (?:nahi|na|mat)|tak|ke andar|se kam|se pehle|max|maximum|or less|or faster|delivery|(?:mein|me) (?:chahiye|aa\w*|pahunch\w*|mil\w*|de do|la do)) /.test(after)
       || / (?:in|mein) $/.test(before) && / (?:arriv\w*|deliver\w*|reach\w*|get here|be here) (?:\w+ ){0,3}$/.test(before.replace(/ in $/, ' ')));
     return { value: (values[m[1]!] ?? Number(m[1])) + (m[2] ? 5 : 0), longer, limit };
   });
@@ -41,32 +42,34 @@ export function heard(old: Wishes | undefined, message: string): Wishes | undefi
   const text = spaced(message);
   const time = durations(message).filter(d => d.limit).map(d => d.value);
   if (time.length) next.minutes = Math.min(...time);
-  else if (/ (?:no (?:rush|hurry|time limit)|not in a (?:rush|hurry)|(?:any|take your) time|whenever|(?:koi )?jaldi nahi\w*|time (?:does ?nt|does not|is not|is ?nt) (?:matter|important|an issue|a problem)|(?:does ?nt|does not) matter (?:how long|when)|ignore the time|forget the time) /.test(text)) delete next.minutes;
+  else if (/ (?:no (?:rush|hurry|time limit)|not in a (?:rush|hurry)|(?:any|take your) time|whenever|(?:koi )?jaldi nahi\w*|time (?:does ?nt|does not|is not|is ?nt) (?:matter|important|an issue|a problem)|(?:does ?nt|does not) matter (?:how long|when)|ignore the time|forget the time|time (?:ki|ka|se) (?:koi )?(?:limit|dikkat|chinta|tension|fikar|parwah|farak|fark) (?:nahi|mat)|time koi bhi|aaram se|der (?:ho|hogi|lage)\w*(?: jaye)?(?: to| toh)? chaleg[ai]) /.test(text)) delete next.minutes;
   const rating = stars(message);
   if (rating !== undefined) next.rating = rating;
-  else if (/ (?:any rating|no rating limit|ratings? (?:does ?nt|does not|do not|dont) matter|ignore the ratings?) /.test(text)) delete next.rating;
+  else if (/ (?:any rating|no rating limit|ratings? (?:does ?nt|does not|do not|dont) matter|ignore the ratings?|rating (?:se |ki |ka )?(?:koi )?(?:farak|fark|chinta|limit|matlab) (?:nahi|mat)|rating koi bhi) /.test(text)) delete next.rating;
   return Object.values(next).some(v => v !== undefined) ? next : undefined;
 }
 
-const amounts = (message: string) => [...message.normalize('NFKC').replaceAll(',', '').toLowerCase()
+const amounts = (message: string) => [...plain(message).replaceAll(',', '')
   .replace(/\b\d+(?:\.\d+)?\s*(?:min\w*|hours?|hrs?|ghant\w*|km|kms|stars?|people|persons?|log|plates?|portions?)\b/g, ' ').matchAll(/\d{2,6}(?:\.\d{1,2})?/g)].map(m => Number(m[0]));
 const inWords = /\b(?:hundred|sau|thousand|hazaa?r)\b/i;
 const near = (a: number, b: number) => Math.abs(a - b) <= 1;
 
-const quick = /\b(?:quick(?:ly|er|est)?|fast(?:er|est)?(?! food)|asap|urgent(?:ly)?|in a hurry|soon(?:est)?|turant|jaldi(?! nahi))\b(?<!not in a hurry)/i;
-const cheap = /\b(?:cheap(?:er|est)?|affordable|inexpensive|economical|low[- ]?(?:price|cost)\w*|(?:not|less) (?:too |very |so )?(?:expensive|costly)|sast[aei]\w*|kam (?:daam|price|paise))\b/i;
+const quick = /\b(?:quick(?:ly|er|est)?|fast(?:er|est)?(?! food)|asap|urgent(?:ly)?|in a hurry|soon(?:est)?|turant|fatafat|phatafat|jhatpat|jaldi(?! nahi))\b(?<!not in a hurry)/i;
+const cheap = /\b(?:cheap(?:er|est)?|affordable|inexpensive|economical|low[- ]?(?:price|cost)\w*|(?:not|less) (?:too |very |so )?(?:expensive|costly)|sast[aei]\w*|(?:kam (?:daam|price|paise)|paise kam)|(?:mehe?ng|mahang)[aei] (?:wal[aei] )?(?:nahi|na|mat))\b/i;
 const loved = /\b(?:(?:best|top|highest|highly|well|good)[- ]?(?:rated|ratings?|reviewed|reviews)|popular|sabse acch?[aei])\b/i;
 const taste = /\b(?:spic\w*|mild\w*|hot|chill?i\w*|bland|teekh\w*|tikh\w*|mirch\w*)\b/i;
 const comparing = { price: /\b(?:cheaper|less expensive|sast[aei]\w*|lower)\b/i, time: /\b(?:faster|quicker|sooner|jaldi)\b/i };
 
 /** What the person said matters most: speed, price or rating. Undefined when they named none or several. */
-export function preference(message: string): Order | undefined {
+export function preference(text: string): Order | undefined {
+  const message = respell(text);
   const said = ([['fastest', quick], ['lowest_price', cheap], ['highest_rated', loved]] as const).filter(([, word]) => word.test(message));
   return said.length === 1 ? said[0]![0] : undefined;
 }
 
 /** Splits what the model asked for into what the person's words support and what is only the model's own idea. */
-export function supported(input: Args, state: ConversationState, message: string): { args: Args, prefer: Args, dropped: string[] } {
+export function supported(input: Args, state: ConversationState, text: string): { args: Args, prefer: Args, dropped: string[] } {
+  const message = respell(text);
   const args = { ...input };
   const prefer: Args = {};
   const dropped: string[] = [];

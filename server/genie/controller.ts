@@ -94,7 +94,7 @@ const activity: Record<string, [string, string]> = {
 const final = new Set(['budget_exceeded', 'restaurant_conflict', 'closed', 'diet', 'allergen', 'quantity_limit', 'stale_version', 'stated_limit', 'uncertain']);
 const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
 // A casual yes to a question about the cart. An order still needs isApproval on a real preview.
-const agrees = (message: string) => isApproval(message) || /^(?:ok|okay|sure|ji|ji haan|theek hai|thik hai|kar do|ha|do it|yes do it|haan daal do|haan add karo|yes add it|add it|daal do)$/.test(clean(message));
+const agrees = (message: string) => isApproval(message) || /^(?:ok|okay|sure|ji|ji haan|(?:(?:ok|ji|chalo|accha|acha) )?(?:theek|thik) hai|(?:(?:ok|ji|haan|chalo|(?:theek|thik) hai) )?(?:kar do|kardo)|ok ji|ha|haa|do it|yes do it|haan daal do|haan add karo|yes add it|add it|daal do)$/.test(clean(message));
 
 /** A yes to giving up the cart for the dish that was named. Any other word may mean another dish, or a no. */
 const givesUpCart = (message: string) => agrees(message) || /^(?:(?:yes|haan|ha|ok|okay|sure|ji|please) )*(?:(?:replace|empty|clear)(?: (?:it|the|my|cart|basket|order|and|add|that|this|please))*|(?:cart |ise |isko |ko )*(?:khali|badal\w*)(?: (?:karo|kar|do|kardo|karke|daal|dalo|daalo|add|please))*)$/.test(clean(message));
@@ -850,7 +850,8 @@ async function turn({ db, userId, turnId, message: full, run, store, seals, mode
         const best = dishes.length ? await personal(dishes) : dishes;
         return best.length ? done('options', `${list(best, query)}\n${say.which(best.length)}`) : failure && unavailable(failure);
       }
-      case 'checkout': return agrees(message) || approving ? checkout() : undefined;
+      // A preview orders nothing, so any okay is enough for it.
+      case 'checkout': return agrees(message) || approving || acknowledges(message) ? checkout() : undefined;
       case 'quantity': case 'change':
         if (agrees(message) && line(asked.dish_id)) return question(asked, asked.kind === 'change' ? say.ask.change(line(asked.dish_id).name) : say.ask.quantity(line(asked.dish_id).name));
         if (whole && quantity && !reading.pick && !reading.more && line(asked.dish_id)) return apply({ operation: 'set', dish_id: asked.dish_id, quantity });

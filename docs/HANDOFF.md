@@ -1,4 +1,4 @@
-# Handoff · 24 December 2026
+# Handoff · 25 December 2026
 
 For a fresh session. It points to the documents that decide, and does not replace them: [PROJECT](../PROJECT.md) for the rules, [ROADMAP](ROADMAP.md) for every feature and open check, [RELEASE](RELEASE.md) for the deployment, [EVALUATION](EVALUATION.md) for results.
 
@@ -7,9 +7,10 @@ For a fresh session. It points to the documents that decide, and does not replac
 | | |
 |---|---|
 | Accepted code | The P8 integration at `0986d84` on `p8-integration`, with P7.3E, 8A and 8B in it. Local only |
-| Waiting for review | 8C, preference memory, the commit after `0986d84` on `p8-integration`. It needs migration 0008. `p7-web` and `p8-features` are unchanged |
+| Waiting for review | On `p8-integration`: 8C, preference memory, at `2406d84`, which needs migration 0008. 8D.1, Hinglish, the newest commit of code, no migration. `p7-web` and `p8-features` are unchanged |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
 | Neon | Migrations 0000–0005 at the last release |
+| Checks of 8D.1 | 246 server tests in 23 related files passed, 18 of them new, none skipped. Typecheck and build passed. No browser test was run |
 | Checks of 8C | 131 server tests in nine files and 56 in seven Chrome files passed on the final code, none skipped. The whole suites were not repeated |
 | Last full checks (P8 integration, before 8C) | 305 server tests passed, none skipped, and Chrome 104 of 104, both whole suites on the final code. MCP rehearsal 15 of 15, catalogue 28 of 28 and scripted evaluation 38/40 are from P7.4A and were not repeated. Firefox and WebKit last ran in P7.3C |
 | Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Later corrections are not in that number |
@@ -18,14 +19,15 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 **Required by the challenge, all to be kept:** M1 accounts and profile, M2 commerce and simulated lifecycle, M3 MCP with eight tools and per-user access, M4 Genie, M5 guardrails in code, M6 at least 25 intents end to end with results in the README, G1 streaming with visible actions, G2 preference memory, G3 live tracking in the chat, and bonuses. Endpoint and tool names stay exactly as they are. Points and evidence are in the [roadmap](ROADMAP.md#evidence-by-scoring-area).
 
-## Tonight, in this order
+## Next, in this order
 
 Each step needs the developer's go-ahead in that session.
 
-1. **8C.** Review, see below. The P8 integration is accepted.
-2. **P7.4, public deployment**, after both whole suites on the final commit.
+1. **8C and 8D.1.** Review, see below. The P8 integration is accepted.
+2. **8D-V and 8D-T**, voice and time of day. Not started.
+3. **P7.4, public deployment**, after both whole suites on the final commit.
 
-The result of P7.3D describes the frozen build and not 8A, 8B or 8C.
+The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.1.
 
 ## P7.3D, finished
 
@@ -61,6 +63,13 @@ The commands to start PostgreSQL again are in `.local/SESSION.md` on the develop
 - The code answers 503 on `/ready` until 0008 has run.
 - Tests used a new disposable server on D:, port 56450, in `.local/p8c/pg`, stopped afterwards. Start it with `postgres -D .local/p8c/pg -p 56450 -h 127.0.0.1`. Drive C: had 3.8 GB free. The server on 55440 was not touched.
 
+## 8D.1, Hinglish
+
+- `server/genie/spelling.ts` makes one spelling and digits first. The rules stayed where they were. New wordings go into the tables of `tests/hinglish-order.test.mjs` first.
+- Not measured with the real model. For wording no rule knows, the model decides as before, inside the same limits.
+- Known limits: Latin script only, Devanagari is answered in Hinglish but its limits are not read by rules. "250 me" is a price from three digits on. "Isme anda to nahi hai?" is taken as "no egg", the careful reading. "Upar wala", "dono add kar do" and "kitna hua" go to the model.
+- Databases: the evidence server on 55440 and the review site on 3310 were stopped and stayed stopped. Their files were not opened. Tests used the disposable server in `.local/p8c/pg` on D:, port 56450, stopped afterwards. Free on 25 December: C: 8.5 GB, D: 16.5 GB.
+
 ## P7.4, deployment
 
 Follow [RELEASE](RELEASE.md) line by line. In short:
@@ -74,7 +83,7 @@ Follow [RELEASE](RELEASE.md) line by line. In short:
 
 ## Still to build
 
-The order, acceptance and the proposed, stretch and deferred ideas (X-01 to X-07) are in the [roadmap](ROADMAP.md#remaining-work). In short: 8D Hinglish, voice, time of day. Then the first grouped release. Then 8E weather, meal combinations, group order. Then 9 independent testing, 10 final evaluation and deployment, 11 submission. No X idea is promised or built.
+The order, acceptance and the proposed, stretch and deferred ideas (X-01 to X-07) are in the [roadmap](ROADMAP.md#remaining-work). In short: 8D voice and time of day, after Hinglish. Then the first grouped release. Then 8E weather, meal combinations, group order. Then 9 independent testing, 10 final evaluation and deployment, 11 submission. No X idea is promised or built.
 
 If time runs out, the [cut order](ROADMAP.md#scope-and-cut-order) applies. A cut stays visible in the roadmap as deferred.
 

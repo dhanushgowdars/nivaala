@@ -69,7 +69,7 @@ export function memoryService(db: NodePgDatabase, userId: string) {
   };
 }
 
-const fresh = / (?:(?:something|anything|somewhere) (?:new|different|else)|different|alag|naya|nay[ai]|not (?:my|the) usual|surprise|never (?:had|tried)|(?:ignore|forget|without|not like|dont use) (?:my )?(?:past|previous|old|earlier|usual|last|history|taste|preferences?|memory)) /;
+const fresh = / (?:(?:something|anything|somewhere) (?:new|different|else)|different|alag|naya|nay[ai]|not (?:my|the) usual|surprise|never (?:had|tried)|(?:ignore|forget|without|not like|dont use) (?:my )?(?:past|previous|old|earlier|usual|last|history|taste|preferences?|memory)|puran[aei] (?:orders?|pasand) (?:mat|chhod\w*|bhool\w*|ignore)|(?:roz|hamesha) wal[aei] nahi) /;
 const feel = / (?:spic\w*|mild\w*|hot|chill?i\w*|bland|teekh\w*|tikh\w*|mirch\w*|light|halk[aei]|heavy|health\w*|sweet\w*|meeth[aei]|mithai|desserts?|plain|sad[aei]|stomach|pet|fever|bukhar|sick|bimar) /;
 
 export type Signals = Pick<Learned, 'cuisines' | 'spice' | 'dishes'>;
@@ -108,9 +108,10 @@ export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number)
 export function aboutMemory(message: string): 'show' | 'change' | undefined {
   const text = ` ${clean(message)} `;
   const taste = '(?:taste|tastes|preferences?|preference memory|food memory|food habits?|pasand)';
-  if (new RegExp(` (?:forget|delete|clear|reset|erase|wipe|remove|disable|turn off|switch off|stop) (?:\\w+ ){0,4}?(?:my ${taste}|preference memory|your memory|what you (?:\\w+ )?(?:know|knew|learne?d|learnt|remember\\w*)|(?:learning|remembering) (?:\\w+ )?(?:me|my)) | (?:meri|mera) (?:pasand|taste|preference) (?:bhool|bhul|hata|delete|reset)`).test(text)) return 'change';
+  if (new RegExp(` (?:forget|delete|clear|reset|erase|wipe|remove|disable|turn off|switch off|stop) (?:\\w+ ){0,4}?(?:my ${taste}|preference memory|your memory|what you (?:\\w+ )?(?:know|knew|learne?d|learnt|remember\\w*)|(?:learning|remembering) (?:\\w+ )?(?:me|my)) | (?:meri|mera|puran[aei]) (?:pasand|taste|preferences?) (?:ko )?(?:bhool|bhul|hata|delete|reset|yaad (?:mat|na)|mat yaad)`).test(text)) return 'change';
   if (new RegExp([` what (?:do|did|have|all do) you (?:know|remember|learne?d?|learnt|have) (?:\\w+ ){0,3}?(?:about|of|on|from) (?:me|my (?:${taste}|orders|past orders|order history)) $`, ` (?:show|see|tell)(?: me)? (?:my ${taste}|what you (?:know|remember|have learned|learned) about me) $`,
     ' what (?:do i|food do i|dish do i) (?:usually|normally|often|like|always) (?:to )?(?:order|eat|have|get|like)? ?$', ` (?:what is|whats|what are) my (?:usual|usual orders?|${taste}) $`,
-    ' (?:mere|mujhe|meri|mera) (?:\\w+ ){0,3}?(?:kya pasand hai|baare (?:mein|me) kya (?:\\w+ ){0,2}?(?:jaante|jante|pata|yaad)\\w*|usual kya hai|pasand kya hai) '].join('|')).test(text)) return 'show';
+    ' (?:mere|mujhe|meri|mera) (?:\\w+ ){0,3}?(?:kya pasand hai|baare (?:mein|me) kya (?:\\w+ ){0,2}?(?:jaante|jante|pata|yaad)\\w*|usual kya hai|pasand kya hai) ',
+    ' (?:main|mai) (?:aksar|usually|hamesha|zyadatar) kya (?:mang\\w*|order|khat\\w*|leta|leti) '].join('|')).test(text)) return 'show';
   return undefined;
 }

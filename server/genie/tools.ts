@@ -1,6 +1,7 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { mentionsAvoidance, mentionsPrice, stated, stricter, tighten } from './restrictions.js';
-import { limitScope } from './understand.js';
+import { respell } from './spelling.js';
+import { clean, limitScope } from './understand.js';
 import type { ConversationState, Diet, Dish } from './types.js';
 
 export type ModelTool = { type: 'function', function: { name: string, description?: string, parameters: Record<string, any> } };
@@ -51,14 +52,20 @@ export function modelTools(published: Tool[]): ModelTool[] {
 const looking = /\b(find|show|search|browse|list|see|suggest|recommend|what|which|dikha\w*|dekh\w*|batao|kya|kaun\w*)\b/i;
 /** Wanting a dish is a reason to show it. Changing the cart needs a clearer word. */
 const acting = /\b(add|put|include|purchase|order|buy|swap|replace|change|remove|delete|clear|empty|set|make|book|checkout|preview|daal\w*|dal|dalo|karo|kar|kardo|hata\w*|nikal\w*|badl\w*|mangwa\w*|mangao|lelo|take)\b/i;
-export const acts = (message: string) => acting.test(message);
+/** "Man kar raha hai", "suggest karo" and "dikha do" hold a helper that alone would sound like a change. */
+const helpers = /\b(?:(?:man|mann|dil) kar\w*(?: rah[aei])?|kar rah[aei]|kar sak\w*|(suggest|recommend|search|find|show|compare|explain|help|check) (?:kar\w*)(?: d[eo]\w*)?|(dikha|bata) (?:do|de|dena|dijiye))\b/gi;
+const bare = (message: string) => respell(message).replace(helpers, (_, asks, looks) => asks ?? (looks ? 'dikhao' : ''));
+export const acts = (message: string) => acting.test(bare(message));
 const changing = /\b(add|order|buy|get|give|want|need|have|take|swap|replace|change|remove|delete|clear|empty|set|make|book|checkout|preview|yes|chahiye|daal\w*|dal|karo|kar|kardo|hata\w*|nikal\w*|badl\w*|mangwa\w*|mangao|lelo|lena|le|do|de)\b/i;
 /** "Show me dosas" must not fill the cart, even if the model tries. */
-export const onlyLooking = (message: string) => looking.test(message) && !changing.test(message);
+export const onlyLooking = (message: string) => looking.test(bare(message)) && !changing.test(bare(message));
 
 const hot = /\b(spicy|teekha|teekhi|tikha|tikhi|hot)\b/g;
 const mild = /\b(mild|less spicy|kam teekha|kam teekhi|kam tikha)\b/g;
 // A lone food word is a dish, even though some restaurants are named after food.
+const heat = '(?:spicy|teekh[aei]|tikh[aei]|mirch\\w*)';
+/** The person wants little heat: "teekha nahi", "zyada mirchi mat dalna", "kam teekha". */
+const notHot = new RegExp(` (?:(?<!not )(?:kam|bina|less|not|no|without) (?:(?:zyada|bahut|too|very|so|that) )?${heat}|${heat} (?:wal[aei] )?(?:(?:zyada|bahut|bilkul|bhi) )?(?:nahi|mat|na|kam)) (?!nahi )`);
 const foods = new Set(['biryani', 'biriyani', 'dosa', 'chaat', 'dessert', 'desserts', 'sweet', 'sweets', 'curry', 'paneer',
   'pizza', 'thali', 'noodles', 'rice', 'chicken', 'prawn', 'prawns']);
 
@@ -77,6 +84,10 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
     dish = dish.replace(hot, ' ').replace(/\s+/g, ' ').trim();
     mild.lastIndex = hot.lastIndex = 0;
     if (dish) out.dish = dish; else delete out.dish;
+  }
+  if (out.min_spice > 2 && notHot.test(` ${clean(message)} `)) {
+    delete out.min_spice;
+    out.max_spice ??= 2;
   }
   // The model may understand wording the reader missed. Keep that only when the user's message supports it.
   const said = new RegExp(`(^|\\D)${out.max_price}(\\D|$)|hundred|sau`, 'i').test(message.replaceAll(',', ''));
@@ -99,10 +110,10 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
 }
 
 /** The message wants the cart gone and something new in it. */
-export const exchanges = (message: string) => /\b(?:add|put|give|instead|replace|daal\w*|dalo|lelo|mangwa\w*|mangao|get(?! rid)|(?<!(?:don't|don’t|dont|not) )want(?! to\b)|(?<!\b(?:my|the|this|mera|mere) )order|(?<!\b(?:nahi|nahin) )chahiye)\b/i.test(message);
+export const exchanges = (message: string) => /\b(?:add|put|give|instead|replace|daal\w*|dalo|lelo|mangwa\w*|mangao|get(?! rid)|(?<!(?:don't|don’t|dont|not) )want(?! to\b)|(?<!\b(?:my|the|this|mera|mere) )order|(?<!\b(?:nahi|nahin) )chahiye)\b/i.test(respell(message));
 /** The user's own words ask for an empty cart. The model may not decide that. */
 export const empties = (message: string) => /\b(?:clear|empty|reset|remove|delete|discard|scrap|start over|start again|start fresh|khali|saaf|hata\w*|nikal\w*|everything|sab)\b/i.test(message)
-  && !/\b(?:dont|don't|don’t|do not|not|never|mat|nahi|nahin)\b/i.test(message);
+  && !/\b(?:dont|don't|don’t|do not|not|never|mat|nahi|nahin)\b/i.test(respell(message));
 
 /** The user wants food from somewhere other than the cart's restaurant. */
 export const elsewhere = (message: string) => /\b(?:another|different|other|new|alag|dusr[aei]|doosr[aei]|instead|replace|swap|start over)\b/i.test(message);

@@ -1,0 +1,25 @@
+// Hinglish has no fixed spelling. The usual ways to write a common word become one here, so every rule needs only that one.
+// Listed are words that cannot mean anything else in a message about food. What is unclear ("na", "haa", "me") is left as it is.
+const variants: Record<string, string> = {
+  nahi: 'nhi|nhin|nahii|nahee|naheen', hai: 'h', hoon: 'hu|hun', zyada: 'jyada|zyaada|jyaada|ziyada|jada|zada', chahiye: 'chaiye|chaiyye|chahie|chahye|chiye|chahiyen', mujhe: 'mujhey|muje|mjhe', kuch: 'kch|kuchh',
+  kar: 'kr', karo: 'kro', kardo: 'krdo', karna: 'krna', jaldi: 'jldi|jaldee', bahut: 'bhot|bohot|bohat|bahot|bhut', theek: 'thk|theak', tak: 'tk', pehla: 'phela|pehela', pehle: 'phele|pehele', pehli: 'pheli|peheli',
+  bhook: 'bhukh|bhuk|bhookh', baare: 'bare', mein: 'mei', doodh: 'dudh', ande: 'anday|andey', jhinga: 'jheenga|jhingha', haanji: 'hanji|haanjee', kaunsa: 'kaun sa|kon sa', kaunsi: 'kaun si|kon si', moongfali: 'm(?:oo|u)(?:ng|n|m)(?:ph|f)al+i'
+};
+const lists = Object.entries(variants).map(([word, list]) => [word, new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, 'giu')] as const);
+export const respell = (text: string) => lists.reduce((t, [word, pattern]) => t.replace(pattern, word), text);
+
+const units: Record<string, number> = { ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, paach: 5, chhe: 6, che: 6, chhah: 6, saat: 7, aath: 8, aat: 8, nau: 9,
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, dedh: 1.5, dhai: 2.5, adhai: 2.5, dhaai: 2.5 };
+const tens: Record<string, number> = { das: 10, pandrah: 15, bees: 20, pachees: 25, pachis: 25, tees: 30, chalis: 40, chalees: 40, pachas: 50, pachaas: 50, pachattar: 75, assi: 80, nabbe: 90,
+  ten: 10, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const unit = `(?:(sadhe) )?(\\d{1,2}|${Object.keys(units).join('|')})`, ten = `(${Object.keys(tens).join('|')})`;
+const hundred = `(?:(?:a|${unit}) )?(?:sau|hundred)(?: (?:and )?${ten})?`;
+const thousand = new RegExp(`\\b(?:(?:a|${unit}) )?(?:hazaar|hazar|hajaar|hajar|thousand)(?: (?:and )?${hundred})?\\b`, 'g');
+const count = (half?: string, n?: string) => n === undefined ? 1 : (units[n] ?? Number(n)) + (half ? .5 : 0);
+/** "Do sau" is 200, "dhai sau" 250 and "ek hazaar do sau" 1200. Tens alone count only before a currency. Lower case in, lower case out. */
+export const digits = (text: string) => text
+  .replace(thousand, (all, h, n, h2, n2, t) => String(count(h, n) * 1000 + (/ .*(?:sau|hundred)/.test(all) ? count(h2, n2) * 100 : 0) + (t ? tens[t]! : 0)))
+  .replace(new RegExp(`\\b${hundred}\\b`, 'g'), (_, h, n, t) => String(count(h, n) * 100 + (t ? tens[t]! : 0)))
+  .replace(new RegExp(`\\b${ten}(?= (?:rup|rs\\b))`, 'g'), (_, t) => String(tens[t]));
+/** Lower case, one spelling and amounts as digits, with the punctuation kept. */
+export const plain = (message: string) => digits(respell(message.normalize('NFKC').toLowerCase().replace(/['’]/g, '')));

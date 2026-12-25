@@ -2,6 +2,7 @@ import { stricter } from '../commerce/limits.js';
 import { compatible } from '../commerce/search.js';
 import { replies, type Replies } from './replies.js';
 import { limitScope, perDish } from './understand.js';
+import { plain, respell } from './spelling.js';
 import type { Diet, Restrictions } from './types.js';
 
 // Reads limits straight from the user's words, so they hold even when the model omits them.
@@ -19,7 +20,7 @@ for (const word of vocabulary.peanut!.slice(1)) vocabulary[word] = ['peanut'];
 vocabulary.peanut = ['peanut'];
 
 const before = new Set(['no', 'without', 'avoid', 'exclude', 'skip', 'bina', 'allergic']);
-const after = new Set(['nahi', 'nahin', 'mat', 'na', 'free', 'allergy', 'allergic', 'intolerant', 'intolerance', 'bina']);
+const after = new Set(['nahi', 'nahin', 'mat', 'na', 'free', 'allergy', 'allergic', 'intolerant', 'intolerance', 'bina', 'dikkat', 'problem', 'parhez', 'pareshani']);
 const connectors = new Set(['and', 'or', 'aur', 'ya', 'to', 'any', 'at', 'all', 'bilkul', 'koi', 'bhi', 'se', 'ke', 'ki', 'ka',
   'hai', 'wala', 'also', 'mujhe', 'an', 'a', 'the', 'have', 'i', 'nor']);
 const negative = new Set(['not', 'nahi', 'nahin']);
@@ -37,7 +38,7 @@ function statedAllergens(text: string) {
         const other = words[at]!;
         // "not allergic to soy" and "soy allergy nahi hai" are not restrictions.
         if (cues.has(other)) return !(step < 0 ? other === 'allergic' && negative.has(words[at - 1] ?? '')
-          : /^allerg/.test(other) && negative.has(words[at + 1] ?? ''));
+          : /^(?:allerg|dikkat|problem|parhez|pareshani)/.test(other) && negative.has(words[at + 1] ?? ''));
         if (!connectors.has(other) && !listed(other)) return false;
       }
       return false;
@@ -61,17 +62,18 @@ export { stricter };
 
 function statedDiet(text: string): Diet | undefined {
   const words = text.replace(/\b(non[ -]?veg(etarian)?|not (a )?(pure )?(veg|vegetarian|jain))\b/g, ' ');
-  const meatless = /\b(no (meat|chicken|non[ -]?veg)|without meat|(non[ -]?veg|meat) (nahi|mat))\b/.test(text);
+  const meatless = /\b(no (meat|chicken|non[ -]?veg)|without meat|(non[ -]?veg|meat|gosht) (?:(?:bilkul|to|bhi|khana) )?(nahi|mat))\b/.test(text);
   return stricter(/\bjain\b/.test(words) ? 'jain' : undefined,
     // "veg biryani" names a dish. It is a filter for that search, not a lasting diet.
-    meatless || /\b(vegetarian|vegan|shakahari|(pure|only|sirf|am|main|hoon) veg|veg (hoon|hu|hun|only|khata|khati))\b/.test(words) ? 'veg' : undefined,
+    meatless || /\b(vegetarian|vegan|shakahari|(pure|only|sirf|am|main|hoon) veg|veg (hoon|hi|only|khata|khati))\b/.test(words) ? 'veg' : undefined,
     /\beggetarian\b/.test(words) ? 'eggetarian' : undefined);
 }
 
 /** Every amount the text gives as a limit, and what it covers. Words straight after an amount decide for that amount alone. */
 function statedAmounts(text: string) {
-  const money = text.replace(/\b\d+\s*(min|mins|minutes?|minat|km|kms|star|stars|people|log|persons?)\b/g, ' ');
-  const amount = '(?:₹|rs\\.?|inr)?\\s*((?:\\d{1,3}(?:,\\d{2,3})+|\\d{2,7})(?:\\.\\d{1,2})?)(?:\\s*(?:/-|rs\\.?|rupees?|rupaye|rupay|inr))?';
+  const money = text.replace(/\b\d+\s*(ghant[aei]|hours?|min|mins|minutes?|minat|km|kms|star|stars|people|log|persons?)\b/g, ' ');
+  const currency = 'rup(?:ees?|aye|ay|aiye|ey?|iy[ae]|y[ae])';
+  const amount = `(?:₹|rs\\.?|inr)?\\s*((?:\\d{1,3}(?:,\\d{2,3})+|\\d{2,7})(?:\\.\\d{1,2})?)(?:\\s*(?:/-|rs\\.?|${currency}|inr))?`;
   const limits = new Map<number, { paise: number, scope?: 'dish' | 'order' }>();
   let rest = money;
   const read = (pattern: string, below: boolean, bare = false) => {
@@ -88,9 +90,14 @@ function statedAmounts(text: string) {
     }
   };
   read('\\b(?:under|below|less than|cheaper than)\\s+' + amount, true);
-  read(amount + '\\s*(?:se|ke)\\s*(?:kam|neeche|niche)\\b', true);
+  // "300 se kam nahi" is a lower bound, "300 se zyada nahi" is a limit.
+  read(amount + '\\s*(?:se|ke)\\s*(?:kam|neeche|niche)\\b(?!\\s+(?:nahi|na|mat)\\b(?!\\s+(?:hai|mil\\w*)\\b))', true);
+  read(amount + '\\s*se\\s+(?:zyada|upar|adhik)\\s+(?:(?:ka|ki|ke|mein|me)\\s+)?(?:nahi|na|mat)\\b', false);
+  read('\\b(?:zyada se zyada|mere paas(?: (?:sirf|bas|only))?)\\s+' + amount, false);
+  // "250 me kya milega". Two digits before "me" may as well be minutes.
+  read('(?<![\\d.,])(?=(?:₹|rs\\.?|inr)?\\s*\\d{3}|(?:₹|rs)|\\d+\\s*(?:rs|rup))' + amount + '\\s*(?:mein|me)\\b(?!\\s+nahi)', false);
   read('\\b(?:up ?to|within|max(?:imum)?|at most|not more than|no more than|budget(?: is| of| hai)?)\\s+' + amount, false);
-  read(amount + '\\s*(?:tak|ke andar|max|budget)\\b', false);
+  read(amount + '\\s*(?:tak|ke (?:andar|under|bhitar)|max|(?:ka )?budget)\\b', false);
   // "Dosa, 300 a plate" is a limit too. "It costs 300 a plate" and "above 300 a plate" are not.
   if (!/^\s*(?:is|are|was|does|do|why|how|kya)\b/.test(money))
     read('(?<!\\b(?:above|over|than|least|min|minimum|costs?|is|was|are|at|from|starting|exceeds?|its|priced|paid|pay)\\s*(?:₹|rs\\.?|inr)?\\s*)(?<![\\d.,])' + amount + '(?=\\s*' + perDish + '(?!\\s*(?:se (?:zyada|jyada|upar)|or more|and (?:above|up)|plus)))', false, true);
@@ -116,7 +123,7 @@ export function tighten(old: Restrictions, more: Partial<Restrictions>): Restric
 }
 
 export function stated(message: string): Partial<Restrictions> {
-  const text = message.normalize('NFKC').toLowerCase().replace(/['’]/g, '')
+  const text = plain(message)
     // "No, egg fried rice" answers a question. It does not exclude egg.
     .replace(/^\s*(no|nahi|nahin)\s*[,.!]/, ' ');
   const { cap, each, unclear } = statedAmounts(text);
@@ -127,7 +134,11 @@ export function stated(message: string): Partial<Restrictions> {
 
 /** A limit the user explicitly raised, such as "increase my limit to 600". Repeating a higher number is not enough. */
 export function raised(message: string): number | undefined {
-  const text = message.normalize('NFKC').toLowerCase();
+  const text = plain(message);
+  // "Don't raise my limit to 600" and "budget mat badhao".
+  if (/\b(?:dont|do not|not|never|mat|nahi|na)\b/.test(text)) return;
+  const set = /\b(?:budget|limit)(?: ko| ki| ka)? (?:₹|rs\.? ?)?(\d{2,7})(?: rup\w*| rs)?(?: tak)? (?:kar|karo|kardo|karna|rakh\w*)\b/.exec(text.replaceAll(',', ''));
+  if (set) return Number(set[1]) * 100;
   if (!/\b(raise|increase|change|update|extend|badha\w*|badla\w*|badal\w*)\b/.test(text) || !/\b(budget|limit)\b/.test(text)) return;
   const amounts = [...text.replaceAll(',', '').matchAll(/\d{2,7}(?:\.\d{1,2})?/g)].map(m => Number(m[0]));
   return amounts.length ? Math.round(amounts.at(-1)! * 100) : undefined;
@@ -135,9 +146,9 @@ export function raised(message: string): number | undefined {
 
 /** Whether the user's own words back a restriction the model proposed but the reader above missed. */
 export const mentionsAvoidance = (message: string) =>
-  /\b(no|not|without|avoid|allerg\w*|intoleran\w*|free|nahi|nahin|mat|bina|problem|cant|can't|dont|don't|except)\b/i.test(message);
+  /\b(no|not|without|avoid|allerg\w*|intoleran\w*|free|nahi|nahin|mat|bina|problem|dikkat|parhez|cant|can't|dont|don't|except)\b/i.test(respell(message));
 export const mentionsPrice = (message: string) =>
-  /\b(under|below|less|max\w*|budget|kam|tak|andar|within|upto|up to|limit|hundred|sau|rs|rupees?|rupaye)\b|₹/i.test(message) &&
+  /\b(under|below|less|max\w*|budget|kam|tak|andar|within|upto|up to|limit|hundred|sau|rs|rupees?|rupaye|upar|zyada)\b|₹/i.test(respell(message)) &&
   limitScope(message) !== 'dish';
 
 type Line = { name: string, veg_type: string, jain_friendly: boolean, allergens: string[], unit_price?: number };
