@@ -74,10 +74,7 @@ Follow [RELEASE](RELEASE.md) line by line. In short:
 
 ## Still to build
 
-| Item | Contents |
-|---|---|
-| 8D | Hinglish through the whole order, voice in and out, suggestions by time of day |
-| 8E | Group order from a shared link, weather, meal combinations |
+The order, acceptance and the proposed, stretch and deferred ideas (X-01 to X-07) are in the [roadmap](ROADMAP.md#remaining-work). In short: 8D Hinglish, voice, time of day. Then the first grouped release. Then 8E weather, meal combinations, group order. Then 9 independent testing, 10 final evaluation and deployment, 11 submission. No X idea is promised or built.
 
 If time runs out, the [cut order](ROADMAP.md#scope-and-cut-order) applies. A cut stays visible in the roadmap as deferred.
 

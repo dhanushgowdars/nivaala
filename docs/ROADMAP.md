@@ -41,11 +41,42 @@ The signed-in brief shows 27 December. The [public rules](https://acciojob.com/a
 | P10 | 25 | Fresh checkout, deployment after idle, mobile tests, docs, backup and rollback commit. Freeze the tested revision by 8 PM. |
 | P11 | 26 | Rehearse twice, record optional video, review incognito access and links. Submit only after the one-attempt walkthrough rehearsal. Verify receipt. |
 
-Order after 8A, 8B and 8C, which are built and not released, none of it started: 8D Hinglish, voice and time-of-day suggestions, 8E group orders, weather and meal combinations, 9 an independent external MCP client and a rehearsal in the judges' way, 10 reliability and operations, 11 documents, demonstration, walkthrough and submission. The P9 row above keeps the evaluation, now P7.3.
+## Remaining work
+
+Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDENDUM.md) of 24 December, whose IDs are used here. The addendum is the record of what was discussed. Status changes are made here only. Effort is a rough guess, no promise.
+
+**Committed**, in this order:
+
+| ID | Work | State | Accepted when | Depends on | Effort |
+|---|---|---|---|---|---|
+| 8D-H (8D.1) | Hinglish through the whole order | Partly built, in work | Search, limits, changes, trade-offs, memory, consent and other subjects work in everyday Hinglish. An unclear yes never orders | 8C | 15–30 min |
+| 8D-V | Voice in and out | Partly built | Works with a real microphone on a phone, words are read back, only Send sends | A real device | 20–40 min |
+| 8D-T | Time intelligence | Partly built: Home only | Genie's order follows IST with a fixed-clock test. Eligibility never changes | — | 10–20 min |
+| REL-1 (P7.4) | First grouped release | Needs approval | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
+| 8E-W | Weather intelligence | Planned | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
+| 8E-M (F5) | Intelligent meal combinations and budget optimization | Planned | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
+| 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
+| 9 | Independent testing: external MCP client, 15 additional scenarios, eight hostile kitchens, a rehearsal in the judges' way | Open | Each reported apart from the 40 | REL-1 | 45–90 min |
+| 10 | Final evaluation on the final candidate, reliability, devices, accessibility, final grouped deployment | Open | Own label and quota approval. Earlier scores stay as they are | 8E, 9 | 2–4 h |
+| 11 | README, architecture, evidence, demonstration, walkthrough, submission | Open | See [release and walkthrough](#release-and-walkthrough) | 10 | 1–3 h |
+
+**Proposed, stretch and deferred.** None of these is built or promised. A row moves up only when the developer says so.
+
+| ID | Idea | Status | It would be accepted when | Effort |
+|---|---|---|---|---|
+| X-01 | One "Why Genie chose this" explanation | Proposed, preferred | It names only signals that decided: the request, limits, price, time, memory, later the hour and weather. Allergens keep the catalogue's limit. Builds on F1 and 8C | 15–30 min |
+| X-02 | Smart repeat of a previous meal | Proposed | From a delivered order. Price, availability, quantity, profile and budget checked again, differences shown, never ordered by itself. "Order again" (G2) exists and would be extended | 15–30 min |
+| X-03 | Improved safety receipt | Proposed | Lists checks that ran, consent and the simulation. Says nothing about cross-contact. Extends the present receipt | 15–30 min |
+| X-04 | Surprise me | Proposed | A dish within every limit, cart untouched. Today "surprise me" asks one question and then lists the best matches | 10–20 min |
+| X-05 | Smart multi-kitchen meal planning | Stretch | Compares real plans from one and from several kitchens, with separate times and orders, marked as planning only. One cart, one kitchen, as now | 30–60 min |
+| X-06 | A cart for each kitchen | Deferred | Needs the developer's explicit approval and a design for budget, consent, tracking and failures | 2–4 h or more |
+| X-07 | One checkout for several kitchens | Deferred | Needs explicit approval. Must solve partial failure, approval and each kitchen's lifecycle | 4–8 h or more |
+
+What the addendum changed here: the grouped release now stands between 8D and 8E, a second one after the final evaluation, and meal combinations went from DEFERRED to planned. Its other release checks were already under [Outstanding checks](#outstanding-checks) or were added there. Freeze and submission times are unchanged. The addendum names 27 December, 23:59, for the portal and the public rules say 26, so the earlier one counts until the portal is checked.
 
 ## Scope and cut order
 
-Protect M1–M6, deployment and interview preparation. Hinglish is the first bonus. G1 streaming and visible actions, G3 tracking and G2 delivered-order memory follow the basic ordering flow. Time-of-day ranking uses local IST and only eligible dishes. If behind, drop weather, group links, speech in/out, then time ranking and memory before touching the mandatory flow. No bonus score is assumed.
+Protect M1–M6, deployment and interview preparation. Hinglish is the first bonus. G1 streaming and visible actions, G3 tracking and G2 delivered-order memory follow the basic ordering flow. Time-of-day ranking uses local IST and only eligible dishes. If behind, drop X-06 and X-07 first, then the other X items, then weather, group links, speech in/out, then time ranking and memory before touching the mandatory flow. A tested release and the walkthrough come before any further feature. No bonus score is assumed.
 
 ## Evidence by scoring area
 
@@ -164,6 +195,8 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Independent review of source and authenticated behaviour since P3 | A second reviewer | P10 |
 | Three of 12 smoke runs on `b6c2e71` failed while connecting, at the token or MCP initialization step. The next 193 requests to those endpoints and six more smoke runs passed. On 23 December 40 of 40 connections and two more smoke runs passed. Cause unknown, the script hid the error then and names it now | A repeat, or clean runs from another network | P10 |
 | Safe demo logins for judges | P7 signup screens | P10 |
+| Answer text before the provider has finished. Not seen in P7.3D. Report buffering as it is and never weaken a check for it | A real run | P10 |
+| Whether an old credential was ever exposed in a log or in the history, without printing it | The release | REL-1 |
 | Final deadline, 26 or 27 December | Submission portal | P11 |
 
 ### Risks and deferred improvements (P7.1D)
@@ -287,7 +320,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | The way back | Scoring, P7.2C | TESTED in discovery.spec.ts, also with slow lists | Same search, filters and place | Real phone |
 | Address and city | Scoring, P7.2C | TESTED in accounts.test.mjs, web-logic.test.mjs and discovery.spec.ts | A named other city is asked about, a move keeps no old street | — |
 | Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen. P7.1B: aligned cards, one row per fact, and the difference as marks such as "₹44 less", with its cost. P7.1C: links keep the chosen dish and going back keeps it, every tab tested in final.spec.ts | Portion sizes are not in the data |
-| F5 Meal combinations | Optional, P8 | DEFERRED | One kitchen, total within limits, no serving claims | Decide after deploy |
+| F5 Meal combinations and budget optimization | Bonus, 8E-M | PLANNED. DEFERRED until 25 December | One kitchen, total within limits, no serving claims | All |
 | Agent boundaries | Scoring, P6, P8 | TESTED in scope.test.mjs, scope.spec.ts, conversation, genie and consent tests | Off-topic, secrets and injected text redirected. Mixed messages keep their food part. An interruption approves and changes nothing | Off-topic and mixed messages, and injection kitchens, on the real model (P9) |
 | G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | Behind Render's proxy |
 | G2 Preference memory and "Your usual" | Signature, P7, 8C | TESTED: memory.test.mjs, memory.spec.ts. From delivered orders only, "Order again" TESTED | Absent for new users, explained when it counts, off and reset by the person, no limit loosened, nothing added or ordered | Real model (P9) |
@@ -297,7 +330,14 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. Refusals TESTED | Whole order in Hinglish, in the browser | Real model in the browser (P9) |
 | Voice | Bonus, P7 | PARTIALLY IMPLEMENTED. Browser speech input with read-back TESTED with a stand-in recogniser, level bars TESTED with a real audio signal. Spoken replies: voice choice, memory, late lists and fallback TESTED with stand-in voices | Words are read back and sent only when the person presses Send | Real microphone and phone, how each voice sounds |
 | Time of day | Bonus, P7, P8 | PARTIALLY IMPLEMENTED. Home greets and orders its rows by meal time | Order changes, eligibility does not | Fixed-clock test, use inside Genie |
-| Weather | Bonus, P8 | PLANNED | Open-Meteo by city, cached, falls back to time of day | All |
-| Group ordering by link | Bonus, P8 | PLANNED | Two people, expiring link, everyone's allergies apply, host checks out | All |
+| Weather | Bonus, 8E-W | PLANNED | Open-Meteo by city, cached, falls back to time of day | All |
+| Group ordering by link | Bonus, 8E-G | PLANNED | Two people, expiring link, everyone's allergies apply, host checks out | All |
+| Unified "Why Genie chose this" | Signature, X-01 | PROPOSED | See [remaining work](#remaining-work), as for all X rows | Decision |
+| Smart repeat of a previous meal | Optional, X-02 | PROPOSED | | Decision |
+| Improved safety receipt | Optional, X-03 | PROPOSED | | Decision |
+| Surprise me | Optional, X-04 | PROPOSED | | Decision |
+| Multi-kitchen meal planning | Stretch, X-05 | PROPOSED, stretch | | Decision |
+| A cart for each kitchen | Future, X-06 | DEFERRED | | Explicit approval |
+| Checkout across kitchens | Future, X-07 | DEFERRED | | Explicit approval |
 
 Before closing P9, report official intent results separately from these feature checks. Keep optional cuts explicit and preserve mandatory M1–M6.
