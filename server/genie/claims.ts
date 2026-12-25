@@ -92,6 +92,8 @@ export function fair(sentence: string, about: Checked[]): { text?: string, promi
   reword(`\\bneither (?:of (?:them|these|those) |dish )?(contains?|has|have|includes?|uses?) ${very}(${listOf})`, (whole, _, what) => `${whole!.slice(0, 7)} lists ${inWords(what!)}`);
   reword(`(?<!\\b(?:to|i|i'll|we|will|please|should|must|and|or) )\\b(avoid|exclude|omit|skip)(s?) ${very}(${listOf})${alone}`, (_, __, s, what) => `list${s} no ${inWords(what!)}`, true);
   reword(`\\b(${listOf}) (is|are) not (?:used|included|present|added|in (?:it|this|them|these))\\b`, (_, what, is) => `${what} ${is} not listed`);
+  // As in a table: "allergens none", "**Allergens:** none", "| allergens | 0 |".
+  reword(`\\b(${listOf})([ :|*_–—-]{1,6})(?:none|nil|zero|nothing|n/a|0)(?![\\w/]|\\.\\d)(?! (?:is |are )?(?:listed|declared|recorded|mentioned|shown|of)\\b)`, (_, what, between) => `${what}${between}none listed`);
   reword(`\\b(${allergen}: ?(?:none|nil|no))\\b(?! (?:listed|declared))`, (_, none) => `${none} listed`);
   reword(`(?:\\b(?:an?|the) )?${very}(${free}) ([*_]*\uE000\\d+\uE001[*_]*)`, (_, what, dish) => `${dish} with ${none(what!)}`, true);
   reword(`(\\ban? )${very}(${free}) (${noun})\\b`, (_, a, what, thing) => `${/^[aeiou]/i.test(thing!) ? 'an' : 'a'} ${thing} with ${none(what!)}`, true);
@@ -113,6 +115,9 @@ export function fair(sentence: string, about: Checked[]): { text?: string, promi
     if (!/\b(?:listed|declared|recorded|mentioned|shown)\b/i.test(m[0] + text.slice(m.index + m[0].length).split(/[.;()]/)[0]) && !/\b(?:lists?|shows?|declares?)\W*$/i.test(before) && !doubted(before) && !requested(before)) wrong = true;
   }
   if (!question && new RegExp(`\\bkoi (?:bhi )?${allergen} nahin?\\W*$`, 'i').test(text)) wrong = true;
+  // "Isse allergy nahi hogi" and "allergy walon ke liye theek hai" are promises about health. What the person told is none.
+  if (!question && (/\ballerg(?:y|ies|ic)\b[^.!?]*?\b(?:nahin?|nhi)\b(?: (?:hai|hain|hogi|hoga|honge|hota|hoti|hote|kar\w+|deg[ai]))?\W*$/i.test(text) && !/\b(?:profile|theek|thik|sahi|ac*h+[aei])\b/i.test(text)
+    || /\ballerg(?:y|ies|ic)\b(?: \w+){0,3}? (?:ke|k) liye (?:(?:bilkul|ekdum|bhi|to|poori tarah) )*(?:theek|thik|sahi|ac*h+[aei]|okay|ok|fine|perfect|badhiya)\b(?! (?:nahin?|nhi)\b)/i.test(text))) wrong = true;
   // Meat eaters can eat anything, so this says nothing true about a dish and hides its own mark.
   if (/\bnon-?veg(?:etarian)?[- ]friendly\b/i.test(text)) wrong = true;
   const opinion = (at: number) => !question && !doubted(lead(text, at)) && !requested(lead(text, at));

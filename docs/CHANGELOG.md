@@ -2,6 +2,7 @@
 
 ## 25 December 2026
 
+- Release check, found and corrected: a claim that a dish has no allergens still passed when it was written like a table ("allergens none", "**Allergens:** none", "| 0 |"), even for a dish that lists some. Hinglish promises such as "isse allergy nahi hogi" passed too. Both are now checked or left out (`server/genie/claims.ts`). The new test in `tests/corrections.test.mjs` failed on the old code.
 - 8D.1 accepted by the developer as a local implementation.
 - 8D.2 and 8D.3 TESTED on this computer from `d5f5f47`, branch `p8-integration`, scripted model only, nothing deployed. 258 server tests in 22 related files passed, 30 of them new, none skipped. Chrome: 61 tests in ten related files passed, 8 of them new. The new voice tests also passed in Firefox and WebKit. Typecheck and build passed. The whole suites were not run.
 - 8D.2, voice: the window names every state, can be stopped, closes by itself and lets the words be changed before they are sent. Problems with permission, network, microphone or silence are said, and typing takes over with the words that were there.

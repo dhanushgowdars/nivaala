@@ -38,6 +38,19 @@ test('an absent allergen is only ever an unlisted one, also as an adjective and 
   assert.equal(say('No Egg Fried Rice is ₹90.', [made('D3', 'No Egg Fried Rice', 'Wok', 90, 20)]), 'No Egg Fried Rice is ₹90.');
 });
 
+// Found in the check before the first grouped release: written like a table, or as a promise in Hinglish, a claim still passed.
+test('"allergens none" in any layout is checked against the dish, and Hinglish promises about an allergy never pass', () => {
+  for (const end of ['allergens none.', 'allergens: none.', 'allergens nil.', 'allergens – none', 'Allergens - N/A', '| allergens: 0', '**Allergens:** none', '| Allergens | none |', 'nuts: none', 'tree nuts – none', 'allergens: zero', '(allergens none)']) {
+    assert.equal(say(`Quinoa Salad ${end}`, [salad]), '', end);
+    assert.match(say(`Jeera Rice ${end}`), /none listed/, end);
+  }
+  assert.equal(say('Jeera Rice, ₹228, **Allergens:** none'), 'Jeera Rice, ₹228, **Allergens:** none listed');
+  for (const dish of [rice, salad]) for (const end of ['mein koi allergy wali cheez nahi hai.', 'mein allergy wala kuch nahi hai.', 'mein kuch allergic nahi hai.', 'se allergy nahi hogi.', 'se aapko koi allergy nahin hogi.', 'khane se allergy nhi hoti.', 'allergy walon ke liye theek hai.', 'aapki allergy ke liye bilkul sahi hai.', 'nut allergy ke liye accha hai.'])
+    assert.equal(say(`${dish.name} ${end}`, [dish]), '', dish.name + ' ' + end);
+  for (const text of ['Jeera Rice: allergens none listed.', 'Allergens: tree nut.', 'Quinoa Salad lists tree nuts, so it is not for your allergy.', 'Koi allergy hai?', 'Aapne koi allergy nahi batayi.', 'Aapki profile mein koi allergy nahi hai.', 'Quinoa Salad aapki allergy ke liye theek nahi hai.', 'I left out dishes that list tree nuts for your allergy.'])
+    assert.equal(say(text, [rice, salad]), text, text);
+});
+
 test('nothing is popular, famous or recommended by a kitchen, because no data says so', () => {
   assert.doesNotMatch(say(suggested), /suggest|allergen|Jeera/);
   assert.equal(say('Here are a few popular dosas in Chennai:'), 'Here are a few dosas in Chennai:');
