@@ -206,7 +206,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | A choice A, B or C was lost after a bare "yes", and the letter could put another dish into the cart ([R1c](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december)) | Corrected on 25 December: `tests/choices.test.mjs`, 403 server tests passed, none skipped, and 113 of 113 in Chrome. Real model: gate R1d | REL-1 |
 | A table by the model is shown as plain lines with bars (R1b) | A small change of the page | P10 |
 | The model asks whether to include vegetarian dishes that were asked for (R1, case R7, not seen in R1b) | The developer's decision | P10 |
-| Migrations, build and all suites on the release candidate | Done on this computer and on GitHub on 25 December. Neon and Render are open | REL-1 |
+| Migrations, build and all suites on the release candidate | Done on this computer, on GitHub and, for the migrations, on Neon on 25 December. Render is open | REL-1 |
 
 ### Risks and deferred improvements (P7.1D)
 
@@ -248,7 +248,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 
 | Item | Where |
 |---|---|
-| Migrations 0006, 0007 and 0008 on Neon | P7.4 |
+| Migrations 0006, 0007 and 0008 on Neon, done on 25 December | P7.4 |
 | Render's build command | P7.4 |
 | Answer text streamed by Groq itself, and 13 real-model cases | Done in P7.3D. Text shown before the provider has finished was not seen |
 | Addresses are compared with the city in the browser only | Closed in P7.4A |
@@ -287,7 +287,7 @@ Checked on 23 December. The code for every row is on branch `p7-web`. The rows m
 | Live order status | Built: `/api/orders/:id/events`, shown inside Genie since 8B |
 | Serving the site and security headers | Built: `server/web.ts` |
 | Browser checks in CI | Job `browser` passed at its first run on GitHub, 25 December ([pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1)) |
-| Migrations 0006, 0007 and 0008 on Neon | **Open.** Three new tables, two new empty columns, no row changed. Must run before the new code is deployed. Backup made, restored and compared on 25 December, and the migrations tried on a copy of it |
+| Migrations 0006, 0007 and 0008 on Neon | **Done on 25 December**, 3.6 s, old rows identical, the old release works with them ([RELEASE](RELEASE.md#release-in-this-order)) |
 | Render build command | **Open.** `npm run build` now needs the development packages (Vite) at build time |
 
 ## Agent and bonus decisions after P2

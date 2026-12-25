@@ -8,9 +8,9 @@ For a fresh session. It points to the documents that decide, and does not replac
 |---|---|
 | Release candidate | `p8-integration`, code and documents in the last commit (corrections after R1). Contains P7.1 to P7.4A, 8A, 8B, 8C, 8D.1, 8D.2 and 8D.3. Local only |
 | Accepted | All of that at the local level. 8C and 8D on 25 December, and the integrated release check at `5447db9` |
-| Waiting for approval | **The production release.** Gate R1d passed, all six messages ([result](EVALUATION.md#the-choice-stays-open-gate-r1d-25-december)). All CI checks green at `a8ee126`. Neon is backed up and the backup is restored and compared. Next: migrations on Neon, by [RELEASE](RELEASE.md#release-in-this-order) step 3 |
+| Waiting for approval | **Render settings, then the merge, which deploys.** Migrations 0006, 0007 and 0008 are applied on Neon, the old release works with them, and pull request 1 is green at `62ed6c5`. Next: [RELEASE](RELEASE.md#release-in-this-order) step 4 |
 | `origin/main` and Render | `b216713`: the backend up to P6e. The website and everything since are not public |
-| Neon | PostgreSQL 17.12, migrations 0000–0005 (6 rows), not changed. Backup of 25 December, 12:40 IST: `.local/neon/neon-before.dump`, only on this computer |
+| Neon | PostgreSQL 17.12, migrations 0000–0008 (9 rows) since 25 December, 13:06 IST. Way back: Neon branch `before-release-1` (state of 12:45 IST, never expires, do not change it) and `.local/neon/neon-before.dump`, only on this computer |
 | Last full checks | On the code of `5b3a42d`: 403 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Before that: After the last correction, 25 December: 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Scripted model only, no request to Groq. Not repeated there: Firefox, WebKit, MCP rehearsal, catalogue audit, scripted evaluation, CI steps in a clone. Before them: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. The steps of all three CI jobs passed in a fresh clone without the dataset: 367 server tests, 2 skipped because they need it |
 | Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Of an earlier build, like the 11 of 13 of P7.3D. The candidate before the corrections: R1, 8 of 10. After them: R1b, 4 of 4 of the corrected cases. R1c not passed, then R1d passed. 74 of 100 requests were left at 12:28 IST |
 
@@ -25,7 +25,7 @@ Each step needs the developer's go-ahead in that session.
 1. **Render** is checked by the developer: branch `main`, pull request previews off, deployment only after the CI checks pass.
 2. **Pushed, [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) is open, not merged.** First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test. The state of the newest commit is on the page of the pull request.
 3. **The lost choice is corrected** (see [below](#gate-r1c-the-lost-choice)), pushed, CI green, checked with the real model.
-4. **Migrations on Neon, Render, merge, smoke tests**, by [RELEASE](RELEASE.md#release-in-this-order). Then voice and layout on real phones: [list](#voice-checks-by-hand).
+4. **Render, merge, smoke tests**, by [RELEASE](RELEASE.md#release-in-this-order). The migrations are done. Then voice and layout on real phones: [list](#voice-checks-by-hand).
 5. **8E and the other intelligent features**, in the order of the [roadmap](ROADMAP.md#remaining-work).
 
 The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.
@@ -122,7 +122,7 @@ Keep `.local/r1m`: raw trace, screenshots, dump and `freeze.json`, fingerprints 
 
 - One read-only transaction on 25 December. All 14 tables were restored on this computer and are identical row for row. `.local/neon` holds the dump, `verify.mjs`, which repeats the restore and the comparison, and `facts.json`. Fingerprint in `.local/neon-before.sha256`. It contains data of accounts: never commit or share it.
 - **A plain `pg_restore` outside Neon fails**, because Neon writes its own setting `pg_attver` into the dump. `verify.mjs` leaves out those 92 statements and nothing else.
-- **The DNS server of this computer does not resolve the Neon address.** Public DNS does. See RELEASE, step 3.
+- The DNS server of the provider refused the Neon address. The developer set the Wi-Fi to Cloudflare and Google for IPv4 and IPv6 on 25 December. `.local/neon/check.mjs` compares production with the backup and only reads.
 
 ## Evidence database
 
@@ -169,7 +169,7 @@ If time runs out, the [cut order](ROADMAP.md#scope-and-cut-order) applies. A cut
 
 ## Release blockers
 
-None known in the code. Before the merge: green CI on the newest commit, migrations 0006, 0007 and 0008 on Neon (backup done), Render's build command. The real model was measured in R1 and R1b, before the correction of "veg biryani".
+None known in the code. Before the merge: green CI on the newest commit, migrations 0006, 0007 and 0008 on Neon (done), Render's build command. The real model was measured in R1 and R1b, before the correction of "veg biryani".
 
 ## Known limits
 

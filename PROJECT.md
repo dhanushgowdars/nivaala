@@ -42,7 +42,8 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] R1c, vegetarian gate with the real model: not passed, a choice was lost after a bare "yes". Corrected: 403 server tests passed, none skipped, and 113 of 113 in Chrome. Gate R1d then passed, all six messages.
 - [x] Pull request 1 green in CI. Neon backed up read-only, restored and compared row for row.
 - [ ] Then, with approval: the production release by [RELEASE](docs/RELEASE.md).
-- [ ] Before a deploy, each with approval: migrations 0006, 0007 and 0008 on Neon, Render's build command, push to `main`.
+- [x] Migrations 0006, 0007 and 0008 on Neon, 25 December. Old rows identical, the old release works with them.
+- [ ] Before a deploy, each with approval: Render's build command and settings, merge into `main`.
 - [ ] Real phone and microphone.
 - [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).
 

@@ -1,6 +1,6 @@
 # Release checklist (REL-1, formerly P7.4)
 
-For the branch **`p8-integration`**, not the older `p7-web`, which is contained in it. Rewritten on 25 December 2026. Rehearsed on this computer only. Done since: pull request and CI on GitHub, and the backup of Neon. Nothing was changed on Render or Neon. "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
+For the branch **`p8-integration`**, not the older `p7-web`, which is contained in it. Rewritten on 25 December 2026. Rehearsed on this computer only. Done since: pull request and CI on GitHub, the backup of Neon and the three migrations. Nothing was changed on Render. "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
 
 ## Before the push
 
@@ -11,7 +11,7 @@ For the branch **`p8-integration`**, not the older `p7-web`, which is contained 
 | `main` | At `b216713` and an ancestor of the branch, so there is nothing to resolve. Not protected | Merge only through the pull request |
 | CI | [pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1). First run at `be500f8`: `browser` and `postgres` passed, `test` failed, because `tests/streaming.test.mjs` read the built code and that job tests before it builds. Corrected in the test. All six checks green at `a8ee126` | All three jobs green on the newest commit, for the push and for the pull request |
 | Does the branch deploy? | No. Checked by the developer on 25 December: Render deploys `main` only, pull request previews are off, and it waits for the CI checks | Nothing |
-| Migrations | Neon has 0000–0005, seen on 25 December. 0006 creates `access_tokens` and `order_limits`. 0007 adds `users.evaluation_until` and `profiles.address_confirmed`. 0008 creates `preference_memory`. All only add | Run all three before the merge. The new code answers 503 on `/ready` until then |
+| Migrations | **Done on 25 December.** Neon has 0000–0008. 0006 created `access_tokens` and `order_limits`, 0007 added `users.evaluation_until` and `profiles.address_confirmed`, 0008 created `preference_memory` | Nothing |
 | Build command | Present value unknown | `npm ci --include=dev && npm run build` |
 | Start command | | `npm start` |
 | Node | `engines` allows 22.13 and later, all tests ran on 24 | `NODE_VERSION=24` |
@@ -75,8 +75,8 @@ To restore it outside Neon, the setting `pg_attver` must be left out: `node .loc
 
 **Before the migration:**
 
-1. Make a Neon branch from now in the console, named for example `before-release-1`. It is the quickest way back. Only the developer can do this.
-2. The DNS server of this computer refuses the Neon address, so the migration cannot connect. Set the DNS of the network connection to 1.1.1.1 and 8.8.8.8, or use another network such as a phone hotspot. Then this must print `ok`:
+1. Done: the Neon branch `before-release-1`, made by the developer, with the state of 12:45 IST and no end.
+2. The DNS server of this computer refuses the Neon address, so the migration cannot connect. Done: DNS set to 1.1.1.1, 8.8.8.8, 2606:4700:4700::1111 and 2001:4860:4860::8888. Without the IPv6 addresses Windows may go on asking the provider. This must print `ok`:
 
 ```bash
 node --env-file=.env -e 'require("dns").lookup(new URL(process.env.DATABASE_URL_UNPOOLED).hostname, e => console.log(e ? e.code : "ok"))'
@@ -92,6 +92,19 @@ PGOPTIONS="-c lock_timeout=5000" npm run db:migrate         # a second time: no 
 ```
 
 It gives up instead of blocking the shop. If it fails, nothing was applied: read the message and run it again. If Neon refuses `PGOPTIONS`, leave it out and choose a quiet moment. Afterwards: 9 rows in `drizzle.__drizzle_migrations`, no fewer rows than above in any table, and the live site still works on the old code.
+
+**Migration: done on 25 December, 13:06 IST**, from `62ed6c5` with all six CI checks green.
+
+| Checked | Result |
+|---|---|
+| Before | The server names the branch `production`. All 14 tables identical to the backup, 6 migrations, nothing else running |
+| Migration | 3.6 s, 9 migrations, each with the hash of its file |
+| Old data | Every row of the 13 old tables identical to the backup in every old column. Three new tables, all empty |
+| Second run | Changed nothing |
+| Schema | 110 columns, 34 indexes, 54 constraints and 2 types, the same as in the tested copy. All constraints validated, all indexes valid |
+| Live old release `b216713` | `/health` and `/ready` 200, catalogue, MCP with 401, search, menu, cart, budget limit and preview. The first try met the waking instance (502, then 22 s) |
+
+The live check made one evaluation guest with an empty cart and one preview. No order and no request to Groq.
 
 **4. Render:** the settings below, the build and start command, `NODE_VERSION`. Note the old values first. Saving may start a build of the old commit; the old code builds with the new command too.
 

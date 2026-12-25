@@ -2,6 +2,7 @@
 
 ## 25 December 2026
 
+- Migrations 0006, 0007 and 0008 applied to the Neon production branch at 13:06 IST, in 3.6 s. Every old row is identical to the backup, a second run changed nothing, and the live old release `b216713` works with them. Not merged, not deployed. [Details](RELEASE.md#release-in-this-order).
 - Neon backed up in one read-only transaction and restored on this computer: 14 tables identical row for row. Migrations 0006 to 0008 tried on a copy of it. Production was not changed. [Details](RELEASE.md#release-in-this-order).
 - R1d with GPT-OSS 120B: passed, all six messages, 3 requests, 74 left. The model asked for "nonveg" once and the server kept "veg". [Result](EVALUATION.md#the-choice-stays-open-gate-r1d-25-december).
 - The lost choice of R1c corrected, tests first and without a model: a choice between limits outlives a vague yes and small talk for at most 15 minutes, its letter is read by the code only, and choosing adds and orders nothing. 403 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed.
