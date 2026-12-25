@@ -185,9 +185,13 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
   await t.test('another, cheaper, milder, faster, previous and ruled out restaurants', async () => {
     const user = await person();
     await user.say('show me dosas', dosas);
-    const another = await user.say('something else');
+    const another = await user.say('more options');
     assert.deepEqual(ids(another), ['D7002'], 'never repeats a dish');
     assert.match((await user.say('another one')).reply, /seen everything/);
+    // "Something else" is another kind of food, not the next dosa.
+    await user.say('show me dosas', dosas);
+    const else_ = await user.say('something else');
+    assert.ok(else_.options.length && else_.options.every(d => !/dosa/i.test(d.name)), else_.reply);
     await user.say('show me dosas', dosas);
     const cheaper = await user.say('kuch sasta dikhao');
     assert.ok(cheaper.options.every(d => d.price < 120));
@@ -341,7 +345,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     await tight.say('show me dosas', dosas);
     const never = await tight.say('Add 3 plates of the second one');
     assert.deepEqual([never.kind, await tight.cart()], ['refusal', [['D7001', 1]]]);
-    assert.match(never.reply, /₹600, which is ₹100 over your ₹500 limit. Nothing changed. Up to 2 would fit/);
+    assert.match(never.reply, /₹600, which is ₹100 over your ₹500 limit. Nothing changed. Your order stays at ₹120. Up to 2 would fit/);
   });
 
   await t.test('a yes to "empty the cart and add it" keeps the cart when the new dish stopped fitting', async () => {

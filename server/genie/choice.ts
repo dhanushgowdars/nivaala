@@ -46,8 +46,16 @@ const city = Object.keys(origins).join('|');
 /** Places and amounts no answer has compared: a search sees some dishes, within this person's limits. */
 const everywhere = new RegExp(`\\b(?:in|across|around|throughout|all over) (?:the |all |all of )?(?:${city}|city|town|area|neighbou?rhood|menus?|catalogue|country|india)\\b|\\b(?:anywhere|available|nearby|around here|on offer)\\b|\\b(?:${city}|sheher|shehar) (?:mein|me|ka|ki|ke|bhar)\\b`, 'i');
 const beyond = /\b(?:cheaper|less expensive|faster|quicker|sooner|milder|spicier|(?:better|higher)[- ]rated) than (?:most|many|any|all|every\w*|(?:the )?(?:usual|average|other\w*|rest))\b/i;
+/** The best value there is for the whole search, not only among the listed dishes. A list holds one dish of a kitchen, so its cheapest is
+ * rarely the cheapest there is. */
+export type Record_ = Partial<Record<keyof typeof scores, number>>;
+/** "The cheapest of these" compares only what is on the list. */
+const among = /\b(?:of|among|from) (?:these|them|those|the (?:\w+ )?(?:listed|shown|options?|choices?|dishes|two|three|four|five|\d))\b|\b(?:in|inn?) ?(?:me|mein|sab)\b|\bon (?:the|this) list\b/i;
+/** What a text calls the most or the least of all, so it can be looked up. */
+export const ranked = (text: string) => superlatives.filter(([said]) => said.test(text)).map(([, by]) => by);
+export const scoreOf = (dish: Dish, by: keyof typeof scores) => scores[by](dish);
 /** The sentence ranks a dish higher than the recorded prices, times and ratings of `about` allow. own: the dishes it is about. */
-export function overstated(text: string, own: Dish[], about: Dish[]) {
+export function overstated(text: string, own: Dish[], about: Dish[], record?: Record_) {
   const claims = superlatives.flatMap(([said, by]) => {
     const m = said.exec(text), before = text.slice(0, m?.index);
     // "Not the cheapest" and "you asked for the cheapest" rank nothing.
@@ -55,7 +63,7 @@ export function overstated(text: string, own: Dish[], about: Dish[]) {
   });
   if (beyond.test(text)) return true;
   if (!claims.length || !own.length && /\?\W*$/.test(text)) return false;
-  return everywhere.test(text) || own.length > 0 && claims.some(by => about.length < 2 || !own.some(d => scores[by](d) >= best(about, by)));
+  return everywhere.test(text) || own.length > 0 && claims.some(by => about.length < 2 || !own.some(d => scores[by](d) >= best(about, by) && (among.test(text) || record?.[by] === undefined || scores[by](d) >= record[by])));
 }
 /** The text says something recorded about the dish that can stand as a reason. */
 export const reasoned = (text: string) => {

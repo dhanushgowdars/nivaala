@@ -56,7 +56,7 @@ test('every state of the microphone is named, and the words can be corrected bef
   await box(page).getByRole('textbox', { name: 'What was heard' }).fill('kuch meetha 150 tak');
   await box(page).getByRole('button', { name: 'Send to Genie' }).click();
   await expect(page.locator('.me')).toContainText('kuch meetha 150 tak');
-  await expect(page.locator('.limits')).toContainText('Up to ₹150');
+  await expect(page.locator('.taste')).toContainText('Up to ₹150');
 });
 
 test('a spoken yes counts only when it was heard clearly and sent', async ({ page }) => {

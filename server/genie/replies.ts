@@ -185,11 +185,27 @@ export function replies(lang: Language) {
         milder: [`I found nothing milder than ${than} (spice ${base?.spice}/5) that fits your limits.`, `${than} (spice ${base?.spice}/5) se kam teekha kuch nahi mila.`],
         spicier: [`I found nothing spicier than ${than} (spice ${base?.spice}/5) that fits your limits.`, `${than} (spice ${base?.spice}/5) se zyada teekha kuch nahi mila.`],
         faster: [`I found nothing faster than ${than} (about ${base?.minutes} minutes) that fits your limits.`, `${than} (lagbhag ${base?.minutes} minute) se jaldi kuch nahi mila.`],
+        different: ['I found nothing of another kind that fits your limits.', 'Aapki limits mein kisi aur tarah ka kuch nahi mila.'],
+        similar: [`I found nothing else like ${than} that fits your limits.`, `${than} jaisa aur kuch nahi mila jo aapki limits mein ho.`],
         another: ['You have seen everything that fits that search.', 'Is search mein jo fit tha woh sab dekh liya.'],
         skip: ['No other restaurant has a match for that search.', 'Kisi aur restaurant mein is search ka match nahi hai.']
       };
       return t(...text[kind]!) + ' ' + t('Tell me what else you would like.', 'Batao aur kya chahiye.');
     },
+    sameKind: t('No other kind of food fits your limits, so these are more of the same kind:', 'Aapki limits mein kisi aur tarah ka khana nahi hai, isliye usi tarah ke aur:'),
+    otherKitchen: t('That was every kind of it. These are other food:', 'Usme aur koi kism nahi hai. Yeh alag khana hai:'),
+    similar: (name: string) => t(`More like ${short(name)}:`, `${short(name)} jaise aur:`),
+    /** The kind of food that was asked for could not be had within the limits. */
+    noneSuit(suits: readonly string[]) {
+      const kind = suits.includes('filling') ? t('a filling main dish', 'pet bharne wali main dish') : suits.includes('light') ? t('something light', 'kuch halka') : suits.includes('snacks') ? t('a snack', 'snack') : suits.includes('breakfast') ? t('breakfast food', 'breakfast ka khana') : t('that kind of food', 'us tarah ka khana');
+      return t(`I found no match for ${kind} within your limits. These fit your limits, but they are not that:`, `Aapki limits mein ${kind} nahi mila. Yeh limits mein hain, par waise nahi hain:`);
+    },
+    /** An amount said now is above what this order may cost. */
+    stricter: (kept: number, said: number, order: boolean) => t(`Your ${order ? 'current order has' : 'current order has, for each dish,'} a limit of ${most(kept)}, so I kept to that and not to ${rupees(saidAs(said))}. Only you can raise it: use “Review budget”, or say “raise my limit to ₹${Math.ceil(saidAs(said))}”.`,
+      `Is order ki limit abhi ${most(kept)} hai${order ? '' : ' har dish ke liye'}, isliye maine ${rupees(saidAs(said))} nahi, wahi rakhi. Ise sirf aap badha sakte ho: “Review budget” dabao, ya bolo “meri limit ₹${Math.ceil(saidAs(said))} kar do”.`),
+    now: (total: number) => t(`Your order stays at ${rupees(total)}`, `Aapka order ${rupees(total)} par hi hai`),
+    moved: (from: string, to: string) => t(`You now order in ${to}. What I showed earlier was for ${from} and cannot be ordered here, so I start fresh. Your cart and your limits are unchanged.`,
+      `Ab aap ${to} mein order kar rahe ho. Pehle jo dikhaya tha woh ${from} ka tha aur yahan order nahi ho sakta, isliye nayi shuruaat. Cart aur limits waise hi hain.`),
     home: (restaurant: string) => t(`${restaurant} comes first because your cart is from there.`, `${restaurant} pehle hai kyunki aapka cart wahin se hai.`),
     swapHint: (name: string) => t(`Pick one and I will swap it for ${name}.`, `Ek chuno, main ${name} ki jagah daal doonga.`),
     skipped: (restaurant: string) => t(`Okay, I will leave out ${restaurant}.`, `Theek hai, ${restaurant} nahi dikhaunga.`),
@@ -215,6 +231,7 @@ export function replies(lang: Language) {
           return (over === 0 ? t(`That would cost ${rupees(proposal.total)}, and your limit is under ${rupees(limit)}.`, `Yeh ${rupees(proposal.total)} hoga, aur aapki limit ${rupees(limit)} se kam hai.`)
             : t(`That would cost ${rupees(proposal?.total)}, which is ${rupees(over)} over your ${rupees(limit)} limit.`,
               `Yeh ${rupees(proposal?.total)} hoga, aapki ${rupees(limit)} limit se ${rupees(over)} zyada.`)) + ' ' + same +
+            (data.cart?.items?.length && !data.partial ? ' ' + t(`Your order stays at ${rupees(data.cart.total)}.`, `Aapka order ${rupees(data.cart.total)} par hi hai.`) : '') +
             (fits > 0 && quantity && fits < quantity ? ' ' + t(`Up to ${fits} would fit.`, `${fits} tak aa sakta hai.`) : '');
         }
         case 'restaurant_conflict': return t(`One order can only come from one restaurant, and your cart has ${data.cart.items[0]?.restaurant_name}.`,

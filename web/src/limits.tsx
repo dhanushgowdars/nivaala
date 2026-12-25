@@ -6,18 +6,20 @@ import { Dialog, Icon, Loading, useUi } from './ui.tsx';
 import { allergen, ALLERGENS, capital, CITIES, DIETS, inr, otherCity, upTo } from './words.ts';
 
 /* Always in words, always with where they came from. The saved budget is shown with the order, not on every page. */
-export function LimitsLine({ taste = [], onDrop, busy }: { taste?: { text: string, drop?: string }[], onDrop?: (words: string) => void, busy?: boolean }) {
+export function LimitsLine({ taste: all = [], onDrop, busy }: { taste?: { text: string, drop?: string, under?: number }[], onDrop?: (words: string) => void, busy?: boolean }) {
   const { data } = useLimits();
   const ui = useUi();
   const refresh = useRefresh();
   if (!data) return null;
   const { saved, order } = data;
+  // Once an amount is a limit of the order it is shown there, and not twice.
+  const taste = all.filter(t => t.under === undefined || Math.min(order.max_total ?? Infinity, order.max_dish_price ?? Infinity) > t.under);
   const change = async (patch: object, done: string, undo?: object) => {
     try { await api('limits', patch, 'PATCH'); await refresh('limits', 'cart', 'food'); ui.say(done, undo && (() => void change(undo, 'Back as it was.'))); }
     catch { ui.warn('That was not saved. Try again.'); }
   };
   const said: [string, object, object][] = [
-    ...(order.diet ? [[DIETS[order.diet], { diet: null }, { diet: order.diet }] as [string, object, object]] : []),
+    ...(order.diet && order.diet !== saved.diet ? [[DIETS[order.diet], { diet: null }, { diet: order.diet }] as [string, object, object]] : []),
     ...order.allergens.filter(a => !saved.allergens.includes(a)).map((a): [string, object, object] => [`No ${allergen(a)}`, { allergens: order.allergens.filter(x => x !== a) }, { allergens: order.allergens }]),
     ...(order.max_total !== undefined ? [[`${upTo(order.max_total)} in total`, { max_total: null }, { max_total: order.max_total }] as [string, object, object]] : []),
     ...(order.max_dish_price !== undefined ? [[`${upTo(order.max_dish_price)} a dish`, { max_dish_price: null }, { max_dish_price: order.max_dish_price }] as [string, object, object]] : [])];
@@ -50,7 +52,7 @@ export function LimitsDialog() {
       {order.max_total !== undefined && row('total', `${upTo(order.max_total)} in total`, { max_total: null })}
       {order.max_dish_price !== undefined && row('each', `${upTo(order.max_dish_price)} a dish`, { max_dish_price: null })}
       {order.allergens.filter(a => !saved.allergens.includes(a)).map(a => row(a, `No ${allergen(a)}`, { allergens: order.allergens.filter(x => x !== a) }, { allergens: [...profile.allergens, a] }))}
-      {order.diet && row('diet', DIETS[order.diet], { diet: null }, { diet: order.diet })}
+      {order.diet && order.diet !== saved.diet && row('diet', DIETS[order.diet], { diet: null }, { diet: order.diet })}
       <li><b>{saved.diet === 'nonveg' ? 'No diet set' : DIETS[saved.diet]}</b><span>From your profile</span></li>
       {!saved.allergens.length && !order.allergens.length && <li><b>No allergens set</b><span>From your profile</span></li>}
       {saved.allergens.map(a => <li key={a}><b>No {allergen(a)}</b><span>From your profile</span></li>)}

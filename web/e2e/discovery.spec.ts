@@ -286,7 +286,7 @@ test('spice and rating filters speak plainly and hold', async ({ page }) => {
   await expect(page.locator('.card').first()).toBeVisible();
   const spice = page.getByLabel('Spice', { exact: true }), rating = page.getByLabel('Kitchen rating', { exact: true });
   await expect(spice.locator('option')).toHaveText(['Any spice', 'Not spicy', 'Mild or less', 'Medium or less', 'Spicy', 'Extra spicy']);
-  await expect(rating.locator('option')).toHaveText(['Any kitchen rating', 'Kitchen rated 3.5+', 'Kitchen rated 4.0+', 'Kitchen rated 4.5+']);
+  await expect(rating.locator('option')).toHaveText(['Any kitchen rating', 'Kitchen rated 3.5+', 'Kitchen rated 4.0+', 'Kitchen rated 4.5+', 'Kitchen rated 4.7+', 'Kitchen rated 4.9+']);
   await spice.selectOption({ label: 'Not spicy' });
   await expect(page.locator('.card h3')).toHaveText(['Gulab Jamun']);
   await spice.selectOption({ label: 'Extra spicy' });

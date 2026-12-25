@@ -1,4 +1,4 @@
-import { overstated } from './choice.js';
+import { overstated, type Record_ } from './choice.js';
 import { fair } from './claims.js';
 import { amounts, duration, fits, type Mention, type Money, type Said } from './figures.js';
 import type { Dish } from './types.js';
@@ -15,6 +15,8 @@ export type Facts = {
   minutes: number[],
   /** True when a dish keeps every limit the person gave. */
   meets?: (d: Dish) => boolean,
+  /** The best price, time or rating of the whole search, looked up when the text claims one. */
+  record?: Record_,
   edited: boolean, placed: boolean, cancelled: boolean
 };
 
@@ -65,7 +67,7 @@ export function grounded(text: string, facts: Facts, before = '') {
     const masked = hidden ? s.replace(hidden, name => `${food.has(name.toLowerCase()) ? '\uE000' : '\uE002'}${kept.push(name) - 1}\uE001`) : s;
     const own = mentioned(s, about);
     const meant = own.length ? own : chosen.length === 1 ? chosen : [];
-    if (overstated(masked, meant, about) || facts.meets && !denial.test(masked) && !questioning.test(masked) && keeping.test(masked) && !(meant.length ? meant : about).every(facts.meets)) { dropped = true; return ''; }
+    if (overstated(masked, meant, about, facts.record) || facts.meets && !denial.test(masked) && !questioning.test(masked) && keeping.test(masked) && !(meant.length ? meant : about).every(facts.meets)) { dropped = true; return ''; }
     const result = fair(masked, own.length ? own : chosen.length ? chosen : about);
     if (result.promised) promised = true;
     if (result.text === undefined) { dropped = true; return ''; }

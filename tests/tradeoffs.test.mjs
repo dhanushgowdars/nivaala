@@ -81,7 +81,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
       const said = shown.tradeoff.choices.find(c => c.id === pick).say;
       const after = await user.say(pick === 'B' ? 'option b' : said);
       assert.deepEqual([after.kind, after.options[0].id, after.usage.model_calls, after.tradeoff], ['options', expect.id, 0, undefined], after.reply);
-      assert.equal((await limits(user)).max_total, expect.cap, 'only the chosen limit moves');
+      assert.equal(await user.most(), expect.cap, 'only the chosen limit moves');
       const search = after.trace.findLast(s => s.tool === 'search_restaurants' && !s.compared).args;
       assert.deepEqual([search.max_price, search.max_eta_minutes, search.min_rating], [expect.cap, expect.minutes ?? 30, expect.rating ?? 4]);
       assert.ok(after.options.every(d => d.veg_type === 'veg' && !d.allergens.includes('dairy')));
@@ -119,7 +119,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     await user.say('no');
     const gone = await user.say('option a');
     assert.match(gone.reply, /no longer open/);
-    assert.equal((await limits(user)).max_total, 199.99);
+    assert.equal(await user.most(), 199.99);
 
     // The price of the dish changed after it was shown.
     const priced = await stage.person(avoid);
@@ -127,7 +127,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     await stage.database.db.execute("update dishes set price_paise = 30000 where id = 'D6001'");
     const late = await priced.say('option a');
     assert.match(late.reply, /Something changed since I offered that/);
-    assert.deepEqual([(await limits(priced)).max_total, late.tradeoff.choices[0].dish.price, late.tradeoff.choices[0].changes[0].by], [199.99, 300, 100]);
+    assert.deepEqual([await priced.most(), late.tradeoff.choices[0].dish.price, late.tradeoff.choices[0].changes[0].by], [199.99, 300, 100]);
     assert.equal((await priced.say('option a')).options[0].price, 300, 'the new offer can be chosen');
     await stage.database.db.execute("update dishes set price_paise = 26000 where id = 'D6001'");
 
@@ -138,7 +138,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     await stage.database.db.execute(`insert into order_limits (user_id, allergens) select user_id, '{dairy}' from conversations where id = '${open.conversation_id}' on conflict (user_id) do update set allergens = '{dairy}'`);
     const now = await stricter.say('option a');
     assert.match(now.reply, /Something changed/);
-    assert.deepEqual([now.tradeoff.choices[0].dish.id, now.tradeoff.fixed.allergens, (await limits(stricter)).max_total], ['D6002', ['dairy'], 99.99]);
+    assert.deepEqual([now.tradeoff.choices[0].dish.id, now.tradeoff.fixed.allergens, await stricter.most()], ['D6002', ['dairy'], 99.99]);
   });
 
   await t.test('diet, allergens and the saved budget are never a choice', async () => {
@@ -156,7 +156,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     const dairy = await said.say('veg biryani under 100 without dairy', find({ dish: 'veg biryani', max_price: 100, allergens: ['dairy'] }));
     assert.deepEqual([dairy.tradeoff.choices.map(c => c.dish.id), dairy.tradeoff.fixed], [['D6002'], { diet: 'veg', allergens: ['dairy'], budget: 500 }]);
     await said.say('option a');
-    assert.deepEqual(await limits(said), { allergens: ['dairy'], diet: 'veg', max_total: 180 });
+    assert.deepEqual([await limits(said), await said.most()], [{ allergens: ['dairy'], diet: 'veg' }, 180], 'the amount of a search is no limit of the order');
   });
 
   await t.test('two limits at once, and a spice level', async () => {
@@ -165,7 +165,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     assert.deepEqual(shape(both), [['A', 'D6007', [['price', 'order', 180], ['time', 'order', 10]]]]);
     assert.match(both.reply, /It would take two[\s\S]*A\. Raise the price limit to ₹480 and allow 40 minutes: /);
     const after = await user.say(both.tradeoff.choices[0].say);
-    assert.deepEqual([after.options[0].id, (await limits(user)).max_total, (await user.cart()).items], ['D6007', 480, []], after.reply);
+    assert.deepEqual([after.options[0].id, await user.most(), (await user.cart()).items], ['D6007', 480, []], after.reply);
     const mild = await stage.person();
     const hot = await mild.say('spicy shahi paneer please', find({ dish: 'shahi paneer', min_spice: 3 }), { text: 'Nothing that spicy.' });
     assert.deepEqual(shape(hot), [['A', 'D6007', [['spice', 'taste', 1]]]], hot.reply);
@@ -180,7 +180,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     const shown = await user.say(wants, asks);
     assert.equal(shown.cart.version, had.version);
     const after = await user.say('option a');
-    assert.deepEqual([after.cart.items.map(i => [i.dish_id, i.quantity]), after.cart.budget], [[['D6006', 1]], 260]);
+    assert.deepEqual([after.cart.items.map(i => [i.dish_id, i.quantity]), after.cart.budget], [[['D6006', 1]], 500]);
     // The amount never said what it is for, so that is still asked, and another kitchen still needs its own yes.
     assert.equal((await user.say('add the first one')).asks, 'scope');
     const asked = await user.say('for one dish');
@@ -197,7 +197,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     const user = await stage.person(avoid);
     await user.say(wants, asks);
     const eager = await user.free('hmm I am not sure about this', find({ dish: 'veg biryani', max_price: 400, max_eta_minutes: 90 }), use('add_to_cart', { dish_id: 'D6001' }), { text: 'I raised your limit to ₹260 and added Veg Biryani.' });
-    assert.deepEqual([(await user.cart()).items, (await limits(user)).max_total], [[], 199.99]);
+    assert.deepEqual([(await user.cart()).items, await user.most()], [[], 199.99]);
     assert.doesNotMatch(eager.reply, /raised your limit|and added/);
   });
 
@@ -209,7 +209,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     assert.match(free.reply, /no time limit any more/);
     const any = await user.say('No rating limit');
     assert.deepEqual(names(any).length, 2);
-    assert.equal((await limits(user)).max_total, 199.99);
+    assert.equal(await user.most(), 199.99);
   });
 
   await t.test('in Hinglish, and as a stream', async () => {

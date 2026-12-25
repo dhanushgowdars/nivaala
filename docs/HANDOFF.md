@@ -8,10 +8,10 @@ For a fresh session. It points to the documents that decide, and does not replac
 |---|---|
 | Release 1 | **Live since 25 December, 14:45 IST.** Merge commit `5afe9b9`, tag `release-1`. Contains P7.1 to P7.4A, 8A, 8B, 8C, 8D.1, 8D.2 and 8D.3 |
 | Accepted | All of that at the local level. 8C and 8D on 25 December, and the integrated release check at `5447db9` |
-| Waiting for approval | Everything after Release 1. Nothing has been started, 8E included. The documents about the release are committed on `p8-integration` after the merge |
+| In work | **8E.1** on `p8e1-intelligence`, from the released main with the documents about the release. 8E.1A is committed, 8E.1B is open: [below](#8e1-core-product-intelligence). Not pushed, not deployed. Weather and meal combinations are not started |
 | `origin/main` and Render | `5afe9b9`, checked in production: [results](RELEASE.md#smoke-tests-on-the-public-address). The release before it is `b216713` |
 | Neon | PostgreSQL 17.12, migrations 0000–0008 (9 rows) since 25 December, 13:06 IST. Way back: Neon branch `before-release-1` (state of 12:45 IST, never expires, do not change it) and `.local/neon/neon-before.dump`, only on this computer |
-| Last full checks | On the code of `5b3a42d`: 403 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Before that: After the last correction, 25 December: 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Scripted model only, no request to Groq. Not repeated there: Firefox, WebKit, MCP rehearsal, catalogue audit, scripted evaluation, CI steps in a clone. Before them: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. The steps of all three CI jobs passed in a fresh clone without the dataset: 367 server tests, 2 skipped because they need it |
+| Last full checks | 8E.1A: 432 server tests passed, none skipped. Chrome 111 of 117, the other six corrected and passed on their own. Before it, on the code of `5b3a42d`: 403 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Before that: After the last correction, 25 December: 391 server tests passed, none skipped, and 113 of 113 in Chrome. Typecheck and build passed. Scripted model only, no request to Groq. Not repeated there: Firefox, WebKit, MCP rehearsal, catalogue audit, scripted evaluation, CI steps in a clone. Before them: Release check on `7d62d7a`, 25 December, scripted model only: 373 server tests passed, none skipped. Chrome 113 of 113, Firefox 113 of 113 and WebKit 110 with 3 skipped, before the allergen fix; the same 113 in Chromium after it. MCP rehearsal 15 of 15, catalogue audit 28 of 28, scripted evaluation 38/40. Typecheck and clean build passed. The steps of all three CI jobs passed in a fresh clone without the dataset: 367 server tests, 2 skipped because they need it |
 | Best real result | 33/40 at the first attempt on GPT-OSS 120B (P7.3), 34/40 after one permitted repeat, no constraint violations. Of an earlier build, like the 11 of 13 of P7.3D. The candidate before the corrections: R1, 8 of 10. After them: R1b, 4 of 4 of the corrected cases. R1c not passed, then R1d passed. 74 of 100 requests were left at 12:28 IST |
 
 **Accepted:** P0–P6e (backend, MCP, Genie, live), P7.1–P7.3C, P7.4A. P7.3D is accepted as an implementation, its real-model check is finished: 11 of 13.
@@ -26,7 +26,7 @@ Each step needs the developer's go-ahead in that session.
 2. **[Pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) is merged and deployed.**
 3. **The lost choice is corrected** (see [below](#gate-r1c-the-lost-choice)), pushed, CI green, checked with the real model.
 4. **Open after the release:** the false "cheapest" and the Hinglish search below, the [Neon password](#pending-security-maintenance), then voice and layout on real phones: [list](#voice-checks-by-hand).
-5. **8E and the other intelligent features**, in the order of the [roadmap](ROADMAP.md#remaining-work).
+5. **8E.1B**, then 8E and the other intelligent features, in the order of the [roadmap](ROADMAP.md#remaining-work).
 
 The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.
 
@@ -124,6 +124,13 @@ Keep `.local/r1m`: raw trace, screenshots, dump and `freeze.json`, fingerprints 
 - **A Hinglish search was not answered.** Groq refused it (429), probably its limit for a minute, and the repeat was malformed. Genie said that it is not available, and nothing was ordered. So Hinglish through the model is not checked on the live site.
 - "Who invented the telephone?" was declined correctly, but by the model and not by the code, so it cost one call.
 - **The smoke test made 6 model calls, one more than the 5 approved.** The script allowed one call for the last message, and the server repeated it after the 429.
+
+## 8E.1, core product intelligence
+
+- Every finding of the owner with its cause, acceptance and state: [roadmap](ROADMAP.md#owner-findings-from-production-8e1). O-15 to O-21 and the rest of O-18 are 8E.1B.
+- A new dish name needs a line in `server/commerce/taxonomy.ts`, otherwise a word in it or its kitchen decides. `tests/taxonomy.test.mjs` fails for a base name of the dataset without one.
+- An implied wish ("a meal") is widened when little fits. A wish that was said is not, except with a sentence that says so.
+- Not measured with the real model. Its searches may use the new filters differently from the scripts.
 
 ## Pending security maintenance
 

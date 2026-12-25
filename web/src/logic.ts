@@ -1,5 +1,5 @@
 import type { Change, Dish, Limits, Order, Status } from './api.ts';
-import { allergen, DIETS, inr, listed, version, whole, within } from './words.ts';
+import { allergen, capital, DIETS, inr, listed, version, whole, within } from './words.ts';
 
 /* Everything here is arithmetic on facts the server sent. Nothing is estimated, and a sentence is only written for a real difference. */
 
@@ -79,7 +79,9 @@ export function better(from: Dish, all: Dish[]) {
 }
 
 /** What a search looked for, read from the tool call itself. */
-export type Asked = { cuisine?: string, min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number };
+export type Asked = { cuisine?: string, min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number, suits?: string[], category?: string };
+/** What was asked for and what this kind of dish usually is. A plain wish for food is not repeated. */
+const FITS: Record<string, string> = { filling: 'a main dish', light: 'a lighter dish', breakfast: 'suits breakfast', lunch: 'suits lunch', dinner: 'suits dinner', snacks: 'a snack', late: 'suits a late meal', dessert: 'a dessert' };
 export type Reason = { icon: 'rupee' | 'clock' | 'check' | 'chilli' | 'star', short: string, what: string, why: string };
 /** Why a dish fits what was asked for. Conditions nobody set are left out, so the card's own facts are not repeated. */
 export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: Dish[] = [], before?: Dish): Reason[] {
@@ -98,12 +100,14 @@ export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: D
     if (dish.spice < before.spice) out.push({ icon: 'chilli', short: `milder ${than}`, what: `Milder ${than}`, why: `Spice ${dish.spice} instead of ${before.spice}` });
     if (time > 0) out.push({ icon: 'clock', short: `${time} min sooner ${than}`, what: `${time} min sooner ${than}`, why: `${dish.minutes} minutes instead of ${before.minutes}` });
   }
-  if (Number.isFinite(most) && spare >= 0) out.push({ icon: 'rupee', short: spare ? `${inr(spare)} within your\u00a0${inr(whole(most))}` : `exactly your\u00a0${inr(whole(most))}`, what: `${inr(dish.price)}, ${within(most)}`, why: `${inr(spare)} below the amount you gave` });
+  if (Number.isFinite(most) && spare >= 0) out.push({ icon: 'rupee', short: spare ? `leaves ${inr(spare)} of your\u00a0${inr(whole(most))}` : `exactly your\u00a0${inr(whole(most))}`, what: `${inr(dish.price)}, ${within(most)}`, why: spare ? `${inr(spare)} left with this dish alone` : 'Nothing left over' });
   if (asked.max_eta_minutes && dish.minutes !== undefined && dish.minutes <= asked.max_eta_minutes) out.push({ icon: 'clock', short: dish.minutes < asked.max_eta_minutes ? `${asked.max_eta_minutes - dish.minutes}\u00a0min before your ${asked.max_eta_minutes}` : `in your ${asked.max_eta_minutes}\u00a0minutes`, what: `${dish.minutes} minutes, within your ${asked.max_eta_minutes}`, why: trip });
   if (asked.min_spice !== undefined && dish.spice >= asked.min_spice) out.push({ icon: 'chilli', short: `spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.min_spice} or more` });
   else if (asked.max_spice !== undefined && dish.spice <= asked.max_spice) out.push({ icon: 'chilli', short: `mild, spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.max_spice} or less` });
-  if (asked.min_rating && dish.rating !== undefined && dish.rating >= asked.min_rating) out.push({ icon: 'star', short: `rated ${dish.rating.toFixed(1)}`, what: `Rated ${dish.rating.toFixed(1)}`, why: `You asked for ${asked.min_rating} or more` });
+  // The filter is about the kitchen, so the kitchen's rating is the one that is named.
+  if (asked.min_rating && dish.restaurant_rating !== undefined && dish.restaurant_rating >= asked.min_rating) out.push({ icon: 'star', short: `kitchen rated ${dish.restaurant_rating.toFixed(1)}`, what: `Kitchen rated ${dish.restaurant_rating.toFixed(1)}`, why: `You asked for ${asked.min_rating} or more` });
   if (avoided.length) out.push({ icon: 'check', short: `no ${none} listed`, what: `No ${none} listed`, why: dish.allergens.length ? `The kitchen lists ${listed(dish.allergens)}` : 'The kitchen lists no allergens' });
+  if (asked.suits?.length) { const said = asked.suits.map(s => FITS[s]).filter(Boolean); if (said.length) out.unshift({ icon: 'check', short: said.join(', '), what: capital(said.join(', ')), why: 'By the kind of dish. Portion sizes are not listed' }); }
   if (diet && diet !== 'nonveg') out.push({ icon: 'check', short: DIETS[diet].toLowerCase(), what: DIETS[diet], why: order?.diet ? 'You asked for this order' : 'From your profile' });
   if (group.length > 1) {
     const words: Record<string, [Reason['icon'], string]> = { 'Lowest price': ['rupee', 'cheapest'], Fastest: ['clock', 'fastest'], 'Highest rated': ['star', 'best rated'] };
@@ -131,8 +135,8 @@ export function opening(dishes: Dish[], hi: boolean) {
   const lead = hi ? `${first.name} sabse sahi match hai: ${inr(first.price)}${time(first)}.` : `${first.name} is the closest match at ${inr(first.price)}${time(first)}.`;
   const won = wins(dishes), other = (label: string) => won.get(first.id)?.includes(label) ? undefined : dishes.find(d => won.get(d.id)?.includes(label));
   const cheap = other('Lowest price'), quick = other('Fastest');
-  if (cheap && cheap === quick) return lead + (hi ? ` ${cheap.name} sabse sasta hai aur sabse jaldi aayega.` : ` ${cheap.name} is cheaper and faster.`);
-  const more = [cheap && (hi ? `${cheap.name} sabse sasta hai, ${inr(cheap.price)}` : `${cheap.name} is the cheapest at ${inr(cheap.price)}`), quick && (hi ? `${quick.name} sabse jaldi aayega, ${quick.minutes} minute mein` : `${quick.name} is the fastest at ${quick.minutes} minutes`)].filter(Boolean);
+  if (cheap && cheap === quick) return lead + (hi ? ` ${cheap.name} in sab mein sasta hai aur jaldi aayega.` : ` ${cheap.name} is cheaper and faster.`);
+  const more = [cheap && (hi ? `${cheap.name} in sab mein sabse sasta hai, ${inr(cheap.price)}` : `${cheap.name} is the cheapest of these at ${inr(cheap.price)}`), quick && (hi ? `${quick.name} in sab mein sabse jaldi aayega, ${quick.minutes} minute mein` : `${quick.name} is the fastest of these at ${quick.minutes} minutes`)].filter(Boolean);
   return more.length ? `${lead} ${more.join(hi ? ', aur ' : ', and ')}.` : lead;
 }
 export const label = (d: Pick<Dish, 'name'>) => version(d.name) ?? 'Standard';

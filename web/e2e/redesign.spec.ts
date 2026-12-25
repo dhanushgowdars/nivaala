@@ -97,22 +97,26 @@ test('"under" and "within" are shown as they were said, and hold as they were sa
   await visit(page);
   const paise = /₹\d+\.(99|01)/;
   await ask(page, 'something spicy under 300');
-  await expect(page.locator('.limits')).toContainText('Under ₹300 in total');
+  // It limits this conversation's search, and the order from the first dish on.
+  await expect(page.locator('.taste')).toContainText('Under ₹300, this chat only');
   await expect(page.locator('main')).not.toContainText(paise);
-  expect((await call(page, 'limits')).body.order.max_total).toBe(299.99);
+  expect((await call(page, 'limits')).body.order.max_total).toBeUndefined();
   await page.locator('.lead').getByRole('button', { name: /^Add/ }).click();
   await expect(page.locator('.rail .budget')).toContainText('under ₹300');
+  expect((await call(page, 'limits')).body.order.max_total).toBe(299.99);
   await expect(page.locator('.rail')).not.toContainText(paise);
   await page.goto('/checkout');
   await expect(page.locator('.rcpt')).toBeVisible();
   await expect(page.locator('main')).toContainText('Under ₹300');
   await expect(page.locator('main')).not.toContainText(paise);
-  await call(page, 'cart', undefined, 'DELETE');
+  await call(page, 'cart/items', { operation: 'clear' });
   // A strict limit is only given up by the person, so it is taken away first.
   await page.goto('/genie');
   await page.getByRole('button', { name: 'Remove the limit: Under ₹300 in total' }).click();
   await expect(page.locator('.limits')).toHaveCount(0);
   await ask(page, 'something spicy within 300');
+  await expect(page.locator('.taste')).toContainText('Up to ₹300, this chat only');
+  await page.locator('.lead').last().getByRole('button', { name: /^Add/ }).click();
   await expect(page.locator('.limits')).toContainText('Up to ₹300 in total');
   expect((await call(page, 'limits')).body.order.max_total).toBe(300);
 });

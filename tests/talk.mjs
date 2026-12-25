@@ -42,7 +42,7 @@ export async function stageFor(url, source, prefix) {
       const issued = await fetch(http.base + '/api/eval/token', { method: 'POST', headers: json, body: JSON.stringify({ city: 'Pune', diet: 'nonveg', allergens: [], budget: 500, ...profile }) });
       const { token } = await issued.json();
       const headers = { ...json, authorization: 'Bearer ' + token };
-      let conversation, last, unsure = false;
+      let conversation, last, unsure = false, looking;
       const read = async path => (await fetch(http.base + '/api/' + path, { headers })).json();
       return {
         token, read,
@@ -56,6 +56,7 @@ export async function stageFor(url, source, prefix) {
           assert.equal(res.status, 200, JSON.stringify(body));
           conversation = body.conversation_id;
           last = body.turn_id;
+          looking = body.looking?.max_price;
           assert.equal(extra, 0, `model calls without a script: ${message}: ${body.reply}`);
           if (steps.length) throw Object.assign(new assert.AssertionError({ message: `unused model steps: ${message}: ${body.reply}` }), { body });
           return body;
@@ -90,6 +91,8 @@ export async function stageFor(url, source, prefix) {
           spare = { text: 'Done.' };
           return run.catch(error => { if (/unused model steps/.test(error.message)) return error.body; throw error; });
         },
+        /** The amount that limits the next search: the one said for looking around, or the limit of the order. */
+        most: async () => looking ?? (await read('cart')).cart.order_limits?.max_total,
         cart: async () => (await read('cart')).cart,
         orders: () => stage.orders(conversation)
       };

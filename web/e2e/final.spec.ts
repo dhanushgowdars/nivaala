@@ -201,7 +201,7 @@ test('a closed dialog gives the page back at once, whatever its picture still do
 test('a cuisine with nothing to order says so and offers others', async ({ page }) => {
   await visit(page);
   const shut = page.locator('.street .off').first();
-  await expect(shut).toContainText(/Closed now|Nothing fits now/);
+  await expect(shut).toContainText(/None right now|Nothing fits now/);
   await shut.click();
   await expect(page.locator('.insted button').first()).toBeVisible();
   await page.locator('.insted button').first().click();

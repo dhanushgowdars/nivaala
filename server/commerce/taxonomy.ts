@@ -1,0 +1,63 @@
+// What kind of food a dish is. The dataset has no field for this: it knows the cuisine of a kitchen, not of a dish, so a
+// thali from a seafood kitchen would count as seafood. Everything here is derived from the name of the food by one table, the
+// same in every city, and changes nothing in the catalogue. "Filling" and "light" are what the dish usually is on a table, a
+// curry or a salad. They say nothing about portions, ingredients or nutrition, which no menu lists.
+
+export const suitable = ['breakfast', 'lunch', 'dinner', 'snacks', 'late', 'dessert', 'filling', 'light', 'meal', 'savoury'] as const;
+/** meal: something to eat for breakfast, lunch or dinner. savoury: anything but a dessert. Both follow from the others. */
+export type Suit = typeof suitable[number];
+export type Kind = { /** Dishes that are the same kind of food: two dosas, two biryanis. */ family: string,
+  /** Where a person would look for it. The first is what it is, the others are where it is also at home. */ categories: string[], suits: Suit[] };
+
+const marks: Record<string, Suit> = { b: 'breakfast', l: 'lunch', d: 'dinner', s: 'snacks', n: 'late', x: 'dessert', F: 'filling', L: 'light' };
+const table: Record<string, [family: string, categories: string, marks: string]> = {
+  'egg biryani': ['biryani', 'Biryani', 'ldnF'], 'hyderabadi chicken biryani': ['biryani', 'Biryani', 'ldnF'], 'mutton biryani': ['biryani', 'Biryani', 'ldnF'],
+  'paneer biryani': ['biryani', 'Biryani', 'ldnF'], 'veg dum biryani': ['biryani', 'Biryani', 'ldnF'],
+  'chilli paneer': ['chilli paneer', 'Chinese', 'lds'], 'egg fried rice': ['fried rice', 'Chinese', 'ldnF'], 'schezwan fried rice': ['fried rice', 'Chinese', 'ldnF'],
+  'kung pao chicken': ['chicken curry', 'Chinese', 'ldF'],
+  // Both are sold from carts as much as in restaurants. Fried rice and kung pao are not what people mean by street food.
+  'veg hakka noodles': ['noodles', 'Chinese,Street Food', 'ldsnF'], 'veg manchurian': ['manchurian', 'Chinese,Street Food', 'ldsn'],
+  'chocolate brownie': ['cake', 'Desserts', 'x'], 'fruit custard': ['custard', 'Desserts', 'x'], 'gulab jamun': ['indian sweet', 'Desserts', 'x'],
+  'rasmalai': ['indian sweet', 'Desserts', 'x'], 'peanut chikki': ['chikki', 'Desserts', 'xs'],
+  'grilled chicken bowl': ['bowl', 'Healthy', 'ldL'], 'millet khichdi': ['khichdi', 'Healthy', 'ldnL'], 'paneer tikka salad': ['salad', 'Healthy', 'ldL'],
+  'quinoa salad': ['salad', 'Healthy', 'ldL'], 'sprouts chaat': ['chaat', 'Healthy,Street Food', 'bsL'],
+  'aloo paratha': ['paratha', 'North Indian', 'bldF'], 'butter chicken': ['chicken curry', 'North Indian', 'ldF'], 'rogan josh': ['mutton curry', 'North Indian', 'ldF'],
+  'chole bhature': ['chole bhature', 'North Indian,Street Food', 'bldF'], 'dal makhani': ['dal', 'North Indian', 'ldF'], 'jeera rice': ['rice', 'North Indian', 'ld'],
+  'kadai paneer': ['paneer curry', 'North Indian', 'ldF'], 'paneer butter masala': ['paneer curry', 'North Indian', 'ldF'],
+  'crab masala': ['seafood curry', 'Seafood', 'ldF'], 'prawn curry': ['seafood curry', 'Seafood', 'ldF'], 'fish fry': ['fish fry', 'Seafood', 'lds'],
+  // Seafood kitchens sell it, and there is no seafood in it.
+  'veg thali': ['thali', 'Thali', 'ldF'],
+  'chettinad chicken': ['chicken curry', 'South Indian', 'ldF'], 'idli sambar': ['idli', 'South Indian', 'bL'], 'lemon rice': ['rice', 'South Indian', 'ld'],
+  'masala dosa': ['dosa', 'South Indian', 'bd'], 'mysore masala dosa': ['dosa', 'South Indian', 'bd'], 'medu vada': ['vada', 'South Indian', 'bs'], 'rava upma': ['upma', 'South Indian', 'bL'],
+  'bhel puri': ['chaat', 'Street Food', 's'], 'pani puri': ['chaat', 'Street Food', 's'], 'dabeli': ['pav', 'Street Food', 's'], 'vada pav': ['pav', 'Street Food', 's'],
+  'pav bhaji': ['pav', 'Street Food', 'sn'], 'chicken kathi roll': ['roll', 'Street Food', 'sn']
+};
+/** Words that settle what an unknown dish is, in this order. The table above covers the whole dataset, so this only serves a dish added later. */
+const hints: [RegExp, string, string][] = [
+  [/biryani/, 'biryani', 'ldnF'], [/thali/, 'thali', 'ldF'], [/fried rice/, 'fried rice', 'ldnF'], [/noodle/, 'noodles', 'ldsnF'], [/dosa/, 'dosa', 'bd'], [/idli/, 'idli', 'bL'],
+  [/vada pav|pav bhaji|dabeli/, 'pav', 's'], [/vada/, 'vada', 'bs'], [/chaat|bhel|pani puri/, 'chaat', 's'], [/roll/, 'roll', 'sn'], [/upma|poha/, 'upma', 'bL'], [/paratha/, 'paratha', 'bldF'], [/khichdi/, 'khichdi', 'ldnL'],
+  [/salad/, 'salad', 'ldL'], [/gulab|rasmalai|halwa|kheer|barfi|laddu/, 'indian sweet', 'x'], [/brownie|cake/, 'cake', 'x'], [/ice cream|kulfi/, 'ice cream', 'x'],
+  [/samosa|pakora/, 'fritters', 's'], [/dal|rajma|chole/, 'dal', 'ldF'], [/paneer (?:butter|masala|curry)|kadai paneer/, 'paneer curry', 'ldF'], [/curry|masala/, 'curry', 'ldF'], [/rice/, 'rice', 'ld']];
+
+const kinds = new Map<string, Kind>();
+const base = (name: string) => name.replace(/ \(.*$/, '').trim().toLowerCase();
+/** The kind of a dish. The size or the region in brackets never changes it. */
+export function kindOf(name: string, cuisine = ''): Kind {
+  const food = base(name), key = food + '|' + cuisine, known = kinds.get(key);
+  if (known) return known;
+  const row = table[food], hint = row ? undefined : hints.find(([word]) => word.test(food));
+  const letters = row?.[2] ?? hint?.[2] ?? (cuisine === 'Desserts' ? 'x' : cuisine === 'Street Food' ? 's' : cuisine === 'Healthy' ? 'L' : '');
+  const suits = [...letters].map(l => marks[l]!);
+  // An unknown dish of any other kitchen is a meal, and nothing says for what time of day.
+  if (/[bld]/.test(letters) || !/[xs]/.test(letters)) suits.push('meal');
+  if (!letters.includes('x')) suits.push('savoury');
+  const kind = { family: row?.[0] ?? hint?.[1] ?? food, categories: row?.[1].split(',') ?? (cuisine ? [cuisine] : []), suits };
+  // Names come from the catalogue, so this stays small. A flood of invented ones must not fill the memory.
+  if (kinds.size < 5000) kinds.set(key, kind);
+  return kind;
+}
+export const suitsAll = (kind: Kind, wanted: readonly Suit[]) => wanted.every(s => kind.suits.includes(s));
+/** What dishes can be browsed by, in the order of the site. Kitchens are browsed by their cuisine. */
+export const categories = ['Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Indian', 'Seafood', 'South Indian', 'Street Food', 'Thali'] as const;
+/** The foods the table knows by name. A test compares them with the dataset. */
+export const classified = Object.keys(table);

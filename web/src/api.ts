@@ -50,6 +50,12 @@ export type Reply = {
   memory?: { says: string, dishes: string[] },
   /** The meal it is time for, or that was named, counted in this list. */
   daytime?: { meal: string, says: string, dishes: string[] },
+  /** Where the person ordered when this was written. Older conversations do not say. */
+  city?: City,
+  /** An amount for looking around in this conversation. It is no limit of the order. */
+  looking?: { max_price: number, max_total?: number, max_dish_price?: number },
+  /** A change refused because of money. */
+  over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
   tradeoff?: Tradeoff, options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[]
 };
 export type Conversation = { conversation_id: string, title: string, updated_at: string };

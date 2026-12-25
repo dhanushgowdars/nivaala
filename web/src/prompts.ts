@@ -1,11 +1,11 @@
 import type { Cart, Dish, Food, Limits } from './api.ts';
-import { foodName, slug } from './words.ts';
+import { foodName, isKind, slug } from './words.ts';
 
 /* Starting words for Genie, chosen from what this person could really order now. No AI is asked for them. */
 export type Prompt = { text: string, icon: 'chilli' | 'rupee' | 'clock' | 'check' | 'star' | 'pot' | 'bag' | 'repeat', kind: string };
 export type Known = { hour: number, foods: Food[], limits?: Limits, cart?: Cart, last?: string, seen?: string[] };
 
-const cuisineOf = (foods: Food[], cuisine: string) => foods.filter(f => f.best.cuisine === cuisine);
+const cuisineOf = (foods: Food[], cuisine: string) => foods.filter(f => isKind(f.best, cuisine));
 /** Every prompt that would find something, the most fitting kinds first. */
 export function prompts({ hour, foods, limits, cart, last, seen = [] }: Known): Prompt[] {
   const out: Prompt[] = [], add = (kind: string, icon: Prompt['icon'], ...texts: (string | false | undefined)[]) => { for (const text of texts) if (text) out.push({ kind, icon, text }); };
@@ -21,7 +21,7 @@ export function prompts({ hour, foods, limits, cart, last, seen = [] }: Known): 
   if (last && has(f => f.name === last)) add('again', 'repeat', `${last} again, like last time`);
   const recent = seen.map(s => foods.find(f => f.slug === s)).filter(f => !!f && f.kitchens > 1)[0];
   if (recent) add('seen', 'star', `Compare ${recent.name} from different kitchens`);
-  const light = foods.filter(f => ['Healthy', 'South Indian'].includes(f.best.cuisine ?? ''));
+  const light = foods.filter(f => isKind(f.best, 'Healthy') || isKind(f.best, 'South Indian'));
   add('meal', 'pot', hour >= 5 && hour < 11 && (cuisineOf(foods, 'South Indian').length ? 'South Indian breakfast, not too spicy' : 'Something for breakfast'), hour >= 11 && hour < 16 && under(300) && 'A filling lunch under ₹300',
     hour >= 11 && hour < 16 && under(200) && 'Lunch, 200 tak', hour >= 16 && hour < 19 && cuisineOf(foods, 'Street Food').length > 0 && 'Shaam ka street food, zyada teekha nahi', late && light.some(f => f.from < 250) && under(250) && 'Find me a light dinner under ₹250', late && called('biryani').length > 0 && 'Biryani for dinner, well rated');
   const quick = Math.ceil(Math.min(...foods.map(f => f.fastest)) / 5) * 5;
@@ -42,6 +42,7 @@ export function choose(all: Prompt[], count: number, turn: number) {
   const turned = rest.map((_, i) => rest[(i + turn * Math.max(1, count - front.length)) % rest.length]!);
   return [...front, ...turned].slice(0, count).map((k, i) => by(k)[(turn + (i > front.length ? 1 : 0)) % by(k).length]!);
 }
-const SEEN = 'nivaala.seen';
-export const seen = (): string[] => { try { return JSON.parse(sessionStorage.getItem(SEEN) ?? '[]') as string[]; } catch { return []; } };
-export const see = (d: Pick<Dish, 'name'>) => { try { sessionStorage.setItem(SEEN, JSON.stringify([...new Set([slug(d.name), ...seen()])].slice(0, 6))); } catch { /* private windows may refuse */ } };
+/* Kept under the person's own id, so the next one to sign in on this device never gets ideas from it. */
+const mine = (user: string) => 'nivaala.seen:' + user;
+export const seen = (user?: string): string[] => { try { return user ? JSON.parse(sessionStorage.getItem(mine(user)) ?? '[]') as string[] : []; } catch { return []; } };
+export const see = (d: Pick<Dish, 'name'>, user?: string) => { try { if (user) sessionStorage.setItem(mine(user), JSON.stringify([...new Set([slug(d.name), ...seen(user)])].slice(0, 6))); } catch { /* private windows may refuse */ } };

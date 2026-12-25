@@ -4,6 +4,7 @@ import { includesWords, words } from '../commerce/text.js';
 import { foodName } from '../commerce/search.js';
 import { orderItems, orders, preferenceMemory, restaurants } from '../db/schema.js';
 import { deliveredAfter } from '../orders/service.js';
+import { varied } from './craving.js';
 import type { Dish } from './types.js';
 import { clean } from './understand.js';
 
@@ -78,7 +79,7 @@ export function signals(l: Learned, query: Record<string, any>, message: string)
   const text = ` ${clean(message)} `;
   if (fresh.test(text) || query.mode && query.mode !== 'best_match' || query.restaurant || query.restaurant_id) return;
   const heat = ['spice', 'min_spice', 'max_spice'].some(key => query[key] !== undefined) || feel.test(text);
-  const use: Signals = { cuisines: query.cuisine ? [] : l.cuisines, ...(l.spice && !heat ? { spice: l.spice } : {}),
+  const use: Signals = { cuisines: query.cuisine || query.category ? [] : l.cuisines, ...(l.spice && !heat ? { spice: l.spice } : {}),
     dishes: l.dishes.filter(d => !query.dish || includesWords(d.name, words(query.dish))) };
   return use.cuisines.length || use.spice || use.dishes.length ? use : undefined;
 }
@@ -93,12 +94,13 @@ export const matching = (d: Dish, use: Signals): Why => {
 /** In the points of best_match, where ten are one star. All three together are less than a star and a half of ten, so a clearly better kitchen stays ahead. */
 const points = (w: Why) => (w.cuisine ? 6 : 0) + (w.spice ? 3 : 0) + (w.dish ? 5 : 0);
 
-/** The order of best_match with extra points, one dish for each kitchen. */
-function ranked(pool: Dish[], extra: (d: Dish) => number, limit: number) {
+/** The order of best_match with extra points, with other kinds of food and other kitchens before the same again. */
+function ranked(pool: Dish[], extra: (d: Dish) => number, limit: number, first?: (d: Dish) => boolean) {
   const score = (d: Dish) => Math.round(10 * ((d.rating ?? 0) + (d.restaurant_rating ?? 0))) + extra(d);
-  const kitchens = new Set<string>();
-  return [...pool].sort((a, b) => score(b) - score(a) || (b.restaurant_rating ?? 0) - (a.restaurant_rating ?? 0) || (a.minutes ?? 0) - (b.minutes ?? 0) || a.price - b.price || a.id.localeCompare(b.id))
-    .filter(d => !kitchens.has(d.restaurant_id) && !!kitchens.add(d.restaurant_id)).slice(0, limit);
+  const all = [...pool].sort((a, b) => score(b) - score(a) || (b.restaurant_rating ?? 0) - (a.restaurant_rating ?? 0) || (a.minutes ?? 0) - (b.minutes ?? 0) || a.price - b.price || a.id.localeCompare(b.id));
+  // Food for the meal that was named fills the list. Anything else only joins when there is too little of it.
+  const own = first ? varied(all.filter(first), limit, false) : [];
+  return own.length > 2 ? own : [...own, ...varied(all.filter(d => !own.some(o => o.restaurant_id === d.restaurant_id)), limit - own.length, false)];
 }
 /** The best of `pool` with that weight, and which of them are higher than in `usual`, the order without it. */
 export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number) {
@@ -110,7 +112,7 @@ export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number)
 
 /** The time of day on top of that. `before` is the list without it, so a dish counts as moved by the time only when nothing else explains its place. */
 export function timely(before: Dish[], pool: Dish[], use: Signals | undefined, fits: (d: Dish) => boolean, weight: number, limit: number) {
-  const dishes = ranked(pool, d => (use ? points(matching(d, use)) : 0) + (fits(d) ? weight : 0), limit);
+  const dishes = ranked(pool, d => (use ? points(matching(d, use)) : 0) + (fits(d) ? weight : 0), limit, weight > 20 ? fits : undefined);
   const raised = dishes.filter((d, i) => { const was = before.findIndex(b => b.id === d.id); return fits(d) && (was < 0 || i < was); }).map(d => d.id);
   return raised.length ? { dishes, raised } : undefined;
 }

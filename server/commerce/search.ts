@@ -4,6 +4,7 @@ import { dishes, restaurants } from '../db/schema.js';
 import { locate, origins } from '../auth/input.js';
 import { discoveryFilters, paise, type Filters } from './input.js';
 import { limitSearch, type OrderLimits } from './limits.js';
+import { kindOf, suitsAll } from './taxonomy.js';
 import { describes, includesWords, nameRank, sameWords, taste, wantsSweet, words } from './text.js';
 
 type Restaurant = typeof restaurants.$inferSelect;
@@ -75,6 +76,13 @@ function heat(rows: Row[], q: Filters): Filters {
   return out;
 }
 
+/** The dish is the kind of food that was asked for. This belongs to what is looked for, like its name, and is no limit on it. */
+function ofKind({ restaurant: r, dish: d }: Row, q: Filters) {
+  if (!q.category && !q.suits.length) return true;
+  const kind = kindOf(d.name,r.cuisine);
+  return (!q.category || kind.categories.some(c => sameWords(c.toLowerCase(),q.category!))) && suitsAll(kind,q.suits);
+}
+
 function classify(rows: Row[], q: Filters, profile?: Profile) {
   const worded = wording(rows,q);
   const unwanted = words(q.exclude_dish ?? '');
@@ -87,10 +95,11 @@ function classify(rows: Row[], q: Filters, profile?: Profile) {
     const { restaurant: r, dish: d } = row;
     const cuisine = r.cuisine.toLowerCase();
     const name = d.name.toLowerCase();
-    if (!worded(row)) return [];
+    if (!worded(row) || !ofKind(row,q)) return [];
     if (!available(r) || !Number.isFinite(r.lat) || !Number.isFinite(r.lng) || r.id !== d.restaurant_id || (profile && profile.city !== r.city) ||
         (q.city && q.city !== r.city) || q.exclude_restaurants.includes(r.id) ||
         q.exclude_dishes.includes(d.id) ||
+        (q.exclude_families.length && q.exclude_families.includes(kindOf(d.name,r.cuisine).family)) ||
         !r.name.toLowerCase().includes(q.restaurant ?? '') ||
         (q.cuisine && !sameWords(cuisine,q.cuisine)) ||
         (q.exclude_cuisine && sameWords(cuisine,q.exclude_cuisine)) ||
@@ -183,7 +192,7 @@ function blockers({ restaurant: r, dish: d }: Row, q: Filters, profile?: Profile
     block('spice','request');
   if (r.rating < (q.min_rating ?? 0) || d.rating < (q.min_dish_rating ?? 0)) block('rating','request');
   const name = d.name.toLowerCase();
-  if (q.exclude_restaurants.includes(r.id) || q.exclude_dishes.includes(d.id) ||
+  if (q.exclude_restaurants.includes(r.id) || q.exclude_dishes.includes(d.id) || q.exclude_families.includes(kindOf(d.name,r.cuisine).family) ||
       (q.exclude_cuisine && sameWords(r.cuisine.toLowerCase(),q.exclude_cuisine)) ||
       (q.exclude_dish && (name.includes(q.exclude_dish) || includesWords(name,words(q.exclude_dish))))) block('excluded','request');
   return found;
@@ -207,7 +216,7 @@ const sentence = ({ limit, source, values }: Blocker) => {
 /** Why nothing matched, taken from the dishes that came closest. rows must include closed restaurants. */
 export function explain(rows: Row[], q: Filters, profile?: Profile) {
   const worded = wording(rows,q);
-  const asked = rows.filter(row => worded(row) && row.restaurant.name.toLowerCase().includes(q.restaurant ?? '') &&
+  const asked = rows.filter(row => worded(row) && ofKind(row,q) && row.restaurant.name.toLowerCase().includes(q.restaurant ?? '') &&
     (!q.cuisine || sameWords(row.restaurant.cuisine.toLowerCase(),q.cuisine)));
   const otherCity = !!profile && !!q.city && q.city !== profile.city;
   const held = otherCity ? [] : asked.map(row => ({ row, by: blockers(row,q,profile) })).filter(x => x.by.length);
@@ -228,7 +237,9 @@ export function explain(rows: Row[], q: Filters, profile?: Profile) {
     examples: [...new Set(closest.map(x => x.row.dish.name))].slice(0,3) };
 
   // Keep every limit and drop only the wording, then prefer the same kind of food.
-  const { query, dish, restaurant, cuisine, ...kept } = q;
+  // Something filling that cannot be had is answered with a meal, never with a dessert.
+  const { query, dish, restaurant, cuisine, category, ...rest } = q;
+  const kept = { ...rest, suits: q.suits.some(s => ['filling','light','breakfast','lunch','dinner','meal'].includes(s)) ? ['meal' as const] : [] };
   const terms = words([query,dish].filter(Boolean).join(' ')).filter(w => !['veg','vegetarian','jain'].includes(w));
   const cuisines = new Set(asked.map(x => x.restaurant.cuisine));
   const closeness = (x: Item) => (cuisines.has(x.restaurant.cuisine) ? 1 : 0) +
@@ -245,9 +256,9 @@ export function explain(rows: Row[], q: Filters, profile?: Profile) {
 }
 
 // Choices a person makes on the page and can take back there. Diet, allergens, budget and what was said for this order are not among them.
-const choices = ['cuisine','max_price','max_eta_minutes','min_spice','max_spice','spice','min_rating','min_dish_rating'] as const;
+const choices = ['cuisine','category','suits','max_price','max_eta_minutes','min_spice','max_spice','spice','min_rating','min_dish_rating'] as const;
 type Choice = typeof choices[number];
-const without = (q: Filters, keys: readonly Choice[]): Filters => ({ ...q, ...Object.fromEntries(keys.map(key => [key,undefined])) });
+const without = (q: Filters, keys: readonly Choice[]): Filters => ({ ...q, ...Object.fromEntries(keys.map(key => [key,key === 'suits' ? [] : undefined])) });
 
 /** What typed words name, for the site. A dish is found by its own name and a kitchen by its own, so the menu of
  * "Dosa Junction" is not a list of dosas. MCP search keeps its wider matching, see `wording`. */
@@ -261,7 +272,8 @@ function naming(rows: Row[], term: string) {
   const loose = ({ restaurant: r, dish: d }: Row) => describes(d.name,d,term) ||
     (describes(d.name+' '+r.cuisine,d,term) && words(term).some(w => includesWords(d.name,[w])));
   const dish = (row: Row) => { const rank = name(row); return literal ? rank !== undefined && rank < 4 ? rank : undefined : rank ?? (loose(row) ? 5 : undefined); };
-  const cuisine = ({ restaurant: r, dish: d }: Row) => nameRank(r.cuisine,term) !== undefined || describes(r.cuisine,d,term) || (r.cuisine === 'Desserts' && wantsSweet(term));
+  // "Seafood" typed for a dish means food from the sea, not everything a seafood kitchen sells.
+  const cuisine = ({ restaurant: r, dish: d }: Row) => kindOf(d.name,r.cuisine).categories.some(c => nameRank(c,term) !== undefined || describes(c,d,term) || (c === 'Desserts' && wantsSweet(term)));
   const kitchen = ({ restaurant: r }: { restaurant: { name: string } }) => nameRank(r.name,term);
   const named = rows.some(row => dish(row) !== undefined);
   return { dish, kitchen, cuisine, named };
@@ -273,7 +285,7 @@ function empty(rows: Row[], asked: Filters, given: Filters, hard: Filters, profi
   if (usual.explanation.reason === 'other_city') return usual;
   const term = hard.query;
   const by = term ? naming(rows,term) : undefined;
-  const about = !by ? rows.filter(({ restaurant: r }) => !asked.cuisine || sameWords(r.cuisine.toLowerCase(),asked.cuisine))
+  const about = !by ? rows.filter(row => (!asked.cuisine || sameWords(row.restaurant.cuisine.toLowerCase(),asked.cuisine)) && ofKind(row,{ ...asked, suits: [] }))
     : [(row: Row) => by.dish(row) !== undefined,by.cuisine,(row: Row) => by.kitchen(row) !== undefined].map(test => rows.filter(test)).find(found => found.length) ?? [];
   const plain = { ...hard, query: undefined };
   const { suggestions } = usual;
@@ -281,7 +293,7 @@ function empty(rows: Row[], asked: Filters, given: Filters, hard: Filters, profi
   const fits = eligible(about,plain,profile).items;
   // It could be ordered now, so only filters chosen on the page are in the way.
   if (fits.length) {
-    const blocked = fits.map(item => ({ item, by: choices.filter(key => asked[key] !== undefined && !(key === 'cuisine' && !term) &&
+    const blocked = fits.map(item => ({ item, by: choices.filter(key => asked[key] !== undefined && !(key === 'suits' && !asked.suits.length) && !((key === 'cuisine' || key === 'category') && !term) &&
       !eligible(about.filter(row => row.dish.id === item.dish.id),{ ...plain, [key]: asked[key] },profile).items.length) }));
     const least = Math.min(...blocked.map(b => b.by.length));
     const sets = new Map<string,Item[]>();
@@ -380,8 +392,9 @@ export function catalogue(db: NodePgDatabase, profile?: Profile, limits?: OrderL
       const about = { name: foodName(same[0]!.dish.name), slug, allergens, veg_type, jain_friendly };
       const pick = items.find(i => i.dish.id === chosen) ?? items[0];
       if (!pick) return { ...about, items, ...explain(rows,{ ...q, dish: about.name.toLowerCase() },profile) };
-      // The same kitchen or cuisine first, so an alternative is still the kind of food the person chose.
-      const others = rank(eligible(rows,q,profile).items,'best_match').filter(i => i.dish.id !== pick.dish.id && i.restaurant.cuisine === pick.restaurant.cuisine);
+      const kind = kindOf(pick.dish.name,pick.restaurant.cuisine).categories[0];
+      // The same kind of food, so an alternative is still the kind of food the person chose.
+      const others = rank(eligible(rows,q,profile).items,'best_match').filter(i => i.dish.id !== pick.dish.id && kindOf(i.dish.name,i.restaurant.cuisine).categories[0] === kind);
       const find = (better: (i: Item) => boolean) => others.find(i => better(i) && i.dish.rating >= 3.5) ?? others.find(better);
       return { ...about, items, chosen: pick.dish.id, instead: {
         cheaper: find(i => i.dish.price < pick.dish.price), milder: find(i => i.dish.spice_level < pick.dish.spice_level),

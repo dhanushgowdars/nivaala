@@ -25,6 +25,9 @@ function note(key: string, change: Entry) {
 }
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify([...entries])); } catch { /* private windows may refuse */ } };
 
+/** Someone else uses the site now. Where the last person was, and the ideas they were shown, go with them. */
+export const forget = () => { entries.clear(); save(); };
+
 /** From one dish to the next, the way back still leads to the list, however many dishes were opened on the way. */
 function origin(a: Location, b: Location): From | undefined {
   if (!isDish(a.pathname) || !isDish(b.pathname)) return { to: a.pathname + a.search, steps: 1 };

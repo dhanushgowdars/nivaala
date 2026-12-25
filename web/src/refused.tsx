@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { getFood, type Cart, type Dish } from './api.ts';
+import { LimitsDialog } from './limits.tsx';
 import { label } from './logic.ts';
 import { Sign } from './sign.tsx';
-import { Dialog, Icon, Photo } from './ui.tsx';
+import { Dialog, Icon, Photo, useUi } from './ui.tsx';
 import { foodName, inr, plural, slug, strict, upTo, whole } from './words.ts';
 
 type New = Pick<Dish, 'id' | 'name' | 'restaurant' | 'price'> & { restaurant_id?: string };
@@ -29,14 +30,21 @@ export function OtherKitchen({ dish, cart, close, start, add }: Way & { dish: Ne
     <p className="soft small">Replacing takes {plural(count, 'dish', 'dishes')} out of this unplaced order. You can undo it. Orders you already placed are not touched.</p></Dialog>;
 }
 
+/** What a refusal is about, in amounts. */
+export const Sums = ({ now, then, limit }: { now: number, then: number, limit: number }) => <dl className="sums"><div><dt>Your order now</dt><dd>{inr(now)}</dd></div><div><dt>With this change</dt><dd>{inr(then)}</dd></div>
+  <div><dt>{strict(limit) ? 'It must stay under' : 'Your limit'}</dt><dd>{inr(whole(limit))}</dd></div><div className="over"><dt>Over by</dt><dd>{inr(+(then - whole(limit)).toFixed(2))}</dd></div></dl>;
+
 /** The dish would take the order over a limit. Only changes that would really fit are offered. */
 export function OverLimit({ dish, cart, close, swap, raise }: Way & { dish: New, cart: Cart, swap(from: string): void, raise(): void }) {
   const total = +(cart.total + dish.price).toFixed(2), cap = cart.order_limits?.max_total, stated = cap !== undefined && cap <= cart.budget;
   const room = cart.items.filter(l => cart.total - l.line_total + l.quantity * dish.price <= cart.budget).sort((a, b) => a.line_total - b.line_total).slice(0, 2);
+  const ui = useUi();
   return <Dialog title="That goes over your limit" onClose={close}>
     <p>With {foodName(dish.name)} your order would come to <b>{inr(total)}</b>. {stated ? 'For this order you asked for' : 'Your saved limit is'} {upTo(cart.budget).toLowerCase()}{strict(cart.budget) ? '' : `, so it is ${inr(+(total - whole(cart.budget)).toFixed(2))} too much`}.</p>
+    <Sums now={cart.total} then={total} limit={cart.budget} />
     {room.map(l => <button className="offer" key={l.dish_id} onClick={() => swap(l.dish_id)}><Icon name="repeat" size={20} /><span><b>Replace {l.name} with it</b>New total {inr(+(cart.total - l.line_total + l.quantity * dish.price).toFixed(2))}</span></button>)}
     {stated ? <button className="offer" onClick={raise}><Icon name="rupee" size={20} /><span><b>Drop the limit for this order and add it</b>Your saved limit still applies.</span></button>
       : <Link className="offer" to="/profile" onClick={close}><Icon name="user" size={20} /><span><b>Change my saved limit</b>In your profile. Only you can do this.</span></Link>}
+    <button className="offer" onClick={() => ui.show(<LimitsDialog />)}><Icon name="list" size={20} /><span><b>Review budget</b>See every limit that applies and where it comes from.</span></button>
     <button className="btn deep wide" ref={first} onClick={close}>Keep my order as it is</button></Dialog>;
 }

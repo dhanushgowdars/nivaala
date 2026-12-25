@@ -188,6 +188,8 @@ GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting
 
 `daytime` is present when the time of day, or a meal the person named, moved listed dishes up (8D.3). `meal` is `breakfast`, `lunch`, `snacks`, `dinner` or `late`, `says` the sentence of `reply` that explains it, `dishes` the IDs that moved. Searches made for it have `timed: true` in `trace`.
 
+`city` is where the person ordered when the reply was written (8E.1A). `looking` is an amount that limits this conversation's searches only, with `max_price` and the order limit it would become. `over` is present when money refused a change: `total`, `proposed`, `limit`, `excess` and `source` (`order` or `saved`).
+
 A request may carry `unsure: true` for words from speech that were not heard clearly (8D.2). They search and set limits like any others, and are never a yes. Any other value is refused with 400.
 
 `scope` is present when a message was not only about food. `outside`: nothing of it was. The reply says so, no tool runs except the `view_cart` every reply needs, and a list, an open question or a waiting preview stays as it was. A preview that is shown again keeps its old `expires_at`. `mixed`: the food part was handled and the rest left out, which the reply says.
@@ -233,6 +235,9 @@ Browse anonymously or send a session cookie or evaluation bearer. A supplied bea
 | restaurant | Case-insensitive name substring |
 | dish, exclude_dish | Case-insensitive name substring or words |
 | cuisine, exclude_cuisine | Case-insensitive whole cuisine, singular or plural |
+| category | Kind of the dish, whatever the kitchen: the eight cuisines or Thali (8E.1A) |
+| suits | Comma-separated, all must hold: breakfast, lunch, dinner, snacks, late, dessert, filling, light, meal, savoury. From the kind of dish, not from portions or nutrition |
+| exclude_families | Comma-separated kinds of food to leave out, e.g. dosa,biryani |
 | allergens, exclude_restaurants, exclude_dishes | Comma-separated exclusions, e.g. peanut,soy or D0001,D0002 |
 | max_price, max_eta_minutes | Inclusive INR with up to two decimals and whole minutes |
 | min_rating, min_dish_rating | Inclusive restaurant and dish ratings from 0 to 5 |

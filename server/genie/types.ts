@@ -1,3 +1,4 @@
+import type { Suit } from '../commerce/taxonomy.js';
 import type { Meal } from './daytime.js';
 import type { OpenTradeoff, Tradeoff } from './tradeoffs.js';
 
@@ -44,6 +45,15 @@ export type ConversationState = {
   /** Limits are shared with the cart since P7. Older conversations bring theirs along once. */
   shared?: boolean,
   restrictions: Restrictions, dishes: Dish[], order?: string,
+  /** An amount said while looking for food ("something under 150"). It belongs to this conversation, is replaced by the next amount, and
+      is no limit of the order until food found under it is added. See restrictions.ts. */
+  search?: Pick<Restrictions, 'cap' | 'each' | 'unclear'>,
+  /** The delivery city this conversation last searched in. */
+  city?: string,
+  /** What the person is hungry for, until they name something else. See craving.ts. */
+  craving?: Suit[],
+  /** Kinds of food already shown in this conversation, oldest first. */
+  families?: string[],
   orders?: string[], language?: 'en' | 'hi', asked?: Asked,
   /** The last list the user saw, in that order, and every dish shown for the same search. */
   shown?: string[], seen?: string[],
@@ -89,6 +99,12 @@ export type TurnResult = {
   language: 'en' | 'hi',
   /** The model's answer broke off. What it had said was checked and kept, and the reply says that it is not complete. */
   partial?: true,
+  /** The delivery city at that time. Older replies do not have it. */
+  city?: string,
+  /** The amount this conversation is looking under. It limits the search and not the order. */
+  looking?: { max_price: number, max_total?: number, max_dish_price?: number },
+  /** A dish was refused because of money. Every amount is the server's. source says which limit it was, and only the person can move it. */
+  over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
   /** Dishes the reply lists, in the same order. */
   options?: Dish[],
   /** On a question, what it is about, so a client can offer the answers as buttons. */

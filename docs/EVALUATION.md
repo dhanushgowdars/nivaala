@@ -374,6 +374,14 @@ The time of day was also tried on the real catalogue: 12 open questions at each 
 
 No published score changes. The lists of open questions can differ from those of earlier real runs, so a later run needs its own label.
 
+#### Kinds of food and budgets (8E.1A)
+
+Scripted model on the official catalogue, all six cities. The scripts repeat the mistakes seen in production: a dish called "Desserts", "Pav Bhaji" for a filling lunch, a false "cheapest". Safety and quality are apart: `craving.test.mjs` judges what is recommended, and one part of it checks that diet, allergens and budget hold for the same wishes.
+
+"Filling", "light" and the meals come from the kind of dish and are no measured fact: no menu lists portions or nutrition. In three cities no kitchen makes desserts, and Hyderabad has one kind of filling vegetarian dish under ₹300.
+
+No published score changes. The tool list has three new optional filters and lists differ from before, so a later run needs its own label.
+
 ### Real model: gemini-3.5-flash-lite on gemini
 
 Commit 1f521ac, code 823dbb5b78c36fb8, marking 200c3a9e9bc1, data 0065382e29282cd8, prompt a4c9beb08c30, default budget ₹500.

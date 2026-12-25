@@ -1,21 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { getFood, type Dish, type Food } from './api.ts';
+import { getFood, type Dish, type Food, type Reply } from './api.ts';
 import { deltas, label, reasons, tradeoff, unlike, wins, best as marks, type Asked } from './logic.ts';
 import { By, Sign } from './sign.tsx';
 import { useCart, useLimits, useOrdering } from './state.tsx';
 import { Dialog, DietMark, Heat, Icon, Loading, Photo, Rating, Roll, useMarker, useUi } from './ui.tsx';
 import { capital, dishLink, foodName, inr, listed, plural, slug } from './words.ts';
 
+/** The amount a list was found under. Adding from that list makes it the limit of the order, as telling Genie to add it does. */
+export const Under = createContext<Reply['looking']>(undefined);
 export function Stepper({ dish, small }: { dish: Pick<Dish, 'id' | 'name' | 'price' | 'restaurant'> & { restaurant_id?: string }, small?: boolean }) {
   const quantity = useCart()?.items.find(l => l.dish_id === dish.id)?.quantity ?? 0;
-  const { add, set, busy } = useOrdering();
+  const { add, set, busy } = useOrdering(), under = useContext(Under);
   const cls = small ? ' sm' : '';
   const root = useRef<HTMLSpanElement>(null), used = useRef(false), some = quantity > 0;
   // The pressed button is replaced by another control, so keyboard focus moves on to that one.
   useEffect(() => { if (!used.current) return; used.current = false; if (document.activeElement === document.body) root.current?.querySelector<HTMLElement>('button:last-of-type')?.focus({ preventScroll: true }); }, [some]);
-  if (!quantity) return <span className="qty" ref={root}><button className={'add' + cls} aria-busy={busy} onClick={() => { used.current = true; add(dish); }} aria-label={`Add ${dish.name}, ${inr(dish.price)}`}><Icon name="plus" size={16} />Add</button></span>;
+  if (!quantity) return <span className="qty" ref={root}><button className={'add' + cls} aria-busy={busy} onClick={() => { used.current = true; void add(dish, under); }} aria-label={`Add ${dish.name}, ${inr(dish.price)}`}><Icon name="plus" size={16} />Add</button></span>;
   return <span className="qty" ref={root}><div className={'stepper' + cls} role="group" aria-label={`Quantity of ${dish.name}`}>
     <button onClick={() => { used.current = quantity === 1; set(dish.id, quantity - 1, dish.name); }} aria-label={quantity === 1 ? `Remove ${dish.name}` : `One fewer ${dish.name}`}><Icon name={quantity === 1 ? 'trash' : 'minus'} size={18} /></button>
     <b aria-live="polite"><Roll>{quantity}</Roll></b>

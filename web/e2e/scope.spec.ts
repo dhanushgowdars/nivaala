@@ -40,7 +40,7 @@ test('the food in a mixed message is served, and the choice between limits survi
   await expect(page.locator('.turn').last()).toContainText('I can only help with food and orders here.');
   await expect(ways.locator('article')).toHaveCount(2);
   await expect(page.locator('.turn').last().locator('.say').first()).not.toContainText('A. ');
-  expect((await call(page, 'limits')).body.order.max_total).toBe(99.99);
+  await expect(page.locator('.taste')).toContainText('Under ₹100');
   await ways.getByRole('button', { name: 'Raise the price limit to ₹120' }).click();
   await expect(page.locator('.turn').last().locator('.lead')).toContainText('₹120');
   expect((await call(page, 'cart')).body.cart.items).toEqual([]);

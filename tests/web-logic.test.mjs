@@ -41,6 +41,12 @@ test('marks, trade-offs and reasons state only true differences', () => {
   for (const o of offers) assert(o.to.price < c.price || o.to.minutes < c.minutes || o.to.rating > c.rating);
   assert.match(opening([c, b], false), /Dosa 2 is cheaper and faster/);
   assert.deepEqual(reasons(a, undefined, undefined, undefined), [], 'no request and no limits, so nothing is claimed');
+  // "Of these", because only the listed dishes were compared.
+  assert.match(opening([a, c, { ...b, minutes: 60, price: 90 }], false), /Dosa 2 is the cheapest of these at ₹90/);
+  // What is left of the amount, and the kitchen's rating for a filter on kitchens.
+  const why = reasons({ ...a, restaurant_rating: 4.8 }, undefined, { max_price: 300, min_rating: 4.7 });
+  assert.deepEqual(why.map(r => r.short.replaceAll('\u00a0', ' ')), ['leaves ₹200 of your ₹300', 'kitchen rated 4.8']);
+  assert.equal(reasons({ ...a, restaurant_rating: 4.1 }, undefined, { min_rating: 4.7 }).length, 0);
   assert.equal(version('Fish (Coastal) (Special)'), 'Coastal, Special');
 });
 

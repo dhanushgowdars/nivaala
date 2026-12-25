@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { city } from '../db/schema.js';
 import { allergen, evaluation } from '../auth/input.js';
+import { suitable } from './taxonomy.js';
 const name = z.string().min(1).regex(/^[^\x00]+$/);
 const rating = z.number().min(0).max(5);
 export const restaurantId = z.string().regex(/^R\d{3}$/, 'Expected a restaurant ID such as R001');
@@ -40,6 +41,9 @@ export const filters = z.strictObject({
   restaurant: term.optional().describe('Part of a restaurant name'),
   dish: term.optional().describe('Dish name words, e.g. paneer biryani'),
   cuisine: term.optional().describe('Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian or Street Food'),
+  category: term.optional().describe('Kind of dish, whatever the kitchen: Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food or Thali. cuisine is the kitchen.'),
+  suits: list(z.enum(suitable)).describe('What the food must suit, all of them. Derived from the kind of dish, not from portion size or nutrition.'),
+  exclude_families: list(term).describe('Kinds of food to leave out, such as dosa or biryani'),
   exclude_dish: term.optional().describe('Dish name words to leave out'),
   exclude_cuisine: term.optional().describe('Cuisine to leave out'),
   allergens: list(allergen).describe('Extra allergens to exclude. Stored allergens always apply.'),

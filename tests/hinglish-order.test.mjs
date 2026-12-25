@@ -64,7 +64,7 @@ test('time, spice and what matters most', () => {
 
 test('changes to the order', () => {
   const short = m => { const { whole, ...r } = read(m); return whole ? Object.entries(r).filter(([, v]) => v !== undefined && v !== false).map(([k, v]) => v === true ? k : k + ':' + v).sort().join(' ') : undefined; };
-  table([['phela wala daal do', 'pick:1 verb:add'], ['sabse jaldi aane wala', 'pick:fastest'], ['ye wala nahi', 'change:another'], ['dusra dikhao', 'change:another'], ['dusra wala add karo', 'pick:2 verb:add'], ['mirchi kam', 'change:milder'], ['thoda teekha kam', 'change:milder'],
+  table([['phela wala daal do', 'pick:1 verb:add'], ['sabse jaldi aane wala', 'pick:fastest'], ['ye wala nahi', 'change:different'], ['dusra dikhao', 'change:another'], ['dusra wala add karo', 'pick:2 verb:add'], ['mirchi kam', 'change:milder'], ['thoda teekha kam', 'change:milder'],
     ['ek kam kar do', 'quantity:1 verb:remove'], ['do plate kam krdo', 'measured quantity:2 verb:remove'], ['do aur bhej do', 'more quantity:2 verb:add'], ['isko 2 krdo', 'pronoun quantity:2 verb:set'], ['bas ek kar do', 'quantity:1 verb:set'], ['bas ho gaya', 'done'], ['bas', 'done'],
     ['kuch bhi chalega', 'vague'], ['bahut bhukh lagi h', 'vague'], ['kuch khane ka mann hai', 'vague'],
     // Never a change to the cart.
@@ -215,7 +215,7 @@ test('a whole order in everyday Hinglish', { skip: !url }, async t => {
     const open = await user.say('paneer curry chahiye dhai sau tak', find({ dish: 'paneer curry', max_price: 250 }));
     assert.equal(open.tradeoff.choices[0].changes[0].limit, 'price');
     await user.free('haan', liar);
-    assert.equal((await user.cart()).order_limits.max_total, 250);
+    assert.equal(await user.most(), 250);
     await user.say('paneer curry chahiye dhai sau tak', find({ dish: 'paneer curry', max_price: 250 }));
     const chosen = await user.say('a chalega');
     assert.deepEqual([names(chosen)[0], lines(chosen), chosen.language], ['Paneer Curry', [], 'hi']);

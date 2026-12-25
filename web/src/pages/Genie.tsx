@@ -4,16 +4,17 @@ import { Link, useNavigate } from 'react-router';
 import { Scene } from '../art.tsx';
 import { api, type Conversation, type Dish, type Reply, type Tradeoff } from '../api.ts';
 import { LONGEST, useGenie, type Turn } from '../genie.tsx';
-import { DishRow, Lists, Minutes, Stepper, Versus, Why } from '../food.tsx';
+import { DishRow, Lists, Minutes, Stepper, Under, Versus, Why } from '../food.tsx';
 import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
 import { useOrder } from '../live.ts';
 import { current, ended, moved, opening, prose, type Asked } from '../logic.ts';
 import { Bill, OrderDialog, useWaiting } from '../order.tsx';
 import { choose, prompts, seen } from '../prompts.ts';
+import { Sums } from '../refused.tsx';
 import { By, Sign } from '../sign.tsx';
-import { useCart, useFoods, useLimits, useOrders, useRemembered, useUser } from '../state.tsx';
+import { useCart, useFoods, useLimits, useOrders, useProfile, useRemembered, useUser } from '../state.tsx';
 import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
-import { allergen, cityHour, day, DIETS, dishLink, foodName, inr, listed, plural, upTo } from '../words.ts';
+import { allergen, cityHour, day, DIETS, dishLink, foodName, inr, listed, plural, SUITS, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
 import { hush, useSpeaking } from '../speech.ts';
 import { canListen, VoiceDialog } from '../voice.tsx';
@@ -43,9 +44,9 @@ const outcomes: Record<string, string> = { stated_limit: 'refused by your limits
 const toolIcons: Record<string, IconName> = { search_restaurants: 'search', get_menu: 'list', add_to_cart: 'plus', view_cart: 'bag', preview_order: 'rupee', place_order: 'check', track_order: 'scooter', cancel_order: 'x' };
 /** The tool's own arguments in plain words. The exact values are printed underneath. */
 function said(args: Record<string, unknown> = {}) {
-  const a = args as { query?: string, dish?: string, cuisine?: string, diet?: string, allergens?: string[], min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number };
-  return [a.query && `“${a.query}”`, a.dish && `“${a.dish}”`, a.cuisine, a.diet, a.min_spice !== undefined && `spice ${a.min_spice} or more`, a.max_spice !== undefined && `spice ${a.max_spice} or less`,
-    a.max_price !== undefined && upTo(a.max_price).toLowerCase(), a.max_eta_minutes !== undefined && `within ${a.max_eta_minutes} minutes`, a.min_rating !== undefined && `rated ${a.min_rating} or more`,
+  const a = args as { query?: string, dish?: string, cuisine?: string, diet?: string, allergens?: string[], min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number, suits?: string[], category?: string, exclude_families?: string[] };
+  return [a.query && `“${a.query}”`, a.dish && `“${a.dish}”`, a.category, ...(a.suits ?? []).map(s => SUITS[s]?.toLowerCase() ?? (s === 'meal' ? 'a meal' : s === 'savoury' ? 'nothing sweet' : s)), a.cuisine, a.diet, a.min_spice !== undefined && `spice ${a.min_spice} or more`, a.max_spice !== undefined && `spice ${a.max_spice} or less`,
+    a.max_price !== undefined && upTo(a.max_price).toLowerCase(), a.max_eta_minutes !== undefined && `within ${a.max_eta_minutes} minutes`, a.min_rating !== undefined && `kitchen rated ${a.min_rating} or more`, !!a.exclude_families?.length && `no ${a.exclude_families.join(', ')}`,
     !!a.allergens?.length && `no ${listed(a.allergens)}`].filter(Boolean).join(', ');
 }
 /** The real tool calls of this reply, as the server recorded them. */
@@ -59,10 +60,11 @@ function Trace({ trace }: { trace?: Reply['trace'] }) {
 /** What the last search looked for beyond the limits. Read from the search itself, not from the message. */
 const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared && !t.remembered && !t.timed)?.args as Asked | undefined;
 export function tastes(turns: Turn[]) {
-  const args = askedFor(turns.at(-1)?.result);
-  if (!args) return [];
+  const now = turns.at(-1)?.result, args = askedFor(now);
+  const looking = now?.looking && { text: `${upTo(now.looking.max_price)}, this chat only`, under: now.looking.max_price };
+  if (!args) return looking ? [looking] : [];
   // A time and a rating belong to the conversation, so taking one back is a message to Genie like any other.
-  return [{ text: args.min_spice !== undefined && args.min_spice >= 3 && 'Spicy' }, { text: args.max_spice !== undefined && args.max_spice <= 2 && 'Mild' }, { text: args.max_eta_minutes && `Within ${args.max_eta_minutes} min`, drop: 'No time limit' }, { text: args.cuisine }, { text: args.min_rating && `Rated ${args.min_rating} or more`, drop: 'No rating limit' }].filter((x): x is { text: string, drop?: string } => !!x.text);
+  return [...(looking ? [looking] : []), ...(args.suits ?? []).map(s => ({ text: SUITS[s] })), { text: args.category }, { text: args.min_spice !== undefined && args.min_spice >= 3 && 'Spicy' }, { text: args.max_spice !== undefined && args.max_spice <= 2 && 'Mild' }, { text: args.max_eta_minutes && `Within ${args.max_eta_minutes} min`, drop: 'No time limit' }, { text: args.cuisine }, { text: args.min_rating && `Kitchen rated ${args.min_rating} or more`, drop: 'No rating limit' }].filter((x): x is { text: string, drop?: string, under?: number } => !!x.text);
 }
 
 function useCountdown(until?: string) {
@@ -121,7 +123,7 @@ function Recover({ reply: r }: { reply: Reply }) {
   if (r.asks === 'scope') return <div className="next">{say('For each dish', 'for one dish')}{say('For the whole order', 'for the whole order')}</div>;
   if (r.asks === 'replace') return <div className="next">{say('Yes, start a new order', 'yes')}{say('Keep my order', 'no')}{cart?.items[0] && <Link to={'/restaurant/' + cart.items[0].restaurant_id}>See {cart.items[0].restaurant_name}</Link>}</div>;
   if (r.kind !== 'refusal' || !failed && (r.options?.length || !cart?.items.length)) return null;
-  return <div className="next">{failed === 'budget_exceeded' && say('Find something cheaper', 'cheaper')}{!!cart?.items.length && <button onClick={() => ui.show(<OrderDialog chat />)}>Change my order</button>}<button onClick={() => ui.show(<LimitsDialog />)}>See my limits</button></div>;
+  return <>{r.over && <Sums now={r.over.total} then={r.over.proposed} limit={r.over.limit} />}<div className="next">{failed === 'budget_exceeded' && say('Find something cheaper', 'cheaper')}{!!cart?.items.length && <button onClick={() => ui.show(<OrderDialog chat />)}>Change my order</button>}<button onClick={() => ui.show(<LimitsDialog />)}>{r.over ? 'Review budget' : 'See my limits'}</button></div></>;
 }
 /** A narrow panel gets one line per dish: small photo, facts, one reason and Add. */
 function Compact({ dish, asked, group, first, before }: { dish: Dish, asked?: Asked, group: Dish[], first?: boolean, before?: Dish }) {
@@ -170,11 +172,18 @@ function Answer({ turn, last, small, previous, tracks }: { turn: Turn, last: boo
     <Trace trace={r.trace} /></>;
 }
 
+/** An answer from before the person moved. What it found is kept to read, and nothing of it can be opened, added or confirmed here. */
+function Elsewhen({ turn, city }: { turn: Turn, city: string }) {
+  const r = turn.result!;
+  return <><p className="soft small say"><b>For {r.city}.</b> You now order in {city}, so ask again to see what can be ordered there.</p>
+    {r.options?.length ? <ul className="past">{r.options.map(d => <li key={d.id}>{d.name}, {d.restaurant}, {inr(d.price)}</li>)}</ul> : <p className="say">{turn.text}</p>}</>;
+}
+
 /** Ideas that would find something for this person now. They change when the person asks, and never while they are being read. */
 export function useStarters(count: number) {
   const foods = useFoods(), { data: limits } = useLimits(), cart = useCart(), { data: past } = useOrders(), remembered = useRemembered();
   const [turn, setTurn] = useState(() => Math.floor(Math.random() * 12));
-  const [recent] = useState(seen), hour = cityHour(), version = cart?.version;
+  const me = useUser().data?.id, [recent] = useState(() => seen(me)), hour = cityHour(), version = cart?.version;
   const last = remembered[0]?.items[0]?.name;
   const known = !!foods && !!limits && !!cart && !!past;
   const list = useMemo(() => known ? choose(prompts({ hour, foods, limits, cart, last: last && foodName(last), seen: recent }), count, turn) : [], [known, hour, version, turn, count, last]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -198,6 +207,7 @@ function Elsewhere({ except }: { except: Map<string, string> }) {
 export function Thread({ small }: { small?: boolean }) {
   const { data: user } = useUser();
   const { turns, again, loading } = useGenie();
+  const city = useProfile().data?.city;
   const end = useRef<HTMLElement>(null);
   const newest = turns.at(-1);
   const asked = useRef('');
@@ -225,7 +235,7 @@ export function Thread({ small }: { small?: boolean }) {
     <Starters count={small ? 3 : 4} /></div>{also}</div>;
   return <div className={'thread' + (small ? ' small' : '')}>{turns.map((t, i) => <section className="turn" key={t.id} ref={i === turns.length - 1 ? end : undefined} aria-label={'Message ' + (i + 1)}>
     <p className="me"><span className="sr">You said: </span>{t.message}</p>
-    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? <Answer turn={t} tracks={!!t.result?.order && orders.get(t.result.order.order_id) === t.id} last={i === turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /> : t.status === 'failed'
+    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? city && t.result?.city && t.result.city !== city && !t.result.order ? <Elsewhen turn={t} city={city} /> : <Under value={t.result?.looking}><Answer turn={t} tracks={!!t.result?.order && orders.get(t.result.order.order_id) === t.id} last={i === turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /></Under> : t.status === 'failed'
       ? <div className="alert" role="alert"><b>{t.error}</b><p>Browsing and ordering still work without Genie.</p><div className="two"><button className="btn line" onClick={() => again(t)}>Try again</button><Link className="btn line" to="/explore">Browse dishes</Link></div></div>
       : <><ol className="doing" role="status">{t.steps.map((s, j) => <li key={j} className={s.done ? s.ok === false ? 'ok no' : 'ok' : ''}><Icon name={s.done ? s.ok === false ? 'x' : 'check' : toolIcons[s.tool] ?? 'clock'} size={18} />{s.label}{s.ms !== undefined && <small>{s.ms} ms</small>}</li>)}
         {t.steps.every(s => s.done) && <li><Icon name="chat" size={18} />{t.text ? 'Writing the answer' : t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <p className="say">{t.text}</p>}</>}</div></div></section>)}{also}</div>;

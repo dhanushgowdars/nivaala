@@ -10,7 +10,7 @@ import { By, Shopfront } from '../sign.tsx';
 import { useFoods, useLimits, useProfile, useRemembered } from '../state.tsx';
 import { Failed, GenieMark, Icon, Loading, Photo, Rating, reveal, Skeleton, useMarker, useTitle, type IconName } from '../ui.tsx';
 import { useAddress, useSameIdeas } from '../trail.tsx';
-import { CUISINES, dishLink, foodName, inr, meal, plural, slug } from '../words.ts';
+import { CUISINES, dishLink, foodName, inr, isKind, meal, plural, slug } from '../words.ts';
 import { Composer, useAskAnd, useStarters } from './Genie.tsx';
 
 /** What is chosen on this page is kept in its address, so going back, a reload or a shared link all return to the same choice. */
@@ -51,14 +51,14 @@ function Discover() {
     { key: 'fast', name: 'Within 30 minutes', icon: 'clock', search: { max_eta_minutes: 30, mode: 'fastest' }, note: 'Cooking and travel together, soonest first.' },
     { key: 'rated', name: 'Highest rated', icon: 'star', search: { mode: 'highest_rated' }, note: 'By the rating of the dish and its kitchen.' },
     { key: 'hot', name: 'Spicy', icon: 'chilli', search: { min_spice: 3 }, note: 'Spice 3, 4 or 5 of 5.' },
-    { key: 'sweet', name: 'Sweets and desserts', icon: 'pot', search: { cuisine: 'Desserts' }, note: 'From kitchens that make desserts.' }];
+    { key: 'sweet', name: 'Sweets and desserts', icon: 'pot', search: { category: 'Desserts' }, note: 'Sweet dishes, whichever kitchen makes them.' }];
   const [look, setLook] = useChoice('look');
   const list = useMarker<HTMLDivElement>('[aria-selected=true]');
   const tab = tabs.find(t => t.key === look) ?? tabs[0]!, on = tab.key;
   const setOn = (key: string) => setLook(key === 'now' ? '' : key);
   const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ['food', 'all', tab.search], queryFn: () => getFoods(tab.search), placeholderData: keepPreviousData });
   const foods = on === 'now' ? [...data?.foods ?? []].sort((a, b) => place(a, time.foods) - place(b, time.foods)) : data?.foods ?? [];
-  const query = new URLSearchParams(Object.entries(tab.search).map(([k, v]) => [k, String(v)])).toString();
+  const query = new URLSearchParams(Object.entries(tab.search).map(([k, v]) => [k === 'category' ? 'cuisine' : k, String(v)])).toString();
   return <section className="disc" aria-labelledby="hd"><div className="in"><div className="sh"><h2 id="hd">Find something good</h2><Link className="link" to={'/explore' + (query && '?' + query)}>See all</Link></div>
     <div className="pills" role="tablist" aria-label="Ways to look" ref={list} onKeyDown={along(tabs, tab, t => setOn(t.key), list)}>{tabs.map(t => <button key={t.key} role="tab" id={'t-' + t.key} data-tab={t.key} aria-controls="found" aria-selected={t.key === on} tabIndex={t.key === on ? 0 : -1} onClick={e => { setOn(t.key); reveal(e.currentTarget); }}><Icon name={t.icon} size={18} />{t.name}</button>)}</div>
     <div role="tabpanel" id="found" aria-labelledby={'t-' + on} aria-busy={isPlaceholderData} className={isPlaceholderData ? 'old' : ''}>{error && !data ? <Failed retry={refetch} /> : !data ? <Skeleton of="cards" n={8} what="Reading today’s menus" />
@@ -98,8 +98,9 @@ export function Home() {
   const usual = useUsual();
   const ideas = useSameIdeas(useStarters(3).list);
   const kitchens = places.data?.kitchens ?? [];
-  const open = (c: string) => kitchens.filter(k => k.cuisine === c).length;
-  // A cuisine can be missing because its kitchens are closed or because nothing there fits. Only one of these is said when only one can be true.
+  // Dishes are counted by what they are, not by the kitchen that makes them. The page behind each link lists the same ones.
+  const foods = useFoods(), some = (c: string) => (foods ?? []).filter(f => isKind(f.best, c)).length;
+  // A cuisine can be missing because no kitchen here has it, because those are closed or because nothing fits. The page behind the link says which.
   const strict = !!limits && (limits.saved.diet !== 'nonveg' || limits.saved.allergens.length > 0 || Object.keys(limits.order).length > 1 || limits.order.allergens.length > 0);
   // The nearest kitchen of each cuisine first, so the row is not four of a kind.
   const near = [...kitchens].sort((a, b) => a.travel - b.travel), kinds = near.filter((k, i) => near.findIndex(x => x.cuisine === k.cuisine) === i);
@@ -109,7 +110,7 @@ export function Home() {
     <p className="askai"><GenieMark size={26} /><span><b>Ask Genie, our AI assistant.</b> It reads your whole sentence and asks before it orders.</span></p>
     <Composer big placeholder="Something spicy within ₹300" onSent={() => void go('/genie')} />
     <div className="sug" aria-label="Ideas to ask Genie" role="group">{ideas.map(s => <button key={s.text} disabled={working} onClick={() => ask(s.text)}><Icon name={s.icon} size={17} />{s.text}</button>)}</div></div>
-    <nav className="street" aria-labelledby="hc"><h2 id="hc" className="sr">What {profile?.city ?? 'your city'} is cooking</h2><ul>{CUISINES.map(c => { const none = !!places.data && !open(c); return <li key={c} className={none ? 'off' : ''}><Link to={'/explore?cuisine=' + encodeURIComponent(c)}><Window cuisine={c} closed={none} /><b>{c}</b><small>{!places.data ? '\u00a0' : none ? strict ? 'Nothing fits now' : 'Closed now' : `${plural(open(c), 'kitchen')} open`}</small></Link></li>; })}</ul></nav></section>
+    <nav className="street" aria-labelledby="hc"><h2 id="hc" className="sr">What {profile?.city ?? 'your city'} is cooking</h2><ul>{CUISINES.map(c => { const none = !!foods && !some(c); return <li key={c} className={none ? 'off' : ''}><Link to={'/explore?cuisine=' + encodeURIComponent(c)}><Window cuisine={c} closed={none} /><b>{c}</b><small>{!foods ? '\u00a0' : none ? strict ? 'Nothing fits now' : 'None right now' : plural(some(c), 'dish', 'dishes')}</small></Link></li>; })}</ul></nav></section>
     <div className="in"><LimitsLine />
       {usual?.dish && <section className="usual" aria-labelledby="hu"><Link to={dishLink(usual.dish)} tabIndex={-1} aria-hidden="true"><Photo name={usual.name} sizes="148px" /></Link><div><h2 id="hu">Your usual</h2><p className="big">{usual.dish.name}</p>
         <By id={usual.dish.restaurant_id} name={usual.dish.restaurant}><span className="soft">Delivered {usual.times} times</span></By></div><p className="up"><b>{inr(usual.dish.price)}</b><Minutes of={usual.dish.minutes} /></p><Stepper dish={usual.dish} /></section>}</div>

@@ -1,9 +1,10 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { api, ApiError, getFoods, offline, type Cart, type Dish, type Edit, type Limits, type Memory, type Order, type Profile, type User } from './api.ts';
+import { api, ApiError, getFoods, offline, type Cart, type Dish, type Edit, type Limits, type Memory, type Order, type Profile, type Reply, type User } from './api.ts';
 import { OtherKitchen, OverLimit } from './refused.tsx';
+import { forget } from './trail.tsx';
 import { useUi } from './ui.tsx';
-import { foodName, problem } from './words.ts';
+import { foodName, inr, problem } from './words.ts';
 
 export const client = new QueryClient({ defaultOptions: { queries: {
   staleTime: 20_000, retry: (count, error) => offline(error) && count < 2, refetchOnWindowFocus: true
@@ -11,11 +12,31 @@ export const client = new QueryClient({ defaultOptions: { queries: {
 
 /** Someone signed in or out. Nothing read for the previous person is kept. The user entry itself stays, because open components watch it. */
 export function become(user: User | null) {
+  const id = user?.id ?? null;
+  if (owner && owner !== id) forget();
+  owner = id;
   client.removeQueries({ predicate: query => query.queryKey[0] !== 'user' });
   client.setQueryData(['user'], user);
+  others?.postMessage('changed');
 }
-export const useUser = () => useQuery({ queryKey: ['user'], staleTime: 5 * 60_000,
-  queryFn: () => api<User>('auth/me').catch(error => { if (error instanceof ApiError && error.status === 401) return null; throw error; }) });
+/** Whose data this tab holds. All tabs share one sign-in, so another tab can change it. */
+let owner: string | null | undefined;
+const others = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('nivaala.user');
+// Nothing is read from the message: the server is asked who this is.
+others?.addEventListener('message', () => { void client.invalidateQueries({ queryKey: ['user'] }); });
+async function whoami() {
+  const user = await api<User>('auth/me').catch(error => { if (error instanceof ApiError && error.status === 401) return null; throw error; });
+  const id = user?.id ?? null;
+  if (owner && owner !== id) {
+    forget();
+    client.removeQueries({ predicate: query => query.queryKey[0] !== 'user' });
+    // Someone else's page starts from nothing, so no list, dialog or half-written message of the last person stays on it.
+    if (id) location.reload();
+  }
+  owner = id;
+  return user;
+}
+export const useUser = () => useQuery({ queryKey: ['user'], staleTime: 5 * 60_000, refetchOnWindowFocus: 'always', queryFn: whoami });
 const mine = <T,>(key: string, path: string) => function useMine() {
   const { data: user } = useUser();
   return useQuery({ queryKey: [key], queryFn: () => api<T>(path), enabled: !!user });
@@ -59,6 +80,10 @@ export function useOrdering() {
     const explain = (error: unknown, name?: string) => {
       if (error instanceof ApiError && error.body.cart) q.setQueryData(['cart'], { cart: error.body.cart });
       if (offline(error)) { void refresh('cart'); ui.warn('We could not reach the server, so check your order before trying again.'); }
+      else if (error instanceof ApiError && error.code === 'budget_exceeded' && error.body.proposal && error.body.cart) {
+        const { total, excess } = error.body.proposal;
+        ui.warn(`That would make ${inr(total)}, ${inr(excess)} over your limit. Your order stays at ${inr(error.body.cart.total)}.`);
+      }
       else ui.warn(`${problem((error as ApiError).code ?? '', name)}${name && (error as ApiError).code !== 'stale_version' ? ' Your order is unchanged.' : ''}`);
     };
     const once = async (work: () => Promise<void>) => {
@@ -85,8 +110,16 @@ export function useOrdering() {
         ui.say(done, before.length ? undo({ operation: 'replace', lines: before }, cart) : undefined);
       } catch (error) { explain(error, 'One of these dishes'); }
     });
-    const add = (dish: Pick<Dish, 'id' | 'name' | 'restaurant' | 'price'> & { restaurant_id?: string }): Promise<void> => once(async () => {
-      try { await edit({ operation: 'add', dish_id: dish.id, quantity: 1 }); } catch (error) {
+    const add = (dish: Pick<Dish, 'id' | 'name' | 'restaurant' | 'price'> & { restaurant_id?: string }, under?: Reply['looking']): Promise<void> => once(async () => {
+      // The amount the dish was found under holds for the order from here on. It only ever tightens, and a refused dish leaves the limits as they were.
+      const had = seen()?.order_limits, tight = (['max_total', 'max_dish_price'] as const).filter(k => under?.[k] !== undefined && under[k] < (had?.[k] ?? Infinity));
+      const put = (from?: { max_total?: number, max_dish_price?: number }) => api('limits', Object.fromEntries(tight.map(k => [k, from?.[k] ?? null])), 'PATCH');
+      try {
+        if (tight.length) await put(under);
+        await edit({ operation: 'add', dish_id: dish.id, quantity: 1 });
+        if (tight.length) void refresh('limits', 'cart', 'food');
+      } catch (error) {
+        if (tight.length) { await put(had).catch(() => {}); void refresh('limits', 'food'); }
         const cart = error instanceof ApiError ? error.body.cart : undefined;
         if (!(error instanceof ApiError) || !cart?.items.length || !['restaurant_conflict', 'budget_exceeded'].includes(error.code ?? '')) return explain(error, foodName(dish.name));
         q.setQueryData(['cart'], { cart });

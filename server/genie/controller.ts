@@ -7,8 +7,10 @@ import { limitService, sameLimits, type OrderLimits } from '../commerce/limits.j
 import { includesWords, words } from '../commerce/text.js';
 import { report } from '../log.js';
 import { orderService } from '../orders/service.js';
-import { suits, timeFor, timePoints, usual as usualFood, type Time } from './daytime.js';
-import { decide, equal, inOrder, inRank, reasoned, strengths, truthful, type Order } from './choice.js';
+import { localHour, mealAt, mealSaid, suits, timeFor, timePoints, type Time } from './daytime.js';
+import type { Suit } from '../commerce/taxonomy.js';
+import { categoryNamed, families, kindOfDish, onlyKind, relation, spokenOf, varied, wants, wantsHeat } from './craving.js';
+import { decide, equal, inOrder, inRank, ranked, reasoned, scoreOf, type Record_, strengths, truthful, type Order } from './choice.js';
 import { asksPraise, asksSafety } from './claims.js';
 import { acknowledges, isApproval, isRefusal } from './consent.js';
 import type { conversationStore, Run } from './conversations.js';
@@ -17,11 +19,11 @@ import { withCommerce, type Commerce } from './mcp.js';
 import { aboutMemory, favour, knows, memoryService, signals, timely, type Memory, type Why } from './memory.js';
 import { converse, type config } from './provider.mjs';
 import { replies, saidAs } from './replies.js';
-import { raised, stated, stricter, tighten, violations } from './restrictions.js';
+import { lasting, raised, stated, stricter, tighten, violations } from './restrictions.js';
 import type { Sealer } from './seal.js';
 import { releaser, type Releaser } from './streaming.js';
 import { heard, preference, supported } from './support.js';
-import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
+import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, inForce, modelTools, onlyLooking, remember, searchArguments } from './tools.js';
 import { doubtful, keepToFood, parts } from './topic.js';
 import { isOpen, lettered, offerMinutes, picked as pickedChoice, changes, relaxed, standing, takesBack, undecided, weigh, without, type Choice, type OpenTradeoff, type Tradeoff } from './tradeoffs.js';
 import type { Asked, Diet, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
@@ -152,13 +154,36 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   /** Choices whose time is over. They are named as over, and never applied. */
   const over = state.asked?.kind === 'tradeoff' && !isOpen(state.asked, clock()) ? state.asked : undefined;
   if (over) delete entry.asked;
-  const asked = over ? undefined : state.asked;
-  const { listed = false, bought = false } = state;
+  let asked = over ? undefined : state.asked;
+  let { listed = false } = state;
+  const { bought = false } = state;
   delete state.asked;
   delete state.listed;
   delete state.bought;
   const known = () => state.orders ?? (state.order ? [state.order] : []);
 
+  /** The person delivers to another city now. What was found in the old one cannot be ordered here, so no number, no "it" and no open
+      question may still mean it. The conversation, the cart and the limits stay as they are. The cart says itself that it is from elsewhere. */
+  async function moved() {
+    let from = state.city;
+    // Older conversations did not note their city. Their dishes know their kitchen.
+    if (!from && state.dishes.length) from = (await db.execute<{ city: string }>(sql`select city::text as city from restaurants where id = ${state.dishes.at(-1)!.restaurant_id}`)).rows[0]?.city;
+    state.city = saved.city;
+    if (!from || from === saved.city) return;
+    for (const key of ['shown', 'seen', 'query', 'focus', 'replaced', 'swap', 'families', 'rejected', 'craving'] as const) { delete state[key]; delete entry[key]; }
+    delete entry.asked;
+    entry.city = saved.city;
+    state.dishes = [];
+    entry.dishes = [];
+    asked = undefined;
+    listed = false;
+    // A placement without an answer is still settled first.
+    if (!run.pending?.placing) run.pending = null;
+    delete run.dropped;
+    notices.push(say.moved(from, saved.city));
+  }
+  /** Everything that limits a search now. The amount of a search is no limit of the order. */
+  const eff = () => ({ ...state, restrictions: inForce(state) });
   /** The tools read the stored limits, so anything just said is stored first. */
   async function call(name: string, args: Record<string, unknown> = {}, aim?: 'compared' | 'remembered' | 'timed') {
     await limits.save();
@@ -183,27 +208,31 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       throw error;
     }
   }
-  const wayOut = asked?.kind === 'tradeoff' ? pickedChoice(message, asked.choices) : undefined;
   let cart = (await call('view_cart')).data.cart;
   const saved = await accounts(db).read(userId) as { diet: string, allergens: string[], budget: number, city: string };
+  await moved();
+  const wayOut = asked?.kind === 'tradeoff' ? pickedChoice(message, asked.choices) : undefined;
   const context = (stage: number) => [run.id, userId, stage].join(':');
   const fixed = (): Tradeoff['fixed'] => { const diet = stricter(saved.diet as Diet, state.restrictions.diet, state.wishes?.diet); return { ...(diet && diet !== 'nonveg' ? { diet } : {}), allergens: avoided(), budget: saved.budget }; };
   /** Dishes that share the last place of a ranking with the listed ones, and what to say about them. */
   let tie: { ids: string[], says: string } | undefined;
+  /** The money that kept a dish out in this turn. */
+  let money: TurnResult['over'];
   let failure: Failure | undefined;
   /** A message that neither answers the open choice nor brings anything new leaves it open, with its old end. */
   const untouched = () => asked?.kind === 'tradeoff' && !wayOut && !offered && !state.asked && !failure && !options.length && !edited && !order && !approval && !cancelled &&
-    !isRefusal(message) && asked.under === standing(state, saved) ? asked : undefined;
+    !isRefusal(message) && asked.under === standing(eff(), saved) ? asked : undefined;
   const done = (kind: TurnResult['kind'], reply: string): TurnResult => {
     const kept = untouched();
     if (kept) state.asked = kept;
-    if (offered) state.asked = { kind: 'tradeoff', name: offered.name, query: offered.query, subject: offered.subject, choices: offered.choices, under: standing(state, saved), until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
+    if (offered) state.asked = { kind: 'tradeoff', name: offered.name, query: offered.query, subject: offered.subject, choices: offered.choices, under: standing(eff(), saved), until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
     const up = learned ? options.filter(d => lifted.has(d.id)) : [];
     const memory = up.length ? { says: say.remembered(learned!, up.map(d => ({ name: d.name, why: lifted.get(d.id)! }))), dishes: up.map(d => d.id) } : undefined;
     const now = timed ? options.filter(d => timed!.ids.includes(d.id)) : [];
     const daytime = now.length ? { meal: timed!.time.meal, says: say.timely(timed!.time, saved.city, now.map(d => d.name)), dishes: now.map(d => d.id) } : undefined;
     const more = tie && options.length === tie.ids.length && options.every(d => tie!.ids.includes(d.id)) && tie.says;
-    return { kind, language: lang, ...(scope.kind === 'food' ? {} : { scope: scope.kind }),
+    return { kind, language: lang, city: saved.city, ...(state.search ? { looking: { max_price: Math.min(state.search.cap ?? Infinity, state.search.each ?? Infinity) / 100,
+      ...(state.search.cap === undefined ? {} : { max_total: state.search.cap / 100 }), ...(state.search.each === undefined ? {} : { max_dish_price: state.search.each / 100 }) } } : {}), ...(money && kind !== 'cart' ? { over: money } : {}), ...(scope.kind === 'food' ? {} : { scope: scope.kind }),
     reply: [...notices, reply, more, memory?.says, daytime?.says, kept && say.choiceOpen(kept.choices.map(c => c.id))].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), ...(daytime ? { daytime } : {}), awaiting_approval: !!approval,
     ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), ...(offered ? { tradeoff: { subject: offered.subject, choices: offered.choices, fixed: fixed() } } : {}), cart, ...(order ? { order } : {}), trace, usage };
   };
@@ -247,7 +276,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     state.bought = true;
     // A spending limit belongs to one order, as in the cart service. Allergies and diet stay.
     for (const key of ['cap', 'each', 'unclear'] as const) delete state.restrictions[key];
-    for (const key of ['focus', 'replaced', 'swap', 'people', 'wishes'] as const) delete state[key];
+    for (const key of ['focus', 'replaced', 'swap', 'people', 'wishes', 'search', 'craving', 'families'] as const) delete state[key];
     run.pending = null;
   }
   async function submit(reference: string) {
@@ -319,7 +348,13 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   // Naming one of the open choices says exactly that choice, so its words are not read as a new limit as well.
   const wished = state.wishes;
   if (!wayOut && !(over && pickedChoice(message, over.choices)) && !outside) {
-    state.restrictions = tighten(state.restrictions, stated(message));
+    const { cap, each, unclear, ...rest } = stated(message), amount = cap ?? each, amounts = { cap, each, unclear };
+    const own = lasting(message);
+    // The newest amount for looking around replaces the one before it. A budget or a total is a limit of the order and only tightens it.
+    if (amount !== undefined) { if (own) delete state.search; else state.search = Object.fromEntries(Object.entries(amounts).filter(([, v]) => v !== undefined)); }
+    const active = Math.min(state.restrictions.cap ?? Infinity, state.restrictions.each ?? Infinity);
+    if (amount !== undefined && amount > active && raised(message) === undefined) notices.push(say.stricter(active / 100, amount / 100, state.restrictions.cap === active));
+    state.restrictions = tighten(state.restrictions, { ...rest, ...(own ? amounts : {}) });
     state.wishes = heard(state.wishes, message);
   }
   const approving = isApproval(message) && !unsure;
@@ -388,9 +423,15 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   const reads = new Set<string>();
   let repeated = false;
   let found: Dish[] = [];
+  /** Said above the list when the kind of food that was asked for could not be had. */
+  let short = '';
+  const craved = wants(message), other = relation(message);
+  if (craved) state.craving = craved;
+  /** The kinds of food shown before this message. */
+  const eaten = state.families ?? [], before = { shown: state.shown ?? [], seen: state.seen ?? [] };
   let misses = 0;
   /** The food the user named, so a refusal and its reason are about that and not about the model's search words. */
-  const food = namedFood(message);
+  const named_ = namedFood(message), food = named_ && !onlyKind(named_) ? named_ : '';
   let foodChecked = false;
   let fromHome = '';
   const added = new Set<string>();
@@ -407,6 +448,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     state.shown = dishes.map(d => d.id);
     state.seen = [...new Set([...fresh ? [] : state.seen ?? [], ...state.shown])].slice(-90);
     state.listed = true;
+    state.families = [...(state.families ?? []).filter(f => !families(dishes).includes(f)), ...families(dishes)].slice(-24);
     if (fresh) delete state.swap;
   }
   const list = (dishes: Dish[], query: Record<string, any>, fresh = true, lead?: string) => {
@@ -426,18 +468,29 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     if (['add', 'swap', 'replace_cart'].includes(args.operation) && id && !target && !line(id))
       return fail('unknown_dish', 'Search first, then use an ID from the results');
     const next = afterEdit(cart.items, args, target);
+    // The amount said for looking around counts for food found under it. Once that is in the cart, it is the limit of this order.
+    const found = !!target && !line(id) && ['add', 'swap', 'replace_cart'].includes(args.operation), held = found ? inForce(state) : state.restrictions;
     const about = { dish: target ?? line(id), quantity: next.find(i => i.dish_id === id || i.id === id)?.quantity };
     const cost = next.reduce((sum: number, i: any) => sum + i.unit_price * i.quantity, 0);
-    const reasons = ['remove', 'clear'].includes(args.operation) ? [] : violations(next as any, +cost.toFixed(2), state.restrictions, say.violation);
-    if (reasons.length) return fail('stated_limit', reasons.join('. '), about);
-    const { cap } = state.restrictions;
+    const reasons = ['remove', 'clear'].includes(args.operation) ? [] : violations(next as any, +cost.toFixed(2), held, say.violation);
+    if (reasons.length) {
+      if (held.cap !== undefined && Math.round(cost * 100) > held.cap) money = { total: cart.total, proposed: +cost.toFixed(2), limit: held.cap / 100, excess: +(cost - saidAs(held.cap / 100)).toFixed(2), source: 'order' };
+      return fail('stated_limit', reasons.join('. ') + (cart.items.length && money ? '. ' + say.now(cart.total) : ''), about);
+    }
+    const { cap } = held;
     await store.record(run, turnId, 'add_to_cart');
     edits.add(key);
     try {
       const { data } = await call('add_to_cart', { expected_version: cart.version, ...args,
         ...(cap !== undefined && ['add', 'set', 'swap', 'replace_cart'].includes(args.operation) ? { cap: { mode: 'up_to', amount: cap / 100 } } : {}) });
       if (data.cart) cart = data.cart;
-      if (data.error) return fail(data.code, data.error, { data, ...about });
+      if (data.error) {
+        const { proposal } = data;
+        if (data.code === 'budget_exceeded' && proposal) money = { total: cart.total, proposed: proposal.total, limit: proposal.budget, excess: +(proposal.total - saidAs(proposal.budget)).toFixed(2), source: proposal.budget < saved.budget ? 'order' : 'saved' };
+        return fail(data.code, data.error, { data, ...about });
+      }
+      // Read again, so the cart in this answer names its new limit.
+      if (found && state.search) { state.restrictions = held; delete state.search; cart = (await call('view_cart')).data.cart; }
       edited = true;
       if (args.operation === 'swap') state.replaced = args.dish_id;
       if (['add', 'set', 'swap', 'replace_cart'].includes(args.operation)) state.focus = id;
@@ -465,7 +518,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const quantity = tried.quantity ?? 1;
     const price = line?.unit_price ?? dish.price;
     const total = +(price * quantity).toFixed(2);
-    const budget = Math.min(saved.budget, (state.restrictions.cap ?? Infinity) / 100);
+    const budget = Math.min(saved.budget, (inForce(state).cap ?? Infinity) / 100);
     const own = line?.conflicts[0];
     if (own || total > budget) return done('refusal', say.problem(own ?? 'budget_exceeded', { cart, dish: { ...dish, price }, quantity,
       proposal: { total, budget, excess: +(total - budget).toFixed(2) } }));
@@ -474,11 +527,14 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const { code = '', data, error, edit: tried } = outcome;
     const never = misfit(outcome);
     if (never) return never;
-    const { cap, unclear } = state.restrictions;
+    const { cap, unclear } = inForce(state);
     const text = say.problem(code, { cart, proposal: data?.proposal, dish: outcome.dish, quantity: outcome.quantity, details: error });
     // The amount only blocks this as an order limit. The user never said which kind it is.
-    if (code === 'stated_limit' && tried.operation !== 'replace_cart' && unclear && cap && outcome.dish && Math.round((outcome.dish.price ?? outcome.dish.unit_price) * 100) <= cap)
+    if (code === 'stated_limit' && tried.operation !== 'replace_cart' && unclear && cap && outcome.dish && Math.round((outcome.dish.price ?? outcome.dish.unit_price) * 100) <= cap) {
+      state.restrictions = inForce(state);
+      delete state.search;
       return question({ kind: 'scope', edit: tried, order: ordering }, `${text} ${say.ask.scope(cap / 100)}`);
+    }
     if (code === 'restaurant_conflict' && tried.operation === 'add' && outcome.dish)
       return offerReplace(outcome.dish, tried.quantity ?? 1, data?.proposal?.items.find((i: any) => i.dish_id === tried.dish_id)?.unit_price, text);
     return done('refusal', text);
@@ -548,7 +604,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       // A second, wider try must not hide what the first one found out about the food the user named.
       const worth = (f: Failure) => {
         const limited = f.explanation.reason === 'limits', named = !!food && includesWords(f.subject, words(food));
-        return (named && limited ? 6 : named && f.explanation.reason === 'not_listed' && !f.query.restaurant && !f.query.cuisine ? 4 : limited ? 2 : 0) + (f.suggestions.length ? 1 : 0);
+        return (named && limited ? 6 : named && f.explanation.reason === 'not_listed' && !f.query.restaurant && !f.query.cuisine && !f.query.category ? 4 : limited ? 2 : 0) + (f.suggestions.length ? 1 : 0);
       };
       if (!failure || worth(next) > worth(failure)) failure = next;
     }
@@ -566,13 +622,14 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       const pool = new Map(usual.map(d => [d.id, d]));
       const look = async (more: Record<string, any>, aim: 'remembered' | 'timed') => { for (const item of (await call('search_restaurants', { ...same, ...more, limit: 50 }, aim)).data.items ?? []) { const d = fromMatch(item); pool.set(d.id, d); } };
       // The best dish of every kitchen that fits, for a favourite cuisine and for the time of day.
-      if (use?.cuisines.length || time) await look({}, use?.cuisines.length ? 'remembered' : 'timed');
+      if (use?.cuisines.length) await look({}, 'remembered');
       if (use?.spice) await look(use.spice.level === 'spicy' ? { min_spice: 3 } : { max_spice: 2 }, 'remembered');
       if (use?.dishes[0]) await look({ dish: use.dishes[0].name.toLowerCase().slice(0, 100) }, 'remembered');
-      if (time) for (const dish of usualFood[time.meal]) await look({ dish }, 'timed');
+      // The best dish of a kitchen may be for another meal, so its food for this one is looked up as well.
+      if (time) await look({ suits: [...new Set([...same.suits ?? [], time.meal])] }, 'timed');
       const better = use && favour(usual, [...pool.values()], use, limit);
       const before = better?.dishes ?? usual;
-      const now = time && timely(before, [...pool.values()], use, d => suits(d, time.meal), timePoints(time, !!use), limit);
+      const now = time && timely(before, [...pool.values()], use, d => suits(d, time.meal), timePoints(time), limit);
       if (!better && !now) return usual;
       const list = now?.dishes ?? before;
       remember(state, list);
@@ -585,11 +642,74 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       return usual;
     }
   }
+  /** Turns what the person is hungry for into a filter on the kind of food. What the model made of it counts only when they said it too:
+      a dish or a kitchen they named comes before everything here. implied: nobody said so, a request for "something" just means a meal. */
+  function aim(query: Record<string, any>): { query: Record<string, any>, implied?: boolean } {
+    const q = { ...query };
+    // The cuisine of a kitchen is not that of its dishes: a seafood kitchen sells a thali without any.
+    const kind = q.cuisine && categoryNamed(q.cuisine);
+    if (kind) { q.category = kind; delete q.cuisine; }
+    if (q.dish && onlyKind(q.dish)) delete q.dish;
+    if (wantsHeat(message) && q.max_spice === undefined) q.min_spice = Math.max(q.min_spice ?? 0, 3);
+    if (q.restaurant || q.restaurant_id) return { query: q };
+    if (q.dish && (craved || other === 'different') && !food && !spokenOf(message, q.dish)) delete q.dish;
+    if (q.dish) { if (spokenOf(message, q.dish)) delete state.craving; return { query: q }; }
+    if (q.category === 'desserts') { delete state.craving; return { query: q }; }
+    if (other === 'different' && before.seen.length) Object.assign(q, { exclude_families: eaten, exclude_dishes: [...new Set([...q.exclude_dishes ?? [], ...before.seen])].slice(-90) });
+    if (state.craving) return { query: { ...q, suits: state.craving } };
+    // "The cheapest thing there is" leaves nothing out. A kind of kitchen was a choice of its own.
+    if (q.category || ranking(message)) return { query: q };
+    return { query: { ...q, suits: [casual(q.mode)] }, implied: true };
+  }
+  /** Without a word about it, food means a meal, and around tea time, at night or in a hurry a snack as well. A dessert is never meant. */
+  const casual = (mode?: string): Suit => { const hour = localHour(saved.city, clock()); return hour !== undefined && !mealSaid(message) && (['snacks', 'late'].includes(mealAt(hour)) || mode === 'fastest' || preference(message) === 'fastest') ? 'savoury' : 'meal'; };
+  /** The search with that filter, and wider ones when nothing fits. A wider one is always named, except where the filter was only implied. */
+  async function hungry(name: string, asked: Record<string, any>, subject: string) {
+    const { query, implied } = name === 'search_restaurants' ? aim(asked) : { query: asked };
+    // More than fit a list, so different kinds of food can be chosen from them.
+    if (name === 'search_restaurants' && query.limit === 5 && !query.dish && !query.restaurant) query.limit = 20;
+    const first = await search(name, query, subject);
+    // One dish of each kitchen can be the same food five times over. What those kitchens make besides it is looked up once.
+    if (query.limit === 20 && [undefined, 'best_match'].includes(query.mode) && first.dishes.length && families(first.dishes).length < 3) {
+      const { data } = await call(name, { ...query, exclude_families: [...new Set([...query.exclude_families ?? [], ...families(first.dishes)])] });
+      const others: Dish[] = (data.items ?? []).map(fromMatch);
+      remember(state, others);
+      first.dishes.push(...others);
+    }
+    // Few light lunches: what is light at another time is still light.
+    if (!implied && query.suits?.length > 1 && first.dishes.length && first.dishes.length < 3) {
+      const wide = await search(name, { ...query, suits: query.suits.slice(0, 1) }, subject);
+      return { ...first, dishes: [...first.dishes, ...wide.dishes.filter(d => !first.dishes.some(f => f.id === d.id))], query: { ...query, suits: query.suits.slice(0, 1) } };
+    }
+    // Too few meals to choose from. Anything else that fits comes after them, or in its place where a price or a time decides.
+    if (implied && first.dishes.length && first.dishes.length < 3) {
+      const { suits: _, ...open } = query, wide = await search(name, open, subject);
+      const all = [...first.dishes, ...wide.dishes.filter(d => !first.dishes.some(f => f.id === d.id))], by = query.mode;
+      return { ...first, dishes: ['fastest', 'lowest_price', 'highest_rated'].includes(by) ? inRank(all, by) : all, query: open };
+    }
+    if (first.dishes.length || first.data.error) return { ...first, query };
+    const { suits, exclude_families, ...open } = query as { suits?: Suit[], exclude_families?: string[] } & Record<string, any>;
+    const known = failure, missed = misses;
+    const tries: [Record<string, any>, string][] = [];
+    // The kinds of the last list matter more than those from the start of the conversation.
+    if (exclude_families?.length) tries.push([{ ...open, ...(suits ? { suits } : {}), exclude_families: families(before.shown.map(dish).filter(Boolean) as Dish[]) }, ''], [{ ...open, ...(suits ? { suits } : {}) }, say.sameKind]);
+    if (suits && implied) tries.push([open, '']);
+    else if (suits && !suits.includes('dessert') && !suits.includes('meal')) tries.push([{ ...open, suits: [suits.includes('snacks') || suits.includes('savoury') ? 'savoury' : 'meal'] }, say.noneSuit(suits)]);
+    for (const [wider, lead] of tries) {
+      const next = await search(name, wider, subject);
+      if (!next.dishes.length) continue;
+      short = lead;
+      failure = known === failure || !known ? undefined : known;
+      misses = missed;
+      return { ...next, query: wider };
+    }
+    return { ...first, query };
+  }
   /** What each limit the person may move would cost, looked up once for a failed search. The searches change nothing. */
   async function compare(failed: Failure | undefined) {
     if (!failed || failed.choices || failed.explanation.reason !== 'limits') return;
     failed.choices = [];
-    const found = await weigh(failed.near.map(n => n.dish), failed.query, state, async query => {
+    const found = await weigh(failed.near.map(n => n.dish), failed.query, eff(), async query => {
       const { data } = await call(failed.name, { ...query, limit: 50 }, 'compared');
       return data.error ? { items: [], near: [] } : { items: data.items.map(fromMatch), near: data.alternatives.map((a: any) => fromMatch(a.item)) };
     });
@@ -605,7 +725,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       what was shown. The cart keeps every line, and the dish is offered, not added. */
   async function adjust(choice: Choice, open: OpenTradeoff): Promise<TurnResult> {
     const same = (a: Choice, b: Choice) => a.dish.id === b.dish.id && a.dish.price === b.dish.price && a.dish.minutes === b.dish.minutes && isDeepStrictEqual(a.changes, b.changes);
-    let valid = open.under === standing(state, saved);
+    let valid = open.under === standing(eff(), saved);
     if (valid) {
       const { dishes } = await search(open.name, open.query, open.subject);
       await compare(failure);
@@ -613,16 +733,17 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       failure = undefined;
     }
     if (!valid) return again(open, say.choiceStale);
-    const held = { restrictions: state.restrictions, wishes: state.wishes };
+    const held = { restrictions: state.restrictions, search: state.search };
     const to = (limit: string) => choice.changes.find(c => c.limit === limit)?.to;
     const price = to('price'), minutes = to('time'), rating = to('rating');
     if (price !== undefined) {
       const { cap, each } = state.restrictions, most = Math.round(price * 100);
       // A search never returns a dish above the saved budget. This holds even if that ever changes.
       if (price > saved.budget) return done('refusal', `${say.profileBudget(saved.budget)} ${say.cart(cart)}`);
+      if (state.search) state.search = { ...state.search, ...(state.search.cap === undefined ? {} : { cap: Math.max(state.search.cap, most) }), ...(state.search.each === undefined ? {} : { each: Math.max(state.search.each, most) }) };
       if (cap !== undefined && cap < most || each !== undefined && each < most) {
         state.restrictions = { ...state.restrictions, ...(cap === undefined ? {} : { cap: Math.max(cap, most) }), ...(each === undefined ? {} : { each: Math.max(each, most) }) };
-        if (!await relimit()) { state.restrictions = held.restrictions; return done('refusal', `${say.limitKept} ${say.cart(cart)}`); }
+        if (!await relimit()) { Object.assign(state, held); return done('refusal', `${say.limitKept} ${say.cart(cart)}`); }
       }
       if (state.wishes?.price !== undefined) state.wishes = { ...state.wishes, price };
     }
@@ -667,7 +788,9 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   async function unavailable(failed: Failure, extra = '') {
     await compare(failed);
     let { subject, explanation, suggestions, query } = failed;
-    const { dish: _, restaurant, cuisine, restaurant_id, ...kept } = query;
+    const { dish: _, restaurant, cuisine, category, restaurant_id, ...rest } = query;
+    // A meal that cannot be had is answered with another meal, not with a dessert.
+    const kept: Record<string, any> = { ...rest, ...(rest.suits?.includes('dessert') ? { suits: [] } : rest.suits?.length ? { suits: ['meal'] } : {}) };
     // Nothing similar. Look once for anything that keeps every limit, so a refusal is not a dead end.
     const looked = !suggestions.length && explanation.reason !== 'other_city';
     // Food no menu has. A dish that shares a word with it is worth a mention even beyond the price or the time, which only the user can change.
@@ -701,12 +824,12 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   const blocked = () => !!failure && (failure.explanation.reason === 'limits' ? !failure.subject || words(failure.subject).some(w => includesWords(message, [w])) : covers(failure.subject));
   const why = () => failure && blocked()
     ? [say.refused(failure.subject, failure.explanation, saved.city), waysOut(failure)].filter(Boolean).join('\n') : '';
-  const instead = () => blocked() ? say.instead(found.length > 0 && found.every(d => words(food || failure!.subject).some(w => includesWords(d.name, [w])))) : undefined;
+  const instead = () => short ? short : blocked() ? say.instead(found.length > 0 && found.every(d => words(food || failure!.subject).some(w => includesWords(d.name, [w])))) : undefined;
   /** The model may shorten or change what the user named. Look the user's own words up as well: what fits is shown, and what a
       limit holds back is explained. Words no menu knows prove nothing, so they change nothing. */
   async function checkFood(query: Record<string, any>): Promise<Dish[]> {
     foodChecked = true;
-    const { cuisine, restaurant, exclude_dish, ...rest } = query;
+    const { cuisine, category, suits: _, exclude_families: __, restaurant, exclude_dish, ...rest } = query;
     const own = { ...rest, dish: food };
     const { data } = await call('search_restaurants', own);
     if (data.error) return [];
@@ -755,15 +878,15 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const shown = (state.shown ?? []).map(dish).filter(Boolean) as Dish[];
     const current = dish(state.focus) && line(state.focus) ? dish(state.focus) : undefined;
     const pool = current ? [current] : shown;
-    const base = pool.length ? { cheaper: choose('cheapest', pool), milder: choose('mildest', pool), spicier: choose('spiciest', pool), faster: choose('fastest', pool), another: undefined, skip: undefined }[change] : undefined;
-    const { offset, limit, ...query } = state.query.args;
+    const base = pool.length ? { cheaper: choose('cheapest', pool), milder: choose('mildest', pool), spicier: choose('spiciest', pool), faster: choose('fastest', pool), another: undefined, different: undefined, similar: current ?? shown[0], skip: undefined }[change] : undefined;
+    const { offset, limit, ...query } = structuredClone(state.query.args);
     let { name } = state.query;
     const none = () => done('refusal', say.nothingNew(change, base));
     if (change === 'cheaper' && base) query.max_price = Math.min(query.max_price ?? Infinity, +(base.price - 0.01).toFixed(2));
     if (change === 'milder' && base) { if (base.spice < 1) return none(); query.max_spice = base.spice - 1; if (query.min_spice > query.max_spice) delete query.min_spice; }
     if (change === 'spicier' && base) { if (base.spice > 4) return none(); query.min_spice = base.spice + 1; if (query.max_spice < query.min_spice) delete query.max_spice; }
     if (change === 'faster' && base?.minutes !== undefined) query.max_eta_minutes = Math.max(0, base.minutes - 1);
-    if (change === 'another') query.exclude_dishes = [...new Set([...query.exclude_dishes ?? [], ...state.seen ?? []])].slice(-90);
+    if (['another', 'different', 'similar'].includes(change)) query.exclude_dishes = [...new Set([...query.exclude_dishes ?? [], ...state.seen ?? []])].slice(-90);
     if (change === 'skip') {
       const places = new Map(pool.map(d => [d.restaurant_id, d.restaurant]));
       if (reject && places.size > 1) return question({ kind: 'restaurant', ids: [...places.keys()] }, say.ask.restaurant([...places.values()]));
@@ -772,13 +895,41 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       delete query.restaurant; delete query.restaurant_id;
       name = 'search_restaurants';
     }
-    const { subject } = state.query;
+    let { subject } = state.query;
+    // Another kind of food: the name that was searched goes, and so does every kind already shown. All limits stay.
+    const kinds = pool.map(kindOfDish), sweet = kinds.length > 0 && kinds.every(k => k.suits.includes('dessert'));
+    if (change === 'different') {
+      delete query.dish;
+      subject = '';
+      if (query.restaurant_id === undefined && !query.restaurant) name = 'search_restaurants';
+      if (!query.suits?.length && !query.category) query.suits = [sweet ? 'dessert' : casual()];
+      query.exclude_families = [...new Set([...families(pool), ...state.families ?? []])];
+    }
+    if (change === 'similar' && base) {
+      delete query.dish; delete query.suits; delete query.cuisine; delete query.restaurant; delete query.restaurant_id; delete query.exclude_families;
+      query.category = kindOfDish(base).categories[0]!.toLowerCase();
+      subject = '';
+      name = 'search_restaurants';
+    }
     const seen = new Set((state.seen ?? []).map(dish).filter(Boolean).map(d => d!.restaurant_id + baseName(d!.name)));
-    const { dishes } = await search(name, { ...query, limit: 20 }, subject);
-    // Another size of a dish already shown is not another dish.
-    const fresh = dishes.filter(d => d.id !== current?.id && (change !== 'another' || !seen.has(d.restaurant_id + baseName(d.name)))).slice(0, 5);
+    const look = async (more: Record<string, any> = query) => (await search(name, { ...more, limit: 50 }, subject)).dishes
+      // Another size of a dish already shown is not another dish.
+      .filter(d => d.id !== current?.id && (!['another', 'different', 'similar'].includes(change) || !seen.has(d.restaurant_id + baseName(d.name))));
+    let fresh = await look(), asked = query, lead: string | undefined;
+    if (change === 'different' && !fresh.length) {
+      const { exclude_families: _, category, ...rest } = query, last = { exclude_families: families(pool) };
+      const { suits: __, ...any } = rest;
+      // Closest to what was asked first. What gives way is said.
+      const tries: [Record<string, any>, string | undefined][] = [...(query.exclude_families.length > last.exclude_families.length ? [[{ ...query, ...last }, undefined] as [Record<string, any>, undefined]] : []),
+        ...(category ? [[{ ...rest, ...last, suits: [sweet ? 'dessert' : casual()] }, say.otherKitchen] as [Record<string, any>, string]] : []), ...(sweet ? [] : [[{ ...any, ...last, suits: ['savoury'] }, undefined] as [Record<string, any>, undefined]]), [{ ...rest, ...(category ? { category } : {}) }, say.sameKind]];
+      for (const [wider, says] of tries) if ((fresh = await look(wider)).length) { asked = wider; lead = says; break; }
+      failure = undefined;
+    }
+    // The same kind first, then its neighbours. Otherwise as many kinds as there are.
+    if (change === 'similar' && base) { const own = kindOfDish(base).family; fresh = [...fresh.filter(d => kindOfDish(d).family === own), ...fresh.filter(d => kindOfDish(d).family !== own)].slice(0, 5); }
+    else fresh = query.dish || query.mode && query.mode !== 'best_match' ? fresh.slice(0, 5) : varied(fresh, 5);
     if (!fresh.length) return none();
-    const text = list(fresh, query, false);
+    const text = list(fresh, asked, false, lead ?? (change === 'similar' && base ? say.similar(base.name) : undefined));
     if (current) state.swap = current.id;
     return done('options', `${text}\n${current ? say.swapHint(current.name) : say.which(fresh.length)}`);
   }
@@ -892,10 +1043,9 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       case 'craving': {
         // Asked once. If the user leaves it open again, show the best matches instead of asking twice.
         if (!reading.vague) return;
-        const query = searchArguments({}, state, message);
-        const { dishes } = await search('search_restaurants', { ...query, limit: 5 });
-        const best = dishes.length ? await personal(dishes) : dishes;
-        return best.length ? done('options', `${list(best, query)}\n${say.which(best.length)}`) : failure && unavailable(failure);
+        const { dishes, query } = await hungry('search_restaurants', { ...searchArguments({}, state, message), limit: 5 }, '');
+        const best = dishes.length ? await personal(varied(dishes, 5)) : dishes;
+        return best.length ? done('options', `${list(best, query, true, short || undefined)}\n${say.which(best.length)}`) : failure && unavailable(failure);
       }
       // A preview orders nothing, so any okay is enough for it.
       case 'checkout': return agrees(message) || approving || acknowledges(message) ? checkout() : undefined;
@@ -967,6 +1117,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const limit = raised(message);
     // Only the user can change the saved budget, and only in the profile. Agreeing here would be untrue.
     if (limit && single(message) && limit > Math.round(saved.budget * 100)) return done('refusal', `${say.profileBudget(saved.budget)} ${say.cart(cart)}`);
+    // Naming a limit makes it one of the order, also when the amount was only for looking around before.
+    if (limit && single(message) && state.search && state.restrictions.cap === undefined && state.restrictions.each === undefined) { state.restrictions = inForce(state); delete state.search; }
     if (limit && single(message) && (state.restrictions.cap !== undefined || state.restrictions.each !== undefined)) {
       const kind = state.restrictions.cap !== undefined ? 'cap' as const : 'each' as const;
       if (limit > state.restrictions[kind]!) {
@@ -1118,6 +1270,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     let here = matches.filter(d => d.restaurant_id === home.restaurant_id);
     if (!here.length) {
       const { data } = await call('get_menu', { ...query, restaurant_id: home.restaurant_id, limit: 2 });
+      // The cart can be from another city. Its kitchen may be read, and nothing of it can be ordered here.
+      if (data.deliverable === false) return matches;
       here = (data.items ?? []).map(fromMatch);
       remember(state, here);
     }
@@ -1142,7 +1296,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     switch (name) {
       case 'search_restaurants': case 'get_menu': {
         const { args: asked, prefer, dropped } = supported(args, state, message);
-        const query: Record<string, any> = { ...searchArguments(asked, state, message), limit: name === 'get_menu' ? 10 : 5 };
+        let query: Record<string, any> = { ...searchArguments(asked, state, message), limit: name === 'get_menu' ? 10 : 5 };
         if (query.city === saved.city) delete query.city;
         // The saved budget always applies, so repeating it as a search limit adds nothing.
         if (query.max_price >= saved.budget) delete query.max_price;
@@ -1156,18 +1310,21 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
         // One more than fits a list, so a tie for its last place is seen.
         const top = ranking(message), exact = top && query.mode === top.order && !query.offset ? top.order : undefined, most = top?.count ?? 5;
         if (exact) query.limit = Math.max(query.limit, 6);
-        const wide = await search(name, query, query.dish ?? query.restaurant ?? query.cuisine ?? '');
+        short = '';
+        const wide = await hungry(name, query, query.dish && !onlyKind(query.dish) ? query.dish : query.restaurant ?? query.cuisine ?? args.cuisine ?? (state.craving?.includes('dessert') ? say.t('dessert', 'meetha') : ''));
         const { data } = wide;
         if (data.error) return { content: data };
-        let matches = wide.dishes;
+        query = wide.query;
+        const open = name === 'search_restaurants' && !query.dish && !query.restaurant && !exact;
+        let matches = open && [undefined, 'best_match'].includes(query.mode) ? varied(wide.dishes, 5) : exact || name === 'get_menu' ? wide.dishes : wide.dishes.slice(0, 5);
         // The model's own idea of a cuisine or a spice level comes first. It hides nothing.
         // An order by speed, price or rating leaves no room for it.
         if (matches.length && Object.keys(prefer).length && !['fastest', 'lowest_price', 'highest_rated'].includes(query.mode)) {
-          const first: Dish[] = ((await call(name, { ...query, ...prefer })).data.items ?? []).map(fromMatch);
+          const first: Dish[] = ((await call(name, { ...query, ...(prefer.cuisine && categoryNamed(prefer.cuisine) ? { ...prefer, cuisine: undefined, category: categoryNamed(prefer.cuisine) } : prefer) })).data.items ?? []).map(fromMatch);
           remember(state, first);
-          matches = [...first, ...matches.filter(d => !first.some(f => f.id === d.id))].slice(0, query.limit);
+          matches = [...first, ...matches.filter(d => !first.some(f => f.id === d.id))].slice(0, name === 'get_menu' ? 10 : 5);
         }
-        if (food && !foodChecked && name === 'search_restaurants' && !query.restaurant && !covers([query.dish, query.cuisine, query.restaurant].filter(Boolean).join(' '))) {
+        if (food && !foodChecked && name === 'search_restaurants' && !query.restaurant && !covers([query.dish, query.cuisine, query.category, query.restaurant].filter(Boolean).join(' '))) {
           const own = await checkFood(query);
           if (own.length) matches = own;
         }
@@ -1208,6 +1365,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     if (reading && !single(message)) return;
     if (reading && found.length && plain && !ordering && !acts(message) && (!namesNumber(message) || ranking(message)?.count))
       return done('options', [why(), list(found, state.query!.args, true, instead()), asksSafety(message) && say.declared, praiseNote(), fromHome && say.home(fromHome), say.which(found.length)].filter(Boolean).join('\n'));
+    // A kind of food that no kitchen here makes is not found by other words.
+    if (reading && failure && !found.length && !failure.query.dish && (failure.query.suits?.length || failure.query.category) && failure.explanation.reason === 'not_listed') return unavailable(failure);
     // Unknown words may be the model's own, so it can try once more.
     if (reading && failure && !found.length && misses > 1) return unavailable(failure);
     const settledLimits = ['allergen', 'diet', 'budget', 'max_price', 'max_eta_minutes', 'rating', 'closed'];
@@ -1219,7 +1378,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     if (final.has(last.code!)) return last.code === 'uncertain' ? done('cart', say.problem('uncertain', { cart })) : refuse(last);
   }
 
-  const { allergens, diet, cap, each, untracked } = state.restrictions;
+  const { allergens, diet, untracked } = state.restrictions, { cap, each } = inForce(state);
   const lastList = (state.shown ?? []).map(dish).filter(Boolean) as Dish[];
   const situation = { saved_profile: { diet: saved.diet, allergies: saved.allergens, budget: saved.budget, city: saved.city },
     stated: { must_avoid: allergens, diet: stricter(diet, state.wishes?.diet), order_limit: cap && cap / 100, dish_limit: each && each / 100, cannot_check: untracked,
@@ -1246,8 +1405,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return { dishes: [...state.dishes, ...inHand], about: found.length ? found : [...lastList, ...inHand],
       amounts: also([cart.budget, saved.budget, cap && cap / 100, each && each / 100, state.query?.args.max_price, ...said]),
       totals: also([cart.total, order?.total]), left: also([cart.remaining]), lines: lines.map((i: any) => ({ id: i.dish_id, quantity: i.quantity })),
-      minutes: [order?.eta.minutes, ...said].filter(n => n !== undefined), edited, placed: known().length > 0, cancelled,
-      meets: (d: Dish) => changes(d, { ...(state.wishes?.minutes === undefined ? {} : { max_eta_minutes: state.wishes.minutes }), ...(state.wishes?.rating === undefined ? {} : { min_rating: state.wishes.rating }) }, state).length === 0 };
+      minutes: [order?.eta.minutes, ...said].filter(n => n !== undefined), ...(record ? { record } : {}), edited, placed: known().length > 0, cancelled,
+      meets: (d: Dish) => changes(d, { ...(state.wishes?.minutes === undefined ? {} : { max_eta_minutes: state.wishes.minutes }), ...(state.wishes?.rating === undefined ? {} : { min_rating: state.wishes.rating }) }, eff()).length === 0 };
   };
   /** Sentences of the current answer that the person can already see. They stay: whatever follows is added after them. */
   let early: Releaser | undefined;
@@ -1270,6 +1429,19 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     keep();
     return { ...done(found.length ? 'options' : 'unavailable', [say.cutOff, found.length ? list(found, state.query!.args) : say.browse, found.length && say.which(found.length)].filter(Boolean).join('\n')), partial: true as const };
   };
+  /** The model calls a dish the cheapest, the fastest or the best rated. The list it saw is not everything there is, so the whole search is asked. */
+  let record: Record_ | undefined;
+  async function verify(text: string) {
+    const query = state.query;
+    if (!found.length || !query) return;
+    const modes = { lowest_price: 'lowest_price', fastest: 'fastest', highest_rated: 'highest_rated' } as const;
+    for (const by of ranked(text)) {
+      if (!(by in modes) || record && by in record) continue;
+      const { data } = await call(query.name, { ...query.args, exclude_dishes: [], exclude_families: [], offset: 0, limit: 1, mode: by }, 'compared').catch(() => ({ data: {} as any }));
+      const top = data.items?.[0];
+      if (top) record = { ...record, [by]: scoreOf(fromMatch(top), by) };
+    }
+  }
   /** Text from the model, after its facts are checked against what the tools returned. */
   async function reply(written: string): Promise<TurnResult> {
     const { text: raw, lost, declined } = keepToFood(written, { rules, dishes: facts().dishes, check: !!doubt });
@@ -1294,6 +1466,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     // The refusal decides what comes next, not the model's own words about it. A dish it proposed is only added after a yes.
     if (last?.code === 'restaurant_conflict' && !edited) return refuse(last);
     if (clearing && !edited) notices.push(say.noneChanged);
+    await verify(raw);
     const whole = grounded(raw.slice(0, 1500), facts());
     // The saved reply begins with what was shown. If the check of the whole text would change that part, the rest is checked apart.
     const shown = early?.shown ?? '';

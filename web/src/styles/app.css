@@ -1237,3 +1237,11 @@ footer{padding:40px 0 32px}}
 .lead{grid-template-columns:84px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 .kf,.qa,.card,.kit,.card .ph img,.street .kw,.trade a{transform:none!important}}
+/* The amounts behind a refused change. */
+.sums{margin:12px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.sums div{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--line)}
+.sums dt{color:var(--soft)}
+.sums dd{margin:0;font-weight:600}
+.sums .over dt,.sums .over dd{color:var(--ink);font-weight:700}
+/* What an answer found before the person moved to another city. */
+.past{margin:8px 0 0;padding-left:20px;color:var(--soft)}

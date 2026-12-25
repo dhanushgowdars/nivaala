@@ -31,7 +31,7 @@ test('an open choice between limits', { skip: !url }, async t => {
   t.after(() => stage.close());
   t.afterEach(() => after(0));
   const nothing = async (user, why) => assert.deepEqual([(await user.cart()).items, await user.orders()], [[], 0], why);
-  const cap = async user => (await user.cart()).order_limits?.max_total;
+  const cap = user => user.most();
   const start = async (profile = avoid) => {
     const user = await stage.person(profile), shown = await user.say(both, asks);
     assert.deepEqual(shown.tradeoff.choices.map(c => [c.id, c.dish.id]), [['A', 'D8501'], ['B', 'D8506']], shown.reply);
@@ -146,7 +146,7 @@ test('an open choice between limits', { skip: !url }, async t => {
 
     const { user: careful, shown } = await start();
     await careful.free('okay', itsOwn);
-    await stage.database.db.execute(`update order_limits set allergens = '{peanut}' where user_id = (select user_id from conversations where id = '${shown.conversation_id}')`);
+    await stage.database.db.execute(`insert into order_limits (user_id, allergens) select user_id, '{peanut}' from conversations where id = '${shown.conversation_id}' on conflict (user_id) do update set allergens = '{peanut}'`);
     const now = await careful.free('A', grabs);
     assert.match(now.reply, /Something changed/);
     assert.equal(await cap(careful), 149.99);

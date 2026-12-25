@@ -38,7 +38,9 @@ const phrases: [string, RegExp][] = [
   ['faster', / (?:faster|quicker|sooner|(?:aur |thod[aei] )*jaldi (?:wal\w+|aane wal\w+|aaye\w*)|aur jaldi) /],
   ['previous', / (?:(?:go back to |back to )?(?:the )?(?:previous|pichh?l[aei]\w*|one before|earlier)|go back|wapas) /],
   ['more', new RegExp(` (?:(?<n>${number}) (?:more|aur|extra|zyada)(?: (?:of|plates?|portions?))*|add another(?: (?:one|plate|portion))?|another (?:plate|portion)|ek aur) `)],
-  ['another', / (?:(?:dusr|doosr)[aei] (?:dikha\w*|batao)|aur kuch (?:hai|dikha\w*)|another|something else|anything else|something different|different|kuch (?:aur|alag|naya)|koi (?:aur|dusr\w+|doosr\w+)|aur (?:options?|dishes)|(?:more|other) (?:options?|dishes|choices)|show(?: me)? more|aur dikha\w*|next(?: one)?|not (?:this|that)(?: one)?|(?:ye|yeh|wo)(?: wal[aei])? nahi(?: chahiye)?) /]
+  ['similar', / (?:(?:something|anything|more|others?|dish\w*) (?:similar|like (?:this|that|it))|similar(?: (?:dish\w*|options?|ones?|food))?|(?:is|us|iss)(?:ke|ki) jais[aei]|ais[aei] hi) /],
+  ['different', / (?:aur kuch(?: (?:hai|dikha\w*))?|something else|anything else|something different|(?:a )?different(?: (?:dish\w*|food|one))?|kuch (?:aur|alag|naya)|koi (?:aur|dusr\w+|doosr\w+)|not (?:this|that)(?: one)?|(?:ye|yeh|wo)(?: wal[aei])? nahi(?: chahiye)?) /],
+  ['another', / (?:(?:dusr|doosr)[aei] (?:dikha\w*|batao)|another(?: options?)?|aur (?:options?|dishes)|show(?: me)? more(?: options?| dishes| choices)?|(?:more|other) (?:options?|dishes|choices)|aur dikha\w*|next(?: one)?) /]
 ];
 
 const verbs: [string, RegExp][] = [
@@ -62,7 +64,8 @@ const vague = new Set(['nice', 'good', 'tasty', 'yummy', 'delicious', 'accha', '
   'whatever', 'dinner', 'lunch', 'breakfast', 'snack', 'meal', 'today', 'aaj', 'raat', 'what', 'should', 'kya', 'khau', 'khaun', 'whats', 'there', 'tum', 'aap', 'jo', 'really']);
 
 export type Pick = number | 'cheapest' | 'mildest' | 'spiciest' | 'fastest';
-export type Change = 'milder' | 'spicier' | 'cheaper' | 'faster' | 'another' | 'skip';
+/** another turns the page of the same search. different wants another kind of food, similar the same kind again. */
+export type Change = 'milder' | 'spicier' | 'cheaper' | 'faster' | 'another' | 'different' | 'similar' | 'skip';
 export type Reading = {
   /** Every word was understood, so code may act without the model. */
   whole: boolean,
@@ -130,7 +133,7 @@ export function read(message: string): Reading {
   if (instead && (out.verb !== 'set' || out.quantity === undefined || out.pick !== undefined || tags.size)) unknown++;
   out.previous = tags.has('previous');
   for (const tag of ['clear', 'view', 'done', 'checkout'] as const) out[tag] = tags.has(tag);
-  const changes = (['skip', 'milder', 'spicier', 'cheaper', 'faster', 'another'] as const).filter(tag => tags.has(tag));
+  const changes = (['skip', 'milder', 'spicier', 'cheaper', 'faster', 'similar', 'different', 'another'] as const).filter(tag => tags.has(tag));
   out.change = changes[0];
   out.more = tags.has('more');
   // "ek aur dikhao" asks to see another dish, not to add one.

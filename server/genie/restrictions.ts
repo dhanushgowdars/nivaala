@@ -122,6 +122,9 @@ export function tighten(old: Restrictions, more: Partial<Restrictions>): Restric
     ...(unclear && Number.isFinite(cap) ? { unclear } : {}) };
 }
 
+/** The words make an amount a limit of the order itself: a budget, a total, the whole order. "Dosa under 200" only says what to look for. */
+export const lasting = (message: string) => limitScope(message) === 'order' || /\b(?:budget|limit|mere paas|i (?:only |just )?have (?:only |just )?(?=\W*(?:rs|inr)?\W*\d))/i.test(respell(message));
+
 export function stated(message: string): Partial<Restrictions> {
   const text = plain(message)
     // "No, egg fried rice" answers a question. It does not exclude egg.

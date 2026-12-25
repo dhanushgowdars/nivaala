@@ -56,6 +56,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8D-V (8D.2) | Voice in and out | Built and TESTED with stand-ins in 8D.2, accepted locally on 25 December. **Open: the real device** | Works with a real microphone on a phone, words are read back, only Send sends | A real device | 20–40 min |
 | 8D-T (8D.3) | Time intelligence | Built and TESTED on this computer in 8D.3 with a fixed clock, accepted locally on 25 December. Open: with the real model | Genie's order follows IST with a fixed-clock test. Eligibility never changes | — | 10–20 min |
 | REL-1 (P7.4) | First grouped release | **Live and checked in production on 25 December**, `5afe9b9`, tag `release-1`, see [RELEASE](RELEASE.md#smoke-tests-on-the-public-address). Real-model check R1 done: 8 of 10, its four defects corrected, retest R1b 4 of 4, and "veg biryani" kept as a limit (391 server and 113 Chrome tests). Open: phones and the two findings of the smoke test | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
+| 8E.1 | Core product intelligence, from the owner's production test | **8E.1A built and TESTED on this computer. 8E.1B open.** Every finding is in [its own table](#owner-findings-from-production-8e1) | Each finding meets its row there, without a model call, migration on production or deployment | REL-1 | 1 day |
 | 8E-W | Weather intelligence | Planned | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
 | 8E-M (F5) | Intelligent meal combinations and budget optimization | Planned | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
 | 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
@@ -78,6 +79,34 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | X-07 | One checkout for several kitchens | Deferred | Needs explicit approval. Must solve partial failure, approval and each kitchen's lifecycle | 4–8 h or more |
 
 What the addendum changed here: the grouped release now stands between 8D and 8E, a second one after the final evaluation, and meal combinations went from DEFERRED to planned. Its other release checks were already under [Outstanding checks](#outstanding-checks) or were added there. Freeze, submission and deadline are at the top of this page.
+
+## Owner findings from production (8E.1)
+
+The owner tested Release 1 by hand on 25 December. A: checkpoint 8E.1A, B: checkpoint 8E.1B. TESTED means on this computer with the scripted model. None of it has run with the real model or on the live site.
+
+| # | Finding | Cause | Accepted when | State |
+|---|---|---|---|---|
+| O-01 | A filling lunch under ₹300 gave Pav Bhaji, Pani Puri and desserts | No notion of a meal, and one best-rated dish per kitchen | Main dishes of several kinds in all six cities, or a plain "no match" with labelled alternatives | A, TESTED: craving.test.mjs |
+| O-02 | "Something else" repeated Pav Bhaji from another kitchen | Only shown IDs were left out, and the named dish was kept | Another kind of food, every limit kept. More, similar and different are three requests | A, TESTED: craving, conversation |
+| O-03 | From light to filling under ₹200 still gave desserts | As O-01, and the old wish stayed | The new wish and amount replace the old | A, TESTED: craving |
+| O-04 | "Meetha kuch, 150 tak" searched for a dish called Desserts | The model's word was taken as a name | Desserts, or "none here" where no kitchen makes any | A, TESTED: craving |
+| O-05 | Plain vegetarian requests were full of cheap sweets and snacks | As O-01 | Meals of several kinds, at tea time and at night snacks too | A, TESTED: craving |
+| O-06 | A ₹231 dosa was called the cheapest | Compared with the listed dishes only | "Cheapest", "fastest" and "best rated" need the whole search, or say "of these" | A, TESTED: craving, web-logic |
+| O-07 | Seafood showed Veg Thali, Street Food was empty in some cities | The filter used the kitchen's cuisine | Dishes by what they are, kitchens by what they are called. MCP's `cuisine` is unchanged | A, TESTED: taxonomy, intelligence.spec |
+| O-08 | Spice marks and thresholds in doubt | Checked: the dataset has 0 to 5, and database, filters and marks agree. No error found | 0 shows no active chilli, "spicy" is 3 or more and leaves desserts out | A, TESTED: taxonomy, craving, discovery.spec |
+| O-09 | Kitchen ratings above 4.5 | No such choice. A reason named the dish rating for a kitchen filter | 4.7+ and 4.9+, kitchen and dish rating named apart, nothing invented when empty (the best kitchen has 4.8) | A, TESTED: intelligence.spec, web-logic |
+| O-10 | An amount said to Genie narrowed Home, and an old ₹200 stayed when ₹250 was meant | Every amount became a limit of the order, and only the lower one counted, silently | An amount for looking stays in the conversation, the newest counts. With the first dish it is the limit of the order. A stricter one is named | A, TESTED: state.test.mjs, intelligence.spec |
+| O-11 | A cart of ₹280 "within ₹500" after a stricter limit | The order limit ends when an order is placed, as designed, and nothing said so | Refusals show now, then, limit and excess, with "Review budget". Only the person raises a limit | A, TESTED: state, intelligence.spec |
+| O-12 | "₹208 within your ₹300" | It meant the rest | "Leaves ₹92 of your ₹300" | A, TESTED: web-logic |
+| O-13 | Isolation of people | Records are scoped by user. Two gaps in the browser: ideas from viewed dishes were kept without an owner, and another tab kept the last person's page | A new person starts with nothing in any tab. Two at once share nothing | A, TESTED: state, intelligence.spec |
+| O-14 | After a change of city old lists could still be used | The conversation did not know its city | History stays and names its city. No pick, choice or approval from there counts. The cart is kept | A, TESTED: state, intelligence.spec |
+| O-15 | Display name | No field exists | Optional, validated, at sign-up and in the profile. Never from the email, never needed by evaluation accounts, a neutral greeting for guests | B, OPEN |
+| O-16 | Raw Markdown in replies | Text is printed as it is | Bold, lists, tables and escapes as safe elements, never raw symbols | B, OPEN |
+| O-17 | Cart answers, too many cards, repeated chips and progress lines, delivered orders in the way | Presentation | Cart summary from the live cart with a way to checkout, about three dishes and more on demand, no duplicates, delivered cards leave a new conversation about food | B, OPEN. Done in A: a diet equal to the saved one is shown once |
+| O-18 | Explanations say little more than the price | Reasons knew amounts only | They answer the request: a main dish, suits lunch, a dessert | A in part, TESTED. The rest in B |
+| O-19 | Voice quality varies | One saved voice reads both languages, symbols are read | Voice by the language of the reply, clean text, a fallback without voices | B, OPEN |
+| O-20 | Groq's 429 and a malformed repeat | With one provider its rest is ignored, and attempts have no ceiling for a turn | Waiting time respected, a ceiling with retries, no repeated change, search by code when the model is away. Simulated answers only | B, OPEN |
+| O-21 | A cleaner address for the site | — | Options and effects written down. No change without approval | B, OPEN |
 
 ## Scope and cut order
 
@@ -342,6 +371,8 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. 8D.1: whole order, spellings, limits, trade-offs, memory and consent TESTED through the API in hinglish-order.test.mjs | Whole order in Hinglish, in the browser | Browser test, real model (P9) |
 | Voice | Bonus, P7, 8D.2 | TESTED with a stand-in recogniser and stand-in voices: states, errors, editing, doubtful speech, stopping, no speech support (voice.spec.ts in Chrome, Firefox and WebKit, voice.test.mjs). Level bars TESTED with a real audio signal | Words are read back and sent only when the person presses Send. Doubtful speech is never a yes | Real microphone and phone, how each voice sounds |
 | Time of day | Bonus, P7, 8D.3 | TESTED: daytime.test.mjs with a fixed clock, voice.spec.ts on a device in another time zone. Home and Genie use the city's time | Order changes, eligibility does not, and it is explained only when it did | Real model (P9) |
+| Kinds of food, meals and variety | Scoring, 8E.1A | TESTED: taxonomy.test.mjs, craving.test.mjs on the official catalogue in six cities | Relevant to the request, several kinds, no limit loosened | Real model (P9) |
+| Budget for looking and for the order | Scoring, 8E.1A | TESTED: state.test.mjs, intelligence.spec.ts | Looking never narrows the site, an order keeps its limit | Real model (P9) |
 | Weather | Bonus, 8E-W | PLANNED | Open-Meteo by city, cached, falls back to time of day | All |
 | Group ordering by link | Bonus, 8E-G | PLANNED | Two people, expiring link, everyone's allergies apply, host checks out | All |
 | Unified "Why Genie chose this" | Signature, X-01 | PROPOSED | See [remaining work](#remaining-work), as for all X rows | Decision |

@@ -32,7 +32,9 @@ test('from a spoken-style request to a tracked order, approved in the conversati
   await expect(lead.getByText('Why this fits')).toBeVisible();
   await lead.getByText('Why this fits').click();
   await expect(lead.locator('.why').getByText(/within your ₹300/)).toBeVisible();
-  await expect(page.locator('.limits')).toContainText('Up to ₹300 in total');
+  // An amount said while looking around limits this search. It becomes the limit of the order with the first dish.
+  await expect(page.locator('.taste')).toContainText('Up to ₹300, this chat only');
+  await expect(page.locator('.limits')).toHaveCount(0);
   // What Genie did is the server's own record of its tool calls.
   await page.getByText(/What Genie did/).click();
   await expect(page.locator('.trace code').filter({ hasText: 'search_restaurants' }).first()).toContainText('"min_spice":3');
@@ -227,7 +229,7 @@ test('spoken words are read back before they are sent', async ({ page }) => {
   await expect(page.locator('.turn')).toHaveCount(0);
   await page.getByRole('button', { name: 'Send to Genie' }).click();
   await expect(page.locator('.me')).toContainText('kuch meetha 150 tak');
-  await expect(page.locator('.limits')).toContainText('Up to ₹150');
+  await expect(page.locator('.taste')).toContainText('Up to ₹150');
 });
 
 test('filters, search and an impossible request explain themselves', async ({ page }) => {

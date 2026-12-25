@@ -1,9 +1,15 @@
 import type { Diet, Dish, WhyNot } from './api.ts';
+import { kindOf } from '../../server/commerce/taxonomy.ts';
 
 export const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'] as const;
 export const DIETS: Record<Diet, string> = { veg: 'Vegetarian', jain: 'Jain', eggetarian: 'Eggetarian', nonveg: 'Everything' };
 export const ALLERGENS: Record<string, string> = { peanut: 'peanut', tree_nut: 'tree nuts', dairy: 'dairy', gluten: 'gluten', soy: 'soy', egg: 'egg', shellfish: 'shellfish' };
 export const CUISINES = ['Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Indian', 'Seafood', 'South Indian', 'Street Food'];
+/** What a dish is, which can differ from the kitchen it comes from. A thali is no kind of kitchen. */
+export const CATEGORIES = [...CUISINES, 'Thali'];
+export const isKind = (d: Pick<Dish, 'name' | 'cuisine'>, category: string) => kindOf(d.name, d.cuisine ?? '').categories.includes(category);
+/** What food can suit, by the kind of dish. Portions and nutrition are not listed, so nothing is said about them. */
+export const SUITS: Record<string, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snacks: 'Snacks', dessert: 'Desserts', filling: 'Filling dishes', light: 'Lighter dishes' };
 export const SORTS: Record<string, string> = { best_match: 'Best match', fastest: 'Fastest', lowest_price: 'Lowest price', highest_rated: 'Highest rated', best_value: 'Best value' };
 
 export const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: Number.isInteger(n) ? 0 : 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 });
@@ -71,6 +77,7 @@ export function filterName(key: string, value: string) {
     case 'max_price': return upTo(n);
     case 'max_eta_minutes': return `Within ${value} min`;
     case 'min_rating': return `Kitchen rated ${n.toFixed(1)}+`;
+    case 'suits': return SUITS[value] ?? value;
     case 'max_spice': return n ? `${HEAT[n] ?? 'Spice ' + value} or less` : 'Not spicy';
     case 'min_spice': return n === 3 || n === 4 ? HEAT[n]! : `Spice ${value} of 5 or more`;
     default: return value;

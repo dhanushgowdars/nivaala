@@ -241,6 +241,16 @@ Until P7 a limit said to Genie lived in that conversation only, so browsing and 
 
 `server/commerce/limits.ts` combines them. An approval is bound to the limits it was checked against, so changing one ends an open preview. Amounts end when an order is placed. Diet and allergens stay until removed. Genie saves a limit before it runs any other tool, so a failure later in the turn cannot lose it.
 
+**An amount while looking (8E.1A).** "Something under 150" is no limit of the order. It stays in the conversation (`state.search`), the newest replaces the one before, and every search uses the lower of it and the order's limit. "My budget is 300", "300 in total" and changes of a limit go to `order_limits` at once. When a dish found under an amount goes into the cart, by word or by the Add button beside it, the amount becomes the limit of the order. From there it only tightens until the person changes it, and Genie names a stricter one that still holds.
+
+### Kinds of food (8E.1A)
+
+The dataset knows the cuisine of a kitchen, not of a dish. `server/commerce/taxonomy.ts` is one table over the base names, the same in every city: a family (dosa, biryani), categories (Veg Manchurian is Chinese and Street Food, Veg Thali is neither seafood nor North Indian) and what it suits. It is computed at each read and never stored. Unknown names fall back to words in them, then to the kitchen.
+
+`server/genie/craving.ts` reads the wish. "Filling", "light", "sweet" and a named meal are filters. A plain wish for food means a meal, or at tea time, at night and in a hurry anything savoury. Too few matches are filled up and said so. The search returns up to 20 kitchens, ranked as before, and the list takes each kind of food and each kitchen once before one comes twice. "More options" goes on, "something similar" keeps the category, "something else" leaves out every family already shown.
+
+**City (8E.1A).** A conversation notes its city. When it changes, dishes, numbers, open choices and approvals of the old one end, and the text, the cart and the limits stay. Each reply carries `city`.
+
 ### Preference memory (8C)
 
 `server/genie/memory.ts` reads the person's newest 20 delivered orders each time it is needed: not cancelled, 90 seconds old, placed after the last reset. What it learns is never stored, so it cannot disagree with the orders or outlive them. `preference_memory` holds one row per user with the two decisions of that person, `enabled` and `since`. No row means on.
@@ -265,15 +275,15 @@ The unit is that of `best_match`, where 10 is one star. All of it together is le
 
 `server/genie/daytime.ts` reads the hour from the time zone of the delivery city, not from the server or the device. All six cities keep Indian time. Breakfast is 5 to 11, lunch 11 to 16, evening snacks 16 to 19, dinner 19 to 23, and the rest is late night. A meal the person names replaces the clock.
 
-**The same way as habits.** The normal search runs first. The same query is then asked again through MCP with all its limits: once for the best dish of every kitchen and twice for typical foods of that meal. Food that suits the meal gets 4 points of `best_match`, 10 when the meal was named, or 6 when it was named and habits count too, so all of a person's habits together stay ahead. Ten points are one star.
+**The same way as habits.** The normal search runs first. The same query is then asked again through MCP with all its limits: for dishes that suit the meal, by the [kinds of food](#kinds-of-food-8e1a). Food that suits the hour gets 4 points of `best_match`, where ten are one star, so habits and quality stay ahead of the clock. A meal the person named comes before both (8E.1A).
 
 **A signal, never a limit.** Nothing is hidden, and diet, allergens, budget and closed kitchens hold as in every search. A named dish or kitchen, an order by price, speed or rating, "light", "sweet" and an upset stomach leave the clock out.
 
 **Explained only when it counted.** The list is compared with the one that habits alone would give. Only a dish that stands higher because of the time is named, in `daytime`.
 
-**What it does not know.** The menus have no field for a meal, so "suits breakfast" is a rule of this file over dish names. Availability is the catalogue's `is_open`. Its `open_hours` text is neither used nor quoted, because the two disagree at some hours and only `is_open` is the rule of the store.
+**What it does not know.** The menus have no field for a meal, so "suits breakfast" is a rule over dish names. Availability is the catalogue's `is_open`. Its `open_hours` text is neither used nor quoted, because the two disagree at some hours and only `is_open` is the rule of the store.
 
-It costs three more searches for an open question, about 50 ms together on this computer. Every one stands in `trace` with `timed: true`.
+It costs one or more extra searches for an open question. Every one stands in `trace` with `timed: true`.
 
 ### Voice (8D.2)
 

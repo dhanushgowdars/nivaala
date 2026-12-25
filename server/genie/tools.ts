@@ -1,5 +1,5 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
-import { mentionsAvoidance, mentionsPrice, stated, stricter, tighten } from './restrictions.js';
+import { lasting, mentionsAvoidance, mentionsPrice, stated, stricter, tighten } from './restrictions.js';
 import { respell } from './spelling.js';
 import { clean, limitScope } from './understand.js';
 import type { ConversationState, Diet, Dish } from './types.js';
@@ -69,6 +69,9 @@ const notHot = new RegExp(` (?:(?<!not )(?:kam|bina|less|not|no|without) (?:(?:z
 const foods = new Set(['biryani', 'biriyani', 'dosa', 'chaat', 'dessert', 'desserts', 'sweet', 'sweets', 'curry', 'paneer',
   'pizza', 'thali', 'noodles', 'rice', 'chicken', 'prawn', 'prawns']);
 
+/** Everything that limits a search now: the limits of the order and the amount said for looking around. */
+export const inForce = (state: Pick<ConversationState, 'restrictions' | 'search'>) => state.search ? tighten(state.restrictions, state.search) : state.restrictions;
+
 /** Moves descriptive words into their own filters and applies every limit stated so far. */
 export function searchArguments(args: Record<string, any>, state: ConversationState, message: string) {
   const out: Record<string, any> = { ...args };
@@ -94,8 +97,9 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
   const { cap: heard, each: heardEach } = stated(message);
   const each = said && heard === undefined && heardEach === undefined && mentionsPrice(message) && out.max_price ? { cap: Math.round(out.max_price * 100), unclear: limitScope(message) !== 'order' || undefined } : {};
   const more = mentionsAvoidance(message) && out.allergens ? { allergens: out.allergens as string[] } : {};
-  state.restrictions = tighten(state.restrictions, { ...each, ...more });
-  const { allergens, diet, cap, each: perDish } = state.restrictions;
+  if (each.cap !== undefined && !lasting(message)) state.search = each;
+  state.restrictions = tighten(state.restrictions, { ...(lasting(message) ? each : {}), ...more });
+  const { allergens, diet, cap, each: perDish } = inForce(state);
   out.allergens = [...new Set([...allergens, ...out.allergens ?? []])];
   const asked = state.wishes?.diet;
   if (diet || asked || out.diet) out.diet = stricter(diet, asked, out.diet as Diet | undefined);
