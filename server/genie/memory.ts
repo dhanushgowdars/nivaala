@@ -99,8 +99,8 @@ function ranked(pool: Dish[], extra: (d: Dish) => number, limit: number, first?:
   const score = (d: Dish) => Math.round(10 * ((d.rating ?? 0) + (d.restaurant_rating ?? 0))) + extra(d);
   const all = [...pool].sort((a, b) => score(b) - score(a) || (b.restaurant_rating ?? 0) - (a.restaurant_rating ?? 0) || (a.minutes ?? 0) - (b.minutes ?? 0) || a.price - b.price || a.id.localeCompare(b.id));
   // Food for the meal that was named fills the list. Anything else only joins when there is too little of it.
-  const own = first ? varied(all.filter(first), limit, false) : [];
-  return own.length > 2 ? own : [...own, ...varied(all.filter(d => !own.some(o => o.restaurant_id === d.restaurant_id)), limit - own.length, false)];
+  const own = first ? varied(all.filter(first), limit, false, true) : [];
+  return own.length > 2 ? own : [...own, ...varied(all.filter(d => !own.some(o => o.restaurant_id === d.restaurant_id || foodName(o.name) === foodName(d.name))), limit - own.length, false)];
 }
 /** The best of `pool` with that weight, and which of them are higher than in `usual`, the order without it. */
 export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number) {

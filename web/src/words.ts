@@ -1,5 +1,5 @@
-import type { Diet, Dish, WhyNot } from './api.ts';
-import { kindOf } from '../../server/commerce/taxonomy.ts';
+import type { Diet, Dish, Food, Memory, WhyNot } from './api.ts';
+import { familiesFor, kindOf, rolesOf, type Suit } from '../../server/commerce/taxonomy.ts';
 
 export const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune'] as const;
 export const DIETS: Record<Diet, string> = { veg: 'Vegetarian', jain: 'Jain', eggetarian: 'Eggetarian', nonveg: 'Everything' };
@@ -35,12 +35,33 @@ export const dishLink = (d: Pick<Dish, 'id' | 'name'>) => `/dish/${slug(d.name)}
 /** The hour where the food goes. Every city Nivaala delivers to keeps Indian time, whatever clock this device has. */
 export const cityHour = (now = new Date()) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(now));
 /** Suggestions by that hour, with the same meals as Genie's (server/genie/daytime.ts). They never hide anything. */
-export function meal(hour = cityHour()) {
-  if (hour < 5 || hour >= 23) return { name: 'a late meal', hello: hour < 5 ? 'Hello' : 'Good evening', foods: ['chicken-kathi-roll', 'veg-hakka-noodles', 'schezwan-fried-rice', 'egg-fried-rice', 'veg-manchurian', 'pav-bhaji', 'veg-dum-biryani', 'millet-khichdi'] };
-  if (hour < 11) return { name: 'breakfast', hello: 'Good morning', foods: ['idli-sambar', 'masala-dosa', 'medu-vada', 'rava-upma', 'mysore-masala-dosa', 'aloo-paratha'] };
-  if (hour < 16) return { name: 'lunch', hello: hour < 12 ? 'Good morning' : 'Good afternoon', foods: ['chole-bhature', 'veg-thali', 'hyderabadi-chicken-biryani', 'dal-makhani', 'lemon-rice', 'veg-dum-biryani', 'paneer-biryani', 'pav-bhaji'] };
-  if (hour < 19) return { name: 'the evening', hello: hour < 17 ? 'Good afternoon' : 'Good evening', foods: ['pav-bhaji', 'vada-pav', 'pani-puri', 'bhel-puri', 'dabeli', 'medu-vada', 'gulab-jamun'] };
-  return { name: 'dinner', hello: 'Good evening', foods: ['paneer-butter-masala', 'dal-makhani', 'butter-chicken', 'kadai-paneer', 'hyderabadi-chicken-biryani', 'veg-dum-biryani', 'masala-dosa', 'veg-hakka-noodles'] };
+export function meal(hour = cityHour()): { name: string, hello: string, suit: Suit, foods: string[] } {
+  if (hour < 5 || hour >= 23) return { name: 'a late meal', suit: 'late', hello: hour < 5 ? 'Hello' : 'Good evening', foods: ['chicken-kathi-roll', 'veg-hakka-noodles', 'schezwan-fried-rice', 'egg-fried-rice', 'veg-manchurian', 'pav-bhaji', 'veg-dum-biryani', 'millet-khichdi'] };
+  if (hour < 11) return { name: 'breakfast', suit: 'breakfast', hello: 'Good morning', foods: ['idli-sambar', 'masala-dosa', 'medu-vada', 'rava-upma', 'mysore-masala-dosa', 'aloo-paratha'] };
+  if (hour < 16) return { name: 'lunch', suit: 'lunch', hello: hour < 12 ? 'Good morning' : 'Good afternoon', foods: ['chole-bhature', 'veg-thali', 'hyderabadi-chicken-biryani', 'dal-makhani', 'lemon-rice', 'veg-dum-biryani', 'paneer-biryani', 'pav-bhaji'] };
+  if (hour < 19) return { name: 'the evening', suit: 'snacks', hello: hour < 17 ? 'Good afternoon' : 'Good evening', foods: ['pav-bhaji', 'vada-pav', 'pani-puri', 'bhel-puri', 'dabeli', 'medu-vada', 'gulab-jamun'] };
+  return { name: 'dinner', suit: 'dinner', hello: 'Good evening', foods: ['paneer-butter-masala', 'dal-makhani', 'butter-chicken', 'kadai-paneer', 'hyderabadi-chicken-biryani', 'veg-dum-biryani', 'masala-dosa', 'veg-hakka-noodles'] };
+}
+/** The first foods on Home (8E.3A). Everything here already passed the diet, the allergens and the limits on the server, and nothing is hidden:
+    the meal of the hour decides most, then the weather where the food goes, then what the person often orders. The weather and the taste only
+    move food that suits the hour. `weather` and `taste` say what really changed the first `shown`, so the page claims no more than that. */
+export function forNow(foods: Food[], { hour = cityHour(), sky, taste, shown = 8 }: { hour?: number, sky?: string, taste?: Pick<Memory, 'enabled' | 'cuisines' | 'dishes'>, shown?: number } = {}) {
+  const now = meal(hour), families = sky && sky !== 'neutral' ? familiesFor(sky as 'rainy') : [];
+  const rows = foods.map(food => {
+    const kind = kindOf(food.name, food.best.cuisine ?? ''), at = now.foods.indexOf(food.slug), fits = at >= 0 || kind.suits.includes(now.suit);
+    const likes = taste?.enabled ? (taste.cuisines.some(c => c.name === food.best.cuisine) ? 1.5 : 0) + (taste.dishes.some(d => d.name.toLowerCase() === food.name.toLowerCase()) ? 1.5 : 0) : 0;
+    return { food, family: kind.family, usual: (fits ? 10 : 0) + (at < 0 ? 0 : 4 - at * .4), sky: fits && families.includes(kind.family) && rolesOf(food.name, food.best.cuisine).join() !== 'base' ? 4.5 : 0, taste: fits ? likes : 0 };
+  });
+  const order = (points: (r: typeof rows[number]) => number) => {
+    const seen = new Map<string, number>(), first: typeof rows = [], rest: typeof rows = [];
+    // Two of a family are enough at the top. The others follow in their order.
+    for (const r of [...rows].sort((a, b) => points(b) - points(a))) { const n = seen.get(r.family) ?? 0; seen.set(r.family, n + 1); (n < 2 && first.length < shown ? first : rest).push(r); }
+    return [...first, ...rest];
+  };
+  const all = order(r => r.usual + r.sky + r.taste);
+  /** What stands higher at the top than it would without this one signal. */
+  const raised = (without: typeof rows, by: (r: typeof rows[number]) => number) => all.slice(0, shown).filter((r, i) => by(r) > 0 && without.indexOf(r) > i).map(r => r.food.name);
+  return { foods: all.map(r => r.food), weather: raised(order(r => r.usual + r.taste), r => r.sky), taste: raised(order(r => r.usual + r.sky), r => r.taste) };
 }
 export const day = (at: string) => {
   const then = new Date(at), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(then).setHours(0, 0, 0, 0)) / 864e5);

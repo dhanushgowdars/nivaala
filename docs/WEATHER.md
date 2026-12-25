@@ -47,7 +47,15 @@ In a whole meal the mains count, and a fitting side counts half.
 
 Requests by the weather alone need no model. With other wishes in them, the usual way finds the food and the weather orders it.
 
+## On Home (8E.3A)
+
+`forNow()` in `web/src/words.ts` orders the first tab of Home. The server has applied diet, allergens and limits before, and nothing is hidden. Food for the hour comes first. Among it the weather moves its food up, then what the person often orders counts a little, while memory is on. Two dishes of one kind are enough among the first eight. The note above the list names the dishes the weather really moved, and says nothing when it moved none. The line with source, licence and time stands above it.
+
+A list in chat never holds the same food twice, except after the name of a dish, where the kitchens are the choice. When the weather has only one or two foods in a city, the usual ones fill the list, and only the fitting ones are called so.
+
 ## Checks
+
+- On the real catalogue, with made-up reports, in the afternoon: 24 lists (six cities, rainy, cool, hot, neutral) without a repeated dish. Home in six cities at four hours: the weather changed the first eight in 61 of 72 cases. In the other 11 no food for that hour suits it, or it led already.
 
 - Automated tests use made-up reports: `tests/weather.test.mjs`, `tests/weatherchat.test.mjs`, `web/e2e/weather.spec.ts`, `web/e2e/outage-weather.spec.ts`.
 - `npx tsx scripts/weather.mjs` asks the real provider once for each city. Run by hand on 25 December 2026 at 17:50 IST: six cities answered, 6 requests for 12 reads, 216 to 1,276 ms, all six neutral.

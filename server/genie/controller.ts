@@ -22,7 +22,7 @@ import { withCommerce, type Commerce } from './mcp.js';
 import { allows, choose as chooseMeals, combine, exchange, kitchens, mealAnswer, mealAsked, namesMeal, partOf, perPerson, reasons, scaled, signature, totals, type Bounds, type Meal, type MealAsk } from './meals.js';
 import { aboutMemory, favour, knows, matching, memoryService, points as memoryPoints, signals, timely, type Memory, type Why } from './memory.js';
 import { converse, type config } from './provider.mjs';
-import { replies, saidAs } from './replies.js';
+import { replies, saidAs, type Without } from './replies.js';
 import { lasting, raised, stated, stricter, tighten, violations } from './restrictions.js';
 import { wantsAgain } from './allergies.js';
 import { plainWish } from './unaided.js';
@@ -68,7 +68,7 @@ type Input = {
   /** Checked providers, first choice first. Empty when the assistant is not configured. */
   models: { use: ReturnType<typeof config>, ceiling: number }[], resting: Map<string, number>, /** At most this many requests to a provider in one turn. */ attempts?: number, send?: typeof fetch, requestId?: string,
   /** Reserves one model call. False means that provider's daily limit is reached. */
-  spend: (provider: string, ceiling: number) => Promise<boolean>, emit?: (event: TurnEvent) => void,
+  spend: (provider: string, ceiling: number) => Promise<true | 'limit' | 'share'>, emit?: (event: TurnEvent) => void,
   /** The present moment. Only tests give another one. */
   clock?: () => Date,
   /** The provider's weather by city. Missing or silent, only what the person says counts. */
@@ -1802,7 +1802,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   };
 
   /** Without a model: a change that names exactly one dish of the list or of the cart. Every check of an ordinary change applies. */
-  async function byName(busy: boolean) {
+  async function byName(busy: Without) {
     const { verb } = reading;
     // "Don't add it" and "the dosa instead of the idli" are for a model, or for the person's own hand.
     if (unsure || !single(message) || holdsBack(message) || turnedDown.test(` ${clean(message)} `) || wantsAnswer(message) || !['add', 'order', 'remove'].includes(verb ?? '')) return;
@@ -1821,7 +1821,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return addListed(it.id, reading.quantity);
   }
   /** Without a model a plain wish for food is still looked up: its dish, taste and limits are read by the code, see unaided.ts. Nothing else is guessed. */
-  const unaided = async (busy: boolean, text: string) => {
+  const unaided = async (busy: Without, text: string) => {
     if (found.length || edited || last) return fallback(text);
     const literal = await byName(busy);
     if (literal) return literal;
@@ -1877,7 +1877,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   let retries = 0;
 
   /** One model answer. Inference has no side effects, so asking again or asking another provider is safe. Tools are never called here. */
-  async function think(answer: boolean): Promise<{ step?: any, limited?: boolean }> {
+  async function think(answer: boolean): Promise<{ step?: any, limited?: 'limit' | 'share' }> {
     let step: any;
     // The same failure twice in a row will not pass the third time. A pause and then a badly written answer are two different ones.
     const failed = new Set<string>();
@@ -1885,8 +1885,9 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       if (usage.model_calls >= attempts) return { step: step ?? { status: 'turn_limit' } };
       const { use, ceiling } = models[active]!;
       const next = active + 1 < models.length ? active + 1 : 0;
-      if (!await spend(use.provider, ceiling)) {
-        if (!next) return { limited: true };
+      const spent = await spend(use.provider, ceiling);
+      if (spent !== true) {
+        if (!next) return { limited: spent };
         change(next, 'daily_limit');
         failed.clear();
         continue;
@@ -1923,7 +1924,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   for (let final = false; !final && Date.now() < deadline;) {
     final = used >= callLimit || repeated || usage.model_calls >= attempts - 1;
     const { step, limited } = await think(final);
-    if (limited) return unaided(false, say.dailyLimit);
+    if (limited) return unaided(limited, limited === 'share' ? say.ownLimit : say.dailyLimit);
     if (early?.shown && (step.cut || !step.text && !step.calls)) return cutOff();
     if (step.text) return reply(step.text);
     if (!step.calls) return unaided(step.status === 'http_429', say.unavailable(step.status === 'http_429'));

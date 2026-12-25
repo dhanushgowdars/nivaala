@@ -84,9 +84,22 @@ A misspelled field such as `allergies` is reported, not ignored, because it may 
 
 Use veg, jain, eggetarian or nonveg. Support Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. Allergen vocabulary includes dairy, gluten, soy, peanut, tree_nut, egg and shellfish. Normalize known synonyms. Clarify unsupported exclusions. The evaluation profile omits coordinates, so use documented deterministic city reference points and include the origin in ETA metadata. For normal profiles store address and chosen coordinates. Never derive identity from a tool argument.
 
+### Fair use of the model (8E.3A)
+
+In any 24 hours, for each provider, counted in PostgreSQL before a request is sent, retries included:
+
+| Limit | Default | Setting |
+|---|---|---|
+| All calls | 500, in production 90 | `AI_DAILY_CALLS` |
+| One guest or account | A third of all | `AI_PERSON_DAILY_CALLS` |
+| Left for evaluation users, who have no share of their own | A fifth of all | `AI_EVALUATION_CALLS` |
+| Guests of one network together | Twice the share of one person | In memory only, no address is stored, a restart forgets it |
+
+Who reaches a limit is told which one, and Genie goes on without the model. This keeps one person from using up the day. It is no protection against somebody who makes many identities from many networks: `/api/eval/token` is open to everybody, as the challenge asks. The ceiling for all is what holds then.
+
 ## Mandatory MCP interface
 
-Connect to the [public MCP endpoint](https://nivaala-ojmd.onrender.com/mcp) over Streamable HTTP. Send `Authorization: Bearer <fresh-token>`, `Content-Type: application/json` and `Accept: application/json, text/event-stream` on POST. The official SDK 1.32.3 uses initialization and JSON responses, with HTTP 202 for accepted notifications. The newest supported revision is `2025-11-25`. The tests also negotiate `2025-03-26`. No session identifier is issued. Authenticated GET and DELETE return 405. Invalid credentials return 401 with a Bearer challenge. An invalid Origin returns 403. The POST JSON limit is 64 KiB. Obtain the challenge-specific credential from the evaluation endpoint above.
+Connect to the [public MCP endpoint](https://nivaala-ojmd.onrender.com/mcp) over Streamable HTTP. Send `Authorization: Bearer <fresh-token>`, `Content-Type: application/json` and `Accept: application/json, text/event-stream` on POST. The official SDK 1.32.3 uses initialization and JSON responses, with HTTP 202 for accepted notifications. The newest supported revision is `2025-11-25`. The tests also negotiate `2025-03-26`. No session identifier is issued. Authenticated GET and DELETE return 405. Invalid credentials return 401 with a Bearer challenge. An invalid Origin returns 403. Browser pages of other origins can call it only when `MCP_BROWSER_ORIGINS` names them exactly, for example `http://localhost:6274` for the MCP Inspector in its direct mode (8E.3A). It is empty by default, takes no wildcard, and every call still needs the token. In its proxy mode the Inspector needs no setting. The POST JSON limit is 64 KiB. Obtain the challenge-specific credential from the evaluation endpoint above.
 
 | Tool | Arguments | Structured result |
 |---|---|---|

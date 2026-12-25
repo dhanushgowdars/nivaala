@@ -29,6 +29,8 @@ For the branch **`p8-integration`**, not the older `p7-web`, which is contained 
 | `AI_FALLBACK` | Empty |
 | `AI_TURN_CALLS` | Blank: at most 9 requests for one message, retries included. Lower it for a check with a fixed number of requests |
 | `AI_DAILY_CALLS` | `90`, because Groq allows 100 a day. The default of 500 would run into Groq's own limit |
+| `AI_PERSON_DAILY_CALLS`, `AI_EVALUATION_CALLS` | Leave out: 30 calls for one person and 18 left for evaluation users, of 90 (8E.3A) |
+| `MCP_BROWSER_ORIGINS` | Leave out, unless a browser client such as the MCP Inspector in direct mode has to connect |
 | `EVAL_TOKENS_PER_MINUTE`, `EVAL_TOKENS_PER_MINUTE_TOTAL`, `EVAL_USERS_PER_DAY` | Leave out. Only to change a limit |
 | `GENIE_STATE_KEY` | Keep the present one. Another one cancels open previews |
 | `NODE_ENV` | `production`. With it, a plain `npm ci` leaves out the build tools, hence `--include=dev` |

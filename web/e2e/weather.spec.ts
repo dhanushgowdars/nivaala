@@ -60,3 +60,25 @@ test('Genie explains what the weather did, with the source for a report and with
   await healthy(page);
   await shot(page, 'sky-answer-phone');
 });
+
+test('the first list on Home follows the weather, says what moved, and nothing when it is unknown', async ({ page }) => {
+  // One in the afternoon, and a report for this page only: Pune is where all other tests eat.
+  await page.clock.setFixedTime(new Date('2026-12-25T13:00:00+05:30'));
+  let weather: object | null = null;
+  await page.route('**/api/weather', route => route.fulfill({ json: { city: 'Pune', weather } }));
+  await visit(page);
+  const note = page.locator('.disc .note'), names = () => page.locator('.disc .grid h3').allTextContents();
+  await expect(note).toHaveText('Usual choices for lunch come first.');
+  const calm = await names();
+  weather = { city: 'Pune', sky: 'rainy', condition: 'Rain', temperature: 24, precipitation: 2, observed_at: '2026-12-25T07:15:00.000Z', valid_until: '2026-12-25T08:00:00.000Z',
+    source: { name: 'Open-Meteo', url: 'https://open-meteo.com/', licence: 'CC BY 4.0', licence_url: 'https://creativecommons.org/licenses/by/4.0/' } };
+  await page.reload();
+  await expect(note).toContainText(/ (?:is|are) higher because it is raining\./);
+  await expect(page.locator('.sky')).toContainText('Weather data by Open-Meteo.com');
+  const wet = await names(), said = (await note.textContent())!, moved = wet.filter(name => said.includes(name));
+  expect(moved.length).toBeGreaterThan(0);
+  for (const name of moved) expect(calm.includes(name) ? wet.indexOf(name) < calm.indexOf(name) : true, name).toBe(true);
+  expect(new Set(wet).size).toBe(wet.length);
+  await healthy(page);
+  await shot(page, 'sky-home-list');
+});

@@ -96,17 +96,17 @@ From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the
 | A-07 | P0 | Rotate the database credential, and keep its state out of public notes | Open |
 | A-08 | P0 | Migration 0009 on Neon, deployment of 8E, smoke tests | Open |
 | A-09 | P1 | The 40 intents have not run since `accd56d`. 8E never ran with a real model | Open |
-| A-10 | P1 | Lists by the weather repeat one dish, up to four times of five | Open |
-| A-11 | P1 | `HEAD /` and `GET /` without `text/html` answer 404 | Open |
-| A-12 | P1 | One person can use the whole daily AI quota | Open |
+| A-10 | P1 | Lists by the weather repeat one dish, up to four times of five | **Fixed**. 24 lists on the real catalogue, six cities by rainy, cool, hot and neutral: no dish twice. Where a city has only one or two fitting foods the usual ones join and are not called fitting. craving.test.mjs, weatherchat.test.mjs, [WEATHER](WEATHER.md#on-home-8e3a) |
+| A-11 | P1 | `HEAD /` and `GET /` without `text/html` answer 404 | **Fixed** on this computer, not deployed. The pages of the site answer HEAD, `*/*` and no Accept. Unknown addresses, `/api`, `/mcp` and requests for JSON alone stay 404 for them. access.test.mjs |
+| A-12 | P1 | One person can use the whole daily AI quota | **Fixed** on this computer, not deployed. One person gets a third, guests of one network two shares, a fifth is left for evaluation users. It is fair between people and no protection against many made-up identities. access.test.mjs, [API](API.md#fair-use-of-the-model-8e3a) |
 | A-13 | P1 | Keep-alive that asks `/health` and never `/ready` | Open |
 | A-14 | P1 | ARCHITECTURE calls the web app planned and misses tables | Open |
 | A-15 | P1 | Voice on one real phone | Open |
 | A-16 | P2 | Meal replies announce meals before naming one, and some reasons say nothing | Open |
 | A-17 | P2 | Claude Desktop or Cursor as a client | Open |
-| A-18 | P2 | MCP Inspector in its direct browser mode is refused by its origin | Open |
-| A-19 | P2 | The weather never changes the food on Home | Open |
-| A-20 | P2 | "Its pouring outside" and "I am freezing" are not read as weather | Open |
+| A-18 | P2 | MCP Inspector in its direct browser mode is refused by its origin | **Partly fixed**. `MCP_BROWSER_ORIGINS` lets exact origins in, empty by default, never a wildcard, token still needed. Whether production sets it is the developer's choice. Checked with requests, not with the Inspector itself. access.test.mjs |
+| A-19 | P2 | The weather never changes the food on Home | **Fixed**. The first tab of Home counts hour, weather and taste, in this order, after every limit, and names what the weather moved. site-search.test.mjs, weather.spec.ts |
+| A-20 | P2 | "Its pouring outside" and "I am freezing" are not read as weather | **Fixed** for these and similar words. "Pouring sauce", "I am hot" and "frozen food" stay food or nothing. weather.test.mjs |
 | A-21 | P2 | "Go for it" cancels a waiting preview | **Fixed**. It keeps the preview and asks for a clear yes. It is no approval. plainwords.test.mjs |
 | A-22 | P2 | The trace does not tell the model's part from what code checked | Open |
 | A-23 | P2 | No quick start for a judge | Open |

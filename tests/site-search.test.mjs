@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { discoveryFilters } from '../server/commerce/input.ts';
 import { catalogue } from '../server/commerce/search.ts';
 import { official } from '../server/commerce/seed.ts';
+import { forNow } from '../web/src/words.ts';
 
 // What the site's search shows for typed words. The rows stand in for one read of the database, which filters by city and by open.
 const site = (rows, profile, limits) => {
@@ -65,4 +66,32 @@ test('the official catalogue answers in the same way in every city', { skip: !ex
     assert.equal((await find({ query: name })).places[0], name);
     assert.deepEqual([(await find({ query: 'sushi' })).names, (await find({ query: 'sushi' })).explanation.reason], [[], 'not_listed']);
   }
+});
+
+test('Home begins with food for the hour, then for the weather, then for the taste, and says only what moved', () => {
+  const food = (name, cuisine) => ({ name, slug: name.toLowerCase().replaceAll(' ', '-'), versions: 1, kitchens: 1, from: 100, fastest: 20, best: { cuisine } });
+  const foods = [['Quinoa Salad', 'Healthy'], ['Butter Chicken', 'North Indian'], ['Kadai Paneer', 'North Indian'], ['Gulab Jamun', 'Desserts'], ['Veg Hakka Noodles', 'Chinese'], ['Pav Bhaji', 'Street Food'], ['Dal Makhani', 'North Indian'], ['Lemon Rice', 'South Indian'],
+    ['Idli Sambar', 'South Indian'], ['Rava Upma', 'South Indian'], ['Medu Vada', 'South Indian'], ['Aloo Paratha', 'North Indian'], ['Masala Dosa', 'South Indian'], ['Jeera Rice', 'North Indian'], ['Rogan Josh', 'North Indian'], ['Veg Manchurian', 'Chinese']].map(f => food(...f));
+  const top = options => { const r = forNow(foods, options); return { ...r, names: r.foods.map(f => f.name) }; };
+  const at = (r, name) => r.names.indexOf(name);
+  for (const hour of [2, 9, 13, 17, 21]) {
+    const calm = top({ hour });
+    assert.deepEqual([calm.weather, calm.taste], [[], []]);
+    assert.deepEqual(top({ hour, sky: 'neutral' }).names, calm.names);
+    for (const sky of ['rainy', 'cool', 'hot']) {
+      const r = top({ hour, sky });
+      assert.deepEqual([...r.names].sort(), [...calm.names].sort(), 'nothing is hidden or added');
+      for (const name of r.weather) assert.ok(at(r, name) < at(calm, name), `${hour} ${sky} ${name} really moved up`);
+    }
+  }
+  const calm = top({ hour: 13 }), wet = top({ hour: 13, sky: 'rainy' }), cool = top({ hour: 13, sky: 'cool' }), hot = top({ hour: 13, sky: 'hot' });
+  assert.ok(at(wet, 'Veg Hakka Noodles') < at(calm, 'Veg Hakka Noodles') && wet.weather.includes('Veg Hakka Noodles'));
+  assert.ok(at(cool, 'Rogan Josh') < at(calm, 'Rogan Josh'));
+  assert.ok(at(hot, 'Quinoa Salad') < at(calm, 'Quinoa Salad'));
+  // Curries suit cool weather and nobody's breakfast.
+  assert.equal(at(top({ hour: 9, sky: 'cool' }), 'Butter Chicken') > 5, true);
+  assert.ok(!hot.weather.includes('Jeera Rice'), 'plain rice only goes with something else');
+  const taste = { enabled: true, cuisines: [{ name: 'Chinese', orders: 3 }], dishes: [{ name: 'Veg Manchurian', orders: 3 }] };
+  assert.deepEqual(top({ hour: 21, taste }).taste.includes('Veg Manchurian'), true);
+  assert.deepEqual(top({ hour: 21, taste: { ...taste, enabled: false } }).names, top({ hour: 21 }).names, 'memory that is off counts for nothing');
 });

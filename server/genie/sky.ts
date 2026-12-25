@@ -13,15 +13,15 @@ export type Marked = Exclude<Sky, 'neutral'>;
 /** What the person says of the weather. this: they mean it without saying what it is. none: it is over, or not so. */
 export type Said = Marked | 'this' | 'none';
 
-const rain = '(?:rain(?:s|y|ing)?|drizzl(?:e|ing|y)|monsoon|thunderstorms?|stormy|b(?:aa|a)rish(?:o|on|ein)?|bars(?:aa|a)t(?:i|on)?|boonda baandi)';
-const cold = '(?:cold|chilly|freezing|cool|wintry)', warm = '(?:hot|humid|sweltering|scorching|sunny)';
+const rain = '(?:rain(?:s|y|ing)?|drizzl(?:e|ing|y)|monsoon|thunderstorms?|stormy|(?:its |it is |rain )pouring|pouring (?:outside|out|rain|here|now|today)|pelting|downpour|(?:heavy |light )?showers|wet outside|b(?:aa|a)rish(?:o|on|ein)?|bars(?:aa|a)t(?:i|on)?|boonda baandi)';
+const cold = '(?:cold|chilly|freezing|cool|wintry|nippy|frosty)', warm = '(?:hot|humid|sweltering|scorching|sunny|boiling|muggy|sultry)';
 const when = '(?:weather|day|days|evening|night|morning|afternoon|season|climate)', where = '(?:outside|out|today|tonight|here|out here|out there|right now)';
 const very = '(?:(?:so|very|really|pretty|quite|too|super|a bit|bit|kaafi|bahut) )*';
 const its = '(?:its|it is|weather is|weathers|feeling|day is)';
 const phrases: [Marked, RegExp][] = [
   ['rainy', new RegExp(` (?:(?:its|it is|because of|due to|in|for|during|on|this|these|the|a|such|and|since|as) )*${very}${rain}(?: ${when}| ${where}| ho rah[ai]| ho rh[ai]| hai| ka| ke| ki| mein| me| wala| liye| mausam| lag| gir rahi| saath| sath)* `)],
-  ['cool', new RegExp(` (?:(?:its|it is|for|in|on|this|these|the|a|such) )*${very}(?:${cold} (?:(?:and|rainy) )*${when}|${cold} ${where}|winters?|${its} ${very}(?:cold|chilly|freezing)|(?:thand|sardi|sardiyon)(?! (?:drink|coffee|pani))(?: (?:lag|ho|hai|rah[ai]|bahut|mein|me|ka|ke|ki|liye|mausam|padh|pad))*|thand[ai] (?:mausam|raat|shaam|din|mein|me)(?: (?:hai|mein|me|ke|ka|liye))*|mausam ${very}thand[ai](?: hai)?) `)],
-  ['hot', new RegExp(` (?:(?:its|it is|for|in|on|this|these|the|a|such) )*${very}(?:${warm} ${when}|${warm} (?:outside|out|today|out here|out there)|${its} ${very}(?:humid|sweltering|scorching|sunny)|heat ?wave|summers?|weather is ${very}hot|garmi(?: (?:lag|ho|hai|rah[ai]|bahut|mein|me|ka|ke|ki|liye|mausam|padh|pad))*|garam (?:mausam|din)(?: (?:hai|mein|me|ke|ka|liye))*) `)]
+  ['cool', new RegExp(` (?:(?:its|it is|for|in|on|this|these|the|a|such) )*${very}(?:${cold} (?:(?:and|rainy) )*${when}|${cold} ${where}|winters?|${its} ${very}(?:cold|chilly|freezing|nippy|frosty)|(?:i am|im|we are|feeling) ${very}(?:freezing|cold|chilly|shivering)|thithur\\w*|(?:thand|sardi|sardiyon)(?! (?:drink|coffee|pani))(?: (?:lag|ho|hai|rah[ai]|bahut|mein|me|ka|ke|ki|liye|mausam|padh|pad))*|thand[ai] (?:mausam|raat|shaam|din|mein|me)(?: (?:hai|mein|me|ke|ka|liye))*|mausam ${very}thand[ai](?: hai)?) `)],
+  ['hot', new RegExp(` (?:(?:its|it is|for|in|on|this|these|the|a|such) )*${very}(?:${warm} ${when}|${warm} (?:outside|out|today|out here|out there)|${its} ${very}(?:humid|sweltering|scorching|sunny|boiling|muggy|sultry)|(?:i am|im|we are) ${very}(?:sweating|melting|roasting|overheated)|heat ?wave|summers?|weather is ${very}hot|garmi(?: (?:lag|ho|hai|rah[ai]|bahut|mein|me|ka|ke|ki|liye|mausam|padh|pad))*|garam (?:mausam|din)(?: (?:hai|mein|me|ke|ka|liye))*) `)]
 ];
 const general = / (?:(?:for|in|with|to|suits?|suiting|fits?|matching|according to|as per|based on|given) )*(?:(?:this|the|todays|current|such|is|iss|aise|aaj ke|aaj ka) )*(?:weather|mausam)(?: (?:ke|k|ka|mein|me|hisab|hisaab|se|liye|liy|layak|today|right now|outside|here|jaisa|hai|like this))* /;
 const over = new RegExp(` (?:(?:not|isnt|no|stopped|without|never|after|before) (?:the |a |any |more |so |very |too |really |that )*(?:${rain}|${cold} (?:${when}|${where})|${warm} (?:${when}|${where}))|${rain} (?:has |is )?(?:(?:nahi|nahin|ruk|band|khatam|stopped|over|gone|ke baad)\\b)|(?:thand|garmi|sardi) (?:nahi|nahin|khatam) |(?:ignore|forget|regardless of|whatever) (?:the )?(?:weather|rain|mausam)|(?:weather|mausam) (?:chhod\\w*|bhool\\w*)) ?`);
@@ -45,6 +45,7 @@ export function withoutWeather(message: string) {
   if (!weatherSaid(message)) return message;
   let text = spaced(message);
   // Amounts and commas matter to what reads the rest, so only a message without them is reduced as a whole.
+  text = text.replace(/ cats and dogs /g, ' ');
   for (const words of [over, ...phrases.map(([, p]) => p), general]) text = text.replace(words, ' , ');
   return text.replace(/^[\s,]+|[\s,]+$/g, '').replace(/(?:\s*,)+\s*/g, ', ');
 }

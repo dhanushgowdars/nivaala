@@ -8,10 +8,10 @@ import { FoodCard, Minutes, perKitchen, Stepper, Versus } from '../food.tsx';
 import { LimitsLine } from '../limits.tsx';
 import { Sky } from '../sky.tsx';
 import { By, Shopfront } from '../sign.tsx';
-import { useFoods, useLimits, useProfile, useRemembered } from '../state.tsx';
+import { useFoods, useLimits, useMemory, useProfile, useRemembered, useWeather } from '../state.tsx';
 import { Failed, GenieMark, Icon, Loading, Photo, Rating, reveal, Skeleton, useMarker, useTitle, type IconName } from '../ui.tsx';
 import { useAddress, useSameIdeas } from '../trail.tsx';
-import { CUISINES, dishLink, foodName, inr, isKind, meal, plural, slug } from '../words.ts';
+import { CUISINES, dishLink, foodName, forNow, inr, isKind, meal, plural, slug } from '../words.ts';
 import { Composer, useAskAnd, useStarters } from './Genie.tsx';
 
 /** What is chosen on this page is kept in its address, so going back, a reload or a shared link all return to the same choice. */
@@ -42,7 +42,6 @@ function useUsual() {
 }
 
 type Tab = { key: string, name: string, icon: IconName, search: Search, note: string };
-const place = (f: Food, order: string[]) => { const i = order.indexOf(f.slug); return i < 0 ? 99 : i; };
 /** One place to look around, in five ways. Each tab is a real search, and "See all" opens that same search. */
 function Discover() {
   const time = meal();
@@ -58,12 +57,14 @@ function Discover() {
   const tab = tabs.find(t => t.key === look) ?? tabs[0]!, on = tab.key;
   const setOn = (key: string) => setLook(key === 'now' ? '' : key);
   const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ['food', 'all', tab.search], queryFn: () => getFoods(tab.search), placeholderData: keepPreviousData });
-  const foods = on === 'now' ? [...data?.foods ?? []].sort((a, b) => place(a, time.foods) - place(b, time.foods)) : data?.foods ?? [];
+  const sky = useWeather()?.sky, taste = useMemory().data;
+  const now = on === 'now' ? forNow(data?.foods ?? [], { sky, taste }) : undefined, foods = now?.foods ?? data?.foods ?? [];
+  const note = !now ? tab.note : tab.note + (now.weather.length ? ` ${now.weather.slice(0, 2).join(' and ')} ${now.weather.length > 1 ? 'are' : 'is'} higher ${{ rainy: 'because it is raining', cool: 'because it is cool', hot: 'because it is hot' }[sky as 'hot']}.` : '') + (now.taste.length ? ' What you often order counts a little too.' : '');
   const query = new URLSearchParams(Object.entries(tab.search).map(([k, v]) => [k === 'category' ? 'cuisine' : k, String(v)])).toString();
   return <section className="disc" aria-labelledby="hd"><div className="in"><div className="sh"><h2 id="hd">Find something good</h2><Link className="link" to={'/explore' + (query && '?' + query)}>See all</Link></div>
     <div className="pills" role="tablist" aria-label="Ways to look" ref={list} onKeyDown={along(tabs, tab, t => setOn(t.key), list)}>{tabs.map(t => <button key={t.key} role="tab" id={'t-' + t.key} data-tab={t.key} aria-controls="found" aria-selected={t.key === on} tabIndex={t.key === on ? 0 : -1} onClick={e => { setOn(t.key); reveal(e.currentTarget); }}><Icon name={t.icon} size={18} />{t.name}</button>)}</div>
     <div role="tabpanel" id="found" aria-labelledby={'t-' + on} aria-busy={isPlaceholderData} className={isPlaceholderData ? 'old' : ''}>{error && !data ? <Failed retry={refetch} /> : !data ? <Skeleton of="cards" n={8} what="Reading today’s menus" />
-      : foods.length ? <><p className="soft note">{tab.note}</p><div className="grid" key={isPlaceholderData ? undefined : on}>{foods.slice(0, 8).map(f => <FoodCard key={f.slug} food={f} />)}</div></>
+      : foods.length ? <><p className="soft note">{note}</p><div className="grid" key={isPlaceholderData ? undefined : on}>{foods.slice(0, 8).map(f => <FoodCard key={f.slug} food={f} />)}</div></>
       : <div className="none"><h3>Nothing fits this right now</h3><p className="soft">{data.why?.message}</p></div>}</div></div></section>;
 }
 

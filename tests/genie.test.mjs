@@ -554,7 +554,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     const looped = await user.say('loop', ...Array(7).fill(use('view_cart')));
     assert.match(looped.reply, /stopped before finishing/);
     const { rows: [{ total }] } = await db.execute(sql`select sum(model_calls)::int total from turns where created_at > now() - interval '24 hours'`);
-    base = await serve({ ...env, AI_DAILY_CALLS: String(total + 1) });
+    base = await serve({ ...env, AI_DAILY_CALLS: String(total + 1), AI_PERSON_DAILY_CALLS: '100000', AI_EVALUATION_CALLS: '0' });
     // The limit also stops a turn midway, and counts every attempt.
     assert.match((await user.say('hi', 503)).reply, /limit for today[\s\S]*checkout|limit for today[\s\S]*check out/);
     assert.match((await user.say('hi')).reply, /limit for today/);

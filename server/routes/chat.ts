@@ -8,6 +8,7 @@ import { takeTurn, turnCalls } from '../genie/controller.js';
 import { configured } from '../genie/provider.mjs';
 import { sealer, type Sealer } from '../genie/seal.js';
 import { report } from '../log.js';
+import { client } from '../middleware/pace.js';
 import type { WeatherService } from '../weather.js';
 import { identity } from './catalogue.js';
 
@@ -59,7 +60,7 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock
   const { list: providers, problems: wrong } = configured(env);
   let seals: Sealer;
   try { seals = sealer(env.GENIE_STATE_KEY); } catch { seals = sealer(); wrong.push('GENIE_STATE_KEY:invalid'); }
-  const ceiling = (key: 'AI_DAILY_CALLS' | 'AI_FALLBACK_DAILY_CALLS', otherwise: number) => {
+  const ceiling = (key: 'AI_DAILY_CALLS' | 'AI_FALLBACK_DAILY_CALLS' | 'AI_PERSON_DAILY_CALLS' | 'AI_EVALUATION_CALLS', otherwise: number) => {
     const text = env[key]?.trim();
     if (!text) return otherwise;
     if (/^\d{1,7}$/.test(text)) return Number(text);
@@ -68,6 +69,18 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock
   };
   const ceilings = [ceiling('AI_DAILY_CALLS', 500), ceiling('AI_FALLBACK_DAILY_CALLS', 100)];
   const models = providers.map(use => ({ use, ceiling: use.provider === env.AI_PROVIDER?.trim() ? ceilings[0]! : ceilings[1]! }));
+  // One person gets a third of the calls, and a fifth of all is left for evaluation users. A setting replaces either number for every provider.
+  const fairly = (most: number) => ({ share: ceiling('AI_PERSON_DAILY_CALLS', Math.max(turnCalls, Math.floor(most / 3))), kept: ceiling('AI_EVALUATION_CALLS', Math.floor(most / 5)) });
+  const fair = new Map(models.map(m => [m.use.provider as string, fairly(m.ceiling)]));
+  /** Calls of guests by network in the last 24 hours, so a new guest is not a new share at once. In memory only: no address is stored,
+      and a restart forgets them. Several people behind one network share it, so it is two shares, and signed-in accounts do not count. */
+  const networks = new Map<string, number[]>();
+  const byNetwork = (key: string, share: number) => {
+    const since = Date.now() - 24 * 60 * 60_000, calls = (networks.get(key) ?? []).filter(at => at > since);
+    if (!networks.has(key) && networks.size >= 10_000) for (const [k, list] of networks) if (list.at(-1)! <= since) networks.delete(k);
+    if (calls.length >= 2 * share) return;
+    return () => { if (networks.has(key) || networks.size < 10_000) networks.set(key, [...calls, Date.now()]); };
+  };
   if (db && wrong.length) console.error(JSON.stringify({ level: 'error', event: 'assistant_settings', problems: wrong }));
   /** Providers that just refused for quota or access, so later messages do not wait for them again. */
   const resting = new Map<string, number>();
@@ -88,6 +101,8 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock
       if (!req.is('application/json')) return fail(415, 'media_type', 'Expected JSON');
     }
     res.locals.user = user.id;
+    // A visitor without an account, known by a cookie alone.
+    res.locals.guest = user.email === null && req.get('authorization') == null;
     next();
   };
 
@@ -116,7 +131,13 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock
     stream?.event({ type: 'turn', conversation_id: run.id, turn_id });
     try {
       const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, unsure, run, store, seals, models, resting, attempts, send, clock, weather, requestId: res.locals.requestId,
-        endpoint: `http://127.0.0.1:${req.socket.localPort}/mcp`, spend: (provider, most) => store.spend(turn_id, most, provider),
+        endpoint: `http://127.0.0.1:${req.socket.localPort}/mcp`, spend: async (provider, most) => {
+          const limits = fair.get(provider)!, count = res.locals.guest ? byNetwork(client(req.ip), limits.share) : () => {};
+          if (!count) return 'share';
+          const spent = await store.spend(turn_id, most, provider, limits);
+          if (spent === true) count();
+          return spent;
+        },
         emit: stream?.event });
       await store.finish(run, turn_id, result);
       finish({ conversation_id: run.id, turn_id, ...result });

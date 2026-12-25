@@ -1,4 +1,4 @@
-import { categories, kindOf, type Suit } from '../commerce/taxonomy.js';
+import { categories, foodOf, kindOf, type Suit } from '../commerce/taxonomy.js';
 import { sameWords, words } from '../commerce/text.js';
 import type { Dish } from './types.js';
 import { clean } from './understand.js';
@@ -59,17 +59,21 @@ export const categoryNamed = (cuisine: string) => categories.find(c => sameWords
 /** Whether the message itself names one of these words, so the dish is not only the model's idea. */
 export const spokenOf = (message: string, dish: string) => { const said = new Set(words(clean(message))); return words(dish).some(w => said.has(w) || said.has(w + 's') || said.has(w.replace(/s$/, ''))); };
 
-/** Up to `most` dishes in their order: each kind of food and each kitchen once before one comes twice. fill: a kitchen may fill what is left. */
-export function varied(dishes: Dish[], most: number, fill = true) {
-  const kinds = new Set<string>(), kitchens = new Set<string>(), chosen = new Set<Dish>();
-  const pass = (fits: (family: string, kitchen: string) => boolean) => { for (const d of dishes) {
+/** Up to `most` dishes in their order: each kind of food and each kitchen once before one comes twice. fill: a kitchen may fill what is left.
+    The same food again, from another kitchen or in another size, is no choice of its own. It only joins when there are fewer than three foods,
+    as after "show me masala dosa", where the kitchens are the choice. A shorter list is better than one dish four times.
+    once: never the same food twice, for a list that others join. */
+export function varied(dishes: Dish[], most: number, fill = true, once = false) {
+  const kinds = new Set<string>(), kitchens = new Set<string>(), eaten = new Set<string>(), chosen = new Set<Dish>();
+  const pass = (fits: (family: string, kitchen: string, name: string) => boolean) => { for (const d of dishes) {
     const { family } = kindOfDish(d);
-    if (chosen.size < most && !chosen.has(d) && fits(family, d.restaurant_id)) { chosen.add(d); kinds.add(family); kitchens.add(d.restaurant_id); }
+    if (chosen.size < most && !chosen.has(d) && fits(family, d.restaurant_id, foodOf(d.name))) { chosen.add(d); kinds.add(family); kitchens.add(d.restaurant_id); eaten.add(foodOf(d.name)); }
   } };
   pass((family, kitchen) => !kinds.has(family) && !kitchens.has(kitchen));
   // Three kinds are a choice, even when one kitchen makes two of them.
   pass(family => kinds.size < 3 && !kinds.has(family));
-  pass((_, kitchen) => !kitchens.has(kitchen));
-  if (fill) pass(() => true);
+  pass((_, kitchen, name) => !kitchens.has(kitchen) && !eaten.has(name));
+  if (fill) pass((_, __, name) => !eaten.has(name));
+  if (!once && eaten.size < 3) { pass((_, kitchen) => !kitchens.has(kitchen)); if (fill) pass(() => true); }
   return dishes.filter(d => chosen.has(d));
 }

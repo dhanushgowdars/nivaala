@@ -9,13 +9,32 @@ function fail(res: express.Response, status: number, message: string, code = -32
   res.status(status).json({ jsonrpc: '2.0', id: null, error: { code, message } });
 }
 
-export function mcpRoutes(db?: NodePgDatabase) {
+/** Browser pages that may call this endpoint besides the site itself: exact origins from MCP_BROWSER_ORIGINS, none by default.
+    Only https, or http on this computer, which is how the MCP Inspector runs. A star, a path or anything else is ignored and named in the log. */
+export function browserOrigins(text = '') {
+  return new Set(text.split(',').map(s => s.trim()).filter(Boolean).filter(one => {
+    let url: URL | undefined;
+    try { url = new URL(one); } catch { /* not an address */ }
+    const fine = url?.origin === one && !one.includes('*') && (url.protocol === 'https:' || url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+    if (!fine) console.error(JSON.stringify({ level: 'error', event: 'setting_ignored', name: 'MCP_BROWSER_ORIGINS' }));
+    return fine;
+  }));
+}
+
+export function mcpRoutes(db?: NodePgDatabase, env: NodeJS.ProcessEnv = process.env) {
   const router = express.Router();
+  const allowed = browserOrigins(env.MCP_BROWSER_ORIGINS);
   router.use((req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     const origin = req.get('origin');
+    if (allowed.size) res.vary('Origin');
     if (origin !== undefined && origin !== 'https://nivaala-ojmd.onrender.com') {
-      return fail(res, 403, 'Origin not allowed');
+      if (!allowed.has(origin)) return fail(res, 403, 'Origin not allowed');
+      // The token is still needed for every call. Cookies are never read here, so no credentials are allowed.
+      res.set({ 'Access-Control-Allow-Origin': origin, 'Access-Control-Expose-Headers': 'Mcp-Session-Id, WWW-Authenticate, X-Request-Id' });
+      if (req.method === 'OPTIONS' && req.get('access-control-request-method')) {
+        return void res.set({ 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-Id', 'Access-Control-Max-Age': '600' }).sendStatus(204);
+      }
     }
     next();
   });

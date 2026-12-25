@@ -13,6 +13,9 @@ export const secured: RequestHandler = (_req, res, next) => {
   next();
 };
 
+/** The addresses of web/src/App.tsx by their first part. A test compares the two. */
+export const pages = /^\/(?:(?:welcome|explore|dish|restaurant|genie|checkout|orders|profile|connect)(?:\/.*)?)?$/;
+
 /** The built site, with one page for every address the browser app owns. API, MCP and health paths never reach it. */
 export function site(folder = resolve('dist/web')) {
   const router = express.Router();
@@ -25,7 +28,10 @@ export function site(folder = resolve('dist/web')) {
   router.use('/assets', express.static(resolve(folder, 'assets'), { immutable: true, maxAge: '1y', index: false, fallthrough: false }));
   router.use(express.static(folder, { index: false, maxAge: '1d' }));
   router.get(/^\/(?!(?:api|mcp|health|ready|assets)(?:\/|$)).*/, (req, res, next) => {
-    if (!req.get('accept')?.includes('text/html') || /\.[a-z0-9]+$/i.test(req.path)) return next();
+    // Link checkers and curl send HEAD, */* or no Accept at all, and get the pages of the site like a browser. An address the site does not
+    // have stays a 404 for them, and a request for JSON alone does not mean a page. A browser sees the site's own page about it.
+    if (/\.[a-z0-9]+$/i.test(req.path) || !(req.get('accept')?.includes('text/html') || req.accepts('html') && pages.test(req.path))) return next();
+    res.vary('Accept');
     res.set('Cache-Control', 'no-cache').sendFile(resolve(folder, 'index.html'));
   });
   return router;

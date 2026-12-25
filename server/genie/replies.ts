@@ -3,6 +3,8 @@ import type { Change, Choice, Tradeoff } from './tradeoffs.js';
 import type { Time } from './daytime.js';
 import type { Weather } from '../weather.js';
 import type { Season } from './sky.js';
+/** Why there is no model: false it does not answer, true it is busy, limit the calls of the day are used up, share only this person's. */
+export type Without = boolean | 'limit' | 'share';
 import { isMain, type Meal, type Reason } from './meals.js';
 import type { Learned, Memory, Why } from './memory.js';
 import type { Dish } from './types.js';
@@ -367,12 +369,15 @@ export function replies(lang: Language) {
     unavailable: (busy: boolean) => (busy ? t('The assistant is busy right now.', 'Assistant abhi busy hai.') : t('The assistant is unavailable right now.', 'Assistant abhi available nahi hai.')) + ' ' +
       t('Nothing was ordered.', 'Kuch order nahi hua.'),
     /** Found by the code alone, because the model could not be asked. */
-    direct: (busy: boolean) => (busy ? t('The assistant is busy right now, so this comes straight from the menus.', 'Assistant abhi busy hai, isliye yeh seedha menu se hai.')
+    direct: (busy: Without) => (busy === 'share' ? t('Your share of the assistant for today is used up, so this comes straight from the menus.', 'Aaj ke liye assistant ka aapka hissa poora ho gaya, isliye yeh seedha menu se hai.')
+      : busy === 'limit' ? t('The assistant has reached its limit for today, so this comes straight from the menus.', 'Assistant ki aaj ki limit poori ho gayi, isliye yeh seedha menu se hai.') : busy ? t('The assistant is busy right now, so this comes straight from the menus.', 'Assistant abhi busy hai, isliye yeh seedha menu se hai.')
       : t('The assistant is unavailable right now, so this comes straight from the menus.', 'Assistant abhi available nahi hai, isliye yeh seedha menu se hai.')),
     /** A plain change, taken word for word while no model could be asked. */
-    literal: (busy: boolean) => busy ? t('The assistant is busy right now, so I went by your exact words.', 'Assistant abhi busy hai, isliye maine aapke shabdon ke hisaab se kiya.') : t('The assistant is unavailable right now, so I went by your exact words.', 'Assistant abhi available nahi hai, isliye maine aapke shabdon ke hisaab se kiya.'),
+    literal: (busy: Without) => busy === 'share' ? t('Your share of the assistant for today is used up, so I went by your exact words.', 'Aaj ke liye assistant ka aapka hissa poora ho gaya, isliye maine aapke shabdon ke hisaab se kiya.')
+      : busy === 'limit' ? t('The assistant has reached its limit for today, so I went by your exact words.', 'Assistant ki aaj ki limit poori ho gayi, isliye maine aapke shabdon ke hisaab se kiya.') : busy ? t('The assistant is busy right now, so I went by your exact words.', 'Assistant abhi busy hai, isliye maine aapke shabdon ke hisaab se kiya.') : t('The assistant is unavailable right now, so I went by your exact words.', 'Assistant abhi available nahi hai, isliye maine aapke shabdon ke hisaab se kiya.'),
     canRead: t('Until it is back I can look food up by dish, cuisine, meal, taste, price, rating or time. Try “spicy paneer under ₹300” or “light dinner in 30 minutes”.', 'Tab tak main dish, cuisine, meal, taste, price, rating ya time se khana dhoondh sakta hoon. Jaise “₹300 tak spicy paneer” ya “30 minute mein halka dinner”.'),
     dailyLimit: t('The assistant has reached its limit for today.', 'Assistant ki aaj ki limit poori ho gayi.'),
+    ownLimit: t('You have used your share of the assistant for today. Everybody gets one, so that it lasts for all.', 'Aaj ke liye assistant ka aapka hissa poora ho gaya. Sabko ek hissa milta hai, taaki sabke liye chale.'),
     stillWorks: t('You can still change quantities, say "order" to check out, or browse the menu.', 'Aap ab bhi quantity badal sakte ho, "order" bolkar checkout kar sakte ho, ya menu dekh sakte ho.'),
     browse: t('You can still browse the menu and order from there.', 'Aap ab bhi menu dekh sakte ho aur wahan se order kar sakte ho.'),
     limitSet: (cap: number, dish: boolean) => dish ? t(`Okay, ${most(cap)} for each dish.`, `Theek hai, har dish ${most(cap)}.`)

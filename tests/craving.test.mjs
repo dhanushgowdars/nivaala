@@ -4,8 +4,18 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { kindOf } from '../server/commerce/taxonomy.ts';
-import { onlyKind, relation, wants, wantsHeat } from '../server/genie/craving.ts';
+import { onlyKind, relation, varied, wants, wantsHeat } from '../server/genie/craving.ts';
 import { find, names, searched, stageFor } from './talk.mjs';
+
+test('a list never fills up with one dish from many kitchens, unless the kitchens are the choice (8E.3A)', () => {
+  let n = 0;
+  const of = (name, kitchen, cuisine = 'Healthy') => ({ id: 'D' + ++n, name, restaurant_id: kitchen, cuisine });
+  const khichdi = ['a', 'b', 'c', 'd'].map(k => of('Millet Khichdi', k)), more = [of('Medu Vada', 'e', 'South Indian'), of('Veg Manchurian', 'f', 'Chinese')];
+  assert.deepEqual(varied([...khichdi, ...more], 5).map(d => d.name), ['Millet Khichdi', 'Medu Vada', 'Veg Manchurian']);
+  assert.deepEqual(varied([of('Masala Dosa', 'g'), of('Masala Dosa (Large)', 'g'), ...khichdi, ...more], 5).filter(d => /Dosa/.test(d.name)).length, 1, 'another size is the same food');
+  assert.equal(varied(khichdi, 5).length, 4, 'after the name of a dish its kitchens are the choice');
+  assert.equal(varied(khichdi, 5, false, true).length, 1, 'other food joins this list');
+});
 
 const url = process.env.TEST_DATABASE_URL;
 // The official dataset is not in the repository, so a fresh clone has none.
