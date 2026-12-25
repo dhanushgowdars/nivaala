@@ -68,8 +68,23 @@ The commands to start PostgreSQL again are in `.local/SESSION.md` on the develop
 - `server/genie/spelling.ts` makes one spelling and digits first. The rules stayed where they were. New wordings go into the tables of `tests/hinglish-order.test.mjs` first.
 - Not measured with the real model. For wording no rule knows, the model decides as before, inside the same limits.
 - Known limits: Latin script only, Devanagari is answered in Hinglish but its limits are not read by rules. "250 me" is a price from three digits on. "Isme anda to nahi hai?" is taken as "no egg", the careful reading. "Upar wala", "dono add kar do" and "kitna hua" go to the model.
-- **The evidence server on 55440 will probably not start as it is.** Its folder lies in a temporary directory, and empty subfolders PostgreSQL needs (`pg_notify`, `pg_tblspc`, `pg_replslot` and others) were gone on 25 December, probably removed by a cleanup at 09:35. The data files are there, with the mark of a server that did not stop cleanly. Nothing was repaired or changed. Before any start: copy the whole folder to D:, add the missing empty folders in the copy only, and start the copy. The dumps in `.local/p7.3d` and `.local/p7.2-backup` can be listed, 16 tables each. The original may lose more until it is copied.
 - Databases: that server and the review site on 3310 were stopped and stayed stopped. Tests used the disposable server in `.local/p8c/pg` on D:, port 56450, stopped afterwards. Free on 25 December: C: 8.5 GB, D: 16.5 GB.
+
+## Evidence database
+
+Recovered and verified on 25 December. Everything is on D: under `.local/evidence-db`, ignored by Git.
+
+| | |
+|---|---|
+| `untouched/data` | Exact copy of the stopped original, all 4,518 files compared by SHA-256 (`original.sha256`). Read-only, never start it |
+| `working` | The recovered server, PostgreSQL 18.2. Start this one, port 55441, only when evidence is needed. Stopped cleanly |
+| `dumps` | New dumps of `nivaala_p72`, `nivaala_p72b` and `nivaala_p73d`, restored once as a test, and all databases in `all-recovered.sql.gz` |
+| Original on C: | Not changed, still in the temporary folder |
+
+- 14 empty folders had been missing. They were created in `working` only, and the stale `postmaster.pid` was removed there. PostgreSQL then finished its own recovery. `pg_amcheck` found no damage in any database.
+- `nivaala_p72`: 1 user, 1 order, identical in all 16 tables to the restored dump of 24 December. `nivaala_p72b`: 2 users, 2 orders. `nivaala_p73d`: 13 users, 13 conversations, 16 turns, no order. Its old dump was taken at 17:43, after the first turn, and all its users, conversations and turns are in the recovered database.
+- The 3,120 kitchens and dishes in `nivaala_p72`, `nivaala_p72b`, `nivaala_p73d` and `nivaala_dev` equal the source files. The fingerprints of P7.2, P7.3 and the final list of P7.3D match.
+- Limit: commits in the last moments before the unclean stop that never reached the disk would not be seen by any of this. Nothing points to one.
 
 ## P7.4, deployment
 
