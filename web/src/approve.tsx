@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { api, ApiError, offline, type Limits, type Order, type Preview, type Profile } from './api.ts';
 import { Checked, Trip } from './checked.tsx';
 import { Lists } from './food.tsx';
-import { Mismatch, PlaceDialog, PlaceForm, PlaceNote } from './limits.tsx';
+import { Mismatch, PlaceDialog, PlaceForm } from './limits.tsx';
 import { Bill, OrderFrom } from './order.tsx';
 import { useLimits, useProfile, useRefresh } from './state.tsx';
 import { Icon, Loading, Photo, Roll, useTitle, useUi } from './ui.tsx';
@@ -28,8 +28,9 @@ export function useApproval({ preview, place, watch, ready, reread }: { preview:
     setBusy(true);
     setNote('');
     try {
-      const result = await api<Partial<Preview> & { order?: Order }>(place, { confirmation_id: (second ?? first)!.confirmation_id });
+      const result = await api<Partial<Preview> & { order?: Order, orders?: Order[] }>(place, { confirmation_id: (second ?? first)!.confirmation_id });
       if (result.order) { void refresh('cart', 'orders', 'limits', 'food', 'group', 'groups', 'plan', 'plans'); await go('/orders/' + result.order.order_id, { replace: true, state: { placed: true } }); return; }
+      if (result.orders) { void refresh('cart', 'orders', 'limits', 'food', 'plan', 'plans'); await go(place.replace(/^plans\/([^/]+).*/, '/plans/$1'), { replace: true, state: { placed: result.orders.length } }); return; }
       setSecond(result as Preview);
       scrollTo(0, 0);
     } catch (e) {
@@ -43,10 +44,9 @@ export function useApproval({ preview, place, watch, ready, reread }: { preview:
 type Approval = ReturnType<typeof useApproval>;
 
 export function AddressFirst({ profile }: { profile: Profile }) {
-  const ui = useUi(), refresh = useRefresh();
+  const ui = useUi();
   if (!profile.address_names) return <div className="mid addr"><h1>Where should this order go?</h1><p>Every order needs a street address in {profile.city}. You add it once and can change it at any time. Nothing has been placed.</p><PlaceForm profile={profile} needed /></div>;
-  return <div className="mid"><h1>Check your address first</h1><Mismatch found={profile.address_names!} city={profile.city} onChange={() => ui.show(<PlaceDialog />)}
-    onKeep={() => { void api('profile', { address_confirmed: true }, 'PATCH').then(() => refresh('profile'), () => ui.warn('That was not saved. Try again.')); }} /><p>Nothing has been placed.</p></div>;
+  return <div className="mid addr"><h1>Correct your address first</h1><p className="pads"><b>{profile.address}</b><span>{profile.city}</span></p><Mismatch found={profile.address_names} city={profile.city} onChange={() => ui.show(<PlaceDialog />)} /><p>Nothing has been placed.</p></div>;
 }
 export const Late = ({ a }: { a: Approval }) => <div className="mid late"><Icon name="clock" size={44} /><h1>Check the order again</h1><p>{a.error instanceof ApiError ? problem(a.error.code ?? '') : 'A check lasts five minutes and only covers the exact order you saw.'} Nothing has been placed.</p><button className="btn go" disabled={a.isFetching} onClick={a.again}>Check again</button></div>;
 const Note = ({ a }: { a: Approval }) => a.note ? <p className="alert" role="alert"><b>{a.note}</b></p> : null;
@@ -62,7 +62,7 @@ export function Receipt({ a, checked, children }: { a: Approval, checked: string
 }
 export function ToHome({ preview: p, profile }: { preview: Preview['preview'], profile: Profile }) {
   const ui = useUi();
-  return <Trip eta={p.eta} place={<><b>{profile.address ?? p.destination.city}</b><span>{profile.address ? p.destination.city : 'No street address yet'}</span></>}><button className="btn line" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Add an address'}</button>{profile.address_kept && <PlaceNote />}</Trip>;
+  return <Trip eta={p.eta} place={<><b>{profile.address ?? p.destination.city}</b><span>{profile.address ? p.destination.city : 'No street address yet'}</span></>}><button className="btn line" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Add an address'}</button></Trip>;
 }
 
 /** The review of a group or of one kitchen of a plan. The food is fixed here and the personal cart plays no part. */
@@ -76,5 +76,5 @@ export function Review({ a, title, lede, back, checked, budget, why, limits, chi
   const p = a.check.preview;
   return <>{back}<h1>{title}</h1><p className="lede">{lede}</p><div className="co"><div>
     <section className="what"><OrderFrom line={p.items[0]!} /><h2 className="sr">Dishes from {p.restaurant.name}</h2><ul className="lines fixed">{p.items.map(l => <li key={l.dish_id}><Photo name={l.name} sizes="96px" /><div><b>{l.quantity} × {l.name}</b><span className="soft">{inr(l.unit_price)} each</span><Lists dish={l} /></div><span className="lp">{inr(l.line_total)}</span></li>)}</ul></section>
-    {children}<Checked cart={p} limits={limits ?? a.limits} budget={budget} /><ToHome preview={p} profile={a.profile} /></div><Receipt a={a} checked={checked}>{receipt}</Receipt></div></>;
+    {children}<Checked cart={p} limits={limits ?? a.limits} budget={budget} /></div><div className="coside"><Receipt a={a} checked={checked}>{receipt}</Receipt><ToHome preview={p} profile={a.profile} /></div></div></>;
 }

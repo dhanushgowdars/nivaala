@@ -17,7 +17,7 @@ test('each way out is a card with its real cost, and only a press moves a limit'
   await expect(ways.locator('article').nth(0)).toContainText('₹20 over your ₹100');
   await expect(ways.locator('article').nth(1)).toContainText('Dosa Point');
   await expect(ways.locator('article').nth(1)).toContainText(/\d+ min over your 20/);
-  await expect(ways).toContainText(/Never changes here: Vegetarian, no peanuts? listed, ₹800 saved budget/);
+  await expect(ways).toContainText(/Never changes here: Vegetarian, no peanuts? listed, ₹800 order limit in your profile/);
   // A dish beyond a limit has no Add button. The text beside the cards does not repeat them.
   await expect(ways.getByRole('button', { name: /^Add/ })).toHaveCount(0);
   await expect(page.locator('.turn').last().locator('.say').first()).not.toContainText('A. ');

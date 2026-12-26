@@ -41,22 +41,19 @@ test('O-01 to O-04: every order opens again, on its way, delivered or cancelled,
   await shot(page, 'orders-phone');
 });
 
-test('V-05: an address that names another city stays marked after the person kept it', async ({ page }) => {
+test('V-05: an address that names another city is never kept, and the page asks for another one', async ({ page }) => {
   await visit(page);
   await call(page, 'profile', { city: 'Mumbai' }, 'PATCH');
   const address = '12 Sample Lane, Mysuru';
-  expect((await call(page, 'profile', { address }, 'PATCH')).body.code).toBe('address_city');
-  expect((await call(page, 'profile', { address, address_confirmed: true }, 'PATCH')).status).toBe(200);
+  for (const more of [{}, { address_confirmed: true }]) expect((await call(page, 'profile', { address, ...more }, 'PATCH')).body.code).toBe('address_city');
   await page.goto('/');
-  const place = page.locator('.loc');
-  await expect(place).toContainText('Mumbai');
-  await expect(place).toContainText('Names Mysuru: 12 Sample Lane');
+  const place = page.locator('.loc'), box = page.getByRole('dialog');
   await place.click();
-  const box = page.getByRole('dialog');
-  await expect(box).toContainText('You confirmed that it is in Mumbai. Nivaala does not deliver in Mysuru.');
-  await expect(box).toContainText('Nivaala cannot look an address up');
+  await box.getByLabel(/^Address/).fill(address);
+  await box.getByRole('button', { name: 'Deliver here' }).click();
+  await expect(box).toContainText('Nivaala does not deliver in Mysuru.');
   await healthy(page);
-  await box.getByLabel('Address').fill('12 Sample Lane, Mumbai');
+  await box.getByLabel(/^Address/).fill('12 Sample Lane, Mumbai');
   await box.getByRole('button', { name: 'Deliver here' }).click();
   await expect(place).toContainText('12 Sample Lane, Mumbai');
 });

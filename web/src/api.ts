@@ -3,10 +3,10 @@ export type Diet = 'veg' | 'jain' | 'eggetarian' | 'nonveg';
 export type City = 'Bengaluru' | 'Mumbai' | 'Delhi' | 'Hyderabad' | 'Chennai' | 'Pune';
 export type User = { id: string, email: string | null };
 export type Profile = { /** What the site calls the person. Absent until they give one. */ name?: string, city: City, address: string | null, latitude: number, longitude: number, diet: Diet, allergens: string[], budget: number,
-  /** Another city that the saved address names, until the person says that the address is right. */
-  address_names?: { name: string, served: boolean }, /** The same, after the person said the address is right. */ address_kept?: { name: string, served: boolean } };
+  /** Whether the budget is our starting amount or one that the person set. Absent where that was never kept. */ budget_from?: 'start' | 'person',
+  /** Another city that the saved address names. Nothing is ordered until one of the two is corrected. */ address_names?: { name: string, served: boolean } };
 export type OrderLimits = { allergens: string[], diet?: Diet, max_total?: number, max_dish_price?: number };
-export type Limits = { saved: Pick<Profile, 'city' | 'diet' | 'allergens' | 'budget'>, order: OrderLimits };
+export type Limits = { saved: Pick<Profile, 'city' | 'diet' | 'allergens' | 'budget' | 'budget_from'>, order: OrderLimits };
 
 /** One dish from one kitchen. Search, menus and Genie all use this shape on screen. */
 export type Dish = {
@@ -31,6 +31,9 @@ export type Cart = { items: Line[], version: number, total: number, budget: numb
 type Eta = { origin: 'profile' | 'city_reference', minutes: number, prep_minutes: number, travel_minutes: number };
 export type Preview = { preview: Cart & { restaurant: { id: string, name: string }, destination: { city: City, source: string }, eta: Eta },
   confirmation_id: string, expires_at: string, stage: 1 | 2, code: string };
+/** Every kitchen of a plan that is left, for one yes. */
+export type PlanPreview = { preview: { kitchens: { part: string, position: number, restaurant: { id: string, name: string }, items: Line[], total: number, eta: Eta }[], total: number, spent: number, combined: number, limit: number, remaining: number,
+  destination: { city: City, source: string }, additional_approval_required: boolean }, confirmation_id: string, expires_at: string, stage: 1 | 2, code: string };
 export type Status = 'PLACED' | 'ACCEPTED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 export type Order = { order_id: string, restaurant: { id: string, name: string }, destination: { city: City }, eta: Eta, items: Line[], total: number,
   placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, group?: { id: string, people: number }, /** The meal plan it is one kitchen of. */ plan?: { id: string, position: number, kitchens: number }, history: { status: Status, at: string }[] };
@@ -89,7 +92,7 @@ export type Reply = {
   surprise?: { says: string, dishes: string[] },
   /** The person wants to order together with others, which has its own page. */
   group?: true, group_id?: string, /** A plan of several kitchens that was made of what was chosen. */ plan_id?: string,
-  tradeoff?: Tradeoff, meals?: Combination[], options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[], usage?: Usage
+  tradeoff?: Tradeoff, meals?: Combination[], options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, /** Several orders one answer is about. */ orders?: Order[], cart?: Cart, trace?: Trace[], usage?: Usage
 };
 /** What the provider reports for a delivery city. The link to it has to stand beside the data. */
 export type Weather = { city: string, sky: 'rainy' | 'cool' | 'hot' | 'neutral', condition: string, temperature: number, precipitation: number, observed_at: string, valid_until: string,
@@ -99,10 +102,12 @@ export type Past = { conversation_id: string, last_turn: string | null, busy: bo
   turns: (Reply & { turn_id: string, message: string, at: string })[] };
 
 export type GroupLine = { dish_id: string, name: string, quantity: number, unit_price: number, line_total: number, veg_type: Dish['veg_type'], spice_level: number, allergens: string[] };
+/** Food for the table: who eats it, who pays, and by how many portions each. */
+export type SharedLine = GroupLine & { conflicts: string[], eat: string[], everybody: boolean, pay: 'equal' | 'host' | 'custom', parts?: Record<string, number> };
 /** A group as one member sees it. What others may not eat or how much they can pay is never in it, only that something has to change. */
 export type Group = { id: string, title: string | null, status: 'open' | 'locked' | 'ordered' | 'cancelled', version: number, stamp: string, city: City, host: boolean, me: string, restaurant: Place,
   budget: number, limit: number, total: number, remaining: number, valid: boolean, conflicts: string[], additional_approval_required: boolean, /** Only for the host. */ table?: { diet: Diet, allergens: string[] },
-  people: { id: string, name: string, host: boolean, items: GroupLine[], own: number, shared: number, total: number, /** While nothing is ordered. */ state?: 'ready' | 'chosen' | 'proposed' | 'choosing', /** For the host, and about oneself. */ attention?: boolean }[], shared: (GroupLine & { conflicts: string[] })[],
+  people: { id: string, name: string, host: boolean, items: GroupLine[], own: number, shared: number, total: number, /** While nothing is ordered. */ state?: 'ready' | 'chosen' | 'proposed' | 'choosing', /** For the host, and about oneself. */ attention?: boolean }[], shared: SharedLine[], /** How the whole bill is divided. A person's total is what they pay. */ settle: { mode: 'individual' | 'equal' | 'host' | 'custom', parts?: Record<string, number> },
   mine: { name: string | null, diet: Diet, allergens: string[], budget: number, remaining: number, over: boolean, conflicts: Record<string, string[]>, saved: { diet: Diet, allergens: string[], budget: number }, extra: { diet: Diet | null, allergens: string[], budget: number | null },
     taste: Taste, /** Names what this person sees now. */ review: string, ready: boolean, /** They were done, and something changed. */ again: boolean, proposal?: Offered },
   /** The kitchen before this one. */ moved?: string, /** For everyone, and for the host to decide. */ suggested?: Offered,
@@ -114,7 +119,7 @@ export type Offered = { id: string, from: 'plan' | 'meal', items: (GroupLine & {
 export type GroupPlan = { key: string, kind: 'best' | 'cheaper' | 'faster' | 'stay' | 'other' | 'closest', kitchen: { id: string, name: string, cuisine: string, rating: number }, here: boolean, total: number, minutes: number,
   offered: number, kept: number, missing: number, given_up: number, shared?: { name: string, quantity: number, total: number, part: number }, mine?: { items: { dish_id: string, name: string, quantity: number, price: number }[], total: number }, why: string[] };
 export type Plans = { version: number, checked: number, fitting: number, plans: GroupPlan[], problem?: { why: 'group_budget', least: number } | { why: 'limits', fed: number, people: number } };
-export type GroupMenu = { version: number, hidden: number, dishes: (Dish & { table?: boolean })[], meals: { mine: Combination[], table: Combination[] } };
+export type GroupMenu = { version: number, hidden: number, dishes: (Dish & { table?: boolean, part?: 'main' | 'base' | 'side' | 'sweet' })[], meals: { mine: Combination[], table: Combination[] } };
 export type PlanPart = { id: string, position: number, status: 'pending' | 'approving' | 'failed' | 'placed' | 'cancelled' | 'skipped', restaurant: { id: string, name: string, cuisine: string, rating: number, is_open: boolean },
   items: (GroupLine & { /** The price seen before. */ was?: number, conflicts: string[] })[], total: number, minutes: number | null, conflicts: string[], error?: string, order?: { order_id: string, placed_at: string, status: Status } };
 /** A meal from several kitchens. Every sum is the server's. */

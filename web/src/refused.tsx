@@ -40,11 +40,11 @@ export function OverLimit({ dish, cart, close, swap, raise }: Way & { dish: New,
   const room = cart.items.filter(l => cart.total - l.line_total + l.quantity * dish.price <= cart.budget).sort((a, b) => a.line_total - b.line_total).slice(0, 2);
   const ui = useUi();
   return <Dialog title="That goes over your limit" onClose={close}>
-    <p>With {foodName(dish.name)} your order would come to <b>{inr(total)}</b>. {stated ? 'For this order you asked for' : 'Your saved limit is'} {upTo(cart.budget).toLowerCase()}{strict(cart.budget) ? '' : `, so it is ${inr(+(total - whole(cart.budget)).toFixed(2))} too much`}.</p>
+    <p>With {foodName(dish.name)} your order would come to <b>{inr(total)}</b>. {stated ? 'For this order you asked for' : 'The order limit in your profile is'} {upTo(cart.budget).toLowerCase()}{strict(cart.budget) ? '' : `, so it is ${inr(+(total - whole(cart.budget)).toFixed(2))} too much`}.</p>
     <Sums now={cart.total} then={total} limit={cart.budget} />
     {room.map(l => <button className="offer" key={l.dish_id} onClick={() => swap(l.dish_id)}><Icon name="repeat" size={20} /><span><b>Replace {l.name} with it</b>New total {inr(+(cart.total - l.line_total + l.quantity * dish.price).toFixed(2))}</span></button>)}
-    {stated ? <button className="offer" onClick={raise}><Icon name="rupee" size={20} /><span><b>Drop the limit for this order and add it</b>Your saved limit still applies.</span></button>
-      : <Link className="offer" to="/profile" onClick={close}><Icon name="user" size={20} /><span><b>Change my saved limit</b>In your profile. Only you can do this.</span></Link>}
+    {stated ? <button className="offer" onClick={raise}><Icon name="rupee" size={20} /><span><b>Drop the limit for this order and add it</b>The order limit in your profile still applies.</span></button>
+      : <Link className="offer" to="/profile" onClick={close}><Icon name="user" size={20} /><span><b>Change my order limit</b>In your profile. Only you can do this.</span></Link>}
     <button className="offer" onClick={() => ui.show(<LimitsDialog />)}><Icon name="list" size={20} /><span><b>Review budget</b>See every limit that applies and where it comes from.</span></button>
     <button className="btn deep wide" ref={first} onClick={close}>Keep my order as it is</button></Dialog>;
 }

@@ -73,3 +73,27 @@ test('M-05, M-06: two tabs cannot order a kitchen twice, and one kitchen can be 
   await page.getByRole('button', { name: 'Take it back in' }).click();
   await expect(page.locator('.lede')).toContainText('1 of 2 kitchens ordered');
 });
+
+test('9D: all kitchens of a plan go together with one yes, and the way back in is on the pages of orders', async ({ page }) => {
+  await visit(page);
+  await call(page, 'cart/items', { dish_id: 'D9006' });
+  const before = await cart(page);
+  await ask(page, 'masala dosa and bhel puri from different kitchens');
+  await page.locator('.turn').last().getByRole('button', { name: /^Order plan 1/ }).click();
+  await page.getByRole('link', { name: 'Open and review the plan' }).click();
+  await page.goto('/orders');
+  await page.getByRole('region', { name: 'Meals from several kitchens' }).getByRole('link', { name: /^Review/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Check');
+  await expect(page.locator('main')).toContainText('Masala Dosa');
+  await expect(page.locator('main')).toContainText('Bhel Puri');
+  await healthy(page);
+  await shot(page, 'plan-all');
+  await page.setViewportSize({ width: 360, height: 780 });
+  await fits(page);
+  expect((await call(page, 'orders')).body.total).toBe(0);
+  await page.getByRole('button', { name: /^Place (?:both|all|2) / }).click();
+  await expect(page).toHaveURL(/\/plans\/[0-9a-f-]{36}$/);
+  await expect(page.locator('.lede')).toContainText('Everything you wanted is ordered');
+  expect((await call(page, 'orders')).body.total).toBe(2);
+  expect(await cart(page)).toEqual(before);
+});

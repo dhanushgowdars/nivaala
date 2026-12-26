@@ -25,6 +25,6 @@ export function Checkout() {
     <div className="co"><div>
     <section className="what"><OrderFrom line={p.items[0]!} /><h2 className="sr">Dishes from {p.restaurant.name}</h2><ul className="lines">{p.items.map(l => <li key={l.dish_id}><Photo name={l.name} sizes="96px" /><div><b>{l.name}</b><span className="soft">{inr(l.unit_price)} each</span><Lists dish={l} /></div>
       <span className="lp"><Roll>{inr(l.line_total)}</Roll></span><Stepper dish={asDish(l)} small /></li>)}</ul></section>
-    <Checked cart={p} limits={limits} /><ToHome preview={p} profile={profile} /></div>
-    <Receipt a={a} checked={limited ? 'Checked against your limits' : 'Within your spending limit'} /></div></>;
+    <Checked cart={p} limits={limits} /></div>
+    <div className="coside"><Receipt a={a} checked={limited ? 'Checked against your limits' : 'Within your spending limit'} /><ToHome preview={p} profile={profile} /></div></div></>;
 }

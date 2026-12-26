@@ -27,7 +27,7 @@ const Tour = page(load.account, m => m.Tour);
 const Checkout = page(load.checkout, m => m.Checkout), Orders = page(load.orders, m => m.Orders), Track = page(load.orders, m => m.Track);
 const GroupPage = page(load.group, m => m.GroupPage), NewGroup = page(load.group, m => m.NewGroup), Join = page(load.group, m => m.Join), GroupCheckout = page(load.group, m => m.GroupCheckout);
 const PlannerPage = page(load.planner, m => m.PlannerPage), GroupsPage = page(load.groups, m => m.GroupsPage);
-const PlanPage = page(load.plan, m => m.PlanPage), PlanReview = page(load.plan, m => m.PlanReview);
+const PlanPage = page(load.plan, m => m.PlanPage), PlanReview = page(load.plan, m => m.PlanReview), PlanReviewAll = page(load.plan, m => m.PlanReviewAll);
 addEventListener('load', () => setTimeout(() => { for (const get of Object.values(load)) void get().catch(() => {}); }, 2500), { once: true });
 
 /** Path, name, the shorter name for a phone's bar, icon, and the other addresses that belong to it. */
@@ -52,7 +52,7 @@ function Shell() {
   const name = pathname.split('/')[1] || 'home';
   // A voice belongs to the page it was started on.
   useEffect(() => hush, [pathname]);
-  const elsewhere = profile?.address_names ?? profile?.address_kept;
+  const elsewhere = profile?.address_names;
   const here = (to: string, also: readonly string[]) => to === '/' + (name === 'home' ? '' : name) || also.includes(name);
   /** Every page that ends in the button that orders. */
   const approving = /^\/(?:group\/[^/]+\/checkout|plans\/[^/]+\/[^/]+)$/.test(pathname);
@@ -106,5 +106,5 @@ function useCalm() {
 export const App = () => <QueryClientProvider client={client}><BrowserRouter><GenieProvider><UiProvider><Trail /><Suspense fallback={<Loading what="Opening Nivaala" />}><Routes>
   <Route path="/welcome" element={<SignIn />} /><Route path="/welcome/guest" element={<Guest />} /><Route path="/welcome/new" element={<SignUp />} /><Route path="/join" element={<Join />} />
   <Route element={<Members><Shell /></Members>}><Route index element={<Home />} /><Route path="explore" element={<Explore />} /><Route path="dish/:name" element={<DishPage />} /><Route path="restaurant/:id" element={<Kitchen />} />
-    <Route path="genie" element={<GeniePage />} /><Route path="checkout" element={<Checkout />} /><Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<Track />} /><Route path="planner" element={<PlannerPage />} /><Route path="groups" element={<GroupsPage />} /><Route path="group/new" element={<NewGroup />} /><Route path="group/:id" element={<GroupPage />} /><Route path="group/:id/checkout" element={<GroupCheckout />} /><Route path="plans/:id" element={<PlanPage />} /><Route path="plans/:id/:part" element={<PlanReview />} /><Route path="profile" element={<ProfilePage />} /><Route path="connect" element={<Connect />} /><Route path="tour" element={<Tour />} />
+    <Route path="genie" element={<GeniePage />} /><Route path="checkout" element={<Checkout />} /><Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<Track />} /><Route path="planner" element={<PlannerPage />} /><Route path="groups" element={<GroupsPage />} /><Route path="group/new" element={<NewGroup />} /><Route path="group/:id" element={<GroupPage />} /><Route path="group/:id/checkout" element={<GroupCheckout />} /><Route path="plans/:id" element={<PlanPage />} /><Route path="plans/:id/all" element={<PlanReviewAll />} /><Route path="plans/:id/:part" element={<PlanReview />} /><Route path="profile" element={<ProfilePage />} /><Route path="connect" element={<Connect />} /><Route path="tour" element={<Tour />} />
     <Route path="*" element={<div className="mid"><h1>There is nothing at this address</h1><Link className="btn go" to="/">Go home</Link></div>} /></Route></Routes></Suspense></UiProvider></GenieProvider></BrowserRouter></QueryClientProvider>;

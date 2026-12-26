@@ -6,13 +6,14 @@ import { AmountField } from '../amount.tsx';
 import { Lists, Minutes } from '../food.tsx';
 import { Chosen, KitchenFinder } from '../kitchenfinder.tsx';
 import { address, invite, keep, made, useGroup, useGrouping, useGroupMenu } from '../group.ts';
-import { LimitFields, readLimits } from '../limits.tsx';
+import { LimitFields, readStart } from '../limits.tsx';
 import { MealCard } from '../meal.tsx';
 import { GroupChat, useRoom } from '../groupchat.tsx';
 import { Face, FinalReview, readiness, Roster } from '../workspace.tsx';
 import { Planner, Progress, Ready, STATE, Suggested, Sure } from '../planning.tsx';
 import { Review, useApproval } from '../approve.tsx';
 import { Shares } from '../shares.tsx';
+import { Mine, Settled, ShareDialog, Split } from '../sharing.tsx';
 import { Sign } from '../sign.tsx';
 import { become, useProfile, useRefresh, useUser } from '../state.tsx';
 import { Dialog, DietMark, Failed, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
@@ -23,14 +24,15 @@ type Kitchen = Awaited<ReturnType<typeof getKitchens>>['kitchens'][number];
 const NameField = ({ value, label = 'Your name in the group' }: { value?: string | null, label?: string }) => <label className="fl"><span>{label} <span className="soft">Optional</span></span><input name="name" maxLength={40} autoComplete="given-name" defaultValue={value ?? ''} pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>;
 /** What everybody together may cost. It can go above the host's own saved limit, which is for one person's order, but only when they say so
     for this group. The server asks for the same yes. */
-function GroupAmount({ value, saved, allowed }: { value: number, saved: number, allowed?: boolean }) {
+function GroupAmount({ value, saved, allowed, fresh }: { value: number, saved: number, allowed?: boolean, /** Nobody typed this amount yet. */ fresh?: boolean }) {
   const [typed, setTyped] = useState(value), above = typed > saved;
-  return <div onInput={e => { const t = e.target as HTMLInputElement; if (t.name === 'budget') setTyped(Number(t.value) || 0); }}><AmountField label="Most for the whole group" value={value} />
+  return <div onInput={e => { const t = e.target as HTMLInputElement; if (t.name === 'budget') setTyped(Number(t.value) || 0); }}><AmountField label="Most for the whole group" value={value} />{fresh && <p className="soft small">Filled in with the order limit from your profile. Change it to what the group may spend.</p>}
     <p className="soft small">This is for everybody together. Each person’s own limit still holds for their part, and yours for your part.</p>
-    {above && <label className="gabove"><input type="checkbox" name="above_saved" required defaultChecked={allowed} /><span><b>Allow up to {inr(typed)} for this group only.</b> It is more than your saved limit for one order, {inr(saved)}, which stays as it is.</span></label>}</div>;
+    {above && <label className="gabove"><input type="checkbox" name="above_saved" required defaultChecked={allowed} /><span><b>Allow up to {inr(typed)} for this group only.</b> It is more than the order limit in your profile, {inr(saved)}, which stays as it is.</span></label>}</div>;
 }
 const amountOf = (f: FormData) => ({ budget: Number(f.get('budget')), ...(f.get('above_saved') ? { above_saved: true } : {}) });
 const text = (f: FormData, key: string) => String(f.get(key) ?? '').trim() || null;
+const listed_ = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 const refused = (error: unknown) => offline(error) ? 'We could not reach the server. Try again.' : (error as ApiError).body.error ?? 'Check the details and try again.';
 
 /** Starts a group. Everything that limits it is the host's own saved profile, so the page says so before anything is typed. */
@@ -76,7 +78,7 @@ export function NewGroup() {
         <div className="opts"><label><input type="radio" name="meal" value="me" defaultChecked={!many} /><span>For me</span></label><label><input type="radio" name="meal" value="everyone" defaultChecked={many} /><span>For everyone to share</span></label><label><input type="radio" name="meal" value="" /><span>Start without it</span></label></div>
         <p className="soft small">It comes as a suggestion. Nothing is chosen until you take it.</p></fieldset> : <p className="alert"><b>This meal cannot come along as it was.</b> A dish of it is no longer on the menu within your limits. You can start the group without it.</p>)}
       {brought.length > 0 && at !== from && <p className="soft small">The meal is from another kitchen, so it does not come along.</p>}
-      <GroupAmount value={profile.budget} saved={profile.budget} />
+      <GroupAmount value={profile.budget} saved={profile.budget} fresh />
       <label className="fl"><span>Name of the group <span className="soft">Optional</span></span><input name="title" maxLength={40} placeholder="Friday lunch" pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>
       <NameField value={profile.name} />
       <label className="fl">Invitation link works for<select name="hours" defaultValue="6"><option value="1">1 hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="24">24 hours</option></select></label>
@@ -88,7 +90,7 @@ export function NewGroup() {
 export function Join() {
   useTitle('Join a group order');
   const { hash } = useLocation(), go = useNavigate(), client = useQueryClient(), refresh = useRefresh();
-  const { data: user, isPending } = useUser();
+  const { data: user, isPending } = useUser(), { data: profile } = useProfile();
   const [token, setToken] = useState(() => /^#[\w-]{43}$/.test(hash) ? hash.slice(1) : invite.get());
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   // The invitation leaves the address at once, so it is not in the history or in a picture of the page.
@@ -106,8 +108,8 @@ export function Join() {
     setError('');
     try {
       // A new person says what they may eat first, as on every other way in. It belongs to their visit and is not shown to the group.
-      if (!user) become(await api<User>('auth/guest', { city: g.city, ...readLimits(f) }));
-      const { group } = await api<{ group: Group }>('groups/join', { invitation: token, name: text(f, 'name') });
+      if (!user) become(await api<User>('auth/guest', { city: g.city, ...readStart(f) }));
+      const { group } = await api<{ group: Group }>('groups/join', { invitation: token, name: text(f, 'name'), ...(f.get('accept_city') ? { accept_city: g.city } : {}) });
       invite.set();
       client.setQueryData(['group', group.id], group);
       void refresh('groups');
@@ -118,8 +120,10 @@ export function Join() {
     <p className="ofrom"><Sign id={g.restaurant.id} name={g.restaurant.name} size={52} /><span><b>{g.restaurant.name}</b><br /><span className="soft">{g.restaurant.cuisine}</span></span></p>
     {g.group_id ? <Link className="btn go wide" to={'/group/' + g.group_id} onClick={() => invite.set()}>Open the group</Link>
       : <form className="form" onSubmit={enter}><NameField />{user ? <p className="soft">Your saved diet, allergens and limit apply. You can add more for this group after you join.</p> : <LimitFields start />}
+        <section className="gdest" aria-label="Where the food goes"><Icon name="pin" size={22} /><div><b>Delivered to the host in {g.city}</b><p>One order, one kitchen and one address. Yours is not needed.</p>
+          {user && profile && profile.city !== g.city && <><p className="pcity">You look at food in {profile.city} now. Nothing from {profile.city} can be added here, and your own city stays as it is.</p><label className="gabove"><input type="checkbox" name="accept_city" value="1" required /><span><b>I know that this food goes to {g.city}.</b></span></label></>}</div></section>
         <section className="gsee" aria-labelledby="hsee"><h2 id="hsee">Who sees what</h2><dl>
-          <div><dt><Icon name="eye" size={18} />Everybody in the group</dt><dd>Your name, the food you choose, what it costs, and whether you are done.</dd></div>
+          <div><dt><Icon name="eye" size={18} />Everybody in the group</dt><dd>Your name, the food you choose, what you share and pay, and whether you are done.</dd></div>
           <div><dt><Icon name="user" size={18} />Only the host</dt><dd>What shared food has to leave out, for all of you together and without names. In a group of two, the host can tell that it is about you.</dd></div>
           <div><dt><Icon name="x" size={18} />Nobody in the group</dt><dd>Your own spending limit, your past orders, and the meals that are suggested to you. If food does not fit somebody’s limits, the others only read that it does not. From sums and refusals a person who tries can still guess roughly how much you have left.</dd></div></dl></section>
         {error && <p className="alert" role="alert"><b>{error}</b></p>}<button className="btn go wide" disabled={busy}>Join the group</button></form>}
@@ -136,7 +140,7 @@ function Count({ line: l, shared = false, act, busy }: { line: Pick<GroupLine, '
     <button disabled={busy} onClick={() => set(l.quantity - 1)} aria-label={l.quantity === 1 ? `Remove ${what}` : `One fewer ${what}`}><Icon name={l.quantity === 1 ? 'trash' : 'minus'} size={18} /></button><b aria-live="polite"><Roll>{l.quantity}</Roll></b>
     <button disabled={busy} onClick={() => set(l.quantity + 1)} aria-label={`One more ${what}`}><Icon name="plus" size={18} /></button></div></span>;
 }
-const Line = ({ of: l, bad = [], children }: { of: GroupLine, bad?: string[], children?: ReactNode }) => <li className={bad.length ? 'bad' : ''}><Photo name={l.name} sizes="64px" /><div><b>{children ? '' : `${l.quantity} × `}{l.name}</b><Lists dish={l} />{bad.map(c => <p className="no" key={c}>{together(c, 'This dish')}</p>)}</div><span className="lp"><Roll>{inr(l.line_total)}</Roll></span>{children}</li>;
+const Line = ({ of: l, bad = [], under, children }: { of: GroupLine, bad?: string[], under?: ReactNode, children?: ReactNode }) => <li className={bad.length ? 'bad' : ''}><Photo name={l.name} sizes="64px" /><div><b>{children ? '' : `${l.quantity} × `}{l.name}</b><Lists dish={l} />{bad.map(c => <p className="no" key={c}>{together(c, 'This dish')}</p>)}{under}</div><span className="lp"><Roll>{inr(l.line_total)}</Roll></span>{children}</li>;
 
 function Invitation({ g, act, busy }: { g: Group, act: Act, busy: boolean }) {
   const ui = useUi(), works = !!g.invitation, shown = made(g);
@@ -155,7 +159,7 @@ function MyLimits({ g }: { g: Group }) {
     <form className="form" onSubmit={async e => { e.preventDefault(); const f = new FormData(e.currentTarget), budget = text(f, 'budget'); if (await act('me', { name: text(f, 'name'), diet: text(f, 'diet'), allergens: f.getAll('allergens'), budget: budget === null ? null : Number(budget), heat: text(f, 'heat'), appetite: text(f, 'appetite') }, 'Saved for this group.')) ui.close(); }}>
       <NameField value={g.mine.name} /><label className="fl">I eat<select name="diet" defaultValue={extra.diet ?? ''}><option value="">As in my profile</option>{Object.entries(DIETS).filter(([k]) => k !== 'nonveg').map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <fieldset><legend>Also leave out</legend><div className="opts">{Object.keys(ALLERGENS).filter(a => !saved.allergens.includes(a)).map(a => <label key={a}><input type="checkbox" name="allergens" value={a} defaultChecked={extra.allergens.includes(a)} /><span>{capital(allergen(a))}</span></label>)}</div></fieldset>
-      <AmountField label="Most for my part" value={extra.budget} max={saved.budget} tooMuch={`${inr(saved.budget)} is your saved maximum for one order.`} optional />
+      <AmountField label="Most for my part" value={extra.budget} max={saved.budget} tooMuch={`${inr(saved.budget)} is the order limit in your profile.`} optional />
       <div className="pair"><label className="fl">I feel like<select name="heat" defaultValue={taste.heat ?? ''}><option value="">Any spice</option><option value="hot">Spicy food</option><option value="mild">Mild food</option></select></label><label className="fl">And something<select name="appetite" defaultValue={taste.appetite ?? ''}><option value="">Of any size</option><option value="light">Light</option><option value="filling">Filling</option></select></label></div>
       <p className="soft small">The last two only shape what is suggested to you. The host sees how many wishes a plan meets, not whose they are.</p><button className="btn go wide" disabled={busy}>Save</button></form></Dialog>;
 }
@@ -166,10 +170,11 @@ function GroupBudget({ g }: { g: Group }) {
 }
 const SHOWN = 12;
 function Menu({ g, menu, act, busy }: { g: Group, menu: GroupMenu } & Omit<Choosing, 'open'>) {
-  const [all, setAll] = useState(false), [words, setWords] = useState('');
+  const [all, setAll] = useState(false), [words, setWords] = useState(''), [part, setPart] = useState(''), ui = useUi();
+  const PARTS = [['main', 'Mains'], ['base', 'Rice and breads'], ['side', 'Sides and snacks'], ['sweet', 'Desserts']].map(([k, name]) => [k!, name!, menu.dishes.filter(d => d.part === k).length] as const).filter(([, , n]) => n > 0);
   const many = g.host && g.people.length > 1, own = g.people.find(p => p.id === g.me)!.items;
   const add = (items: { id: string, price: number, quantity?: number }[], shared: boolean, done: string) => void act('items', { operation: 'add', shared, items: items.map(i => ({ dish_id: i.id, quantity: i.quantity ?? 1, expected_price: i.price })) }, done);
-  const found = menu.dishes.filter(d => d.name.toLowerCase().includes(words.trim().toLowerCase())), list = all || words ? found : found.slice(0, SHOWN);
+  const found = menu.dishes.filter(d => d.name.toLowerCase().includes(words.trim().toLowerCase()) && (!part || !PARTS.some(([k]) => k === part) || d.part === part)), list = all || words || part ? found : found.slice(0, SHOWN);
   const meals = (of: Combination[], shared: boolean, lead: string, note: string) => of.length > 0 && <section aria-label={lead}><h3 className="gh3">{lead}</h3><p className="soft small">{note}</p><div className="meals">{of.map((m, i) => <MealCard key={m.items.map(d => d.id + d.quantity).join()} of={m} flat lead={`Idea ${i + 1}`} label={`${lead}, idea ${i + 1}`} left={shared ? `Leaves ${inr(m.left)} for the group` : `${inr(m.left)} left of ${inr(m.limit)}`}>
     <button className="btn go wide" disabled={busy} onClick={() => add(m.items, shared, shared ? 'Added for everyone.' : 'Added to your food.')}>{shared ? 'Add for everyone' : 'Add this meal'}, {inr(m.total)}</button></MealCard>)}</div></section>;
   // Two limits, each on its own: what this person may still spend on themselves, and what the whole group has left.
@@ -181,11 +186,12 @@ function Menu({ g, menu, act, busy }: { g: Group, menu: GroupMenu } & Omit<Choos
     <section aria-labelledby="hmenu"><h2 id="hmenu">Menu for you</h2><p className="soft">{plural(menu.dishes.length, 'dish fits', 'dishes fit')} what you eat and your own limit{menu.hidden > 0 && `. ${plural(menu.hidden, 'other is', 'others are')} left out`}.</p>
       <dl className="gleft"><div><dt>Left for you</dt><dd className={mineLeft <= 0 ? 'no' : ''}>{inr(Math.max(0, mineLeft))}</dd></div><div><dt>Left in the group</dt><dd className={groupLeft <= 0 ? 'no' : ''}>{inr(Math.max(0, groupLeft))}</dd></div></dl>
       {menu.dishes.length > SHOWN && <label className="msearch"><span className="sr">Search this menu</span><Icon name="search" size={18} /><input value={words} onChange={e => setWords(e.target.value)} placeholder="Search this menu" /></label>}
+      {PARTS.length > 1 && <div className="opts gparts" role="group" aria-label="Part of the menu">{PARTS.map(([k, name, n]) => <label key={k}><input type="checkbox" checked={part === k} onChange={() => setPart(part === k ? '' : k)} /><span>{name}<small aria-hidden="true">{n}</small></span></label>)}</div>}
       <div className="gmenu">{list.map((d: Dish & { table?: boolean }) => { const mine = own.find(l => l.dish_id === d.id), no = stop(d.price); return <article key={d.id}><Photo name={d.name} sizes="96px" />
-        <div><h3>{d.name}</h3><p className="facts"><DietMark type={d.veg_type} /><b>{inr(d.price)}</b><Minutes of={d.minutes} /><Rating of={d.rating} what="Dish rated" /><Heat level={d.spice} /></p><Lists dish={d} />{!mine && no && <p className="no small">{no}</p>}{many && d.table && !stop(d.price, true) && <button className="link" disabled={busy} onClick={() => add([d], true, `${d.name} added for everyone.`)}>Add for everyone<span className="sr">: {d.name}</span></button>}</div>
+        <div><h3>{d.name}</h3><p className="facts"><DietMark type={d.veg_type} /><b>{inr(d.price)}</b><Minutes of={d.minutes} /><Rating of={d.rating} what="Dish rated" /><Heat level={d.spice} /></p><Lists dish={d} />{!mine && no && <p className="no small">{no}</p>}{many && d.table && !stop(d.price, true) && <button className="link" disabled={busy} onClick={() => add([d], true, `${d.name} added for everyone.`)}>Add for everyone<span className="sr">: {d.name}</span></button>}{many && !stop(d.price, true) && <button className="link" disabled={busy} onClick={() => ui.show(<ShareDialog g={g} dish={{ ...d, table: !!d.table }} line={g.shared.find(l => l.dish_id === d.id)} act={act} />)}>Share with some<span className="sr">: {d.name}</span></button>}</div>
         {mine ? <Count line={mine} act={act} busy={busy} /> : <span className="qty"><button className="add sm" disabled={busy || !!no} onClick={() => add([d], false, `${d.name} added.`)} aria-label={`Add ${d.name}, ${inr(d.price)}`}><Icon name="plus" size={16} />Add</button></span>}</article>; })}</div>
       {!list.length && <p>{words ? 'No dish by that name fits here.' : 'Nothing on this menu fits your limits now.'}</p>}
-      {!words && found.length > list.length && <button className="btn line" onClick={() => setAll(true)}>Show all {found.length}</button>}</section></>;
+      {!words && !part && found.length > list.length && <button className="btn line" onClick={() => setAll(true)}>Show all {found.length}</button>}</section></>;
 }
 
 /** The host's review of the locked group. It orders the group and nothing else. */
@@ -201,7 +207,7 @@ export function GroupCheckout() {
 /** Everything about one group. What the others chose arrives by itself. */
 export function GroupPage() {
   const { id = '' } = useParams(), go = useNavigate(), ui = useUi(), refresh = useRefresh(), [q, setQ] = useSearchParams();
-  const { data: g, error, refetch } = useGroup(id), chat = useRoom(id, q.get('tab') === 'chat', !!g), { data: menu } = useGroupMenu(g), { act, busy } = useGrouping(id);
+  const { data: g, error, refetch } = useGroup(id), chat = useRoom(id, q.get('tab') === 'chat', !!g), { data: menu } = useGroupMenu(g), { act, busy } = useGrouping(id), { data: profile } = useProfile();
   useTitle(g?.title ?? 'Group order');
   // Ordered here or in another tab.
   const was = useRef(g?.status);
@@ -213,8 +219,11 @@ export function GroupPage() {
   const leave = () => ui.show(<Sure title="Leave this group?" yes="Leave" onYes={async () => { if (await act('leave')) { void refresh('groups'); ui.say('You left the group.'); void go('/groups', { replace: true }); } }}><p>Your food is taken out of the order. The others keep theirs.</p></Sure>);
   const cancel = () => ui.show(<Sure title="Cancel this group?" yes="Cancel the group" no="Keep it" onYes={() => void act('cancel', {}, 'The group is cancelled. Nothing was ordered.')}><p>Nobody can add food any more and nothing is ordered. This cannot be undone.</p></Sure>);
   const friends = g.people.filter(p => !p.host), undone = friends.filter(p => p.state !== 'ready'), all = readiness(g);
-  const lock = (waited: boolean) => void act('lock', { expected_version: g.version, ...(waited ? { everyone_ready: true } : {}) }, 'Locked. Check it and go on.');
-  const finish = () => !undone.length ? lock(friends.length > 0) : ui.show(<Sure title={`${plural(undone.length, 'friend is', 'friends are')} not done yet`} yes="Lock without waiting" no="Wait for them" onYes={() => lock(false)}><ul className="gwait">{undone.map(p => <li key={p.id}><b>{p.name}</b> <span className="soft">{STATE[p.state!][1]}</span></li>)}</ul><p>If you lock now, they cannot add or change food until you reopen the group.</p></Sure>);
+  const lock = (without: number) => void act('lock', { expected_version: g.version, ...(without ? { leave_unfinished: without } : friends.length ? { everyone_ready: true } : {}) }, 'Locked. Check it and go on.');
+  /** Not done, and they would pay for more than what they chose for themselves. The server asks for their own yes, and so does this page. */
+  const owing = undone.filter(p => p.total > 0 && (g.settle.mode !== 'individual' || p.shared > 0));
+  const finish = () => !undone.length ? lock(0) : owing.length ? ui.show(<Dialog title="Somebody has to agree first" onClose={ui.close}><p>{listed_(owing.map(p => p.name))} would pay for shared food or a part of the common bill and {owing.length === 1 ? 'has' : 'have'} not said yes to it. Nobody can say that for them.</p><p className="soft">Wait for them, take them off the shared food, cover it yourself, or remove them from the group.</p><button className="btn deep wide" onClick={ui.close}>All right</button></Dialog>)
+    : ui.show(<Sure title={`${plural(undone.length, 'friend is', 'friends are')} not done yet`} yes={`Lock without ${undone.length === 1 ? undone[0]!.name : 'them'}`} no="Wait for them" onYes={() => lock(undone.length)}><ul className="gwait">{undone.map(p => <li key={p.id}><b>{p.name}</b> <span className="soft">{STATE[p.state!][1]}</span></li>)}</ul><p>They have not checked their food. If you lock now, it is ordered as it is, and they cannot add or change anything until you reopen the group.</p></Sure>);
   const status = { open: all.friends && all.done === all.friends && all.host ? g.host ? 'Ready to lock' : 'Waiting for the host' : g.host ? 'Open for choosing' : me.items.length ? 'Open for changes' : 'Choose your food', locked: g.host ? 'Locked. Nothing is ordered yet' : 'The host has locked the group and checks the order', ordered: 'Ordered', cancelled: 'Cancelled. Nothing was ordered' }[g.status];
   const used = Math.min(100, g.total / Math.max(g.limit, .01) * 100), suggested = open && (!!g.mine.proposal || !!g.suggested);
   const tabs = [['people', 'People', 'people'], ...(open ? [['menu', 'My food and menu', 'pot']] : [['menu', 'My food', 'pot']]), ...(g.host && open ? [['plans', 'Genie’s plans', 'star']] : []), ['review', 'Final review', 'list'], ['chat', 'Chat', 'chat']] as [string, string, IconName][];
@@ -223,29 +232,31 @@ export function GroupPage() {
   const removes = g.host && open ? (p: Group['people'][number]) => !p.host && <button className="link" disabled={busy} onClick={() => ui.show(<Sure title={`Remove ${p.name}?`} yes="Remove" onYes={() => void act('remove', { person: p.id }, `${p.name} is no longer in the group.`)}><p>Their food is taken out and they cannot come back.{g.invitation && ' The invitation link is replaced, because they know the old one.'}</p></Sure>)}>Remove<span className="sr"> {p.name}</span></button> : undefined;
   const next = g.status === 'cancelled' || g.status === 'ordered' ? '' : g.host ? !open ? 'Check out when you are happy with it, or reopen it for changes.' : g.people.length < 2 ? 'Send the invitation link, or choose your own food first.' : undone.length ? `${plural(undone.length, 'friend is', 'friends are')} still choosing. You can lock when they are done.` : !g.total ? 'Your friends are done, and nobody has food yet.' : !all.host ? 'Your friends are done. You have no food of your own yet: choose some, or lock the group without it.' : 'Everybody is done. Look at the final review and lock it.'
     : !open ? 'Nothing to do. The host approves the order.' : g.mine.ready ? 'You are done. You can still change your food until the host locks.' : me.items.length ? 'Say that you are done, so the host knows.' : 'Choose your food from the menu.';
-  return <><header className="ghead"><Sign id={g.restaurant.id} name={g.restaurant.name} size={64} /><div><h1>{g.title ?? 'Group order'}</h1><p className="lede">{g.restaurant.name}, {g.city}. {plural(g.people.length, 'person', 'people')}</p><p className={'gst ' + g.status} role="status"><Icon name={open ? 'clock' : g.status === 'cancelled' ? 'x' : 'check'} size={18} />{status}</p>{next && <p className="gnext"><b>Next:</b> {next}</p>}</div></header>
+  return <><header className="ghead"><Sign id={g.restaurant.id} name={g.restaurant.name} size={64} /><div><h1>{g.title ?? 'Group order'}</h1><p className="lede">{g.restaurant.name}. {plural(g.people.length, 'person', 'people')}, delivered to {g.host ? 'you' : 'the host'} in {g.city}</p>{!g.host && profile && profile.city !== g.city && checking && <p className="soft small">You look at food in {profile.city} elsewhere. Only {g.restaurant.name} in {g.city} counts for this group.</p>}<p className={'gst ' + g.status} role="status"><Icon name={open ? 'clock' : g.status === 'cancelled' ? 'x' : 'check'} size={18} />{status}</p>{next && <p className="gnext"><b>Next:</b> {next}</p>}</div></header>
     {g.status === 'ordered' && <div className="gdone"><b>{g.order?.status === 'CANCELLED' ? 'The order was cancelled.' : 'The host approved this order.'}</b> <span>Orders are simulated. No kitchen cooks and no one delivers.</span>{g.order?.order_id && <Link className="btn line" to={'/orders/' + g.order.order_id}>Follow the order</Link>}</div>}
     <div className="gcols"><div className="gmain">
-      {suggested && <div className="gwaits">{g.mine.proposal && <Suggested g={g} of={g.mine.proposal} act={act} busy={busy} />}{g.suggested && <Suggested g={g} of={g.suggested} act={act} busy={busy} everyone />}</div>}
-      <div className="gtabs" role="tablist" aria-label="Parts of this group" onKeyDown={e => { const at = tabs.findIndex(([k]) => k === tab), to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); const key = tabs[(to + tabs.length) % tabs.length]![0]; go_(key); document.getElementById('gt-' + key)?.focus({ preventScroll: true }); }}>{tabs.map(([k, name, icon]) => <button key={k} role="tab" id={'gt-' + k} ref={el => { const bar = el?.parentElement; if (el && bar && k === tab) bar.scrollLeft = el.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2; }} aria-selected={k === tab} aria-controls="gpanel" tabIndex={k === tab ? 0 : -1} onClick={() => go_(k)}><Icon name={icon} size={18} />{name}{k === 'chat' && chat.unread > 0 && <em className="new1">{chat.unread}<span className="sr"> new</span></em>}</button>)}</div>
+      {suggested && tab !== 'menu' && <div className="gnote1" role="status"><Icon name="star" size={20} /><p><b>{g.mine.proposal && g.suggested ? 'Two suggestions wait' : g.mine.proposal ? g.mine.proposal.items.length ? 'A meal is suggested to you' : 'The kitchen changed' : 'A dish to share is suggested'}.</b> Nothing is chosen until you answer.</p><button className="btn line" onClick={() => go_('menu')}>Look at {g.mine.proposal && g.suggested ? 'them' : 'it'}</button></div>}
+      <div className="gtabs" role="tablist" aria-label="Parts of this group" onKeyDown={e => { const at = tabs.findIndex(([k]) => k === tab), to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); const key = tabs[(to + tabs.length) % tabs.length]![0]; go_(key); document.getElementById('gt-' + key)?.focus({ preventScroll: true }); }}>{tabs.map(([k, name, icon]) => <button key={k} role="tab" id={'gt-' + k} ref={el => { const bar = el?.parentElement; if (el && bar && k === tab) bar.scrollLeft = el.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2; }} aria-selected={k === tab} aria-controls="gpanel" tabIndex={k === tab ? 0 : -1} onClick={() => go_(k)}><Icon name={icon} size={18} />{name}{k === 'menu' && suggested && <em className="new1">1<span className="sr"> suggestion waits</span></em>}{k === 'chat' && chat.unread > 0 && <em className="new1">{chat.unread}<span className="sr"> new</span></em>}</button>)}</div>
       <div id="gpanel" role="tabpanel" aria-labelledby={'gt-' + tab} className="gmain">
       {tab === 'people' && <>{g.host && open && <Invitation g={g} act={act} busy={busy} />}<Roster g={g} remove={removes} /></>}
       {tab === 'plans' && (g.people.length > 1 ? <Planner g={g} act={act} busy={busy} /> : <section className="gplan"><h2>Genie’s plan for the group</h2><p>A plan needs somebody to plan for. Invite a friend first, and Genie can suggest a meal to each of you.</p><button className="btn line" onClick={() => go_('people')}>Invite friends</button></section>)}
       {tab === 'chat' && <GroupChat id={g.id} room={chat} />}
-      {tab === 'review' && <FinalReview g={g} open={go_} />}
+      {tab === 'review' && <FinalReview g={g} open={go_} act={act} busy={busy} />}
       {tab === 'menu' && <><section aria-labelledby="hmine"><div className="sh"><h2 id="hmine">Your food</h2>{open && <button className="link" onClick={() => ui.show(<MyLimits g={g} />)}>My limits and wishes</button>}</div>
         {g.moved && open && !g.mine.ready && !me.items.length && <p className="gmoved"><Icon name="store" size={18} />The host moved the group from {g.moved} to {g.restaurant.name}.</p>}
+        {open && g.mine.proposal && <Suggested g={g} of={g.mine.proposal} act={act} busy={busy} />}
         {me.items.length ? <ul className="lines">{me.items.map(l => <Line key={l.dish_id} of={l} bad={g.mine.conflicts[l.dish_id]}>{open && <Count line={l} act={act} busy={busy} />}</Line>)}</ul> : !g.mine.proposal && <p className="soft">{open ? 'Nothing yet. Choose from the ideas or the menu below.' : 'You chose nothing for yourself.'}</p>}
-        <p className="sum"><span>Your part{me.shared > 0 && `, ${inr(me.shared)} of it shared`}</span><b><Roll>{inr(me.total)}</Roll></b></p>{checking && <p className={g.mine.over ? 'no' : 'soft small'}>{g.mine.over ? `${inr(-g.mine.remaining)} over your own limit of ${inr(g.mine.budget)}. Choose less, or ask the host to share less.` : `${inr(g.mine.remaining)} left of your own ${inr(g.mine.budget)}. Only you see this.`}</p>}
+        <p className="sum"><span>{g.settle.mode === 'individual' ? 'Your part' : 'You pay'}{me.shared > 0 && g.settle.mode === 'individual' && `, ${inr(me.shared)} of it shared`}</span><b><Roll>{inr(me.total)}</Roll></b></p>{checking && <p className={g.mine.over ? 'no' : 'soft small'}>{g.mine.over ? `${inr(-g.mine.remaining)} over your own limit of ${inr(g.mine.budget)}. Choose less, or ask the host to share less.` : `${inr(g.mine.remaining)} left of your own ${inr(g.mine.budget)}. Only you see this.`}</p>}
         {!g.host && open && <Ready g={g} act={act} busy={busy} />}</section>
-      {(g.shared.length > 0 || open && g.people.length > 1) && <section aria-labelledby="hshared"><h2 id="hshared">For everyone</h2>{g.shared.length ? <ul className="lines">{g.shared.map(l => <Line key={l.dish_id} of={l} bad={l.conflicts}>{open && g.host && <Count line={l} shared act={act} busy={busy} />}</Line>)}</ul> : <p className="soft">{g.host ? 'Nothing shared yet. Only you add food for everyone.' : 'Nothing shared yet. The host adds food for everyone.'}</p>}
-        <p className="soft small">Split evenly between {plural(g.people.length, 'person', 'people')}.{checking && g.table && (g.table.diet !== 'nonveg' || g.table.allergens.length > 0) && ` It has to be ${[g.table.diet !== 'nonveg' && DIETS[g.table.diet].toLowerCase(), g.table.allergens.length > 0 && `without ${listed(g.table.allergens)}`].filter(Boolean).join(' and ')}.`}</p></section>}
+      {(g.shared.length > 0 || g.suggested || open && g.people.length > 1) && <section aria-labelledby="hshared"><h2 id="hshared">Food to share</h2>
+        {open && g.suggested && <Suggested g={g} of={g.suggested} act={act} busy={busy} everyone />}
+        {g.shared.length ? <ul className="lines gsharedl">{g.shared.map(l => <Line key={l.dish_id} of={l} bad={l.conflicts} under={<Split g={g} line={l}>{g.host && open && g.people.length > 1 && <button className="link" disabled={busy} onClick={() => ui.show(<ShareDialog g={g} dish={{ id: l.dish_id, name: l.name, price: l.unit_price }} line={l} act={act} />)}>Who eats and pays<span className="sr">: {l.name}</span></button>}<Mine g={g} line={l} act={act} busy={busy} /></Split>}>{open && g.host && <Count line={l} shared act={act} busy={busy} />}</Line>)}</ul> : <p className="soft">{g.host ? 'Nothing shared yet. Add a dish for everyone or for some of you from the menu below.' : 'Nothing shared yet. The host can put food on the table, and you say whether you want to share it.'}</p>}
+        {checking && g.table && (g.table.diet !== 'nonveg' || g.table.allergens.length > 0) && <p className="soft small">Food for everybody has to be {[g.table.diet !== 'nonveg' && DIETS[g.table.diet].toLowerCase(), g.table.allergens.length > 0 && `without ${listed(g.table.allergens)}`].filter(Boolean).join(' and ')}. Food for some of you has to fit those who eat it.</p>}</section>}
       {open && (menu ? <Menu g={g} menu={menu} act={act} busy={busy} /> : <Loading what="Reading the menu" />)}</>}</div></div>
       <aside className="gside" aria-label="The whole group"><section className="rcpt"><h2>Group total</h2>
         {open && <Progress g={g} />}<ul className="gmini">{g.people.map(p => <li key={p.id}><Face of={p} /><span>{p.name}{p.id === g.me && ' (you)'}</span>{p.state === 'ready' && <Icon name="check" size={16} />}<b>{inr(p.total)}</b></li>)}</ul>
-        <p className="sum"><span>Order total</span><b><Roll>{inr(g.total)}</Roll></b></p>
-        {checking && <div className="budget"><p><span>Limit for the group: {inr(g.limit)}</span><b>{g.remaining < 0 ? `${inr(-g.remaining)} over` : `${inr(g.remaining)} left`}</b></p><div className="track" role="img" aria-label={`${inr(g.total)} used, up to ${inr(g.limit)} allowed`}><i style={{ width: used + '%' }} className={g.remaining < 0 ? 'over' : ''} /></div>{g.host && open && <button className="link" onClick={() => ui.show(<GroupBudget g={g} />)}>Change the limit</button>}</div>}
-        {g.host && checking && <p className="soft small">For everybody together. It is not your own limit, and nobody sees the limit of another person.</p>}
+        <p className="sum"><span>Order total</span><b><Roll>{inr(g.total)}</Roll></b></p><Settled g={g} act={act} busy={busy} small />
+        {checking && <div className="budget"><p><span>Limit for the whole group: {inr(g.limit)}</span><b>{g.remaining < 0 ? `${inr(-g.remaining)} over` : `${inr(g.remaining)} left`}</b></p><div className="track" role="img" aria-label={`${inr(g.total)} used, up to ${inr(g.limit)} allowed`}><i style={{ width: used + '%' }} className={g.remaining < 0 ? 'over' : ''} /></div>{g.host && open && <button className="link" onClick={() => ui.show(<GroupBudget g={g} />)}>Change the limit</button>}</div>}
         {checking && !g.valid && <div className="alert"><b>This cannot be ordered yet.</b>{g.conflicts.map(c => <p key={c}>{together(c)}</p>)}</div>}
         {g.host && open && <><button className="btn go wide" disabled={busy || !g.valid || !g.total} onClick={finish}>Lock and review</button><p className="soft small">{waiting > 0 && `${plural(waiting, 'person has', 'people have')} no food of their own yet. `}After this nobody can change their food until you reopen the group.</p></>}
         {g.host && g.status === 'locked' && <>{g.valid ? <Link className="btn go wide" to={`/group/${g.id}/checkout`}>Check out, {inr(g.total)}</Link> : <button className="btn go wide" disabled>Check out, {inr(g.total)}</button>}<button className="btn line wide" disabled={busy} onClick={() => void act('unlock', {}, 'Open again. Everybody can change their food.')}>Reopen for changes</button>

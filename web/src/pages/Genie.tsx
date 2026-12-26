@@ -58,7 +58,7 @@ function said(args: Record<string, unknown> = {}) {
 /** Who did what for this reply. Every line is a count or a flag the server recorded, and a line is missing when it did not happen. */
 function Parts({ of: { trace = [], usage, meals }, inside }: { of: Reply, inside: boolean }) {
   const made = trace.filter(t => t.ok), limited = made.some(t => ['search_restaurants', 'get_menu', 'add_to_cart', 'preview_order', 'place_order'].includes(t.tool)), ranked = [made.some(t => t.weather) && 'the weather', made.some(t => t.timed) && 'the time of day', made.some(t => t.remembered) && 'your past orders'].filter(Boolean);
-  return <dl className="parts">{usage && !inside && <><dt>Your words</dt><dd>{!usage.model_calls ? 'Read by Nivaala’s own rules.' : usage.unaided ? 'The AI model gave no usable answer, so Nivaala’s own rules read them.' : 'Read with the help of an AI model.'}</dd></>}{usage && inside && <><dt>AI model</dt><dd>{!usage.model_calls ? 'Not used. Nivaala’s own rules read your message.' : usage.unaided ? 'Asked, but it gave no usable answer, so Nivaala’s own rules read your message.' : `${usage.model?.split('/').at(-1) ?? 'A language model'} helped to read your message, ${plural(usage.model_calls, 'request')}.`}</dd></>}
+  return <dl className="parts">{usage && inside && <><dt>AI model</dt><dd>{!usage.model_calls ? 'Not used. Nivaala’s own rules read your message.' : usage.unaided ? 'Asked, but it gave no usable answer, so Nivaala’s own rules read your message.' : `${usage.model?.split('/').at(-1) ?? 'A language model'} helped to read your message, ${plural(usage.model_calls, 'request')}.`}</dd></>}
     {inside && trace.length > 0 && <><dt>MCP tools</dt><dd>{plural(trace.length, 'call')}, each with its arguments below.</dd></>}
     {limited && <><dt>Checked by code</dt><dd>Diet, allergens and spending limit, on the server in every search and order step.</dd></>}
     {!!usage?.combined && !!meals?.length && <><dt>Calculated</dt><dd>Meals put together from {plural(usage.combined, 'dish', 'dishes')} by price, time and what goes together.</dd></>}
@@ -71,7 +71,7 @@ function Trace({ of }: { of: Reply }) {
   return <details className="trace"><summary>What Genie did, {plural(trace.length, 'step')}</summary><Parts of={of} inside={inside} /><ol>{trace.map((t, i) => <li key={i} className={t.ok ? '' : 'no'}><Icon name={t.ok ? toolIcons[t.tool] ?? 'check' : 'x'} size={18} />
     <div><b>{t.compared ? 'Compared what a limit costs' : t.remembered ? 'Looked for what you often order' : t.timed ? 'Looked for what suits the time of day' : t.weather ? 'Looked for what suits the weather' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}{inside && <code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code>}</div>
     <small>{t.ok ? 'done' : outcomes[t.code ?? ''] ?? 'refused'}{inside && `, ${t.ms} ms`}</small></li>)}</ol>
-    <p className="soft small">These are the server’s records. An AI model may read your words, but prices, limits and orders come from Nivaala. <button className="link" onClick={() => show(!inside)}>{inside ? 'Hide technical details' : 'Show technical details'}</button></p></details>;
+    <p className="soft small">These are the server’s own records. Prices, limits and orders come from Nivaala. <button className="link" onClick={() => show(!inside)}>{inside ? 'Hide technical details' : 'Show technical details'}</button></p></details>;
 }
 /** What the last search looked for beyond the limits. Read from the search itself, not from the message. */
 const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared && !t.remembered && !t.timed && !t.weather)?.args as Asked | undefined;
@@ -123,7 +123,7 @@ function Chooser({ of }: { of: Tradeoff }) {
     <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" /></p>
     <ul className="deltas">{changes.map(c => { const { icon, text } = moved(c); return <li key={c.limit}><Icon name={icon} size={17} />{text}</li>; })}</ul>
     <button className="btn line" disabled={working} onClick={() => ask(say)}>{say}</button><small>{changes.some(c => c.kind === 'order') ? 'Changes a limit for this order only' : 'Changes this search only'}</small></article>)}</div>
-    <p className="soft small"><b>Never changes here:</b> {[diet && DIETS[diet], allergens.length > 0 && `no ${allergens.map(allergen).join(' or ')} listed`, `${inr(budget)} saved budget`].filter(Boolean).join(', ')}. Nothing moves until you choose.</p></section>;
+    <p className="soft small"><b>Never changes here:</b> {[diet && DIETS[diet], allergens.length > 0 && `no ${allergens.map(allergen).join(' or ')} listed`, `${inr(budget)} order limit in your profile`].filter(Boolean).join(', ')}. Nothing moves until you choose.</p></section>;
 }
 /** The chooser shows its lines as cards, so they are taken out of the text. What stands after them stays after them. */
 function around(text: string) {
@@ -234,7 +234,7 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
     {r.plan_id && <div className="next"><Link className="lead" to={'/plans/' + r.plan_id}>{r.language === 'hi' ? 'Plan kholkar review karo' : 'Open and review the plan'}</Link></div>}
     {r.group && <div className="next">{r.group_id && <Link to={'/group/' + r.group_id}>Open the group</Link>}<Link to="/group/new">Start a {r.group_id && 'new '}group order</Link></div>}
     {last && <Approval reply={r} />}
-    {r.order && tracks && <OrderStrip id={r.order.order_id} past={past} />}
+    {r.orders && r.orders.length > 1 && tracks ? r.orders.map(o => <OrderStrip key={o.order_id} id={o.order_id} past={past} />) : r.order && tracks && <OrderStrip id={r.order.order_id} past={past} />}
     {summary && <CartNow />}
     {summary && offer([['Order it', 'order it'], ['Make it two', 'make it two'], ['Something else', 'show me something else']])}
     {last && <Recover reply={r} />}
@@ -276,6 +276,8 @@ function Elsewhere({ except }: { except: Map<string, string> }) {
   const rest = ids.filter(id => !except.has(id));
   return rest.length ? <div className="also">{rest.map(id => <OrderStrip key={id} id={id} />)}</div> : null;
 }
+/** The orders an answer is about. Each keeps its own card, number and way to cancel. */
+const about = (r?: Reply) => r?.orders && r.orders.length > 1 ? r.orders.map(o => o.order_id) : r?.order ? [r.order.order_id] : [];
 export function Thread({ small }: { small?: boolean }) {
   const { data: user } = useUser();
   const { turns, again, loading, ask, working } = useGenie();
@@ -308,7 +310,7 @@ export function Thread({ small }: { small?: boolean }) {
     placed.current = scrollY;
   }, [newest?.id, newest?.status]);
   // Several replies can be about one order. Only the newest shows it, so it is never on the page twice.
-  const orders = new Map(turns.flatMap(t => t.result?.order ? [[t.result.order.order_id, t.id] as const] : []));
+  const orders = new Map(turns.flatMap(t => about(t.result).map(id => [id, t.id] as const)));
   const also = <Elsewhere key={user?.id} except={orders} />;
   if (loading) return <div className="thread"><Loading what="Opening the conversation" /></div>;
   if (!turns.length) return <div className={'thread first' + (small ? ' small' : '')}><div className="hello">{small ? <GenieMark size={40} /> : <Scene of="cook" />}<h2>{small ? 'What do you feel like' : 'Tell me what you feel like eating'}{name && `, ${name}`}{small && '?'}</h2>
@@ -316,7 +318,7 @@ export function Thread({ small }: { small?: boolean }) {
     <Starters count={small ? 3 : 4} />{!small && <Features ask={ask} working={working} small />}<Sky /></div>{also}</div>;
   return <div className={'thread' + (small ? ' small' : '')}>{turns.map((t, i) => <section className="turn" key={t.id} ref={i === turns.length - 1 ? end : undefined} aria-label={'Message ' + (i + 1)}>
     <p className="me"><span className="sr">You said: </span>{t.message}</p>
-    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? city && t.result?.city && t.result.city !== city && !t.result.order ? <Elsewhen turns={turns} at={i} city={city} small={small} /> : <Under value={t.result?.looking}><Answer turn={t} tracks={!!t.result?.order && orders.get(t.result.order.order_id) === t.id} last={i === turns.length - 1} before={i < turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /></Under> : t.status === 'failed'
+    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? city && t.result?.city && t.result.city !== city && !about(t.result).length ? <Elsewhen turns={turns} at={i} city={city} small={small} /> : <Under value={t.result?.looking}><Answer turn={t} tracks={about(t.result).some(id => orders.get(id) === t.id)} last={i === turns.length - 1} before={i < turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /></Under> : t.status === 'failed'
       ? <div className="alert" role="alert"><b>{t.error}</b><p>Browsing and ordering still work without Genie.</p><div className="two"><button className="btn line" onClick={() => again(t)}>Try again</button><Link className="btn line" to="/explore">Browse dishes</Link></div></div>
       : <><ol className="doing" role="status">{grouped(t.steps).map((s, j) => <li key={j} className={s.done ? s.ok === false ? 'ok no' : 'ok' : ''}><Icon name={s.done ? s.ok === false ? 'x' : 'check' : toolIcons[s.tool] ?? 'clock'} size={18} />{s.label}{s.times > 1 && `, ${s.times} times`}{s.ms !== undefined && <small>{s.ms} ms</small>}</li>)}
         {t.steps.every(s => s.done) && <li><Icon name="chat" size={18} />{t.text ? 'Writing the answer' : t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <Rich title>{t.text}</Rich>}</>}</div></div></section>)}{also}</div>;

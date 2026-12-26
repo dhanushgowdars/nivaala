@@ -29,7 +29,7 @@ export function Planner({ g, act, busy }: { g: Group, act: Act, busy: boolean })
       if (!done?.group) return;
       // What happened is read from the group's answer, and said also when it was little.
       const now = done.group, out_ = now.people.filter(x => !x.host && x.state === 'proposed').length, mine = !!now.mine.proposal?.items.length, kept = now.people.filter(x => x.items.length).length;
-      ui.say([out_ && `${plural(out_, 'friend has', 'friends have')} a suggestion now.`, mine && 'Yours is at the top of this page.', kept && `${plural(kept, 'person keeps', 'people keep')} the food they chose.`, !p.here && `The kitchen is now ${p.kitchen.name}.`].filter(Boolean).join(' ') || 'Nothing changed.');
+      ui.say([out_ && `${plural(out_, 'friend has', 'friends have')} a suggestion now.`, mine && 'Yours is under “My food and menu”.', kept && `${plural(kept, 'person keeps', 'people keep')} the food they chose.`, !p.here && `The kitchen is now ${p.kitchen.name}.`].filter(Boolean).join(' ') || 'Nothing changed.');
       setOut(undefined);
       document.querySelector('.gprop')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
@@ -38,7 +38,7 @@ export function Planner({ g, act, busy }: { g: Group, act: Act, busy: boolean })
   // With food in front of everybody the plan has nobody to suggest anything to. A button that changes nothing is not offered.
   const sendButton = (p: GroupPlan, kind: string) => !p.offered && p.here ? <p className="soft small gsame"><Icon name="check" size={16} />Everybody has food here already, so this plan has nothing to suggest.</p> : <button className={kind} disabled={busy || old} onClick={() => send(p)}>{p.offered ? `Suggest this to ${plural(p.offered, 'person', 'people')}` : `Move to ${p.kitchen.name}`}<span className="sr"> from {p.kitchen.name}, {KIND[p.kind].toLowerCase()}</span></button>;
   return <section className="gplan" aria-labelledby="hplan"><h2 id="hplan">Genie’s plan for the group</h2>
-    <p className="soft">{out ? '' : 'Finds a kitchen that has a meal for everybody, and suggests one to each person within their own diet, allergens and limit. '}Worked out from today’s menus by fixed rules. No AI model is asked.</p>
+    {!out && <p className="soft">Finds a kitchen that has a meal for everybody, and suggests one to each person within their own diet, allergens and limit. Nobody’s food is chosen for them.</p>}
     <Answers g={g} />
     {first && <div className="gfirst" aria-label={`${KIND[first.kind]}: ${first.kitchen.name}`} role="group"><header><Sign id={first.kitchen.id} name={first.kitchen.name} size={52} /><div><em className="best">{KIND[first.kind]}</em><h3>{first.kitchen.name}</h3><p className="facts"><span>{first.kitchen.cuisine}</span><Rating of={first.kitchen.rating} what="Kitchen rated" />{first.here && <span>The kitchen you have now</span>}</p></div></header>
       <dl className="gnums"><div><dt>Total for {plural(full, 'person', 'people')}</dt><dd>{inr(first.total)}</dd></div><div><dt>Left in the group</dt><dd>{inr(+(g.limit - first.total).toFixed(2))}</dd></div><div><dt>Estimate</dt><dd>{first.minutes} min</dd></div></dl>
@@ -67,12 +67,12 @@ const Item = ({ of: l }: { of: GroupLine & { was?: number } }) => <li><Photo nam
 /** Food that waits for one person's answer. It costs nobody anything until it is taken. */
 export function Suggested({ g, of: p, act, busy, everyone }: { g: Group, of: Offered, act: Act, busy: boolean, everyone?: boolean }) {
   const answer = (operation: 'accept' | 'dismiss', done?: string) => void act('proposal', { operation, proposal: p.id, ...(operation === 'accept' ? { expected_total: p.total } : {}) }, done);
-  const why = [...p.why, ...p.usual ?? []], title = everyone ? 'Suggested for everyone' : p.from === 'meal' ? 'The meal you brought along' : p.items.length ? 'Suggested for you' : 'The kitchen changed';
-  return <section className="gprop" aria-label={title}><h3>{title}</h3>
+  const why = [...p.why, ...p.usual ?? []], stale = !!p.problem || p.items.some(l => l.was !== undefined), title = everyone ? 'Suggested for everyone' : p.from === 'meal' ? 'The meal you brought along' : p.items.length ? 'Suggested for you' : 'The kitchen changed';
+  return <section className="gprop" aria-label={title}><h3>{title}{stale && <em className="best old1">{p.problem ? 'Out of date' : 'Prices changed'}</em>}</h3>
     {p.lost && <p><b>Your earlier food was taken out.</b> The host changed the kitchen, and one order comes from one kitchen. It was {p.lost.join(' and ')}.</p>}
     {p.items.length > 0 && <><ul className="lines">{p.items.map(l => <Item key={l.dish_id} of={l} />)}</ul>
       {why.length > 0 && <p className="soft small"><b>Why it fits:</b> {why.join(', ')}.</p>}{everyone && <p className="soft small">Paid for by all, about {inr(Math.ceil(p.total * 100 / g.people.length) / 100)} each.</p>}
-      {p.problem && <p className="no"><Icon name="alert" size={16} /> It cannot be taken now. {p.problem.error}</p>}</>}
+      {p.problem && <p className="no"><Icon name="alert" size={16} /> It cannot be taken any more. {p.problem.error} {g.host ? 'Work out a new plan, or choose from the menu.' : 'Choose from the menu below, or ask the host for a new plan.'}</p>}</>}
     <div className="two">{p.items.length > 0 && <button className="btn go" disabled={busy || !!p.problem} onClick={() => answer('accept', everyone ? 'Added for everyone.' : 'This is your food now.')}>{everyone ? 'Add for everyone' : 'Take this meal'}, {inr(p.total)}</button>}
       <button className="btn line" disabled={busy} onClick={() => answer('dismiss')}>{p.items.length ? 'No thanks' : 'All right'}</button></div></section>;
 }
@@ -80,9 +80,9 @@ export function Suggested({ g, of: p, act, busy, everyone }: { g: Group, of: Off
 /** A guest's own word that they are done. It ends by itself when anything of their part changes, and then the page says so. */
 export function Ready({ g, act, busy }: { g: Group, act: Act, busy: boolean }) {
   const { mine } = g, me = g.people.find(p => p.id === g.me)!, wrong = me.attention || g.shared.some(l => l.conflicts.some(c => c !== 'member_limits'));
-  if (mine.ready) return <div className="gready on"><Icon name="check" size={22} /><div><b>You are done.</b><p>The host can see it. If your food, the shared food or your limits change, you are asked again.</p></div><button className="btn line" disabled={busy} onClick={() => void act('ready', { ready: false })}>Not yet</button></div>;
-  return <div className="gready">{mine.again && <p role="status"><b>Something in your part changed.</b> Look at it again before you say that you are done.</p>}
-    <button className={me.items.length ? 'btn go wide' : 'btn line wide'} disabled={busy || wrong} onClick={() => void act('ready', { ready: true, review: mine.review })}>{me.items.length ? `I am done, ${inr(me.total)}` : 'I want nothing for myself'}</button>
+  if (mine.ready) return <div className="gready on"><Icon name="check" size={22} /><div><b>You are done.</b><p>You can still change anything until the host locks. If your food, what you share or what you pay changes, you are asked again.</p></div><button className="btn line" disabled={busy} onClick={() => void act('ready', { ready: false })}>Not yet</button></div>;
+  return <div className="gready">{mine.again && <p role="status"><b>Something in your part changed.</b> Look at it again before you say that you are done. Your part is {inr(me.total)} now.</p>}
+    <button className={me.items.length ? 'btn go wide' : 'btn line wide'} disabled={busy || wrong} onClick={() => void act('ready', { ready: true, review: mine.review })}>{me.items.length ? `I am done, ${inr(me.total)}` : g.shared.some(l => l.eat.includes(g.me)) ? `I only eat what is shared, ${inr(me.total)}` : 'I want nothing this time'}</button>
     {wrong && <p className="no small">Something in your part has to change first.</p>}</div>;
 }
 

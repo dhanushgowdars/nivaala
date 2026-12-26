@@ -4,7 +4,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, type AccessKey, type Memory, type User } from '../api.ts';
 import { Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
-import { askStreet, LimitFields, Mismatch, PlaceDialog, readLimits } from '../limits.tsx';
+import { askStreet, LimitFields, Mismatch, PlaceDialog, readLimits, readStart } from '../limits.tsx';
 import { fitting, pick, reads, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
 import { become, useMemory, useProfile, useRefresh, useUser } from '../state.tsx';
 import { useInside } from '../inside.ts';
@@ -64,7 +64,7 @@ export function Guest() {
   const { data: user } = useUser();
   if (user) return <Navigate to={to} replace />;
   return <Welcome><h1>A few things before you eat</h1><p className="lede">Nivaala hides everything that does not fit. You can change these at any time.</p>
-    <form className="form" onSubmit={enter('auth/guest', f => ({ city: f.get('city'), ...readLimits(f) }), { 429: 'Many people are starting right now. Try again in a minute.' })}><CityField /><LimitFields start />{error}<button className="btn go wide" disabled={busy}>Show me food</button></form>
+    <form className="form" onSubmit={enter('auth/guest', f => ({ city: f.get('city'), ...readStart(f) }), { 429: 'Many people are starting right now. Try again in a minute.' })}><CityField /><LimitFields start />{error}<button className="btn go wide" disabled={busy}>Show me food</button></form>
     <p><Link className="link" to={'/welcome' + next}>Back to sign in</Link></p></Welcome>;
 }
 export function SignUp() {
@@ -74,21 +74,19 @@ export function SignUp() {
   const { data: profile } = useProfile();
   const [place, setPlace] = useState<{ address: string, city: string }>();
   const form = useRef<HTMLFormElement>(null), found = place && otherCity(place.address, place.city);
-  /** The address and city the person said belong together. */
-  const kept = useRef('');
   // The page it leads to may still be loading when the new account is known, so both ways lead to the same place.
   if (user?.email) return <Navigate to={to} replace />;
   if (isPending || (user && !profile)) return <Welcome><Loading /></Welcome>;
   return <Welcome><h1>Create your account</h1><p className="lede">{user ? 'Your order, conversations and limits from this visit are kept.' : 'Your food limits and orders are saved for next time.'}</p>
     <form className="form" ref={form} onSubmitCapture={e => {
-      // An address that names another city is asked about once, before anything is created.
+      // An address that names another city is corrected before anything is created.
       const { address, city } = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-      if (!otherCity(address, city!) || kept.current === city + '|' + address) return;
+      if (!otherCity(address, city!)) return setPlace(undefined);
       e.preventDefault();
       e.stopPropagation();
       setPlace({ address: address!, city: city! });
-    }} onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { ...(String(f.get('name')).trim() ? { name: f.get('name') } : {}), city: f.get('city'), address: f.get('address'), ...(kept.current === f.get('city') + '|' + f.get('address') ? { address_confirmed: true } : {}), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
-      <NameField value={profile?.name} /><Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" placeholder="House, street and area" defaultValue={profile?.address ?? ''} onInput={e => askStreet(e.currentTarget)} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onKeep={() => { kept.current = place.city + '|' + place.address; setPlace(undefined); form.current?.requestSubmit(); }} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
+    }} onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { ...(String(f.get('name')).trim() ? { name: f.get('name') } : {}), city: f.get('city'), address: f.get('address'), ...readStart(f, profile) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
+      <NameField value={profile?.name} /><Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" placeholder="House, street and area" defaultValue={profile?.address ?? ''} onInput={e => askStreet(e.currentTarget)} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onChange={() => form.current?.querySelector<HTMLInputElement>('[name=address]')?.focus()} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
     {!user && <p>Already have an account? <Link className="link" to={'/welcome' + next}>Sign in</Link></p>}</Welcome>;
 }
 
@@ -126,10 +124,10 @@ export function ProfilePage() {
         setBusy(true);
         try { await api('profile', readLimits(new FormData(e.currentTarget)), 'PATCH'); await refresh(); ui.say('Saved. Your limits now apply everywhere.'); } catch { ui.warn('That was not saved. Try again.'); } finally { setBusy(false); }
       }}><LimitFields from={profile} /><button className="btn go" disabled={busy}>Save food limits</button></form></section>
-      <Remembered />
-      <section className="half"><h2>Genie’s voice</h2>{'speechSynthesis' in window ? <><label className="tog"><input type="checkbox" checked={aloud} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voices. One marked online is spoken by its maker’s service, which then gets the text.</span></label><VoiceChoice language="en" /><VoiceChoice language="hi" /></> : <p className="soft">This browser cannot read aloud.</p>}<Link className="link" to="/genie">See conversations</Link></section>
-      <section className="half"><h2>Connected assistants</h2><p className="soft">{keys?.keys.length ? keys.keys.map(k => k.label).join(', ') : 'Order through another AI assistant, with the same limits.'}</p><Link className="link" to="/connect">{keys?.keys.length ? 'Manage access' : 'Connect an assistant'}</Link></section>
-      <section className="half"><h2>For developers and judges</h2><label className="tog"><input type="checkbox" checked={inside} onChange={e => showInside(e.target.checked)} /><span><b>Show technical details</b>Adds the AI model’s name, the MCP tools with their exact arguments, and times to “What Genie did”. It changes nothing Genie does.</span></label></section></div></>;
+      <div className="half stack"><Remembered />
+      <section className="half"><h2>Connected assistants</h2><p className="soft">{keys?.keys.length ? keys.keys.map(k => k.label).join(', ') : 'Order through another AI assistant, with the same limits.'}</p><Link className="link" to="/connect">{keys?.keys.length ? 'Manage access' : 'Connect an assistant'}</Link></section></div>
+      <div className="half stack"><section className="half"><h2>Genie’s voice</h2>{'speechSynthesis' in window ? <><label className="tog"><input type="checkbox" checked={aloud} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voices. One marked online is spoken by its maker’s service, which then gets the text.</span></label><VoiceChoice language="en" /><VoiceChoice language="hi" /></> : <p className="soft">This browser cannot read aloud.</p>}<Link className="link" to="/genie">See conversations</Link></section>
+      <section className="half"><h2>For developers and judges</h2><label className="tog"><input type="checkbox" checked={inside} onChange={e => showInside(e.target.checked)} /><span><b>Show technical details</b>Adds the AI model’s name, the MCP tools with their exact arguments, and times to “What Genie did”. It changes nothing Genie does.</span></label></section></div></div></>;
 }
 
 /** What Genie learned, in numbers the person can check against their orders, with the switch and the way to clear it. */

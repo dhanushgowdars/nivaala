@@ -178,10 +178,14 @@ test('an address that names another city is asked about, and a move takes no old
   const box = page.getByRole('dialog', { name: 'Where should we deliver?' });
   await box.getByLabel('Address').fill(address);
   await box.getByRole('button', { name: 'Deliver here' }).click();
-  await expect(box).toContainText('This address mentions Mysuru, but the delivery city is Pune. Nivaala does not deliver in Mysuru.');
+  await expect(box).toContainText('This address names Mysuru, but the delivery city is Pune.');
   await healthy(page);
-  await box.getByRole('button', { name: 'The address is in Pune' }).click();
-  await expect(page.locator('.loc')).toContainText('Mysuru');
+  // Nothing on the page says yes to it, and saying yes to the server changes nothing either.
+  await expect(box.getByRole('button', { name: /The address is in/ })).toHaveCount(0);
+  expect((await call(page, 'profile', { address, address_confirmed: true }, 'PATCH')).status).toBe(409);
+  await box.getByLabel('Address').fill('4 Sample Street');
+  await box.getByRole('button', { name: 'Deliver here' }).click();
+  await expect(page.locator('.loc')).toContainText('4 Sample Street');
   const place = page.getByRole('button', { name: /^Place order/ });
   await expect(place).toBeEnabled();
   // A road named after a city raises no question.
@@ -197,7 +201,7 @@ test('an address that names another city is asked about, and a move takes no old
   await expect(box).toContainText('Your order is from a kitchen in Pune, which cannot deliver to Mumbai.');
   await box.getByLabel(/^Address/).fill('5 Sample Street, Delhi');
   await box.getByRole('button', { name: 'Deliver here' }).click();
-  await expect(box).toContainText('This address mentions Delhi, but the delivery city is Mumbai.');
+  await expect(box).toContainText('This address names Delhi, but the delivery city is Mumbai.');
   await box.getByLabel(/^Address/).fill('');
   await box.getByRole('button', { name: 'Deliver here' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This order needs a change');
@@ -205,7 +209,7 @@ test('an address that names another city is asked about, and a move takes no old
   expect([city, left]).toEqual(['Mumbai', null]);
   expect((await call(page, 'cart')).body.cart.items.map((i: { dish_id: string }) => i.dish_id)).toEqual(['D9001']);
 });
-test('an address saved before the check existed is asked about at checkout, and only a yes goes on', async ({ page }) => {
+test('an address saved before the check existed stops the order at checkout until it is corrected', async ({ page }) => {
   await visit(page);
   await call(page, 'cart/items', { dish_id: 'D9001', quantity: 1 });
   await call(page, 'profile', { address: '4 Sample Street' }, 'PATCH');
@@ -218,15 +222,20 @@ test('an address saved before the check existed is asked about at checkout, and 
     await route.fulfill({ response: res, json: { ...body, ...(open ? { address: '4 Sample Street, Mumbai', address_names: { name: 'Mumbai', served: true } } : {}) } });
   });
   await page.goto('/checkout');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check your address first');
-  await expect(page.locator('main .alert')).toContainText('This address mentions Mumbai, but the delivery city is Pune.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct your address first');
+  await expect(page.locator('main .alert')).toContainText('This address names Mumbai, but the delivery city is Pune.');
   await expect(page.getByRole('button', { name: /^Place order/ })).toHaveCount(0);
   await healthy(page);
-  await page.getByRole('button', { name: 'The address is in Pune' }).click();
+  // The warning has the width of the column, not of an icon beside it.
+  expect((await page.locator('main .alert').boundingBox())!.width).toBeGreaterThan(280);
+  await page.getByRole('button', { name: 'Change the address' }).click();
+  const box = page.getByRole('dialog');
+  await box.getByLabel('Address').fill('9 Sample Street');
+  await box.getByRole('button', { name: 'Deliver here' }).click();
   await expect(page.getByRole('button', { name: /^Place order/ })).toBeEnabled();
-  expect(sent).toEqual([{ address_confirmed: true }]);
+  expect(sent).toEqual([{ city: 'Pune', address: '9 Sample Street' }]);
 });
-test('signing up asks about such an address before anything is created', async ({ page }) => {
+test('signing up needs such an address corrected before anything is created', async ({ page }) => {
   await page.goto('/welcome/new');
   await page.getByLabel('Email').fill(`place-${Date.now()}-${Math.random().toString(36).slice(2)}@example.org`);
   await page.getByLabel('Password', { exact: true }).fill('a long test password');
@@ -234,10 +243,12 @@ test('signing up asks about such an address before anything is created', async (
   await page.getByLabel('Address').fill('4 Sample Street, Mumbai');
   await page.getByLabel('Everything', { exact: true }).check();
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.locator('.alert')).toContainText('This address mentions Mumbai, but the delivery city is Pune.');
+  await expect(page.locator('.alert')).toContainText('This address names Mumbai, but the delivery city is Pune.');
   expect((await call(page, 'auth/me')).status).toBe(401);
-  await page.getByRole('button', { name: 'The address is in Pune' }).click();
-  await expect(page.locator('.loc')).toContainText('4 Sample Street, Mumbai');
+  await page.getByRole('button', { name: 'Change the address' }).click();
+  await page.getByLabel('Address').fill('4 Sample Street');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.locator('.loc')).toContainText('4 Sample Street');
 });
 
 test('one estimate everywhere, and the simulation is never called a delivery time', async ({ page }) => {

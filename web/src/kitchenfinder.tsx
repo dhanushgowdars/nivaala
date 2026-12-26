@@ -10,7 +10,7 @@ import { foodName, inr, plural } from './words.ts';
 // search and the menus of the rest of the site, with the host's own limits: a dish or a kitchen that cannot be had is not shown.
 
 type Kitchen = Awaited<ReturnType<typeof getKitchens>>['kitchens'][number];
-const KINDS = ['Biryani', 'North Indian', 'South Indian', 'Chinese', 'Street Food', 'Seafood', 'Healthy', 'Light', 'Desserts'];
+const KINDS = ['Biryani', 'North Indian', 'South Indian', 'Chinese', 'Street Food', 'Seafood', 'Healthy', 'Light', 'Thali', 'Desserts'];
 /** "Healthy" is what some kitchens call themselves. "Light" is what a dish usually is, a salad or idli, whoever cooks it. */
 const filter = (kind: string) => kind === 'Light' ? { suits: 'light' } : kind ? { category: kind } : {};
 const called = (kind: string) => kind === 'Light' ? 'light dishes' : kind.toLowerCase().replace(/north indian|south indian|chinese/, w => w.replace(/\b\w/g, l => l.toUpperCase())) + (kind === 'Desserts' ? '' : ' dishes');

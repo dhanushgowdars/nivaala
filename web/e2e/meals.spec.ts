@@ -73,7 +73,7 @@ test('the meals stand between what Genie says first and its question, and the re
   expect(order).toEqual([...order].sort((a, b) => a - b));
   await said.getByText(/What Genie did/).click();
   const parts = said.locator('.parts');
-  await expect(parts).toContainText('Read by Nivaala’s own rules.');
+  await expect(parts).not.toContainText('AI model');
   await said.getByRole('button', { name: 'Show technical details' }).click();
   await expect(parts).toContainText('Not used. Nivaala’s own rules read your message.');
   await expect(parts).toContainText(/Meals put together from \d+ dish/);

@@ -12,7 +12,8 @@ test('with the model down, Genie says so and ordering still works', async ({ pag
     await expect(said).toContainText(/Kadai Paneer is the closest match at ₹280/);
     await expect(said).not.toContainText('Here is what I found');
     await said.getByText(/What Genie did/).click();
-    await expect(said.locator('.parts')).toContainText('The AI model gave no usable answer, so Nivaala’s own rules read them.');
+    await said.getByRole('button', { name: 'Show technical details' }).click();
+    await expect(said.locator('.parts')).toContainText('Asked, but it gave no usable answer, so Nivaala’s own rules read your message.');
     // What no rule reads is not guessed.
     await ask(page, 'is that a good idea?');
     await expect(page.locator('.turn').last()).toContainText(/unavailable right now\.\s*Nothing was ordered/);

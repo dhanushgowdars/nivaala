@@ -263,7 +263,7 @@ test.describe('on a device with another clock', () => {
     // The server of these tests stands at one in the afternoon. A meal that is named counts before any clock.
     await page.request.post('/__test/model/script', { data: { message: 'warm breakfast for a quiet day', search: {}, text: '' } });
     await ask(page, 'warm breakfast for a quiet day');
-    const turn = page.locator('.turn').last(), why = turn.getByText(/^As typical breakfast food, .* got a little more weight\.$/);
+    const turn = page.locator('.turn').last(), why = turn.getByText(/^As typical breakfast food, .* came a little higher\.$/);
     await expect(why).toHaveCount(1);
     expect((await why.boundingBox())!.y).toBeLessThan((await turn.locator('.lead').boundingBox())!.y);
     await expect(turn.locator('.lead')).toContainText(/Dosa|Idli/);

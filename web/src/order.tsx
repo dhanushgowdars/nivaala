@@ -14,7 +14,7 @@ export const over = (cart: Pick<Cart, 'total' | 'budget'>) => strict(cart.budget
 export function Budget({ cart }: { cart: Cart }) {
   const said = cart.order_limits?.max_total !== undefined && cart.order_limits.max_total <= cart.budget;
   const used = Math.min(100, cart.total / Math.max(cart.budget, .01) * 100);
-  return <div className="budget"><p><span>{said ? 'Your limit for this order' : 'Your saved limit'}: {upTo(cart.budget).toLowerCase()}</span><b>{cart.excess ? over(cart) : <Roll>{room(cart.budget, cart.total)}</Roll>}</b></p>
+  return <div className="budget"><p><span>{said ? 'Your limit for this order' : 'Order limit in your profile'}: {upTo(cart.budget).toLowerCase()}</span><b>{cart.excess ? over(cart) : <Roll>{room(cart.budget, cart.total)}</Roll>}</b></p>
     <div className="track" role="img" aria-label={`${inr(cart.total)} used, ${upTo(cart.budget).toLowerCase()} allowed`}><i style={{ width: used + '%' }} className={cart.excess ? 'over' : ''} /></div></div>;
 }
 export const asDish = (l: Line) => ({ id: l.dish_id, name: l.name, price: l.unit_price, restaurant: l.restaurant_name, restaurant_id: l.restaurant_id });

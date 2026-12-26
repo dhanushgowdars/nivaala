@@ -78,10 +78,11 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await expect(asha.locator('section[aria-labelledby=hmine] .sum')).toContainText('₹165');
   // Asha has not said that they are done, so the host is asked first. Waiting changes nothing.
   await page.getByRole('button', { name: 'Lock and review' }).click();
-  const early = page.getByRole('dialog', { name: '1 friend is not done yet' });
+  // They would pay for the shared idli, so nobody can go on without their own yes.
+  const early = page.getByRole('dialog', { name: 'Somebody has to agree first' });
   await expect(early).toContainText('Asha');
   await healthy(page);
-  await early.getByRole('button', { name: 'Wait for them' }).click();
+  await early.getByRole('button', { name: 'All right' }).click();
   await asha.getByRole('button', { name: 'I am done, ₹165' }).click();
   await expect(asha.getByText('You are done.', { exact: true })).toBeVisible();
   await healthy(asha);
@@ -190,8 +191,9 @@ test('Genie, meals and kitchens lead to a group order, and a guest is asked for 
   await page.getByLabel('For me', { exact: true }).check();
   await page.getByRole('button', { name: 'Start the group' }).click();
   const brought = page.getByRole('region', { name: 'The meal you brought along' });
+  // It is answered where the food is chosen, and every other part of the page leads there.
+  await page.getByRole('status').filter({ hasText: 'A meal is suggested to you' }).getByRole('button', { name: 'Look at it' }).click();
   await expect(brought).toContainText(dish);
-  await tab(page, 'My food and menu');
   await expect(page.locator('section[aria-labelledby=hmine] .sum')).toContainText('₹0');
   await brought.getByRole('button', { name: /^Take this meal/ }).click();
   await expect(brought).toHaveCount(0);
@@ -243,11 +245,13 @@ for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a pho
   await expect(page.getByText('1 of 2 friends are done')).toBeVisible({ timeout: 20_000 });
   // Shared food changes everybody's part, so whoever was done is asked again.
   const shared = page.getByRole('region', { name: 'Suggested for everyone' });
+  await tab(page, 'My food and menu');
   await shared.getByRole('button', { name: /^Add for everyone/ }).click();
   await expect(asha.getByText('Something in your part changed.')).toBeVisible({ timeout: 20_000 });
   await healthy(asha);
   await fits(asha);
   // Another kitchen gives up food that was chosen. The host has to say so, and the people read what happened.
+  await tab(page, 'Genie’s plans');
   await plan.getByRole('button', { name: /^Work (?:out a plan|it out again)/ }).click();
   const other = plan.locator('.galts li, .gfirst').filter({ hasText: 'Dosa Point' });
   await other.getByRole('button', { name: /^(?:Suggest this to|Move to)/ }).click();
@@ -287,7 +291,7 @@ test('G-04: a group may cost more than the host’s saved limit only when the ho
   await expect(page).toHaveURL(/group\/new/);
   await yes.check();
   await page.getByRole('button', { name: 'Start the group' }).click();
-  await expect(page.locator('.gside')).toContainText('Limit for the group: ₹2,500');
+  await expect(page.locator('.gside')).toContainText('Limit for the whole group: ₹2,500');
   expect((await call(page, 'profile')).body.budget).toBe(1000);
 });
 test('Genie neither shows nor approves the order of a locked group', async ({ page }) => {
@@ -389,4 +393,36 @@ test('G-09: host and guest write to each other, unread messages are counted, tex
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(asha.getByRole('log')).toHaveCount(0, { timeout: 20_000 });
   await asha.context().close();
+});
+
+test('9D: a friend from another city says that they know where the food goes, and a dish is shared and paid as the host says', async ({ page, browser }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1534, height: 729 });
+  await host(page);
+  const { link } = await start(page), far = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+  await visit(far);
+  await call(far, 'profile', { city: 'Delhi' }, 'PATCH');
+  await far.goto(link);
+  await far.getByLabel('Your name in the group').fill('Asha');
+  const aware = far.getByRole('checkbox', { name: /Pune/ });
+  await expect(aware).toBeVisible();
+  await healthy(far);
+  await fits(far);
+  await far.getByRole('button', { name: 'Join the group' }).click();
+  await expect(far).toHaveURL(/\/join$/);
+  await aware.check();
+  await join(far);
+  await expect(page.locator('.gpeople li')).toHaveCount(2, { timeout: 20_000 });
+  await tab(page, 'My food and menu');
+  await row(page, 'Idli Sambar').getByRole('button', { name: /^Share with some/ }).click();
+  const share = page.getByRole('dialog');
+  await healthy(page);
+  await share.getByRole('radio', { name: /^I pay|^I cover|cover/i }).check();
+  await share.getByRole('button', { name: 'Put it on the table' }).click();
+  await expect(page.locator('.gsharedl')).toContainText('Idli Sambar');
+  await expect(far.locator('.gsharedl')).toContainText('Idli Sambar', { timeout: 20_000 });
+  await expect(far.locator('section[aria-labelledby=hmine] .sum')).toContainText('₹0');
+  await healthy(page);
+  await shot(page, 'group-share');
+  await far.context().close();
 });
