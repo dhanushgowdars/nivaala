@@ -3,9 +3,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compare, needs, planAsked, planSaid } from '../server/genie/plan.ts';
+import { foodsSaid } from '../server/genie/meals.ts';
 import { stageFor } from './talk.mjs';
 
 const url = process.env.TEST_DATABASE_URL;
+
+test('a puri is food behind the name of one, and "whole" otherwise', () => {
+  assert.deepEqual(foodsSaid('masala dosa and pani puri'), ['masala dosa', 'pani puri']);
+  assert.deepEqual(foodsSaid('puri thali aur bhel puri'), ['thali', 'bhel puri']);
+});
 
 test('requests for several kitchens are told from ordinary ones', () => {
   for (const [message, expected] of [
@@ -55,7 +61,7 @@ test('a plan on a small catalogue: nothing added without a yes, each kitchen on 
   const offer = await user.say('dinner with dessert');
   const [best] = offer.plans.options;
   assert.deepEqual([best.parts.map(p => p.restaurant), best.total, best.left, await held(user)], [['Tadka Lane', 'Meetha Ghar'], 380, 120, []]);
-  assert.match(offer.reply, /a plan and not an order[\s\S]*2 separate orders[\s\S]*Nothing is added yet/);
+  assert.match(offer.reply, /a plan and not an order[\s\S]*2 separate orders[\s\S]*Nothing is added or ordered yet/);
   assert.ok((await user.say('add kitchen 1')).cart);
   assert.deepEqual(await held(user), ['D7001', 'D7002']);
   assert.equal((await user.read('orders')).total, 0, 'adding is not ordering');

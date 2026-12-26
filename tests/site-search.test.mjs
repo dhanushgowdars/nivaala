@@ -91,7 +91,7 @@ test('Home begins with food for the hour, then for the weather, then for the tas
   // Curries suit cool weather and nobody's breakfast.
   assert.equal(at(top({ hour: 9, sky: 'cool' }), 'Butter Chicken') > 5, true);
   assert.ok(!hot.weather.includes('Jeera Rice'), 'plain rice only goes with something else');
-  const taste = { enabled: true, cuisines: [{ name: 'Chinese', orders: 3 }], dishes: [{ name: 'Veg Manchurian', orders: 3 }] };
-  assert.deepEqual(top({ hour: 21, taste }).taste.includes('Veg Manchurian'), true);
+  const taste = { enabled: true, cuisines: [{ name: 'Chinese', orders: 3 }], dishes: [{ name: 'Veg Hakka Noodles', orders: 3 }] };
+  assert.deepEqual(top({ hour: 21, taste }).taste.includes('Veg Hakka Noodles'), true);
   assert.deepEqual(top({ hour: 21, taste: { ...taste, enabled: false } }).names, top({ hour: 21 }).names, 'memory that is off counts for nothing');
 });

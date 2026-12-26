@@ -39,8 +39,9 @@ export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dis
   { operation: 'add_meal' | 'replace_with_meal', restaurant_id: string, items: { dish_id: string, quantity: number, expected_price: number }[], expected_version: number };
 /** An earlier order as it would be today. Nothing in it has changed the cart. */
 export type RepeatLine = { dish_id: string, name: string, quantity: number, was: number, price?: number, in_cart: number,
-  problems: ('gone' | 'closed' | 'city' | 'diet' | 'allergen' | 'dish_limit' | 'avoided')[], replacement?: { dish_id: string, name: string, price: number, restaurant_id: string, restaurant: string } };
-export type RepeatPlan = { order_id: string, placed_at: string, restaurant: { id: string, name: string }, items: RepeatLine[], budget: number, beside: number, cart_version: number, cart_from?: string };
+  problems: ('gone' | 'closed' | 'city' | 'diet' | 'allergen' | 'dish_limit' | 'avoided')[], replacement?: Stand, /** For a dish of an order that costs more than it may. */ cheaper?: Stand };
+type Stand = { dish_id: string, name: string, price: number, restaurant_id: string, restaurant: string };
+export type RepeatPlan = { order_id: string, placed_at: string, restaurant: { id: string, name: string }, items: RepeatLine[], budget: number, limited_by: 'saved' | 'order' | 'now', beside: number, cart_version: number, cart_from?: string };
 /** What was checked when an order was placed. An older order has none. */
 export type Receipt = { checked_at: string, kitchen: { name: string, city: string }, diet?: { applied: Diet, from: 'saved' | 'order' }, allergens?: { name: string, from: 'saved' | 'order' }[],
   budget: { total: number, limit: number, from: 'saved' | 'order' | 'group', each?: number }, prices: { name: string, quantity: number, unit_price: number }[],
@@ -58,7 +59,7 @@ export type Tradeoff = { subject: string, choices: { id: string, say: string, di
 /** Several dishes of one kitchen that make a meal. left is what remains of limit with everything else in the cart. */
 export type Combination = { restaurant_id: string, restaurant: string, cuisine: string, rating?: number, items: (Dish & { quantity: number, role: string })[], total: number, minutes: number, limit: number, left: number, why: string[] };
 /** Meals compared across kitchens. Nothing in it is in the cart. */
-export type Plan = { kind: 'recommended' | 'one' | 'cheaper' | 'faster', total: number, left: number, minutes: number, missing: string[], why: string[], parts: (Combination & { ordered?: boolean })[] };
+export type Plan = { kind: 'recommended' | 'one' | 'cheaper' | 'faster' | 'other' | 'partial' | 'alternative', /** What it has in place of something missing. */ instead?: string[], total: number, left: number, minutes: number, missing: string[], why: string[], parts: (Combination & { ordered?: boolean })[] };
 export type Reply = {
   reply: string, kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer', asks?: string, language: 'en' | 'hi',
   /** Past orders counted in this list. `says` is the sentence of the reply that explains how. */
@@ -74,7 +75,7 @@ export type Reply = {
   /** A change refused because of money. */
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
   /** `text` says in words what the cards show. */
-  plans?: { text: string, limit: number, spent: number, until?: string, options: Plan[] },
+  plans?: { text: string, /** Why no plan has everything. */ reason?: string, limit: number, spent: number, until?: string, options: Plan[] },
   /** An earlier order offered again, what was chosen of it and what a yes would add. */
   repeat?: RepeatPlan & { chosen: string[], add: { dish_id: string }[] },
   receipt?: { order_id: string },

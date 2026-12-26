@@ -177,7 +177,7 @@ type Limit = 'closed'|'allergen'|'diet'|'budget'|'max_price'|'max_eta_minutes'|'
 type Blocker = { limit: Limit, source: 'profile'|'request'|'restaurant', values: string[] };
 
 /** Every rule that keeps this dish out of the results. Mirrors classify, which decides what is shown. */
-function blockers({ restaurant: r, dish: d }: Row, q: Filters, profile?: Profile): Blocker[] {
+export function blockers({ restaurant: r, dish: d }: Row, q: Filters, profile?: Profile): Blocker[] {
   const found: Blocker[] = [];
   const block = (limit: Limit, source: Blocker['source'], ...values: (string|number)[]) =>
     found.push({ limit, source, values: values.map(String) });
@@ -405,6 +405,11 @@ export function catalogue(db: NodePgDatabase, profile?: Profile, limits?: OrderL
       return { ...about, items, chosen: pick.dish.id, instead: {
         cheaper: find(i => i.dish.price < pick.dish.price), milder: find(i => i.dish.spice_level < pick.dish.spice_level),
         faster: find(i => i.evidence.eta.minutes < pick.evidence.eta.minutes) } };
+    },
+    /** Every dish of the city with what keeps it from being had now, for an answer that has to know the whole city. */
+    async everything(asked: Filters) {
+      const q = limitSearch(asked,limits);
+      return (await reader(profile?.city ?? q.city)()).map(row => ({ row, by: blockers(row,q,profile), eta: estimate(row.restaurant,row.dish.prep_minutes,profile) }));
     },
     async get_menu(id: string, q: Filters) {
       const [restaurant] = await db.select(place).from(restaurants).where(eq(restaurants.id,id));

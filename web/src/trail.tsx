@@ -26,7 +26,7 @@ function note(key: string, change: Entry) {
 const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify([...entries])); } catch { /* private windows may refuse */ } };
 
 /** Someone else uses the site now. Where the last person was, and the ideas they were shown, go with them. */
-export const forget = () => { entries.clear(); save(); };
+export const forget = () => { entries.clear(); talk.set(); save(); };
 
 /** From one dish to the next, the way back still leads to the list, however many dishes were opened on the way. */
 function origin(a: Location, b: Location): From | undefined {
@@ -41,6 +41,13 @@ export function useSameIdeas(now: Prompt[]) {
   useEffect(() => { if (!before && some) note(key, { ideas: now }); }, [key, before, some]); // eslint-disable-line react-hooks/exhaustive-deps
   return before ?? now;
 }
+
+/** How far down the conversation with Genie was when it was left. Its page is one place, however it is opened again. */
+const talk = { get: () => { try { const y = Number(sessionStorage.getItem('nivaala.talk') ?? NaN); return Number.isFinite(y) ? y : undefined; } catch { return undefined; } },
+  set: (y?: number) => { try { if (y === undefined) sessionStorage.removeItem('nivaala.talk'); else sessionStorage.setItem('nivaala.talk', String(y)); } catch { /* private windows may refuse */ } } };
+/** Whether the conversation has a place to return to. Without one it opens at its newest message. */
+export const leftTalk = () => talk.get() !== undefined;
+export const forgetTalk = () => talk.set();
 
 let stop = () => {};
 let restoring = false;
@@ -72,7 +79,7 @@ export function Trail() {
     note(here.key, how === 'PUSH' ? { from: origin(last.current, here) } : { ...entries.get(last.current.key) });
   useLayoutEffect(() => {
     history.scrollRestoration = 'manual';
-    const keep = () => { if (!restoring && last.current) note(last.current.key, { y: Math.round(scrollY) }); };
+    const keep = () => { if (restoring || !last.current) return; const y = Math.round(scrollY); note(last.current.key, { y }); if (last.current.pathname === '/genie') talk.set(y); };
     addEventListener('scroll', keep, { passive: true });
     addEventListener('click', keep, { capture: true });
     addEventListener('popstate', keep);
@@ -84,12 +91,15 @@ export function Trail() {
     last.current = here;
     if (!before) {
       const kind = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
-      if (kind === 'reload' || kind === 'back_forward') restore(entries.get(here.key)?.y ?? 0);
+      if (here.pathname === '/genie' && leftTalk()) restore(talk.get()!);
+      else if (kind === 'reload' || kind === 'back_forward') restore(entries.get(here.key)?.y ?? 0);
       return;
     }
     if (before.key === here.key) return;
     const moved = before.pathname !== here.pathname;
     if (how === 'POP') restore(entries.get(here.key)?.y ?? 0);
+    // A question that was just asked is read from its beginning. Otherwise the conversation is where it was left.
+    else if (moved && here.pathname === '/genie' && leftTalk() && !document.querySelector('.doing')) restore(talk.get()!);
     else if (moved) { stop(); scrollTo({ top: 0, behavior: 'instant' }); }
     if (moved) document.getElementById('main')?.focus({ preventScroll: true });
     save();

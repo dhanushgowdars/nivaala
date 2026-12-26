@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { LimitsDialog } from './limits.tsx';
 import { api, type Order, type Receipt, type RepeatLine, type RepeatPlan } from './api.ts';
 import { useOrdering } from './state.tsx';
 import { Dialog, Failed, Loading, useUi } from './ui.tsx';
@@ -26,6 +27,7 @@ function RepeatDialog({ id }: { id: string }) {
   const [left, setLeft] = useState<string[]>([]), [instead, setInstead] = useState<string[]>([]);
   const plan = data?.plan;
   const add = plan?.items.flatMap(i => {
+    if (i.cheaper?.restaurant_id === plan.restaurant.id && instead.includes(i.dish_id)) return [{ dish_id: i.cheaper.dish_id, quantity: i.quantity, expected_price: i.cheaper.price }];
     if (!i.problems.length) return left.includes(i.dish_id) ? [] : [{ dish_id: i.dish_id, quantity: i.quantity, expected_price: i.price! }];
     const r = i.replacement;
     return r && instead.includes(i.dish_id) ? [{ dish_id: r.dish_id, quantity: i.quantity, expected_price: r.price }] : [];
@@ -33,7 +35,9 @@ function RepeatDialog({ id }: { id: string }) {
   const total = +add.reduce((all, i) => all + i.quantity * i.expected_price, plan?.beside ?? 0).toFixed(2);
   const flip = (list: string[], set: (next: string[]) => void, dish: string) => set(list.includes(dish) ? list.filter(x => x !== dish) : [...list, dish]);
   const line = (i: RepeatLine) => <li key={i.dish_id}>
-    {!i.problems.length ? <label><input type="checkbox" checked={!left.includes(i.dish_id)} onChange={() => flip(left, setLeft, i.dish_id)} /><span>{i.quantity} × {i.name}{i.price !== i.was && <small>Now {inr(i.price!)} each, was {inr(i.was)}</small>}{i.in_cart > 0 && <small>Your order already has {i.in_cart}</small>}</span><b>{inr(i.price! * i.quantity)}</b></label>
+    {!i.problems.length ? <><label><input type="checkbox" disabled={!!i.cheaper && instead.includes(i.dish_id)} checked={!(i.cheaper && instead.includes(i.dish_id)) && !left.includes(i.dish_id)} onChange={() => flip(left, setLeft, i.dish_id)} /><span>{i.quantity} × {i.name}{i.price !== i.was && <small>Now {inr(i.price!)} each, was {inr(i.was)}</small>}{i.in_cart > 0 && <small>Your order already has {i.in_cart}</small>}</span><b>{inr(i.price! * i.quantity)}</b></label>
+        {i.cheaper && i.cheaper.restaurant_id !== plan!.restaurant.id && <p className="soft small">For less: {i.cheaper.name} at {inr(i.cheaper.price)} from {i.cheaper.restaurant}. It is another kitchen, so it needs its own order. <Link className="link" to={'/restaurant/' + i.cheaper.restaurant_id} onClick={ui.close}>See the kitchen</Link></p>}
+        {i.cheaper?.restaurant_id === plan!.restaurant.id && <label className="cheap"><input type="checkbox" checked={instead.includes(i.dish_id)} onChange={() => flip(instead, setInstead, i.dish_id)} /><span>Take {i.cheaper.name} instead<small>{inr(+((i.price! - i.cheaper.price) * i.quantity).toFixed(2))} less</small></span><b>{inr(i.cheaper.price * i.quantity)}</b></label>}</>
       : <><p><span>{i.quantity} × {i.name}<small className="no">{i.problems.map(p => problems[p]).join('. ')}</small></span></p>
         {i.replacement && (i.replacement.restaurant_id === plan!.restaurant.id
           ? <label><input type="checkbox" checked={instead.includes(i.dish_id)} onChange={() => flip(instead, setInstead, i.dish_id)} /><span>Take {i.replacement.name} instead</span><b>{inr(i.replacement.price * i.quantity)}</b></label>
@@ -43,7 +47,8 @@ function RepeatDialog({ id }: { id: string }) {
     <p className="soft">From {plan.restaurant.name}, {day(plan.placed_at).toLowerCase()}. Checked against today’s prices and your limits now.</p>
     <ul className="again-list">{plan.items.map(line)}</ul>
     {plan.cart_from && <p>Your order has food from {plan.cart_from}. One order comes from one kitchen, so this replaces it.</p>}
-    {total > plan.budget && <p className="no">That would make {inr(total)}, over your limit of {inr(plan.budget)}. Leave something out.</p>}
+    {total > plan.budget && <div className="alert" role="status"><b>{inr(total)} is {inr(+(total - Math.ceil(plan.budget)).toFixed(2))} over {plan.limited_by === 'order' ? `the ${inr(Math.ceil(plan.budget))} limit set for your current order` : `the ${inr(Math.ceil(plan.budget))} an order you saved in your profile`}.</b>
+      <p>{plan.items.some(i => i.cheaper?.restaurant_id === plan.restaurant.id) ? 'Take a cheaper dish above, or leave something out.' : 'Leave something out.'} No limit changes unless you change it.</p><div className="fix"><button type="button" onClick={() => ui.show(<LimitsDialog />)}>Review budget</button></div></div>}
     <button className="btn go wide" disabled={busy || !add.length || total > plan.budget} onClick={async () => {
       const done = await meal({ operation: plan.cart_from ? 'replace_with_meal' : 'add_meal', restaurant_id: plan.restaurant.id, items: add, expected_version: plan.cart_version }, 'Added at today’s prices. Check it before you place it.');
       if (!done) { setInstead([]); void refetch(); }

@@ -665,6 +665,8 @@ footer a:not(.brand){display:block;padding:7px 0;text-underline-offset:4px;text-
 .trace li span{color:var(--soft);margin-left:8px}
 .trace li>small{color:var(--soft);font-variant-numeric:tabular-nums}
 .trace code{display:block;font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:var(--soft);margin-top:2px}
+.latest{position:absolute;left:50%;top:-18px;translate:-50% 0;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--field);background:#fff;color:var(--pea);font-weight:700;font-size:15px;box-shadow:0 6px 18px #0b3b4022}
+.latest:hover{background:var(--mist)}
 .cbar{position:sticky;bottom:0;background:linear-gradient(#fbf6e900,var(--ivory) 18px);padding:26px 0 22px;z-index:3}
 .slim{display:none}
 /* The same conversation in a narrow panel */
@@ -1054,7 +1056,10 @@ textarea#heard{width:100%;min-height:0;max-height:40dvh;field-sizing:content;res
 @media(min-width:1181px){.only-s{display:none!important}
 html:has(.p-genie){scroll-padding-bottom:120px}}
 @media(max-width:1180px){html{scroll-padding-bottom:150px}
-html:has(.p-genie){scroll-padding-bottom:200px}
+html:has(.p-genie){scroll-padding-bottom:200px}}
+/* The message box sits inside that padding. With it, a browser scrolls the page to the end at every key to bring the caret above it. */
+html:has(.composer textarea:focus){scroll-padding-bottom:0}
+@media(max-width:1180px){html:has(.p-genie .composer textarea:focus){scroll-padding-bottom:0}
 body{padding-bottom:62px}
 .in{padding:0 32px}
 .top .in{gap:14px;padding:0 24px}

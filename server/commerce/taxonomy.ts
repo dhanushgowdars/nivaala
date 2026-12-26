@@ -10,21 +10,22 @@ export type Kind = { /** Dishes that are the same kind of food: two dosas, two b
   /** Where a person would look for it. The first is what it is, the others are where it is also at home. */ categories: string[], suits: Suit[] };
 
 const marks: Record<string, Suit> = { b: 'breakfast', l: 'lunch', d: 'dinner', s: 'snacks', n: 'late', x: 'dessert', F: 'filling', L: 'light' };
+/** A starter such as chilli paneer is eaten before or beside a meal and is no lunch by itself. o: plain rice, which needs something with it. */
 const table: Record<string, [family: string, categories: string, marks: string]> = {
   'egg biryani': ['biryani', 'Biryani', 'ldnF'], 'hyderabadi chicken biryani': ['biryani', 'Biryani', 'ldnF'], 'mutton biryani': ['biryani', 'Biryani', 'ldnF'],
   'paneer biryani': ['biryani', 'Biryani', 'ldnF'], 'veg dum biryani': ['biryani', 'Biryani', 'ldnF'],
-  'chilli paneer': ['chilli paneer', 'Chinese', 'lds'], 'egg fried rice': ['fried rice', 'Chinese', 'ldnF'], 'schezwan fried rice': ['fried rice', 'Chinese', 'ldnF'],
+  'chilli paneer': ['chilli paneer', 'Chinese', 's'], 'egg fried rice': ['fried rice', 'Chinese', 'ldnF'], 'schezwan fried rice': ['fried rice', 'Chinese', 'ldnF'],
   'kung pao chicken': ['chicken curry', 'Chinese', 'ldF'],
   // Both are sold from carts as much as in restaurants. Fried rice and kung pao are not what people mean by street food.
-  'veg hakka noodles': ['noodles', 'Chinese,Street Food', 'ldsnF'], 'veg manchurian': ['manchurian', 'Chinese,Street Food', 'ldsn'],
+  'veg hakka noodles': ['noodles', 'Chinese,Street Food', 'ldsnF'], 'veg manchurian': ['manchurian', 'Chinese,Street Food', 'sn'],
   'chocolate brownie': ['cake', 'Desserts', 'x'], 'fruit custard': ['custard', 'Desserts', 'x'], 'gulab jamun': ['indian sweet', 'Desserts', 'x'],
   'rasmalai': ['indian sweet', 'Desserts', 'x'], 'peanut chikki': ['chikki', 'Desserts', 'xs'],
   'grilled chicken bowl': ['bowl', 'Healthy', 'ldL'], 'millet khichdi': ['khichdi', 'Healthy', 'ldnL'], 'paneer tikka salad': ['salad', 'Healthy', 'ldL'],
   'quinoa salad': ['salad', 'Healthy', 'ldL'], 'sprouts chaat': ['chaat', 'Healthy,Street Food', 'bsL'],
   'aloo paratha': ['paratha', 'North Indian', 'bldF'], 'butter chicken': ['chicken curry', 'North Indian', 'ldF'], 'rogan josh': ['mutton curry', 'North Indian', 'ldF'],
-  'chole bhature': ['chole bhature', 'North Indian,Street Food', 'bldF'], 'dal makhani': ['dal', 'North Indian', 'ldF'], 'jeera rice': ['rice', 'North Indian', 'ld'],
+  'chole bhature': ['chole bhature', 'North Indian,Street Food', 'bldF'], 'dal makhani': ['dal', 'North Indian', 'ldF'], 'jeera rice': ['rice', 'North Indian', 'o'],
   'kadai paneer': ['paneer curry', 'North Indian', 'ldF'], 'paneer butter masala': ['paneer curry', 'North Indian', 'ldF'],
-  'crab masala': ['seafood curry', 'Seafood', 'ldF'], 'prawn curry': ['seafood curry', 'Seafood', 'ldF'], 'fish fry': ['fish fry', 'Seafood', 'lds'],
+  'crab masala': ['seafood curry', 'Seafood', 'ldF'], 'prawn curry': ['seafood curry', 'Seafood', 'ldF'], 'fish fry': ['fish fry', 'Seafood', 's'],
   // Seafood kitchens sell it, and there is no seafood in it.
   'veg thali': ['thali', 'Thali', 'ldF'],
   'chettinad chicken': ['chicken curry', 'South Indian', 'ldF'], 'idli sambar': ['idli', 'South Indian', 'bL'], 'lemon rice': ['rice', 'South Indian', 'ld'],
@@ -68,9 +69,9 @@ export function kindOf(name: string, cuisine = ''): Kind {
   if (known) return known;
   const row = table[food], hint = row ? undefined : hints.find(([word]) => word.test(food));
   const letters = row?.[2] ?? hint?.[2] ?? (cuisine === 'Desserts' ? 'x' : cuisine === 'Street Food' ? 's' : cuisine === 'Healthy' ? 'L' : '');
-  const suits = [...letters].map(l => marks[l]!);
+  const suits = [...letters].flatMap(l => marks[l] ?? []);
   // An unknown dish of any other kitchen is a meal, and nothing says for what time of day.
-  if (/[bld]/.test(letters) || !/[xs]/.test(letters)) suits.push('meal');
+  if (/[bld]/.test(letters) || !/[xso]/.test(letters)) suits.push('meal');
   if (!letters.includes('x')) suits.push('savoury');
   const kind = { family: row?.[0] ?? hint?.[1] ?? food, categories: row?.[1].split(',') ?? (cuisine ? [cuisine] : []), suits };
   // Names come from the catalogue, so this stays small. A flood of invented ones must not fill the memory.

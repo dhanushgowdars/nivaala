@@ -2,7 +2,7 @@ import { foodOf, kindOf, rolesOf, suitsAll, type Role, type Suit } from '../comm
 import { includesWords, words } from '../commerce/text.js';
 import { onlyKind, wants, wantsHeat } from './craving.js';
 import { mealSaid } from './daytime.js';
-import type { Dish } from './types.js';
+import type { Dish, Restrictions } from './types.js';
 import { clean, namedFood, people } from './understand.js';
 
 // Whole meals from one kitchen (8E.2). Code reads the request, puts dishes together, checks the sum and explains it. No model is asked.
@@ -19,7 +19,8 @@ export type MealAsk = {
 };
 export type MealItem = Dish & { quantity: number, role: Role };
 export type Meal = { restaurant_id: string, restaurant: string, cuisine: string, rating?: number, items: MealItem[], total: number, minutes: number };
-export type Offer = { list: Meal[], ask: MealAsk, /** Kitchen and mains of every meal shown for this request. */ seen: string[], /** Foods that were already exchanged away. */ tried: string[], until: string };
+export type Offer = { list: Meal[], ask: MealAsk, /** Kitchen and mains of every meal shown for this request. */ seen: string[], /** Foods that were already exchanged away. */ tried: string[], until: string,
+  /** What each of these could cost when they were shown, in rupees, and the amount that was being looked under then. A later search has its own amount, which is not theirs. */ limit?: number, search?: Pick<Restrictions, 'cap' | 'each' | 'unclear'> };
 
 const cents = (n: number) => Math.round(n * 100);
 const sum = (items: Pick<MealItem, 'price' | 'quantity'>[]) => items.reduce((all, i) => all + cents(i.price) * i.quantity, 0) / 100;
@@ -29,7 +30,7 @@ const whole = '(?:complete|full|proper|whole|entire|poor[aei]|pur[aei]|balanced)
 const built = new RegExp(` (?:${whole} (?:\\w+ )?(?:meals?|lunch|dinner|breakfast|khan[ae]|thali jaisa)|combos?|combinations?|set meals?|meal (?:deal|plan|box|set)|main (?:course |dish )?(?:and|with|plus|aur|ke saath) (?:a |some |kuch )?(?:sides?|starters?|rice|desserts?|sweets?|meetha)|(?:build|make|plan|put together|create|suggest|design|bana\\w*) (?:me |us |a |an |the |my |ek )*(?:meals?|lunch|dinner)|(?:lunch|dinner|meal|khan[ae]) (?:bana\\w*|plan)) `);
 const group = / (?:meals?|lunch|dinner|breakfast|food|khan[ae]|khaana|nashta) /;
 /** Words for the occasion. They name no food. */
-const occasion = /\b(?:family|parivaar|friends?|dost\w*|party|office|team|guests?|mehman\w*|parents|kids|weekend|date|night|tonight|today|aaj|raat|dopahar|combos?|combinations?|complete|full|proper|whole|entire|poor[aei]|pur[aei]|balanced|course|main|sides?|starters?|desserts?|sweets?|meetha|build|plan|create|design|together|put|set|deal|box|meals?|lunch|dinner|breakfast|khan[ae]|khaana|person|people|log\w*|good|nice|best|bana\w*|make|filling|heavy|hearty|within|budget|indian|south|north|chinese|healthy|seafood)\b/g;
+const occasion = /\b(?:family|parivaar|friends?|dost\w*|party|office|team|guests?|mehman\w*|parents|kids|weekend|date|night|tonight|today|aaj|raat|dopahar|combos?|combinations?|complete|full|proper|whole|entire|poor[ae]|pur[ae]|(?<!\b(?:pani|paani|bhel|sev|dahi|masala|aloo) )p(?:oo|u)ri|balanced|course|main|sides?|starters?|desserts?|sweets?|meetha|build|plan|create|design|together|put|set|deal|box|meals?|lunch|dinner|breakfast|khan[ae]|khaana|person|people|log\w*|good|nice|best|bana\w*|make|filling|heavy|hearty|within|budget|indian|south|north|chinese|healthy|seafood)\b/g;
 const cuisines = ['south indian', 'north indian', 'chinese', 'healthy', 'seafood'];
 export const mildly = (message: string) => / (?:(?:not|less|isnt|dont|no|kam|zyada|bahut|without) (?:too |very |so |that |want |zyada )*(?:spicy|teekh\w*|tikh\w*)(?: (?:nahi|nahin|mat|na))?|mild|(?:spicy|teekh\w*|tikh\w*) (?:nahi|nahin|mat|na|kam)) /.test(spaced(message)) && !/ (?:zyada|bahut) (?:spicy|teekh\w*|tikh\w*) (?!nahi|nahin|mat|na)/.test(spaced(message));
 
@@ -162,6 +163,9 @@ export function choose(meals: Meal[], ask: MealAsk, bounds: Bounds, { most = 3, 
   pass(m => other(m) && !out.some(o => o.cuisine === m.cuisine));
   pass(m => other(m) && !out.some(o => o.restaurant_id === m.restaurant_id));
   pass(other);
+  // Several people often want different food, so one of the choices has two main dishes when some kitchen can do that.
+  const mixed = (m: Meal) => m.items.filter(isMain).length > 1, both = ask.people > 1 && out.length > 1 && !out.some(mixed) && ranked.find(m => mixed(m) && !out.slice(0, -1).some(o => o.restaurant_id === m.restaurant_id && signature(o) === signature(m)));
+  if (both) out[out.length - 1] = both;
   return out.sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
 }
 

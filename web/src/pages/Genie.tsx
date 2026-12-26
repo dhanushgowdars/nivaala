@@ -21,6 +21,7 @@ import { OrderStrip } from './Orders.tsx';
 import { MealCard } from '../meal.tsx';
 import { hush, useSpeaking } from '../speech.ts';
 import { canListen, VoiceDialog } from '../voice.tsx';
+import { forgetTalk, leftTalk } from '../trail.tsx';
 
 export function Composer({ big, placeholder = 'Ask Genie for food', onSent }: { big?: boolean, placeholder?: string, onSent?: () => void }) {
   const { ask, working } = useGenie();
@@ -132,24 +133,24 @@ function around(text: string) {
 function Meals({ of, last, asks, hi, says }: { of: Combination[], last: boolean, asks?: string, hi: boolean, /** What was checked, and the question. */ says: string }) {
   const { ask, working } = useGenie();
   const open = last && asks === 'meal', button = (kind: string, name: string, words: string, label?: string) => <button className={kind} disabled={working} aria-label={label} onClick={() => ask(words)}>{name}</button>;
-  return <><div className="meals">{of.map((m, i) => { const n = i + 1; return <MealCard key={n} of={m} label={`Meal ${n} from ${m.restaurant}`} lead={of.length > 1 ? `${n}. ` : undefined} left={`${inr(m.left)} left of your ${inr(Math.ceil(m.limit))}`}
+  return <><div className="meals">{of.map((m, i) => { const n = i + 1; return <MealCard key={n} of={m} label={`Meal ${n} from ${m.restaurant}`} lead={of.length > 1 ? `${n}. ` : undefined} left={m.left < 0 ? `${inr(-m.left)} over ${inr(Math.ceil(m.limit))}` : `${inr(m.left)} left of ${inr(Math.ceil(m.limit))}`}
     part={open ? d => <p className="edit">{button('link', 'Replace', hi ? `meal ${n} mein ${d.name} badal do` : `Replace ${d.name} in meal ${n}`, `Replace ${d.name}`)}{m.items.length > 1 && button('link', 'Remove', hi ? `meal ${n} se ${d.name} hata do` : `Remove ${d.name} from meal ${n}`, `Remove ${d.name}`)}</p> : undefined}>
     {open && <>{button('btn go wide', `Add this meal, ${inr(m.total)}`, hi ? `meal ${n} add kar do` : `Add meal ${n}`)}<Link className="link with" to={`/group/new?kitchen=${m.restaurant_id}&meal=${m.items.map(d => `${d.id}*${d.quantity}`).join(',')}`}>Start a group with this meal</Link></>}</MealCard>; })}</div>{says && <Rich>{says}</Rich>}
     {last && asks === 'meal_replace' && <div className="next">{button('', 'Yes, start a new order', 'yes')}{button('', 'Keep my order', 'no')}</div>}
     {open && <div className="next">{button('', 'Another combination', hi ? 'koi aur combination dikhao' : 'another combination')}{button('', 'Cheaper', 'cheaper')}{button('', 'Faster', 'faster')}</div>}</>;
 }
 
-const planNames = { recommended: 'Recommended', one: 'From one kitchen', cheaper: 'Cheaper', faster: 'Faster' };
+const planNames = { recommended: 'Recommended', one: 'From one kitchen', cheaper: 'Cheaper', faster: 'Faster', other: 'Different food', partial: 'Only part of it', alternative: 'Closest alternative' };
 /** One kitchen compared with several. Each kitchen is added by itself, and so it is ordered by itself. */
 function Plans({ of, last, hi }: { of: NonNullable<Reply['plans']>, last: boolean, hi: boolean }) {
   const { ask, working } = useGenie();
   return <div className="plans">{of.options.map((p, i) => <section key={i} className="plan" aria-label={`Plan ${i + 1}`}>
     <header><h3>{planNames[p.kind]}</h3><p className="soft">{p.parts.length === 1 ? 'One kitchen, one order' : `${p.parts.length} kitchens, ${p.parts.length} separate orders and deliveries`}</p></header>
-    <p className="sum"><span>Together</span><b>{inr(p.total)}</b></p><p className="soft small">{inr(p.left)} left of {inr(Math.ceil(of.limit))}{of.spent > 0 && `, after ${inr(of.spent)} already ordered`}{p.missing.length > 0 && `. Without ${p.missing.join(' and ')}`}</p>
+    <p className="sum"><span>{p.parts.length > 1 ? 'Combined total' : 'Order total'}</span><b>{inr(p.total)}</b></p><p className="soft small">{inr(p.left)} left of {inr(Math.ceil(of.limit))}{of.spent > 0 && `, after ${inr(of.spent)} already ordered`}{p.missing.length > 0 && `. Without ${listed(p.missing)}`}{!!p.instead?.length && `, with ${listed(p.instead)} in its place`}</p>
     {p.why.length > 0 && <p className="soft small why"><b>Why:</b> {p.why.join('; ')}.</p>}
     <div className="meals">{p.parts.map((m, x) => <MealCard key={m.restaurant_id} of={m} label={`Plan ${i + 1}, ${m.restaurant}`} lead={p.parts.length > 1 ? `${x + 1}. ` : undefined} left={`About ${m.minutes} min for this delivery, an estimate`}>
       {m.ordered ? <p className="yes"><Icon name="check" size={16} />Ordered</p> : last && <button className="btn line wide" disabled={working} onClick={() => ask(hi ? `kitchen ${x + 1} of plan ${i + 1} add kar do` : `Add kitchen ${x + 1} of plan ${i + 1}`)}>Add from {m.restaurant}, {inr(m.total)}</button>}</MealCard>)}</div></section>)}
-    <p className="soft small">A plan is not an order. Each kitchen is checked again, added only when you say so, and ordered only after you approve it.{of.until && ` Genie counts the kitchens together until ${new Date(of.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} (${day(of.until)}). Checkout limits each order by itself.`}</p></div>;
+    <p className="soft small">A plan is not an order. Each kitchen is checked again, added only when you say so, and ordered only after you approve it.{of.until && ` Genie counts the kitchens together until ${new Date(of.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} (${day(of.until)}).`}</p></div>;
 }
 
 /** A refused change always comes with ways forward. The cart is as it was until one is chosen. */
@@ -191,7 +192,7 @@ const memoryless = (text: string, r: Reply) => r.memory ? text.replace(r.memory.
 const change = /cheap|sast|kam daam|spic|teekh|mild|fast|quick|jaldi|soon/i;
 function Answer({ turn, last, small, previous, tracks, before: past }: { /** A newer message follows. */ before?: boolean, turn: Turn, last: boolean, small?: boolean, previous?: Dish, /** The newest reply about its order, which is the one that shows it. */ tracks: boolean }) {
   const { ask, working } = useGenie();
-  const cart = useCart();
+  const cart = useCart(), ui = useUi();
   const [compare, setOpen] = useState(compared.has(turn.id));
   const setCompare = (on: boolean) => { setOpen(on); if (on) compared.add(turn.id); else compared.delete(turn.id); };
   const [all, setAll] = useState(opened.has(turn.id));
@@ -227,7 +228,9 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
       {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
     {!first && !r.meals && r.memory && <div className="next"><Link to="/profile">See what Genie remembers</Link></div>}
     {last && r.asks === 'repeat' && r.repeat && offer([...(r.repeat.add.length ? [[r.repeat.cart_from ? 'Replace my order' : 'Add these', 'yes'] as const] : []),
-      ...(r.repeat.items.some(i => i.problems.length && i.replacement?.restaurant_id === r.repeat!.restaurant.id) ? [['Add with replacements', 'add with replacements'] as const] : []), ['Not now', 'no']])}
+      ...(r.repeat.items.some(i => i.problems.length && i.replacement?.restaurant_id === r.repeat!.restaurant.id) ? [['Add with replacements', 'add with replacements'] as const] : []),
+      ...(!r.repeat.add.length && r.repeat.items.some(i => i.cheaper?.restaurant_id === r.repeat!.restaurant.id && r.repeat!.chosen.includes(i.dish_id)) ? [['Use cheaper dishes', 'cheaper'] as const] : []), ['Not now', 'no']])}
+    {last && r.asks === 'repeat' && r.repeat && !r.repeat.add.length && r.repeat.limited_by !== 'now' && r.repeat.items.some(i => i.cheaper || !i.problems.length) && <div className="next"><button onClick={() => ui.show(<LimitsDialog />)}>Review budget</button></div>}
     {r.receipt && <div className="next"><Link to={'/orders/' + r.receipt.order_id}>Open order</Link></div>}
     {r.group && <div className="next">{r.group_id && <Link to={'/group/' + r.group_id}>Open the group</Link>}<Link to="/group/new">Start a {r.group_id && 'new '}group order</Link></div>}
     {last && <Approval reply={r} />}
@@ -283,7 +286,15 @@ export function Thread({ small }: { small?: boolean }) {
   const asked = useRef('');
   // A new message moves to the top of the view, so the reply is read from its beginning. The page may be too short for that
   // until the reply is there, so it moves again then.
-  const moved = useRef(false);
+  const moved = useRef(false), placed = useRef(0);
+  // Opened with nothing to return to, or changed for another conversation: the newest message is where it goes on.
+  const opened = useRef(loading);
+  useLayoutEffect(() => {
+    if (loading) { opened.current = true; return; }
+    if (!opened.current || !turns.length) return;
+    opened.current = false;
+    if (!small && !leftTalk()) end.current?.scrollIntoView({ block: 'start' });
+  }, [loading, turns.length, small]);
   useEffect(() => {
     const on = (e: Event) => { if (!(e instanceof KeyboardEvent) || /^(?:Arrow|Page|Home|End)/.test(e.key) && !(e.target instanceof HTMLTextAreaElement)) moved.current = true; };
     for (const name of ['wheel', 'touchmove', 'keydown']) addEventListener(name, on, { passive: true });
@@ -291,10 +302,11 @@ export function Thread({ small }: { small?: boolean }) {
   }, []);
   useLayoutEffect(() => {
     if (newest?.status === 'working') { asked.current = newest.id; moved.current = false; }
-    // Someone who scrolled while the answer was being written stays where they are.
-    else if (moved.current) return;
+    // Someone who scrolled while the answer was being written stays where they are, also when they pulled the bar at the side.
+    else if (moved.current || !small && scrollY < placed.current - 8) return;
     else if (!newest || asked.current !== newest.id) return;
     end.current?.scrollIntoView({ block: 'start' });
+    placed.current = scrollY;
   }, [newest?.id, newest?.status]);
   // Several replies can be about one order. Only the newest shows it, so it is never on the page twice.
   const orders = new Map(turns.flatMap(t => t.result?.order ? [[t.result.order.order_id, t.id] as const] : []));
@@ -311,12 +323,26 @@ export function Thread({ small }: { small?: boolean }) {
         {t.steps.every(s => s.done) && <li><Icon name="chat" size={18} />{t.text ? 'Writing the answer' : t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <Rich>{t.text}</Rich>}</>}</div></div></section>)}{also}</div>;
 }
 
+/** Shown while the newest message is out of sight. Nothing moves until it is pressed. */
+function Latest() {
+  const { turns } = useGenie(), [away, setAway] = useState(false), id = turns.at(-1)?.id;
+  const newest = () => document.querySelector('.p-genie main .turn:last-of-type');
+  useEffect(() => {
+    const el = newest();
+    if (!el) return setAway(false);
+    const look = new IntersectionObserver(([e]) => setAway(!e!.isIntersecting), { rootMargin: '-90px 0px -170px 0px' });
+    look.observe(el);
+    return () => look.disconnect();
+  }, [id, turns.length]);
+  return away ? <button className="latest" onClick={() => newest()?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><Icon name="down" size={18} />Latest message</button> : null;
+}
+
 export function Conversations({ onOpen }: { onOpen?: () => void }) {
   const { id, open, fresh, working } = useGenie();
   const { data } = useQuery({ queryKey: ['chats'], queryFn: () => api<{ conversations: Conversation[] }>('chat') });
-  return <div className="chats"><button className="btn line wide" disabled={working} onClick={() => { fresh(); onOpen?.(); }}><Icon name="plus" size={18} /> New conversation</button>
+  return <div className="chats"><button className="btn line wide" disabled={working} onClick={() => { forgetTalk(); fresh(); onOpen?.(); }}><Icon name="plus" size={18} /> New conversation</button>
     {data?.conversations.length ? <><h2>Earlier</h2><ul>{data.conversations.map(c => <li key={c.conversation_id}><button disabled={working} aria-current={c.conversation_id === id ? 'true' : undefined}
-      onClick={() => { void open(c.conversation_id); onOpen?.(); }}>{c.title || 'Conversation'}<small>{day(c.updated_at)}</small></button></li>)}</ul></> : <p className="soft">Your conversations will be listed here.</p>}</div>;
+      onClick={() => { forgetTalk(); void open(c.conversation_id); onOpen?.(); }}>{c.title || 'Conversation'}<small>{day(c.updated_at)}</small></button></li>)}</ul></> : <p className="soft">Your conversations will be listed here.</p>}</div>;
 }
 
 export function GeniePage() {
@@ -329,6 +355,6 @@ export function GeniePage() {
   return <><div className="gh"><h1>{turns.length > 0 && <GenieMark size={34} />}Genie</h1>
     <button className="tool only-s" onClick={() => ui.show(<Dialog title="Conversations" side onClose={ui.close}><Conversations onOpen={ui.close} /></Dialog>)}><Icon name="history" size={20} /><span>Conversations</span></button>
     {'speechSynthesis' in window && <button className="tool" aria-pressed={speak} onClick={() => setSpeak(!speak)}><Icon name={speak ? 'sound' : 'mute'} size={20} /><span>Read aloud</span></button>}</div>
-    {turns.length > 0 && <LimitsLine taste={tastes(turns)} onDrop={ask} busy={working} />}<Thread /><div className="cbar">{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
+    {turns.length > 0 && <LimitsLine taste={tastes(turns)} onDrop={ask} busy={working} />}<Thread /><div className="cbar"><Latest />{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
 }
 export const useAskAnd = () => { const { ask } = useGenie(); const go = useNavigate(); return (words: string) => { ask(words); void go('/genie'); }; };

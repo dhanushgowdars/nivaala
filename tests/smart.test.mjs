@@ -114,7 +114,7 @@ test('repeat, receipt and surprise end to end', { skip: !url }, async t => {
     await api(user, 'cart/items', { operation: 'clear' });
     const tight = await user.say('repeat my last order under 250');
     assert.deepEqual([tight.repeat.add, await held(user)], [[], []]);
-    assert.match(tight.reply, /over what you can spend/);
+    assert.match(tight.reply, /over the ₹250 you just named/);
     // Food that several people chose is never offered again, also once the group itself is gone.
     await stage.database.db.$client.query(`update orders set summary = summary || '{"group":{"id":"x","people":2}}' where id = $1`, [id]);
     const none = await user.say('repeat my last order');

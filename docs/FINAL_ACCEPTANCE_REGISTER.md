@@ -14,15 +14,15 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 
 | ID | Finding | Sev | Cause | Status | Evidence, remaining |
 |---|---|---|---|---|---|
-| R-01 | "biryani and dessert from two different kitchens under ₹600" in Mumbai gives only biryani and no reason | S1 | Seen: no kitchen in Mumbai sells a dessert, and the reply never says so | open | |
-| R-02 | Several kitchens were asked for, one is recommended | S2 | `better()` in `plan.ts` prefers fewer kitchens even when several were asked for | open | |
-| R-03 | A feasible plan can be missed | S2 | Only four kitchens for a need are read, chosen by rating and not by price | open | |
-| R-04 | No complete plan: say which part fails, why, and offer something real | S2 | Only "without dessert" is said | open | |
-| R-05 | Verified in all six cities, English and Hinglish, on the real catalogue | S2 | | open | |
-| R-06 | "Lunch, 200 tak" in Mumbai gives Pani Puri | S1 | Seen: the 30 minutes of the message before were still applied, then the search was widened to snacks | open | |
-| R-07 | Dinner for two gives two identical mains in every offer | S2 | A pair of mains is built but loses to the same dish twice | open | |
-| R-08 | Mains, light meals, breakfast, snacks, street food, starters, sides, desserts and drinks are told apart, everywhere alike | S2 | One table exists (`taxonomy.ts`), and not every surface uses it | open | |
-| R-09 | Surprise me, then "cheaper", gives nothing | S2 | Seen: it looks below the cheapest dish shown, and there is none | open | |
+| R-01 | "biryani and dessert from two different kitchens under ₹600" in Mumbai gives only biryani and no reason | S1 | Seen: no kitchen in Mumbai sells a dessert, and the reply never says so | local | No kitchen in Mumbai sells a dessert, and in no city are biryani and a dessert both sold. The reply says so and offers a labelled alternative. `tests/owner-review.test.mjs` |
+| R-02 | Several kitchens were asked for, one is recommended | S2 | `better()` in `plan.ts` prefers fewer kitchens even when several were asked for | local | `compare()` puts several kitchens first when they were asked for. `tests/owner-review.test.mjs` |
+| R-03 | A feasible plan can be missed | S2 | Only four kitchens for a need are read, chosen by rating and not by price | local | `readCity()` reads every dish of the city, and the best few kitchens for each need are combined. `tests/owner-review.test.mjs` |
+| R-04 | No complete plan: say which part fails, why, and offer something real | S2 | Only "without dessert" is said | local | `findings()` names the part and the reason: not sold, closed, diet, allergen, price or time. `tests/owner-review.test.mjs` |
+| R-05 | Verified in all six cities, English and Hinglish, on the real catalogue | S2 | | local | Both languages, six cities. `tests/owner-review.test.mjs` |
+| R-06 | "Lunch, 200 tak" in Mumbai gives Pani Puri | S1 | Seen: the 30 minutes of the message before were still applied, then the search was widened to snacks | local | An earlier hurry no longer limits a new meal, and snacks are never a lunch. `tests/owner-review.test.mjs` |
+| R-07 | Dinner for two gives two identical mains in every offer | S2 | A pair of mains is built but loses to the same dish twice | local | One offer has two different mains. `tests/owner-review.test.mjs` |
+| R-08 | Mains, light meals, breakfast, snacks, street food, starters, sides, desserts and drinks are told apart, everywhere alike | S2 | One table exists (`taxonomy.ts`), and not every surface uses it | local | Starters and plain rice are no meal by themselves. Every surface reads `taxonomy.ts`. `tests/owner-review.test.mjs` |
+| R-09 | Surprise me, then "cheaper", gives nothing | S2 | Seen: it looks below the cheapest dish shown, and there is none | local | The cheapest is named and stays on screen. `tests/owner-review.test.mjs` |
 | R-10 | Components can be replaced and counted, cheaper and faster compared, serving sizes never invented | S2 | | open | |
 
 ### Several kitchens as orders (3)
@@ -42,15 +42,15 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 
 | ID | Finding | Sev | Cause | Status | Evidence, remaining |
 |---|---|---|---|---|---|
-| C-01 | "Order Chaat Darbar 92 combination of 456" makes new plans instead of taking the one shown | S1 | Seen: "combination" is read as a request for a meal, before the offer is looked at | open | |
-| C-02 | People, price of the plan and number in a kitchen's name are never taken for each other | S1 | | open | |
-| C-03 | An offer is found by number, place, kitchen, price or description, with small spelling differences and in Hinglish. Several matches are asked about | S2 | | open | |
-| C-04 | A plan keeps its own budget | S1 | Seen: ₹300 of a later search was applied to a plan made for ₹600, and "₹-156 left" was shown | open | |
-| C-05 | Smart Repeat refuses a ₹395 order because of "₹299.99" of an earlier search | S1 | Seen: `planned()` takes the search amount as a limit of the order | open | |
-| C-06 | The reply says which limit is meant, in plain words, and offers food that fits | S2 | | open | |
+| C-01 | "Order Chaat Darbar 92 combination of 456" makes new plans instead of taking the one shown | S1 | Seen: "combination" is read as a request for a meal, before the offer is looked at | local | `refer.ts` finds the offer before a new plan is made. `tests/owner-review.test.mjs` |
+| C-02 | People, price of the plan and number in a kitchen's name are never taken for each other | S1 | | local | Every number is matched against the offers first. `tests/owner-review.test.mjs` |
+| C-03 | An offer is found by number, place, kitchen, price or description, with small spelling differences and in Hinglish. Several matches are asked about | S2 | | local | Kitchen, price, place, dish, spelling and Hinglish. `tests/owner-review.test.mjs` |
+| C-04 | A plan keeps its own budget | S1 | Seen: ₹300 of a later search was applied to a plan made for ₹600, and "₹-156 left" was shown | local | An offer keeps its own amount. `tests/owner-review.test.mjs` |
+| C-05 | Smart Repeat refuses a ₹395 order because of "₹299.99" of an earlier search | S1 | Seen: `planned()` takes the search amount as a limit of the order | local | An amount for looking around is not a limit of the repeat. `tests/owner-review.test.mjs` |
+| C-06 | The reply says which limit is meant, in plain words, and offers food that fits | S2 | | local | Names the limit, offers a real cheaper dish and Review budget. `tests/owner-review.test.mjs` |
 | C-07 | Smart Repeat is easy to find on Home, in Genie and at past orders | S2 | | open | |
-| C-08 | Typing moves the conversation | S2 | | open | |
-| C-09 | New replies are followed only near the end, with a way to jump to the latest, and the place is kept on return | S2 | | open | |
+| C-08 | Typing moves the conversation | S2 | | local | The browser scrolled for the padding under the box. `web/e2e/owner.spec.ts` |
+| C-09 | New replies are followed only near the end, with a way to jump to the latest, and the place is kept on return | S2 | | local | Latest message button, and the place is kept. `tests/owner-review.test.mjs` |
 | C-10 | Wording: no raw marks, no repeats, "Together" only for several orders, claims with their scope | S3 | | open | |
 | C-11 | Plans side by side on a desktop and stacked on a phone, kitchens told apart | S3 | | open | |
 

@@ -19,8 +19,10 @@ import { acknowledges, isApproval, isRefusal } from './consent.js';
 import type { conversationStore, Run } from './conversations.js';
 import { baseName, grounded, honest, imitatesPreview, mentioned } from './grounding.js';
 import { withCommerce, type Commerce } from './mcp.js';
-import { allows, choose as chooseMeals, combine, exchange, kitchens, mealAnswer, mealAsked, namesMeal, ordersTogether, asksAboutGroup, partOf, perPerson, reasons, scaled, signature, totals, type Bounds, type Meal, type MealAsk } from './meals.js';
-import { compare as comparePlans, needs, planAsked, planSaid, type Plan, type PlanAsk } from './plan.js';
+import { allows, choose as chooseMeals, combine, exchange, kitchens, mealAnswer, mealAsked, namesMeal, ordersTogether, asksAboutGroup, partOf, perPerson, reasons, scaled, signature, totals, type Bounds, type Meal, type MealAsk, type Offer } from './meals.js';
+import { compare as comparePlans, findings, instead as insteadOf, menusOf, needs, planAsked, planSaid, type Finding, type Plan, type PlanAsk } from './plan.js';
+import { readCity } from './city.js';
+import { refer, type Shown } from './refer.js';
 import { planTool, readIntent } from './intent.js';
 import { groupService } from '../groups/service.js';
 import { aboutMemory, favour, knows, matching, memoryService, points as memoryPoints, signals, timely, type Memory, type Why } from './memory.js';
@@ -200,7 +202,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     if (!from && state.dishes.length) from = (await db.execute<{ city: string }>(sql`select city::text as city from restaurants where id = ${state.dishes.at(-1)!.restaurant_id}`)).rows[0]?.city;
     state.city = saved.city;
     if (!from || from === saved.city) return;
-    for (const key of ['shown', 'seen', 'query', 'focus', 'replaced', 'swap', 'families', 'rejected', 'craving', 'meals', 'plans', 'sky'] as const) { delete state[key]; delete entry[key]; }
+    for (const key of ['shown', 'seen', 'query', 'focus', 'replaced', 'swap', 'families', 'rejected', 'craving', 'meals', 'plans', 'offers', 'sky'] as const) { delete state[key]; delete entry[key]; }
     delete entry.asked;
     entry.city = saved.city;
     state.dishes = [];
@@ -251,6 +253,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   /** The money that kept a dish out in this turn. */
   let money: TurnResult['over'];
   let failure: Failure | undefined;
+  /** A breakfast, lunch or dinner was asked for and nothing that is one fits. */
+  let notMeal = false;
   /** The meals this reply shows. */
   let meals: TurnResult['meals'];
   /** A message that neither answers the open choice nor brings anything new leaves it open, with its old end. */
@@ -392,9 +396,18 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   // Limits first, so they are saved even if everything after this fails.
   // Naming one of the open choices says exactly that choice, so its words are not read as a new limit as well.
   const wished = state.wishes;
+  // "The ₹456 combination of Chaat Darbar 92" names what was shown. Its numbers are no amount, count or limit.
+  const shownBefore = (): Shown[] => [...state.offers ?? []].reverse().flatMap((o, offer) => [...(o.meals?.list ?? []).map((m, i) => ({ offer, n: i + 1, kind: 'meal' as const, parts: [m], total: m.total })),
+    ...(o.plans?.list ?? []).map((p, i) => ({ offer, n: i + 1, kind: 'plan' as const, parts: p.parts, total: p.total }))]);
+  const referred = outside || wayOut ? undefined : refer(message, shownBefore());
+  /** The words are a whole request of their own, so what an earlier one said about time and price is over. A diet and an allergy never are. */
+  const whole_ = !outside && !wayOut && !referred && !(state.meals && mealAnswer(message, state.meals.list)) && (mealAsked(withoutWeather(message)) ?? planAsked(withoutWeather(message))), meal_ = mealSaid(message);
+  const ownRequest = !!whole_ && !relation(message) && (whole_.people > 1 || !!whole_.foods || !!whole_.sweet || !!meal_ && meal_ !== 'none');
+  /** An amount said in this message. */
+  let amountNow = false;
   // "Without the naan" about an earlier order chooses its dishes. It is no lasting wish.
   const repeating = !!repeatAsked(message) || asked?.kind === 'repeat';
-  if (!wayOut && !(over && pickedChoice(message, over.choices)) && !outside) {
+  if (!wayOut && !referred && !(over && pickedChoice(message, over.choices)) && !outside) {
     // "Paneer hata do" is about the dish in the cart, or in the meal on screen.
     const held = [...cart.items.map((i: any) => i.name), ...(state.meals?.list ?? []).flatMap(m => m.items.map(i => i.name))];
     const { unclear, broad, leave: named_leave, ...said } = stated(message, held), leave = repeating ? [] : named_leave, { cap: heardCap, each: heardEach, ...rest } = said;
@@ -410,6 +423,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const eaters = perPerson(message) && people(message), share = heardEach ?? heardCap;
     const cap = eaters && share !== undefined ? (share % 100 === 99 ? (share + 1) * eaters - 1 : share * eaters) : heardCap, each = eaters ? undefined : heardEach;
     const amount = cap ?? each, amounts = { cap, each, unclear };
+    amountNow = amount !== undefined;
     const own = lasting(message);
     // The newest amount for looking around replaces the one before it. A budget or a total is a limit of the order and only tightens it.
     if (amount !== undefined) { if (own) delete state.search; else state.search = Object.fromEntries(Object.entries(amounts).filter(([, v]) => v !== undefined)); }
@@ -417,9 +431,21 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     if (amount !== undefined && amount > active && raised(message) === undefined) notices.push(say.stricter(active / 100, amount / 100, state.restrictions.cap === active));
     state.restrictions = tighten(state.restrictions, { ...rest, ...(own ? amounts : {}) });
     state.wishes = heard(state.wishes, message);
+    const older: string[] = [];
+    // A meal of the day with its own amount is a new request too: "lunch, 200 tak" after "what comes in 30 minutes".
+    if ((ownRequest || amountNow && !!meal_ && meal_ !== 'none') && state.wishes?.minutes !== undefined && wished?.minutes === state.wishes.minutes && heard(undefined, message)?.minutes === undefined) {
+      older.push(say.earlierTime(state.wishes.minutes));
+      const { minutes: _, ...rest_ } = state.wishes;
+      state.wishes = Object.keys(rest_).length ? rest_ : undefined;
+    }
+    if ((ownRequest || !!repeatAsked(message)) && !amountNow && state.search) {
+      older.push(say.earlierAmount(saidAs(Math.min(state.search.cap ?? Infinity, state.search.each ?? Infinity) / 100)));
+      delete state.search;
+    }
+    if (older.length) notices.push(say.notCounted(older));
   }
   const approving = isApproval(message) && !unsure;
-  if (!outside) state.people = people(message) ?? state.people;
+  if (!outside && !referred) state.people = people(message) ?? state.people;
   if (run.pending?.placing && !run.journal.includes('place_order')) {
     await settle();
     if (approving) return order ? done('cart', say.cart(cart)) : previewAgain(say.again.check);
@@ -759,6 +785,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     // More than fit a list, so different kinds of food can be chosen from them.
     if (name === 'search_restaurants' && query.limit === 5 && !query.dish && !query.restaurant) query.limit = 20;
     const first = await search(name, query, subject);
+    // Breakfast, lunch and dinner are meals. A snack or a dessert is never put in their place, only offered beside the reason.
+    const proper = ['breakfast', 'lunch', 'dinner'].includes(mealSaid(message) ?? '') || !!query.suits?.some((s: Suit) => ['breakfast', 'lunch', 'dinner'].includes(s));
     // One dish of each kitchen can be the same food five times over. What those kitchens make besides it is looked up once.
     if (query.limit === 20 && [undefined, 'best_match'].includes(query.mode) && first.dishes.length && families(first.dishes).length < 3) {
       const { data } = await call(name, { ...query, exclude_families: [...new Set([...query.exclude_families ?? [], ...families(first.dishes)])] });
@@ -772,8 +800,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       return { ...first, dishes: [...first.dishes, ...wide.dishes.filter(d => !first.dishes.some(f => f.id === d.id))], query: { ...query, suits: query.suits.slice(0, 1) } };
     }
     // Too few meals to choose from. Anything else that fits comes after them, or in its place where a price or a time decides.
-    if (implied && first.dishes.length && first.dishes.length < 3) {
-      const { suits: _, ...open } = query, wide = await search(name, open, subject);
+    if (implied && !proper && first.dishes.length && first.dishes.length < 3) {
+      const { suits: _, ...rest } = query, open = { ...rest, suits: ['savoury' as const] }, wide = await search(name, open, subject);
       const all = [...first.dishes, ...wide.dishes.filter(d => !first.dishes.some(f => f.id === d.id))], by = query.mode;
       return { ...first, dishes: ['fastest', 'lowest_price', 'highest_rated'].includes(by) ? inRank(all, by) : all, query: open };
     }
@@ -783,7 +811,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const tries: [Record<string, any>, string][] = [];
     // The kinds of the last list matter more than those from the start of the conversation.
     if (exclude_families?.length) tries.push([{ ...open, ...(suits ? { suits } : {}), exclude_families: families(before.shown.map(dish).filter(Boolean) as Dish[]) }, ''], [{ ...open, ...(suits ? { suits } : {}) }, say.sameKind]);
-    if (suits && implied) tries.push([open, '']);
+    if (suits && implied && !proper) tries.push([{ ...open, suits: ['savoury'] }, suits.includes('meal') ? say.onlySnacks : '']);
     else if (suits && !suits.includes('dessert') && !suits.includes('meal')) tries.push([{ ...open, suits: [suits.includes('snacks') || suits.includes('savoury') ? 'savoury' : 'meal'] }, say.noneSuit(suits)]);
     for (const [wider, lead] of tries) {
       const next = await search(name, wider, subject);
@@ -793,7 +821,13 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       misses = missed;
       return { ...next, query: wider };
     }
+    if (proper && !first.dishes.length) notMeal = true;
     return { ...first, query };
+  }
+  /** Looks for food that is no full meal but keeps every limit, to be named as that beside the reason why no meal fits. */
+  async function smaller(query: Record<string, any>) {
+    const { data } = await call('search_restaurants', { ...query, suits: ['savoury'], limit: 3 });
+    return ((data.items ?? []) as any[]).map(fromMatch);
   }
   /** What each limit the person may move would cost, looked up once for a failed search. The searches change nothing. */
   async function compare(failed: Failure | undefined) {
@@ -895,13 +929,16 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       suggestions = ((await call('search_restaurants', { ...kept, limit: 3 })).data.items ?? []).map(fromMatch);
       remember(state, suggestions);
     }
+    // Something small may still be welcome. It is said to be that.
+    const small = notMeal && !suggestions.length && !subject ? await smaller(kept) : [];
+    if (small.length) { suggestions = small; remember(state, small); }
     const similar = !!subject && suggestions.length > 0 && suggestions.every(d => words(subject).some(w => includesWords(d.name, [w])));
     const offers = suggestions.map(({ basis: __, ...d }: any) => d as Dish);
     // The model has not seen these dishes, so its own suggestions beside them would be a second list.
     const text = [say.refused(subject, explanation, saved.city), waysOut(failed), relative, offers.length ? '' : extra];
     if (offers.length) {
       // "Shall I add it?" would ask for a yes that could also mean the choice.
-      text.push(list(offers, kept, true, say.instead(similar)), say.which(offers.length + (failed.choices?.length ?? 0)));
+      text.push(list(offers, kept, true, small.length ? say.smaller : say.instead(similar)), say.which(offers.length + (failed.choices?.length ?? 0)));
       state.query = { name: 'search_restaurants', args: kept, subject: '' };
     } else if (looked) text.push(say.nothingFits);
     else if (!extra) text.push(say.whatElse);
@@ -1319,18 +1356,25 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   const orderLimit = () => Math.min(saved.budget, (inForce(state).cap ?? Infinity) / 100);
   /** What a meal of this kitchen may cost. Food of the same kitchen stays in the cart beside it, food of another would go. */
   const beside = (id: string): number => cart.items.length && cart.items.every((i: any) => i.restaurant_id === id) ? cart.total : 0;
+  /** What holds whatever is being looked for: the saved budget and the limits of the order. */
+  const standingLimit = () => Math.min(saved.budget, (state.restrictions.cap ?? Infinity) / 100);
   function bounds(id?: string): Bounds {
     const hour = localHour(saved.city, clock()), now = hour === undefined ? undefined : mealAt(hour);
     return { limit: +(orderLimit() - (id ? beside(id) : 0)).toFixed(2), ...(state.wishes?.minutes === undefined ? {} : { minutes: state.wishes.minutes }), ...(cart.items[0] ? { home: cart.items[0].restaurant_id } : {}),
       ...(now && ['breakfast', 'lunch', 'dinner'].includes(now) ? { now: now as Suit } : {}) };
   }
+  /** Whatever was shown can be named later. Only the newest few are kept. */
+  const keepOffer = (offer: NonNullable<typeof state.offers>[number]) => { state.offers = [...state.offers ?? [], offer].slice(-4); };
   /** Writes meals out and keeps them open for the next message. Nothing is added by this. */
-  function showMeals(list: Meal[], ask: MealAsk, { lead = '', notes = [] as string[], seen = [] as string[], tried = [] as string[], next = { kind: 'meal' } as Asked, ending = '' } = {}): TurnResult {
+  function showMeals(list: Meal[], ask: MealAsk, { lead = '', notes = [] as string[], seen = [] as string[], tried = [] as string[], next = { kind: 'meal' } as Asked, ending = '', of = undefined as Offer | undefined } = {}): TurnResult {
     delete state.surprise;
     delete state.repeat;
-    state.meals = { list, ask, seen: [...new Set([...seen, ...list.map(signature)])].slice(-40), tried: tried.slice(-20), until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
+    // An offer that is shown again keeps the amount it was made under. A stricter limit of the order counts all the same.
+    const limit = of?.limit === undefined ? orderLimit() : Math.min(of.limit, standingLimit()), under_ = of ? of.search : state.search;
+    state.meals = { list, ask, seen: [...new Set([...seen, ...list.map(signature)])].slice(-40), tried: tried.slice(-20), limit, ...(under_ ? { search: under_ } : {}), until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
+    keepOffer({ meals: state.meals });
     remember(state, list.flatMap(m => m.items.map(({ quantity: _, role: __, ...d }) => d)));
-    const limit = orderLimit(), home = cart.items[0];
+    const home = cart.items[0];
     meals = list.map(m => ({ ...m, limit, left: +(saidAs(limit) - m.total - beside(m.restaurant_id)).toFixed(2), why: say.meal.whys(reasons(m, list, ask, home?.restaurant_id)) }));
     const away = home && next.kind === 'meal' && list.some(m => m.restaurant_id !== home.restaurant_id);
     const { max_price: _, ...query } = searchArguments({}, state, '');
@@ -1390,16 +1434,18 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   /** Adds one offered meal as a single change. Every dish is looked up again first, and the server checks them all once more under its lock.
       version: the person agreed to lose the cart as it was then. */
   async function takeMeal(meal: Meal, version?: number): Promise<TurnResult> {
-    const { ask, seen, tried } = state.meals!;
+    const of = state.meals!, { ask, seen, tried } = of;
+    // It was offered under its own amount. One that was said later for another search is not for this.
+    if (state.search && of.limit !== undefined && !amountNow) { if (of.search) state.search = of.search; else delete state.search; }
     const menu = await menuOf(meal.restaurant_id), now = meal.items.map(i => menu.find(d => d.id === i.id));
     const gone = meal.items.filter((_, i) => !now[i]).map(i => i.name);
     if (gone.length) { delete state.meals; return await buildMeals(ask, { lead: say.meal.gone(gone) }) ?? done('refusal', `${say.meal.gone(gone)} ${say.cart(cart)}`); }
     const moved_ = meal.items.flatMap((i, x) => now[x]!.price === i.price ? [] : [{ name: i.name, was: i.price, now: now[x]!.price }]);
     const items = meal.items.map((i, x) => ({ ...now[x]!, quantity: i.quantity, role: i.role })), fresh = { ...meal, items, ...totals(items) };
-    if (moved_.length) return allows(fresh, bounds(meal.restaurant_id)) ? showMeals([fresh], ask, { lead: say.meal.price(moved_), seen, tried })
+    if (moved_.length) return allows(fresh, bounds(meal.restaurant_id)) ? showMeals([fresh], ask, { lead: say.meal.price(moved_), seen, tried, of })
       : (delete state.meals, await buildMeals(ask, { lead: say.meal.price(moved_) }) ?? done('refusal', say.meal.price(moved_)));
     const away = cart.items.some((i: any) => i.restaurant_id !== meal.restaurant_id), giving = version !== undefined && away;
-    const askFirst = (lead = '') => showMeals([fresh], ask, { lead, seen, tried, next: { kind: 'meal_replace', version: cart.version, ...(ordering ? { order: true } : {}) }, ending: say.meal.replace(fresh, cart.items) });
+    const askFirst = (lead = '') => showMeals([fresh], ask, { lead, seen, tried, of, next: { kind: 'meal_replace', version: cart.version, ...(ordering ? { order: true } : {}) }, ending: say.meal.replace(fresh, cart.items) });
     const held = inForce(state), lines = [...giving || away ? [] : cart.items, ...items.map(i => ({ ...i, unit_price: i.price }))];
     const cost = +lines.reduce((all: number, i: any) => all + i.unit_price * i.quantity, 0).toFixed(2), reasons_ = violations(lines as any, cost, held, say.violation);
     if (cost > saved.budget && !reasons_.length) reasons_.push(say.violation.cap(cost, saved.budget));
@@ -1418,7 +1464,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       if (data.error) {
         // Something moved between the look and the change. Nothing was added, and what is true now is asked about again.
         if (['stale_version', 'restaurant_conflict'].includes(data.code) && cart.items.some((i: any) => i.restaurant_id !== meal.restaurant_id)) return askFirst(say.meal.cart);
-        if (data.code === 'stale_version') return showMeals([fresh], ask, { lead: say.meal.cart, seen, tried });
+        if (data.code === 'stale_version') return showMeals([fresh], ask, { lead: say.meal.cart, seen, tried, of });
         if (data.code === 'budget_exceeded' && data.proposal) money = { total: cart.total, proposed: data.proposal.total, limit: data.proposal.budget, excess: data.proposal.excess, source: data.proposal.budget < saved.budget ? 'order' : 'saved' };
         return done('refusal', say.problem(data.code, { cart, proposal: data.proposal, details: data.error }));
       }
@@ -1443,7 +1489,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     let said = offer && mealAnswer(message, offer.list);
     if (!offer || !isOpen(offer, clock())) { delete state.meals; return named || yes || said ? done('answer', `${say.meal.over_} ${say.cart(cart)}`) : undefined; }
     const { list, ask, seen, tried } = offer;
-    const again = (lead: string, only = list) => showMeals(only, ask, { lead, seen, tried });
+    const again = (lead: string, only = list) => showMeals(only, ask, { lead, seen, tried, ...(amountNow ? {} : { of: offer }) });
     // Unclear speech may ask for other meals. It never adds one.
     const heardWell = () => { if (!unsure) return; state.asked = asked ?? { kind: 'meal' }; return { ...done('question', say.unsureYes), asks: state.asked.kind }; };
     if (asked?.kind === 'meal_replace') {
@@ -1476,7 +1522,14 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       case 'part': { const one = list[at!]!.items[said.at]!; return heardWell() ?? apply({ operation: 'add', dish_id: one.id, quantity: one.quantity }); }
       case 'pick': return again('', [list[at!]!]);
       case 'another': return await buildMeals(ask, { seen }) ?? again(say.meal.noOther);
-      case 'cheaper': return await buildMeals(ask, { under: +(Math.min(...list.map(m => m.total)) - 0.01).toFixed(2) }) ?? again(say.meal.noOther);
+      case 'cheaper': {
+        const totals_ = list.map(m => m.total), least = Math.min(...totals_), most = Math.max(...totals_), under = (n: number) => buildMeals(ask, { under: +(n - 0.01).toFixed(2) });
+        const less = await under(least);
+        if (less) return less;
+        // Nothing costs less than the cheapest of them. That one is named, and what costs less than the others is shown.
+        const cheapest = list[totals_.indexOf(least)]!;
+        return again(say.meal.cheapest(cheapest, saved.city), most > least ? [cheapest, ...list.filter(m => m !== cheapest).sort((a, b) => a.total - b.total)].slice(0, 2) : [cheapest]);
+      }
       case 'faster': return await buildMeals(ask, { faster: Math.min(...list.map(m => m.minutes)) - 1 }) ?? again(say.meal.noOther);
       case 'remove': case 'replace': {
         const { part, act } = said, wish = said.act === 'replace' ? said.wish : undefined;
@@ -1524,7 +1577,17 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const eaten_ = [...new Set([...eatenBefore(taste).kinds, ...state.families ?? []])];
     const found_ = [...await look({}), ...eaten_.length ? await look({ exclude_families: eaten_ }) : []];
     const pool = [...new Map(found_.filter(d => !recent.has(foodName(d.name))).map(d => [d.id, d])).values()];
-    if (!pool.length) return done('answer', `${say.surprise.none} ${say.cart(cart)}`);
+    if (!pool.length) {
+      // The cheapest or fastest of those on screen may already be as far as it goes. That is said, and it stays on screen.
+      const top = kind === 'cheaper' ? [...before_].sort((a, b) => a.price - b.price)[0] : kind === 'faster' ? [...before_].sort((a, b) => (a.minutes ?? 999) - (b.minutes ?? 999))[0] : undefined;
+      if (!top) return done('answer', `${say.surprise.none} ${say.cart(cart)}`);
+      const fits_ = ((await call('search_restaurants', { ...base, limit: 50, mode: kind === 'cheaper' ? 'lowest_price' : 'fastest' })).data.items ?? []).map(fromMatch) as Dish[];
+      const near = [top, ...fits_.filter(d => d.id !== top.id && foodName(d.name) !== foodName(top.name))].filter((d, i, all) => all.findIndex(o => foodName(o.name) === foodName(d.name)) === i).slice(0, 3);
+      remember(state, near);
+      show(near, false);
+      state.surprise = true;
+      return done('options', [say.surprise.already(kind as 'cheaper' | 'faster', top, near.length > 1), say.options(near), say.which(near.length)].join('\n'));
+    }
     const picked_ = pickNew(pool, taste), dishes = picked_.dishes.map(x => x.d);
     remember(state, dishes);
     state.query = { name: 'search_restaurants', args: query, subject: '' };
@@ -1537,23 +1600,27 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   }
 
   /** How an earlier order looked when it was offered: prices, problems, replacements and the cart it would meet. */
-  const looked = (plan: RepeatPlan) => JSON.stringify([plan.cart_version, plan.cart_from ?? null, plan.items.map(i => [i.dish_id, i.price ?? null, i.problems, i.replacement?.dish_id ?? null, i.replacement?.price ?? null])]);
+  const looked = (plan: RepeatPlan) => JSON.stringify([plan.cart_version, plan.cart_from ?? null, plan.items.map(i => [i.dish_id, i.price ?? null, i.problems, i.replacement?.dish_id ?? null, i.replacement?.price ?? null, i.cheaper?.dish_id ?? null, i.cheaper?.price ?? null])]);
+  /** What the repeated order may cost, when an amount was said with it. */
+  let repeatCap: number | undefined;
   async function planned(past: Awaited<ReturnType<typeof history>>[number]) {
     await limits.save();
-    const plan = await repeatPlan(db, userId, past, state.leave);
-    return { ...plan, budget: Math.min(plan.budget, orderLimit()) };
+    // The saved budget and the limits of the order are in it already. An amount said in this very message counts too, one of an earlier search does not.
+    if (amountNow) repeatCap = Math.min(repeatCap ?? Infinity, orderLimit());
+    return repeatPlan(db, userId, past, state.leave, repeatCap);
   }
   /** Writes an earlier order out as it is today and asks. Nothing is added by this. */
   function offerRepeat(plan: RepeatPlan, ids: string[], { usual = false, replacements = false, missing = undefined as string | undefined, lead = '' } = {}): TurnResult {
     const add = addable(plan, ids, replacements), fits = add.length > 0 && add.length <= 8 && sum(add) + plan.beside <= plan.budget + 1e-9;
     delete state.meals;
     delete state.surprise;
-    state.repeat = { order_id: plan.order_id, dishes: ids, usual, replacements, seen: looked(plan), told: fits && !!plan.cart_from, until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
+    state.repeat = { order_id: plan.order_id, dishes: ids, usual, replacements, ...(repeatCap === undefined ? {} : { most: repeatCap }), seen: looked(plan), told: fits && !!plan.cart_from, ...(add.length && !fits ? { over: true } : {}), until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
     const text = [lead, say.repeat.plan(plan, ids, add, usual, missing)].filter(Boolean).join('\n');
     return { ...question({ kind: 'repeat', ...(ordering ? { order: true } : {}) }, text), repeat: { ...plan, chosen: ids, add: fits ? add : [] } };
   }
   async function newRepeat(wanted = repeatAsked(message)): Promise<TurnResult | undefined> {
     if (!wanted || run.cancelled && approving) return;
+    repeatCap = undefined;
     const past = pickOrder(message, wanted, await history(db, userId));
     if (!past) return done('answer', say.repeat.none((await orderService(db, userId).list_orders({ limit: 50, offset: 0 })).orders.some(o => o.group)));
     const some = part(message, past.items);
@@ -1567,7 +1634,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     if (repeatAsked(message)) return;
     const past = (await history(db, userId)).find(o => o.order_id === offer.order_id);
     if (!past) { delete state.repeat; return; }
-    const names = past.items.map(i => i.name), some = part(message, past.items), replace = wantsReplacements(message);
+    const names = past.items.map(i => i.name), some = part(message, past.items), replace = wantsReplacements(message) || offer.over && /\b(?:cheaper|sast[aei]|kam (?:daam|price))\b/i.test(message);
+    repeatCap = offer.most;
     const yes = agrees(message) || approving, adds = takesOffer(message, names) || !some && yes;
     if (!adds && !some && !replace && !yes) return;
     if (!isOpen(offer, clock())) { delete state.repeat; return done('answer', `${say.repeat.over_} ${say.cart(cart)}`); }
@@ -1612,27 +1680,23 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
 
   /** Every order of this person that the server has, newest first. */
   const latest = async () => (await orderService(db, userId).list_orders({ limit: 20, offset: 0 })).orders;
-  /** The kitchens worth reading for each thing the meal needs, and what each may offer this person. */
-  async function planMenus(ask: PlanAsk): Promise<Dish[][]> {
-    const read: string[] = [];
-    for (const need of needs(ask)) {
-      const what = need.kind === 'food' ? { dish: need.name } : need.kind === 'sweet' ? { suits: ['dessert' as const] } : need.kind === 'cuisine' ? { cuisine: need.name } : { suits: ask.suits, ...(ask.cuisine ? { cuisine: ask.cuisine } : {}) };
-      const { data } = await call('search_restaurants', { ...searchArguments(what, state, ''), limit: 50 });
-      const found: Dish[] = data.error ? [] : data.items.map(fromMatch);
-      // At most four kitchens for a need, and never more than twelve menus in all.
-      for (const d of kitchens(found, read, 8).filter(d => !read.includes(d.restaurant_id)).slice(0, 4)) if (read.length < 12) read.push(d.restaurant_id);
-    }
-    const menus = await Promise.all(read.map(menuOf));
-    usage.combined = (usage.combined ?? 0) + menus.reduce((all, m) => all + m.length, 0);
-    return menus;
+  /** The whole city as it is for this person now. The search is the one people see. It says nothing that this does not. */
+  async function planCity(ask: PlanAsk) {
+    for (const need of needs(ask)) await call('search_restaurants', { ...searchArguments(need.kind === 'food' ? { dish: need.name } : need.kind === 'sweet' ? { suits: ['dessert'] } : need.kind === 'cuisine' ? { cuisine: need.name } : { suits: ask.suits, ...(ask.cuisine ? { cuisine: ask.cuisine } : {}) }, state, ''), limit: 5 });
+    await limits.save();
+    const { max_price: _, limit: __, ...query } = searchArguments({}, state, '');
+    // One portion has its own limit. What everything may cost together is checked with the sums.
+    const { each } = inForce(state), city = await readCity(db, userId, withoutNames({ ...query, ...(each === undefined ? {} : { max_price: each / 100 }) }, state));
+    usage.combined = (usage.combined ?? 0) + city.filter(c => !c.by.length).length;
+    return city;
   }
   /** Writes the compared plans. Adds nothing. */
   function showPlans(list: Plan[], ask: PlanAsk, limit: number, spent: number, done_: string[] = []) {
-    const options = list.map(p => ({ ...p, left: +(saidAs(limit) - spent - p.total).toFixed(2), why: say.plan.why(p, list[0]!),
+    const options = list.map(p => ({ ...p, left: +(saidAs(limit) - spent - p.total).toFixed(2), why: say.plan.why(p, list[0]!, !!ask.apart, saved.city),
       parts: p.parts.map(m => ({ ...m, limit, left: +(saidAs(limit) - spent - p.total).toFixed(2), why: [], ...(done_.includes(m.restaurant_id) ? { ordered: true } : {}) })) }));
-    const text = [say.plan.lead, ...options.map((p, i) => [`${say.t('Plan', 'Plan')} ${i + 1}, ${say.plan.name(p.kind, p.parts.length)}`,
+    const text = [...options.map((p, i) => [`${say.t('Plan', 'Plan')} ${i + 1}, ${say.plan.name(p.kind, p.parts.length)}`,
       ...p.parts.map((m, x) => say.plan.part(x + 1, p.parts.length, m.restaurant, m.items.map(d => `${d.quantity} × ${d.name}`).join(', '), m.total, m.minutes, !!m.ordered)),
-      say.plan.total(p.total, saidAs(limit), spent), ...(p.why.length ? [`${say.t('Why', 'Kyun')}: ${p.why.join('; ')}.`] : [])].join('\n'))].join('\n\n');
+      say.plan.total(p.total, saidAs(limit), spent, p.parts.length), ...(p.why.length ? [`${say.t('Why', 'Kyun')}: ${p.why.join('; ')}.`] : [])].join('\n'))].join('\n\n');
     remember(state, list.flatMap(p => p.parts.flatMap(m => m.items.map(({ quantity: _, role: __, ...d }) => d))));
     return { text, limit, spent, options };
   }
@@ -1640,7 +1704,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   async function buildPlans(ask: PlanAsk, single?: TurnResult): Promise<TurnResult | undefined> {
     delete state.plans;
     const limit = orderLimit(), { home: _, ...open } = bounds();
-    const menus = await planMenus(ask);
+    const city = await planCity(ask), menus = menusOf(city);
     try { learned ??= await memoryService(db, userId).read(); } catch (error) { report('memory_unavailable', error); }
     const use = learned && signals(learned, searchArguments({}, state, ''), message);
     const taste = { ...open, limit, ...(use ? { liked: (d: Dish) => memoryPoints(matching(d, use)) } : {}) };
@@ -1648,13 +1712,20 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const { now: sky, plain, report: seen_ } = ask.foods || ask.cuisines ? {} as Awaited<ReturnType<typeof season>> : await season({});
     const fitsSky = (d: Dish) => suitsSky(d, sky!.sky);
     const usual = comparePlans(menus, ask, taste);
-    const list = sky ? comparePlans(menus, ask, { ...taste, sky: { fits: fitsSky, points: sky.asked ? 30 : 4 } }) : usual;
+    const rated = sky ? { ...taste, sky: { fits: fitsSky, points: sky.asked ? 30 : 4 } } : taste;
+    const best_ = sky ? comparePlans(menus, ask, rated) : usual, missing = best_[0]?.missing ?? needs(ask).map(n => n.name);
+    // Not everything can be had. Why is read from the whole city, and what comes closest is offered as that.
+    const lacking: Finding[] = missing.length ? findings(city, ask, rated, missing) : [];
+    const closest = missing.length ? insteadOf(menus, ask, rated, missing) : undefined;
+    const list = closest ? [closest, ...best_.filter(p => p.kind !== 'cheaper' && p.kind !== 'faster')].slice(0, 3) : best_;
+    const reason = lacking.length ? say.plan.lacking(lacking, saved.city, saidAs(limit)) : '';
     // One kitchen that does as well is the meal builder's answer, unless several kitchens were asked about.
     const several = !!list[0] && list[0].parts.length > 1;
-    if (!ask.apart && !several && single) return single;
-    if (!list.length) return single ?? done('refusal', say.plan.none);
+    if (!ask.apart && single && (!several || !!lacking.length)) return { ...single, reply: reason && single.reply.includes(say.meal.noSweet) ? single.reply.replace(say.meal.noSweet, reason) : single.reply };
+    if (!list.length) return single ?? done('refusal', [reason || say.plan.none, say.plan.nothingAdded].join(' '));
     state.plans = { list, ask, limit, known: (await latest()).map(o => o.order_id), until: new Date(clock().getTime() + planMinutes * 60_000).toISOString() };
-    const plans = { ...showPlans(list, ask, limit, 0), until: state.plans.until }, { max_price: __, ...query } = searchArguments({}, state, '');
+    keepOffer({ plans: state.plans });
+    const plans = { ...showPlans(list, ask, limit, 0), ...(reason ? { reason } : {}), until: state.plans.until }, { max_price: __, ...query } = searchArguments({}, state, '');
     const dishesOf = (p?: Plan) => p?.parts.flatMap(m => m.items.map(i => i.id)) ?? [];
     if (plain) skied = { plain, report: seen_, ids: [] };
     if (sky) {
@@ -1664,17 +1735,17 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     }
     const checked = say.checked(query, { diet: stricter(saved.diet as Diet, state.restrictions.diet, query.diet), allergens: avoided() });
     // Past orders are named only when they changed what is recommended.
-    const moved_ = use && JSON.stringify(dishesOf(comparePlans(menus, ask, { ...open, limit, ...(sky ? { sky: { fits: fitsSky, points: sky.asked ? 30 : 4 } } : {}) })[0])) !== JSON.stringify(dishesOf(list[0]));
+    const moved_ = use && JSON.stringify(dishesOf(comparePlans(menus, ask, { ...open, limit, ...(sky ? { sky: { fits: fitsSky, points: sky.asked ? 30 : 4 } } : {}) })[0])) !== JSON.stringify(dishesOf(best_[0]));
     const liked = moved_ ? list[0]!.parts.flatMap(m => m.items).map(d => ({ name: d.name, id: d.id, why: matching(d, use) })).filter(d => memoryPoints(d.why)) : [];
-    const text = [plans.text, ask.people > 1 && say.meal.counted(ask.people), liked.length && say.remembered(learned!, liked), checked, say.plan.ask(several, saidAs(limit))].filter(Boolean).join('\n');
+    const text = [`${reason ? `${reason} ${closest ? say.plan.closest(closest) : say.plan.rest}` : say.plan.lead}\n\n${plans.text}`, ask.people > 1 && say.meal.counted(ask.people), liked.length && say.remembered(learned!, liked), checked, say.plan.ask(several, saidAs(limit))].filter(Boolean).join('\n');
     if (single?.meals) return { ...single, reply: `${single.reply}\n\n${text}`, plans };
     delete state.meals;
     compared = list[0]!.parts.flatMap(m => m.items);
     return { ...done('options', text), plans };
   }
   /** Words about the plans on screen. Each kitchen is looked up again, and its food goes in the cart as any meal does. */
-  async function aboutPlan(): Promise<TurnResult | undefined> {
-    const held = state.plans, said = held && planSaid(message);
+  async function aboutPlan(chosen?: number): Promise<TurnResult | undefined> {
+    const held = state.plans, said = held && (chosen ? { act: 'add' as const, plan: chosen, part: 1 } : planSaid(message));
     if (!held || !said) return;
     if (clock().toISOString() > held.until) { delete state.plans; return done('answer', `${say.plan.over_} ${say.cart(cart)}`); }
     const pick = said.act === 'add' && said.plan ? said.plan - 1 : held.chosen ?? 0, plan = held.list[pick] ?? held.list[0]!;
@@ -1702,18 +1773,40 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       fresh[i] = items.length ? { ...meal, items, ...totals(items) } : meal;
     }
     if (gone.length) { delete state.plans; return done('refusal', say.plan.stale(gone)); }
-    const rest = +open.reduce((all, i) => all + fresh[i]!.total, 0).toFixed(2), limit = Math.min(held.limit, orderLimit());
+    const rest = +open.reduce((all, i) => all + fresh[i]!.total, 0).toFixed(2), limit = Math.min(held.limit, standingLimit());
     if (rest + spent > limit + 1e-9) { delete state.plans; return done('refusal', say.plan.over(rest, spent, saidAs(limit))); }
     const next = plan.parts.map((m, i) => fresh[i] ?? m);
     held.list[pick] = { ...plan, parts: next, total: +next.reduce((all, m) => all + m.total, 0).toFixed(2), minutes: Math.max(...next.map(m => m.minutes)) };
     held.chosen = pick;
     if (moved_.length) return done('answer', say.plan.price(moved_));
     // The same single change, with the same questions, as a meal that was offered.
-    state.meals = { list: [fresh[at]!], ask: held.ask, seen: [], tried: [], until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
+    state.meals = { list: [fresh[at]!], ask: held.ask, seen: [], tried: [], limit, search: { cap: Math.round(held.limit * 100) }, until: new Date(clock().getTime() + offerMinutes * 60_000).toISOString() };
     const result = await takeMeal(fresh[at]!);
     return result.kind === 'cart' ? { ...result, reply: `${result.reply}\n\n${say.plan.added(at + 1, plan.parts.length)}` } : result;
   }
 
+  /** A meal or a plan that was shown is meant by its kitchen, its price or its dishes. Everything about it is looked up again before it is added, and
+      it keeps the people and the amount it was made for. Nothing is ordered by this. */
+  async function aboutOffer(): Promise<TurnResult | undefined> {
+    if (!referred || run.cancelled && approving) return;
+    const { hits, take } = referred, all = [...state.offers ?? []].reverse(), one = hits[0] ?? { offer: 0, kind: all[0]?.meals ? 'meal' : 'plan' } as Shown;
+    const from = all[one.offer]!, of = from.meals, until = new Date(clock().getTime() + offerMinutes * 60_000).toISOString();
+    const show_ = (list: Meal[], lead: string) => showMeals(list, of!.ask, { lead, seen: of!.seen, tried: of!.tried, of });
+    if (!hits.length) return of ? show_(of.list, say.refer.none) : (state.plans = from.plans, done('answer', say.refer.noPlan(from.plans!.list.length)));
+    if (one.kind === 'plan') {
+      const held = from.plans!;
+      if (hits.length > 1) return done('answer', say.refer.plans(hits.filter(h => h.offer === one.offer).map(h => h.n)));
+      state.plans = held;
+      return aboutPlan(one.n);
+    }
+    // The same kitchen or price in several: they are shown again with new numbers, and the person picks one.
+    if (hits.length > 1) return show_(hits.filter(h => h.kind === 'meal').map(h => all[h.offer]!.meals!.list[h.n - 1]!), say.refer.which(hits.length));
+    const meal_ = of!.list[one.n - 1]!;
+    if (!take || unsure) return show_([meal_], '');
+    delete state.repeat;
+    state.meals = { ...of!, list: [meal_], until };
+    return takeMeal(meal_);
+  }
   /** A new request for a whole meal, read by code. */
   async function wholeMeal() {
     const ask = mealAsked(withoutWeather(message)), plan = planAsked(withoutWeather(message));
@@ -1760,7 +1853,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return { ...done('answer', says), memory: { says, dishes: [] } };
   }
   restaurantsNamed();
-  const certain = await receipt() ?? (request && !asksAboutGroup(message) ? await existing() : undefined) ?? await aboutRepeat() ?? await newRepeat() ?? await aboutPlan() ?? await aboutMeals() ?? await surprise() ?? await answer() ?? await together() ?? await wholeMeal() ?? await byWeather() ?? await direct() ??
+  const certain = await receipt() ?? (request && !asksAboutGroup(message) ? await existing() : undefined) ?? await aboutOffer() ?? await aboutRepeat() ?? await newRepeat() ?? await aboutPlan() ?? await aboutMeals() ?? await surprise() ?? await answer() ?? await together() ?? await wholeMeal() ?? await byWeather() ?? await direct() ??
     // A yes with nothing waiting opens a preview. It never approves one the user has not seen.
     (approving && cart.items.length ? await checkout() : undefined);
   if (certain) return certain;

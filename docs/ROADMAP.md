@@ -173,6 +173,14 @@ Built on `ab952c6`. TESTED on this computer: scripted model that is given no ste
 | One budget for all kitchens, orders placed since counted | TESTED | Held by Genie while the plan lasts (60 minutes, one conversation). Checkout itself limits each order, not the sum |
 | Preference memory and the weather count, and are named when they change the recommendation | TESTED in 9A, intent.test.mjs | Until 9A, naming "different kitchens" switched memory off, and weather was not counted. Surprise-me does not compare kitchens |
 
+## Owner review corrections (9B)
+
+Each finding of the owner's review, with its state and evidence, is in the [final acceptance register](FINAL_ACCEPTANCE_REGISTER.md). TESTED on this computer means a local database, the official catalogue and no real model. Nothing on Neon, nothing deployed.
+
+| Part | State | Evidence |
+|---|---|---|
+| A. Recommendations, choosing what was shown, limits of a repeat, reading place in Genie | TESTED | `tests/owner-review.test.mjs` (the owner's words, six cities), `web/e2e/owner.spec.ts`. No migration, no MCP tool |
+
 ## Integration and quality (9A)
 
 On `ae1561d`. TESTED on this computer with a scripted model: `tests/intent.test.mjs`. No request to a real model, nothing on Neon, nothing deployed. No migration, no MCP tool.
