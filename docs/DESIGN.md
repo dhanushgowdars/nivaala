@@ -140,8 +140,10 @@ Left out on purpose: section fade-ins while scrolling, page transitions, paralla
 | 18 | An invitation | `/join` | The host's link. Says before joining what everybody, only the host and nobody sees |
 | 19 | Meal planner | `/planner` | Navigation, a card on Home |
 | 20 | Group orders | `/groups` | Navigation, a card on Home |
-| 21 | A plan of several kitchens, and the check of one of them | `/plans/:id`, `/plans/:id/check/:part` | "Order plan" in Genie, the planner, Orders |
+| 21 | A plan of several kitchens, and the check of one or of all that are left | `/plans/:id`, `/plans/:id/check/:part`, `/plans/:id/check/all` | "Order plan" in Genie, the planner, Orders |
 | 22 | The host's check of a group | `/group/:id/check` | Final review |
+
+Since 9D: a list of past orders gives each a place in the list, which is not its number, and the two times that are recorded. A plan that is not finished stands above everything else in Orders and in the planner. On a desktop the receipt and the delivery share the right column of a checkout and stay in view. A check that was not set is grey and says so.
 
 Navigation since 9B: Home, Explore, Meal Planner, Group Orders, Genie, Orders. A group has the sections People, My food and menu, Genie's plans, Final review and Chat. An amount says what it is of: Item total, Order total, Kitchen subtotal, Combined total. What cards show is not written above them again.
 

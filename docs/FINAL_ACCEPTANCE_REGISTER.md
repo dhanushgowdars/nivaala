@@ -165,17 +165,47 @@ On `217a618`. Origin: prompt 9C. Checked with the official catalogue in six citi
 | Food filters of the group page | pass * | pass | pass | pass | pass | pass * |
 | Meal Planner, one kitchen | pass | pass | pass | pass | pass | pass |
 | Several kitchens: checkout, continuation, limits | pass | pass | pass | pass | pass | pass |
+| Several kitchens with one yes, and an address that names another city (9D) | pass | pass | pass | pass | pass | pass |
 | Personal order: address, approval, tracking, cancellation, receipt | pass | pass | pass | pass | pass | pass |
 | Genie order: address, preview, approval | pass | pass | pass | pass | pass | pass |
 | Repeat, Surprise me and memory | pass | pass | pass | pass | pass | pass |
 | Weather in Genie and the planner | pass | pass | pass | pass | pass | pass |
 | Group: join, own and shared limits, readiness, chat, approval, receipt | pass | pass | pass | pass | pass | pass |
+| Group: a friend from another city, sharing, settlement, only the host places (9D) | pass | pass | pass | pass | pass | pass |
 | Group planning | pass | pass | pass | pass | pass | pass |
 | Moving to another city | pass | pass | pass | pass | pass | pass |
 
 **Limits of the catalogue, not defects.** Bengaluru and Pune sell no biryani, seafood, healthy bowl or thali. Mumbai, Hyderabad and Chennai sell no dessert. Hyderabad has no Chinese kitchen. Delhi has no biryani and no dosa. Chennai's North Indian kitchen is closed.
 
 **Not verified in each city:** page layouts (one city, all ten widths), group chat in the browser (one city), voice, a genuine model, Firefox, WebKit and real phones. Several kitchens with a model's own wording. Real weather was not asked for again.
+
+## Part 1d: final corrections (Phase 9D)
+
+Baseline `3a1e3f5`. "local" means built and tested here with no real model, phone or microphone. Owner acceptance and a check with the genuine model are separate, later gates.
+
+| ID | Finding | Sev | Cause | Correction | Status | Evidence, remaining |
+|---|---|---|---|---|---|---|
+| U-01 | Without a model, requests are misread, unknown words become dish searches, "yes" to one dish does not add it | S1 | Every handler read the sentence again with its own patterns, and words it did not know were left over as a search | One reading of a message for all handlers, checked against the whole catalogue. Unknown words are said to be unknown. One dish and a yes adds it with the right quantity | local | `tests/interpret.test.mjs`, `tests/conversation.test.mjs`, [acceptance evaluation](EVALUATION.md#acceptance-evaluation-9d). First held-out run 516 of 570 (90.5%), below the target of 95% |
+| U-02 | Genie does not say why food is not available, and swaps in other food | S1 | One general "not found" for every reason | The true reason is named: no such kitchen in the city, closed, over the limit, diet, allergen. Another dish is only offered, and named as another one | local | Same, 0 hard safety violations in every run |
+| U-03 | Several running orders answered as if there were one | S2 | Tracking read only the newest order | Each is listed with its own number, kitchen, food and status | local | Same |
+| U-04 | A budget the person never entered is called "saved" | S1 | No ₹1,000 default exists in the code or in the review data. The only starting amount is ₹500. Every amount, also the starting one, was called "your saved budget" | `profiles.budget_from` keeps who set it: the start or the person. The words are now "order limit in your profile", and a starting amount is called one. Group, plan and order limits keep their own names | local | `tests/accounts.test.mjs`. The literal ₹1,000 could not be reproduced |
+| U-05 | "Mysuru" can be confirmed for an order in another city | S1 | A confirmation was stored beside the address and skipped the check | The server refuses every address that names another place, whatever is confirmed. The old field is accepted and does nothing | local | `tests/accounts.test.mjs`, `web/e2e/orders.spec.ts` V-05, `web/e2e/discovery.spec.ts` |
+| U-06 | The address warning is squeezed into a narrow column | S2 | It was a child of the first, 24 px wide, grid column | It stands below the address over the whole width | local | `web/e2e/discovery.spec.ts` |
+| U-07 | No way to order all kitchens of a meal together | S1 | Every kitchen had a checkout of its own only | "Review and order all remaining": one page, one transaction, all or none, one second yes above ₹2,000 for the combined sum. The way through one kitchen at a time stays | local | `tests/mealplans.test.mjs` "9D: all kitchens that are left", `web/e2e/mealplans.spec.ts` |
+| U-08 | The host can lock over people who are not done, and nobody can decline cleanly | S1 | Lock did not look at who was ready | Lock is refused until everybody is done or the host names how many are left out. Nobody can be left out who would pay for shared food or a common bill. "I want nothing" and "I only eat what is shared" are answers of their own | local | `tests/groups.test.mjs` "9D:" |
+| U-09 | Shared food is always split equally among all | S1 | One rule for eating, paying and settling | Who eats, who pays and how the whole bill is settled are separate: some or all, equal, host covers, own amounts, exact to the paisa. A changed amount asks the people it touches again. Private limits still hold | local | Same |
+| U-10 | A friend whose food is elsewhere joins without seeing where the food goes | S1 | The invitation named the kitchen only | The join page names kitchen, city and destination, and another city needs a tick that the server also asks for. Only the host needs an address | local | `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
+| U-11 | Suggested meals stand above every part of the group page, old plans look current | S2 | They were drawn outside the tabs. A plan was not compared with the group of now | They are answered in "My food and menu", with one line elsewhere. An outdated plan says so and offers to work it out again | local | `web/e2e/groups.spec.ts` |
+| U-12 | "Where are my orders" shows food | S1 | The rule knew only the singular. Found in a screenshot, not by the evaluation | The plural, in English and Hinglish, is about placed orders. The short number of the pages finds an order too | local | `tests/interpret.test.mjs` "9D:" |
+| U-13 | Several orders share one card in Genie | S2 | The page read only the last order of an answer | One card, number, cancel button and link for each | local | `web/e2e/acceptance.spec.ts` |
+| U-14 | Technical words for customers: "weight", "AI model", "checked by the server" | S2 | Records were shown as they are kept | Said in plain words. The records stay under "Show technical details" | local | `web/e2e/journeys.spec.ts`, `web/e2e/meals.spec.ts` |
+| U-15 | The voice screen stands left of the middle | S2 | A style for the player under an answer, `.voice`, also applied to the dialog and shrank it | The style no longer reaches the dialog. The note stands at the bottom, so the rest is centred both ways | local | `web/e2e/acceptance.spec.ts` measures it |
+| U-16 | Group page on a low screen: the chat's box is below the edge, the summary cut off | S2 | Fixed heights for a tall window | The box fits a window of 729 px. The summary scrolls in itself and keeps its button in sight | local | `web/e2e/acceptance.spec.ts` |
+| U-17 | Order history does not say when, where, what kind | S2 | One line with a day | Place in the list, order number, date and time, time of arrival or cancelling as recorded, city, kitchen, photos, kind, status, and filters. Groups have time, role and filters | local | `web/e2e/acceptance.spec.ts` |
+| U-18 | An unfinished meal plan is easy to miss | S2 | A line like any other | It stands first in Orders and in the planner, with its progress, what is left and its button | local | `web/e2e/mealplans.spec.ts` |
+| U-19 | Checkout and order pages leave the right side empty | S3 | All details in the left column | Delivery stands under the receipt, and the column stays in view. One column on a phone | local | Screenshots at 1534 × 729 and 390 × 844 |
+| U-20 | A check that was not set looks like one that passed | S2 | The same mark for both | "Not set" and "Not recorded" are named | local | `web/e2e/acceptance.spec.ts` |
+| U-21 | Weather is only read | S3 | A sentence and one button | Up to three dishes that are sold now, fit the limits and stand higher because of it, with their price. None in neutral or unknown weather | local | `web/e2e/weather.spec.ts` |
 
 ## Part 2: everything before 9B
 
@@ -245,7 +275,7 @@ These numbers are those of [ROADMAP](ROADMAP.md#owner-findings-from-production-8
 | An address is compared with city names and never looked up | No geocoding. The page says so |
 | No portions, calories or tastes | Menus do not list them, so nothing is claimed |
 | Orders, delivery and payment are simulated | The challenge. Said on every page that shows them |
-| One approval for each kitchen, no single button for all | Each order needs its own yes, and one kitchen can fail alone |
+| ~~One approval for each kitchen, no single button for all~~ | Superseded by U-07 in 9D |
 | The chat of a group asks for news every few seconds | No service that costs money. A message can take 4 to 15 seconds |
 | Spoken replies depend on the browser and its voices | A pause goes back to the beginning of the sentence |
 | 100 requests a day to the model, a free server that falls asleep | Free plans |

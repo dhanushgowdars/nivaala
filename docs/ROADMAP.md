@@ -78,7 +78,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | X-04 | Surprise me (8F.3) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts | New food within every limit, reasons from real signals, cheaper and faster, nothing added | Done |
 | X-05 | Smart multi-kitchen meal planning (8G) | **Built and TESTED on this computer, waiting for review**: plan.test.mjs, plan-cities.test.mjs, plan.spec.ts. [8G](#multi-kitchen-planning-8g) | One kitchen compared with several, planning only, separate times and orders. One cart, one kitchen, as before. The last planned feature | Done |
 | X-06 | A cart for each kitchen | Replaced (9B) | A meal plan keeps the food of each kitchen instead. The personal cart still holds one kitchen | |
-| X-07 | One checkout for several kitchens | Built as one plan with an order for each kitchen (9B) | One button for all kitchens is not built: each order needs its own yes, and one kitchen can fail alone | |
+| X-07 | One checkout for several kitchens | Built (9D) | One yes for all open kitchens of a plan, all or none, or one kitchen at a time. Each stays an order of its own | |
 
 What the addendum changed here: the grouped release now stands between 8D and 8E, a second one after the final evaluation, and meal combinations went from DEFERRED to planned. Its other release checks were already under [Outstanding checks](#outstanding-checks) or were added there. Freeze, submission and deadline are at the top of this page.
 
@@ -213,6 +213,26 @@ Open from 9C:
 - [ ] Images and dislikes in unusual words: 18 of 48 and 22 of 36 held-out answers right.
 
 Findings T-01 to T-21 are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1c-the-owners-third-review-phase-9c).
+
+### Final corrections (9D)
+
+| Part | State | Evidence |
+|---|---|---|
+| One reading of a message for every handler, unknown words said openly, a yes adds one dish | TESTED | `tests/interpret.test.mjs`, `tests/conversation.test.mjs`, [acceptance evaluation](EVALUATION.md#acceptance-evaluation-9d) |
+| Who set the order limit, and no confirmation of a wrong address | TESTED | `tests/accounts.test.mjs`, `web/e2e/orders.spec.ts` |
+| All open kitchens of a plan with one yes | TESTED | `tests/mealplans.test.mjs`, `web/e2e/mealplans.spec.ts` |
+| Groups: done, not involved, who eats, who pays, settlement, another city | TESTED | `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
+| Order and group history, checkout columns, weather shortcuts, voice in the middle | TESTED | `web/e2e/acceptance.spec.ts` |
+
+Open from 9D:
+
+- [ ] The owner's acceptance.
+- [ ] The genuine model with this build, after approval.
+- [ ] The target of 95% on a held-out set in its first run. It was 90.5%.
+- [ ] Requests written by people who do not know the code.
+- [ ] Real phones, a real microphone, voices of other devices.
+
+Findings U-01 and on are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1d-final-corrections-phase-9d).
 
 ## Integration and quality (9A)
 
