@@ -85,6 +85,13 @@
       "when": 1798220106212,
       "tag": "0011_group_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798259269189,
+      "tag": "0012_order_receipt",
+      "breakpoints": true
     }
   ]
 }

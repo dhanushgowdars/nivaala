@@ -8,6 +8,9 @@ export type Without = boolean | 'limit' | 'share';
 import { isMain, type Meal, type Reason } from './meals.js';
 import type { Learned, Memory, Why } from './memory.js';
 import type { Dish } from './types.js';
+import type { Receipt } from '../orders/receipt.js';
+import { sum, type Adding, type Problem, type RepeatLine, type RepeatPlan } from '../orders/repeat.js';
+import type { Evidence } from './surprise.js';
 
 // Every reply that code writes, in the user's language. Prices, times, items and status come from tool results only.
 export type Language = 'en' | 'hi';
@@ -245,6 +248,66 @@ export function replies(lang: Language) {
     },
     ready: t('Say "order" when you want the preview, or tell me what to change.', 'Preview ke liye "order" bolo, ya batao kya badalna hai.'),
     /** Whole meals. Every price, sum and time is one the tools returned, or a sum of those. */
+    repeat: {
+      plan(plan: RepeatPlan, chosen: string[], add: Adding[], usual: boolean, missing?: string) {
+        const on = new Date(plan.placed_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'Asia/Kolkata' });
+        const why: Record<Problem, string> = { gone: t('is no longer sold', 'ab milta nahi'), closed: t('the kitchen is closed now', 'kitchen abhi band hai'), city: t('that kitchen does not deliver to your city', 'woh kitchen aapki city mein deliver nahi karta'),
+          diet: t('does not fit your diet now', 'ab aapki diet mein nahi aata'), allergen: t('lists an allergen you avoid', 'mein woh allergen listed hai jo aap avoid karte ho'), dish_limit: t('is above your limit for one dish', 'ek dish ki limit se zyada hai'), avoided: t('is something you asked me to leave out', 'aapne nikalne ko kaha tha') };
+        const line = (i: RepeatLine) => {
+          const price = i.price === undefined || i.problems.length ? '' : i.price === i.was ? `, ${rupees(i.price)}` : t(`, now ${rupees(i.price)}, was ${rupees(i.was)}`, `, ab ${rupees(i.price)}, pehle ${rupees(i.was)}`);
+          const r = i.replacement;
+          return `- ${i.quantity} × ${short(i.name)}${price}${i.problems.length ? ': ' + spoken(i.problems.map(p => why[p]), and) : ''}${i.in_cart ? t(`. Your cart already has ${i.in_cart}`, `. Cart mein pehle se ${i.in_cart} hai`) : ''}`
+            + (r ? t(`. Instead: ${short(r.name)}, ${rupees(r.price)}${r.restaurant_id === plan.restaurant.id ? '' : `, from ${short(r.restaurant)}, another kitchen`}`, `. Iski jagah: ${short(r.name)}, ${rupees(r.price)}${r.restaurant_id === plan.restaurant.id ? '' : `, ${short(r.restaurant)} se, doosra kitchen`}`) : '');
+        };
+        const total = sum(add), over = +(total + plan.beside - plan.budget).toFixed(2), held = plan.items.filter(i => chosen.includes(i.dish_id));
+        const stands = held.some(i => i.problems.length && i.replacement?.restaurant_id === plan.restaurant.id);
+        return [usual ? t(`Your usual, from ${short(plan.restaurant.name)}, last delivered ${on}:`, `Aapka usual, ${short(plan.restaurant.name)} se, pichli delivery ${on}:`)
+          : t(`Your order from ${short(plan.restaurant.name)}, ${on}, checked again today:`, `${short(plan.restaurant.name)} se aapka ${on} ka order, aaj dobara check kiya:`),
+          missing ? t(`That order had no “${missing}”.`, `Us order mein “${missing}” nahi tha.`) : '', ...held.map(line),
+          !add.length ? t('None of it can be added as it is, so I added nothing.', 'Ismein se kuch waise add nahi ho sakta, isliye maine kuch add nahi kiya.')
+            : over > 0 ? t(`${rupees(total)} is ${rupees(over)} over what you can spend on this order (${rupees(plan.budget)}). Say “add only” and a dish. I added nothing.`, `${rupees(total)} aapki limit ${rupees(plan.budget)} se ${rupees(over)} zyada hai. “Sirf” aur dish ka naam bolo. Maine kuch add nahi kiya.`)
+              : add.length > 8 ? t('I can add at most 8 dishes at once. Say “only” and the ones you want.', 'Ek baar mein zyada se zyada 8 dishes add hoti hain. “Sirf” aur dish bolo.')
+                : [t(`Ready to add: ${add.map(i => `${i.quantity} × ${short(i.name)}`).join(', ')}, total ${rupees(total)} at today’s prices.`, `Add ho sakta hai: ${add.map(i => `${i.quantity} × ${short(i.name)}`).join(', ')}, aaj ke price par total ${rupees(total)}.`),
+                  plan.cart_from ? t(`Your cart holds food from ${short(plan.cart_from)}, which adding this would replace. Say yes to start over, or no to keep it.`, `Aapke cart mein ${short(plan.cart_from)} ka khana hai, woh hat jayega. Naya shuru karne ke liye yes bolo, rakhne ke liye no.`)
+                    : t('Shall I add it? Say yes, or “add only” and a dish. Nothing is added yet.', 'Add kar doon? Yes bolo, ya “sirf” aur dish. Abhi kuch add nahi kiya.')].join(' '),
+          stands && add.length ? t('A replacement is added only if you say “add with replacements”.', 'Replacement tabhi add hoga jab aap “replacement bhi add karo” bolo.') : ''].filter(Boolean).join('\n');
+      },
+      none: (grouped: boolean) => t(`You have no delivered order of your own to repeat.${grouped ? ' Group orders are not repeated, because they hold other people’s choices.' : ''}`,
+        `Repeat karne ke liye aapka koi delivered order nahi hai.${grouped ? ' Group order repeat nahi hote, kyunki usme doosron ki choices hoti hain.' : ''}`),
+      over_: t('That offer is over. Ask me to repeat the order again.', 'Woh offer khatam ho gaya. Order repeat karne ko dobara bolo.'),
+      changed: t('Something changed since I showed that, so I added nothing. This is how it is now.', 'Mere dikhane ke baad kuch badal gaya, isliye kuch add nahi kiya. Ab aisa hai.')
+    },
+    receipt(r: Receipt | null, order: { restaurant: string, placed_at: Date, cancelled: boolean }) {
+      const on = (d: Date | string) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+      if (!r) return t(`No checks were recorded for your order from ${short(order.restaurant)}, ${on(order.placed_at)}. It was placed before receipts were kept, and I will not work them out afterwards.`,
+        `${short(order.restaurant)} wale ${on(order.placed_at)} ke order ke checks record nahi hue the. Woh receipts shuru hone se pehle ka hai, aur main baad mein anumaan nahi lagaunga.`);
+      return [t(`Checks recorded when your order from ${short(r.kitchen.name)} was placed, ${on(r.checked_at)}${order.cancelled ? ' (it was cancelled later)' : ''}:`, `${short(r.kitchen.name)} ka order ${on(r.checked_at)} ko place hote waqt ye checks hue${order.cancelled ? ' (baad mein cancel hua)' : ''}:`),
+        `- ${t(`Kitchen open and delivering to ${r.kitchen.city}`, `Kitchen khula tha aur ${r.kitchen.city} mein deliver karta tha`)}`,
+        r.group ? `- ${t(`Group order of ${r.group.people}: each dish was checked for those who eat it, and everybody’s own limit held`, `${r.group.people} logon ka group order: har dish khane walon ke liye check hui, aur sabki apni limit mein raha`)}` : '',
+        r.diet && r.diet.applied !== 'nonveg' ? `- ${t(`Diet: every dish is ${r.diet.applied}`, `Diet: har dish ${r.diet.applied} thi`)}` : '',
+        r.allergens ? `- ${r.allergens.length ? t(`No dish listed ${spoken(names(r.allergens.map(a => a.name)), or)}`, `Kisi dish mein ${spoken(names(r.allergens.map(a => a.name)), or)} listed nahi tha`) : t('No allergen was set to avoid', 'Koi allergen avoid karne ko set nahi tha')}` : '',
+        `- ${t(`Total ${rupees(r.budget.total)} within ${rupees(r.budget.limit)}`, `Total ${rupees(r.budget.total)}, limit ${rupees(r.budget.limit)} ke andar`)}`,
+        `- ${t(`Prices: ${r.prices.map(p => `${p.quantity} × ${short(p.name)} at ${rupees(p.unit_price)}`).join(', ')}, the same as in the check you approved`, `Price: ${r.prices.map(p => `${p.quantity} × ${short(p.name)} ${rupees(p.unit_price)}`).join(', ')}, jo aapne approve kiya wahi`)}`,
+        `- ${r.approvals.length > 1 ? t(`Above ₹2,000, so you approved twice: ${r.approvals.map(on).join(' and ')}`, `₹2,000 se upar, isliye aapne do baar approve kiya: ${r.approvals.map(on).join(' aur ')}`) : t(`You approved it: ${on(r.approvals[0]!)}`, `Aapne approve kiya: ${on(r.approvals[0]!)}`)}`,
+        t('This is how it was then. Prices, menus and your limits may differ now. Menus list declared allergens only, nothing was checked for traces or shared kitchens, and the order and delivery are simulated.',
+          'Ye us waqt ki baat hai. Price, menu aur aapki limits ab alag ho sakti hain. Menu mein sirf declared allergens hote hain, traces ya shared kitchen check nahi hue, aur order aur delivery simulated hain.')].filter(Boolean).join('\n');
+    },
+    surprise: {
+      lead: (count: number, orders: number | undefined) => orders === undefined ? t('Something different. Your past orders were not read, because memory is off, so this is new only against what we looked at here.', 'Kuch alag. Memory band hai, isliye purane orders nahi dekhe. Ye sirf is chat ke hisaab se naya hai.')
+        : orders ? t(`Something different from your last ${orders} delivered order${orders > 1 ? 's' : ''}.`, `Aapke pichle ${orders} delivered order${orders > 1 ? 's' : ''} se kuch alag.`)
+          : t('You have no delivered orders to compare with yet, so here is a spread of different food.', 'Abhi compare karne ko koi delivered order nahi hai, isliye alag alag tarah ka khana.'),
+      known: t('Everything that fits and you have not seen here is food you have ordered before, so these are not new to you.', 'Jo fit hota hai aur yahan nahi dikha, woh sab aap pehle mangwa chuke ho, isliye ye naya nahi hai.'),
+      why(name: string, e: Evidence[]) {
+        const say = (x: Evidence) => x.why === 'new_food' ? t('not in those orders', 'un orders mein nahi tha') : x.why === 'new_kind' ? t(`no ${x.value} at all in them`, `unmein koi ${x.value} nahi tha`)
+          : x.why === 'cuisine' ? t(`${x.value}, which you often order`, `${x.value}, jo aap aksar mangwate ho`) : x.why === 'time' ? t(`usual ${x.value} food`, `${x.value} ka aam khana`)
+            : x.why === 'weather' ? t(`suits ${x.value} weather`, `${x.value} mausam ke liye theek`) : t(`rated ${x.value}`, `rating ${x.value}`);
+        return `${short(name)}: ${e.map(say).join(', ')}.`;
+      },
+      mains: (names_: string[]) => t(`New to you in these meals: ${spoken(names_.map(short), and)}.`, `In meals mein aapke liye naya: ${spoken(names_.map(short), and)}.`),
+      ask: t('Say “another surprise”, “cheaper” or “faster”. Nothing is added unless you say so.', '“Ek aur surprise”, “cheaper” ya “faster” bolo. Aapke bole bina kuch add nahi hoga.'),
+      none: t('I found nothing different that keeps your limits. Nothing changed.', 'Aapki limits mein kuch alag nahi mila. Kuch nahi badla.')
+    },
+
     meal: {
       reason(r: Reason): string {
         const main = 'main' in r ? spoken(r.main.map(short), and) : '';

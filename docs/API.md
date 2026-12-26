@@ -341,6 +341,8 @@ Use the same authenticated session or evaluation bearer as the cart. Browser POS
 | POST /api/orders | place_order | {"confirmation_id":"<64 lowercase hex characters>"} returns {order} or the preview envelope with stage 2 and code additional_confirmation_required |
 | GET /api/orders/:id | track_order | UUID path, no body. Returns {order} |
 | POST /api/orders/:id/cancel | cancel_order | UUID path and {}. Returns {order} including on repeated cancellation |
+| GET /api/orders/:id/repeat | none | [Repeat](#repeat-and-safety-receipt-8f). Returns {plan}, changes nothing |
+| GET /api/orders/:id/receipt | none | [Safety receipt](#repeat-and-safety-receipt-8f) of one own order |
 
 Preview extends the cart fields above with profile_revision, restaurant {id,name}, destination {city,source} and eta {origin,distance_km,prep_minutes,travel_minutes,minutes}. Source is profile or city_reference. Evaluation needs no street address. ETA combines maximum preparation with one trip. Order includes restaurant, destination, eta, items and total from preview plus order_id, placed_at, cancelled_at (nullable), status, history [{status,at}] and can_cancel. Timestamps use ISO UTC.
 
@@ -381,3 +383,11 @@ A refusal has `code` and `error`, sometimes `details` and the `group` as it is n
 `member_limits` stands for any limit of somebody else and has no details. It replaces `personal_budget` and `dish_limit` where they were about another person. In a group, `table` and other people's `attention` are sent to the host only. `people[].state` is `ready`, `chosen`, `proposed` or `choosing`. A suggestion has its `items` at today's prices, `was` when one changed, `total`, `why`, and `problem` when it cannot be taken now.
 
 Additions elsewhere, all optional: `cart.group` and `order.group` with `id` and `people`, on REST and MCP. A Genie reply has `group: true` when the person asks to order together or about their group, and `group_id` when one is going on. Cart edits other than `clear` answer `group_cart` while the cart holds a group. `group_changed` and `personal_budget` can appear in `conflicts`.
+
+## Repeat and safety receipt (8F)
+
+Both routes take the sign-in of the other order routes, answer only for the caller's own order, and are not MCP tools.
+
+`GET /api/orders/:id/repeat` returns `{plan:{order_id,placed_at,restaurant,items,budget,beside,cart_version,cart_from?}}`. Each item has `dish_id,name,quantity,was,price?,in_cart`, `problems` (`gone`, `closed`, `city`, `diet`, `allergen`, `dish_limit`) and sometimes `replacement {dish_id,name,price,restaurant_id,restaurant}`. 404 for a group order, an unknown order and another person's. The cart is then changed with `POST /api/cart/items`, operation `add_meal` or `replace_with_meal`, with the expected prices and version.
+
+`GET /api/orders/:id/receipt` returns `{order_id,placed_at,cancelled_at,restaurant,receipt}`. `receipt` is null for an order placed before receipts were kept. Otherwise: `checked_at,kitchen,diet?,allergens?,budget{total,limit,from,each?},prices,listed_allergens,nothing_listed,approvals,group?`. A group order has no `diet`, `allergens` or `each`. No other order response changed.

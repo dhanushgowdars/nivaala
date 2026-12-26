@@ -35,7 +35,16 @@ export type Status = 'PLACED' | 'ACCEPTED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 
 export type Order = { order_id: string, restaurant: { id: string, name: string }, destination: { city: City }, eta: Eta, items: Line[], total: number,
   placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, group?: { id: string, people: number }, history: { status: Status, at: string }[] };
 export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dish_id?: string, quantity?: number, replacement_dish_id?: string, expected_version?: number } |
-  { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number };
+  { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number } |
+  { operation: 'add_meal' | 'replace_with_meal', restaurant_id: string, items: { dish_id: string, quantity: number, expected_price: number }[], expected_version: number };
+/** An earlier order as it would be today. Nothing in it has changed the cart. */
+export type RepeatLine = { dish_id: string, name: string, quantity: number, was: number, price?: number, in_cart: number,
+  problems: ('gone' | 'closed' | 'city' | 'diet' | 'allergen' | 'dish_limit' | 'avoided')[], replacement?: { dish_id: string, name: string, price: number, restaurant_id: string, restaurant: string } };
+export type RepeatPlan = { order_id: string, placed_at: string, restaurant: { id: string, name: string }, items: RepeatLine[], budget: number, beside: number, cart_version: number, cart_from?: string };
+/** What was checked when an order was placed. An older order has none. */
+export type Receipt = { checked_at: string, kitchen: { name: string, city: string }, diet?: { applied: Diet, from: 'saved' | 'order' }, allergens?: { name: string, from: 'saved' | 'order' }[],
+  budget: { total: number, limit: number, from: 'saved' | 'order' | 'group', each?: number }, prices: { name: string, quantity: number, unit_price: number }[],
+  listed_allergens: string[], nothing_listed: string[], approvals: string[], group?: { people: number } };
 /** What the server worked out from this person's delivered orders. Empty while it is switched off. */
 export type Memory = { enabled: boolean, since: string | null, orders: number, cuisines: { name: string, orders: number }[], spice?: { level: 'spicy' | 'mild', orders: number }, dishes: { name: string, orders: number }[] };
 export type AccessKey = { id: string, label: string, createdAt: string, expiresAt: string };
@@ -62,6 +71,11 @@ export type Reply = {
   looking?: { max_price: number, max_total?: number, max_dish_price?: number },
   /** A change refused because of money. */
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
+  /** An earlier order offered again, what was chosen of it and what a yes would add. */
+  repeat?: RepeatPlan & { chosen: string[], add: { dish_id: string }[] },
+  receipt?: { order_id: string },
+  /** `says` is the sentence of the reply that explains why these are new. */
+  surprise?: { says: string, dishes: string[] },
   /** The person wants to order together with others, which has its own page. */
   group?: true, group_id?: string,
   tradeoff?: Tradeoff, meals?: Combination[], options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[], usage?: Usage

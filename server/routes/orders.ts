@@ -5,6 +5,7 @@ import type {NodePgDatabase} from 'drizzle-orm/node-postgres';
 import {accounts} from '../auth/service.js';
 import {identity} from './catalogue.js';
 import {orderService} from '../orders/service.js';
+import {history,repeatPlan} from '../orders/repeat.js';
 import {report,route} from '../log.js';
 
 const empty = z.strictObject({});
@@ -87,6 +88,22 @@ export function orderRoutes(db?:NodePgDatabase) {
     }
     if(!res.destroyed) res.end();
   });
+  /** An earlier order as it would be today, and what was checked when it was placed. Both only read, and only the owner's. */
+  const own = (read:(userId:string,id:string)=>Promise<object|undefined>):express.RequestHandler=>async(req,res)=>{
+    res.set('Cache-Control','private, no-store');
+    if(!db) { res.status(503).json({code:'unavailable',error:'Database unavailable'}); return; }
+    const {user} = await identity(req,accounts(db));
+    if(!user) { res.status(401).json({code:'unauthorized',error:'Authentication required'}); return; }
+    const id = z.uuid().safeParse(req.params.id);
+    if(!id.success || Object.keys(req.query).length) { res.status(400).json({code:'invalid_input',error:'Invalid order request'}); return; }
+    const result = await read(user.id,id.data);
+    res.status(!result || 'error' in result?404:200).json(result ?? {code:'not_found',error:'No order of yours that can be repeated has this ID'});
+  };
+  router.get('/:id/receipt',own((userId,id)=>orderService(db!,userId).receipt(id)));
+  router.get('/:id/repeat',own(async(userId,id)=>{
+    const [past] = await history(db!,userId,null,id);
+    return past && {plan:await repeatPlan(db!,userId,past)};
+  }));
   router.post('/:id/cancel',json,handle('cancel'));
   const unavailable:express.ErrorRequestHandler = (error,req,res,next)=>{
     const code=error?.cause?.code ?? error?.code;

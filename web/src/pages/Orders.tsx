@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
+import { repeatable, SafetyReceipt, useAgain } from '../again.tsx';
 import { api, ApiError, type Order, type Status } from '../api.ts';
 import { Scene, type Stage } from '../art.tsx';
 import { Simulated } from '../checked.tsx';
@@ -8,7 +9,7 @@ import { ended } from '../logic.ts';
 import { Bill } from '../order.tsx';
 import { By, Sign } from '../sign.tsx';
 import { Shares } from '../shares.tsx';
-import { useGroups, useOrdering, useOrders, useRefresh } from '../state.tsx';
+import { useGroups, useOrders, useRefresh } from '../state.tsx';
 import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi, type IconName } from '../ui.tsx';
 import { day, inr, plural } from '../words.ts';
 import { useAskAnd } from './Genie.tsx';
@@ -69,15 +70,11 @@ export function Track() {
       <Simulated>{o.status === 'CANCELLED' ? 'No kitchen was cooking and nothing was on its way.' : `The times above are when each step played, about 90 seconds in all. A real trip was estimated at ${o.eta.minutes} minutes.`}</Simulated>
       <dl className="facts2"><div><dt>Placed</dt><dd>{day(o.placed_at)}, {clock(o.placed_at)}</dd></div><div><dt>Delivering to</dt><dd>{o.destination.city}</dd></div><div><dt>Delivery estimate when ordered</dt><dd>{o.eta.minutes} min: {o.eta.prep_minutes} to cook, {o.eta.travel_minutes} to travel</dd></div>{o.cancelled_at && <div><dt>Cancelled</dt><dd>{clock(o.cancelled_at)}</dd></div>}</dl>
       <section className="what"><div className="ofrom"><Sign id={o.restaurant.id} name={o.restaurant.name} size={52} /><div><h2><Link to={'/restaurant/' + o.restaurant.id}>{o.restaurant.name}</Link></h2><p className="soft small">What you ordered</p></div></div><Bill items={o.items} /><p className="sum"><span>Total</span><b>{inr(o.total)}</b></p></section>
+      {o.status !== 'CANCELLED' && <SafetyReceipt id={o.order_id} />}
       {o.group && <Shares id={o.group.id} people={o.group.people} />}
-      <div className="two"><button className="btn line" onClick={() => again(o)}><Icon name="repeat" size={18} />Order again</button>{!done && o.status !== 'CANCELLED' && <button className="btn line" onClick={() => ask('Where is my order?')}>Ask Genie about it</button>}</div></div></div></>;
+      <div className="two">{repeatable(o) && <button className="btn line" onClick={() => again(o)}><Icon name="repeat" size={18} />Order again</button>}{!done && o.status !== 'CANCELLED' && <button className="btn line" onClick={() => ask('Where is my order?')}>Ask Genie about it</button>}</div></div></div></>;
 }
 
-/** Puts the same dishes in the cart at today's prices. The server checks them again, and nothing is ordered until it is approved. */
-export function useAgain() {
-  const { replace } = useOrdering();
-  return (o: Order) => void replace(o.items.map(({ dish_id, quantity }) => ({ dish_id, quantity })), 'Added to your order at today’s prices. Check it before you place it.');
-}
 /** Groups that still need somebody, and those a friend ordered. An order this person hosted is in the list of orders itself. */
 function Groups() {
   const all = (useGroups().data?.groups ?? []).filter(g => g.status !== 'cancelled' && !(g.host && g.status === 'ordered')), said = { open: 'Choosing food', locked: 'Locked, not ordered yet', ordered: 'Ordered by the host', cancelled: 'Cancelled' };
@@ -94,7 +91,7 @@ export function Orders() {
   if (!data.orders.length) return <div className="mid start"><Art of="receipt" /><h1>No orders yet</h1><p>Orders you place appear here, with live tracking and one tap to order again.</p><div className="two"><Link className="btn go" to="/genie">Ask Genie for food</Link><Link className="btn line" to="/explore">Browse dishes</Link></div><Groups /></div>;
   return <><h1>Your orders</h1><p className="soft">Orders and deliveries are simulated. Tracking plays in about 90 seconds, whatever the delivery estimate was.</p><Groups />{open.length > 0 && <h2 className="oh">On the way</h2>}{open.map(o => <OpenOrder key={o.order_id} id={o.order_id} />)}
     {past.length > 0 && <h2 className="oh">Earlier</h2>}<div className="hist">{past.map(o => <article key={o.order_id}><Photo name={o.items[0]!.name} sizes="84px" /><div><h2><Link to={'/orders/' + o.order_id}>{o.items.map(l => `${l.quantity} × ${l.name}`).join(', ')}</Link></h2>
-      <By id={o.restaurant.id} name={o.restaurant.name}><span className="soft">{o.destination.city}, {day(o.placed_at).toLowerCase()}</span></By><p className={o.status === 'DELIVERED' ? 'yes' : 'no'}><Icon name={o.status === 'DELIVERED' ? 'check' : 'x'} size={16} />{o.status === 'DELIVERED' ? 'Delivered' : 'Cancelled'}</p></div><b>{inr(o.total)}</b><button className="btn line" onClick={() => again(o)}>Order again</button></article>)}</div></>;
+      <By id={o.restaurant.id} name={o.restaurant.name}><span className="soft">{o.destination.city}, {day(o.placed_at).toLowerCase()}</span></By><p className={o.status === 'DELIVERED' ? 'yes' : 'no'}><Icon name={o.status === 'DELIVERED' ? 'check' : 'x'} size={16} />{o.status === 'DELIVERED' ? 'Delivered' : 'Cancelled'}</p></div><b>{inr(o.total)}</b>{repeatable(o) && <button className="btn line" onClick={() => again(o)}>Order again</button>}</article>)}</div></>;
 }
 function OpenOrder({ id }: { id: string }) {
   const { data: o } = useOrder(id);

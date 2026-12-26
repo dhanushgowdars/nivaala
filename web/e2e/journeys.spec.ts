@@ -75,6 +75,7 @@ test('ordering by hand, live tracking and order again', async ({ page }) => {
   // Pushed by the server, without a reload.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The kitchen has your order', { timeout: 20_000 });
   await page.getByRole('button', { name: 'Order again' }).click();
+  await page.getByRole('dialog', { name: 'Order again' }).getByRole('button', { name: /^Add to my order/ }).click();
   await expect(page.locator('.dock')).toContainText('₹240');
   expect((await call(page, 'orders')).body.total).toBe(1);
 });

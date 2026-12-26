@@ -73,10 +73,10 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | ID | Idea | Status | It would be accepted when | Effort |
 |---|---|---|---|---|
 | X-01 | One "Why Genie chose this" explanation | Proposed, preferred | It names only signals that decided: the request, limits, price, time, memory, later the hour and weather. Allergens keep the catalogue's limit. Builds on F1 and 8C | 15–30 min |
-| X-02 | Smart repeat of a previous meal | Proposed | From a delivered order. Price, availability, quantity, profile and budget checked again, differences shown, never ordered by itself. "Order again" (G2) exists and would be extended | 15–30 min |
-| X-03 | Improved safety receipt | Proposed | Lists checks that ran, consent and the simulation. Says nothing about cross-contact. Extends the present receipt | 15–30 min |
-| X-04 | Surprise me | Proposed | A dish within every limit, cart untouched. Today "surprise me" asks one question and then lists the best matches | 10–20 min |
-| X-05 | Smart multi-kitchen meal planning | Stretch | Compares real plans from one and from several kitchens, with separate times and orders, marked as planning only. One cart, one kitchen, as now | 30–60 min |
+| X-02 | Smart repeat of a previous meal (8F.1) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts. [8F](#advanced-intelligence-8f) | English and Hinglish, own orders only, never a group order, checked again today, differences said, a replacement only when asked, nothing added without a yes | Done |
+| X-03 | Safety receipt that lasts (8F.2) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts. Migration 0012, not on Neon | Records the checks and approvals of each order at checkout. Older orders say that there is no record | Done |
+| X-04 | Surprise me (8F.3) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts | New food within every limit, reasons from real signals, cheaper and faster, nothing added | Done |
+| X-05 | Smart multi-kitchen meal planning | Stretch, **the next milestone** | Compares real plans from one and from several kitchens, with separate times and orders, marked as planning only. One cart, one kitchen, as now | 30–60 min |
 | X-06 | A cart for each kitchen | Deferred | Needs the developer's explicit approval and a design for budget, consent, tracking and failures | 2–4 h or more |
 | X-07 | One checkout for several kitchens | Deferred | Needs explicit approval. Must solve partial failure, approval and each kitchen's lifecycle | 4–8 h or more |
 
@@ -144,6 +144,20 @@ TESTED as above: this computer, scripted model, Chrome at 1360 and 360 px, with 
 - The menus state no portion sizes. The number of shared dishes is a count (one for two people, or for four), and the host decides.
 - No notice outside the page that a plan was sent.
 
+## Advanced intelligence (8F)
+
+Built on `a46b083`. TESTED on this computer: scripted model that is given no step for these features, Chrome, no request to a real model, nothing on Neon, nothing deployed. 367 server tests in 28 affected files and 12 Chrome tests (journeys and the new one) passed. The whole suites are left for the final check.
+
+| Requirement | State | Limits |
+|---|---|---|
+| Repeat, in English and Hinglish, whole or in part, in Genie, on Home, in the order list and on the order | TESTED | Wording the rules do not know goes to the model, which cannot repeat. The newest 50 orders are looked at |
+| Own orders only, never a group order, also after the group is gone | TESTED | |
+| Price, availability, city, diet, allergens, budget checked again, changes said, add only on a yes, checkout unchanged | TESTED | |
+| Replacements suggested, never taken unasked | TESTED | Same food or family. One of another kitchen is shown and cannot be added to this order |
+| Receipt written inside the checkout transaction, with price, budget, diet, allergens, kitchen, approvals and the second one above ₹2,000 | TESTED | Only for orders placed with 0012. Not offered over MCP. A record in the database, not signed |
+| Group receipt says nothing of what one person set | TESTED | |
+| Surprise: new dishes or a meal, other, cheaper, faster, reasons from orders, time, weather and rating, nothing added | TESTED | Rules with weights set by hand, not measured with people. Recent suggestions count within one conversation. With preference memory off, orders are not read for it |
+
 ## Audit corrections (8E.3A)
 
 From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the developer on 25 December. Its evidence and limits are there. A row changes only with evidence. Nothing planned was removed: group ordering (8E-G) followed in 8E.4, and every X row stays.
@@ -157,7 +171,7 @@ From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the
 | A-05 | P0 | Without a model 17 of 32 ordinary requests end in "unavailable" | **Fixed** for plain requests. The same 32 phrases in six cities: none ends in "unavailable" and none lists food that breaks the request (159 lists, 33 refusals with a true reason). 25 further phrases: 106 lists, 44 refusals, two rules were corrected after reading those. Every such reply says that no assistant took part. `scripts/evaluation/unaided.mjs`, unaided.test.mjs |
 | A-06 | P0 | README: live and MCP address, test access, feature status, results, AI log | **Fixed**: addresses, test access, what is live and what is only built, setup, results with their commit, AI log. Older checks moved to [DEVELOPMENT](DEVELOPMENT.md). To be read again after the deployment, when "Built" becomes "Live" |
 | A-07 | P0 | Rotate the database credential, and keep its state out of public notes | Open, for the developer. Its sentences were taken out of the present documents, the git history still has them |
-| A-08 | P0 | Migrations 0009, 0010 and 0011 on Neon, deployment of 8E, smoke tests | Deferred to the release, for the developer. 8E.3A adds no migration, 8E.4 adds 0010, 8E.4B adds 0011 |
+| A-08 | P0 | Migrations 0009, 0010, 0011 and 0012 on Neon, deployment of 8E and 8F, smoke tests | Deferred to the release, for the developer. 8E.4 adds 0010, 8E.4B adds 0011, 8F adds 0012 |
 | A-09 | P1 | The 40 intents have not run since `accd56d`. 8E never ran with a real model | Deferred to the final evaluation, which needs the developer's approval of the calls |
 | A-10 | P1 | Lists by the weather repeat one dish, up to four times of five | **Fixed**. 24 lists on the real catalogue, six cities by rainy, cool, hot and neutral: no dish twice. Where a city has only one or two fitting foods the usual ones join and are not called fitting. craving.test.mjs, weatherchat.test.mjs, [WEATHER](WEATHER.md#on-home-8e3a) |
 | A-11 | P1 | `HEAD /` and `GET /` without `text/html` answer 404 | **Fixed** on this computer, not deployed. The pages of the site answer HEAD, `*/*` and no Accept. Unknown addresses, `/api`, `/mcp` and requests for JSON alone stay 404 for them. access.test.mjs |
@@ -476,9 +490,9 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Group ordering by link | Bonus, 8E-G | TESTED: groups.test.mjs, groups.spec.ts | Two people, expiring link, everyone's allergies apply, host checks out | Neon migration, live site, real devices |
 | Group planning | Bonus, 8E-G | TESTED: group-planning.test.mjs, groups.spec.ts | Three people with different limits, plans compared, suggestions answered, host approves | Neon migration, live site, real devices |
 | Unified "Why Genie chose this" | Signature, X-01 | PROPOSED | See [remaining work](#remaining-work), as for all X rows | Decision |
-| Smart repeat of a previous meal | Optional, X-02 | PROPOSED | | Decision |
-| Improved safety receipt | Optional, X-03 | PROPOSED | | Decision |
-| Surprise me | Optional, X-04 | PROPOSED | | Decision |
+| Smart repeat of a previous meal | Optional, X-02 | TESTED | tests/smart.test.mjs, smart.spec.ts, [8F](#advanced-intelligence-8f) | Review |
+| Safety receipt | Optional, X-03 | TESTED | The same. Migration 0012 on Neon at release | Review |
+| Surprise me | Optional, X-04 | TESTED | The same | Review |
 | Multi-kitchen meal planning | Stretch, X-05 | PROPOSED, stretch | | Decision |
 | A cart for each kitchen | Future, X-06 | DEFERRED | | Explicit approval |
 | Checkout across kitchens | Future, X-07 | DEFERRED | | Explicit approval |

@@ -1,4 +1,6 @@
 import type { Weather } from '../weather.js';
+import type { Adding, RepeatPlan } from '../orders/repeat.js';
+import type { Receipt } from '../orders/receipt.js';
 import type { Marked, Said } from './sky.js';
 import type { Suit } from '../commerce/taxonomy.js';
 import type { Meal } from './daytime.js';
@@ -45,7 +47,9 @@ export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
   /** The meals in `state.meals`. Only a yes to one of them, or its number with a word for adding, puts it in the cart. */
   { kind: 'meal' } |
   /** One meal in place of the cart as it was at this version. A yes counts for exactly these. */
-  { kind: 'meal_replace', version: number, order?: boolean };
+  { kind: 'meal_replace', version: number, order?: boolean } |
+  /** The earlier order in `state.repeat`. Only a yes, or words for adding its dishes, puts any of them in the cart. */
+  { kind: 'repeat', order?: boolean };
 
 // Fields after dishes are optional because older conversations do not have them.
 export type ConversationState = {
@@ -76,6 +80,10 @@ export type ConversationState = {
   people?: number,
   /** The meals offered last. They are looked up again before anything is added. See meals.ts. */
   meals?: Offer,
+  /** The earlier order offered last. seen: how it looked then, so a yes counts for what was shown. told: that adding would replace the cart. */
+  repeat?: { order_id: string, dishes: string[], usual: boolean, replacements: boolean, seen: string, told: boolean, until: string },
+  /** The list on screen was a surprise, so "another" and "cheaper" ask for a surprise again. */
+  surprise?: true,
   /** What the person said of the weather, and until when it counts. It comes before the provider's report. */
   sky?: { said: Exclude<Said, 'this'>, until: string },
   /** Time, rating and loose price wishes the user put a number on. See support.ts. */
@@ -143,6 +151,12 @@ export type TurnResult = {
   /** The weather moved these listed dishes up, or the person asked for food by it. by: who says what the weather is. report is the provider's own, with
       its source and times, and only there when it was used. says is the sentence in the reply that explains it. */
   weather?: { by: 'person' | 'provider', sky?: Marked, says: string, dishes: string[], report?: Weather },
+  /** An earlier order as it is today. add: what a yes would put in the cart, at these prices. */
+  repeat?: RepeatPlan & { chosen: string[], add: Adding[] },
+  /** What was recorded when an order was placed. */
+  receipt?: { order_id: string, placed_at: string, cancelled: boolean, restaurant: { id: string, name: string }, receipt: Receipt | null },
+  /** Why these dishes are something new. says is the text in the reply that explains it. */
+  surprise?: { says: string, dishes: string[] },
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage

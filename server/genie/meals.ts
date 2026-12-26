@@ -10,6 +10,8 @@ import { clean, namedFood, people } from './understand.js';
 // people a dish serves: one main per person is a count that the reply names, and the person can change.
 
 export type MealAsk = {
+  /** Asked as a surprise, so dishes new to the person count for more. */
+  novel?: boolean,
   people: number, suits: Suit[],
   /** Nobody asked for several dishes, only for something filling. One dish may do, and then the usual list is the better answer. */
   loose?: boolean,

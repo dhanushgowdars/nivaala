@@ -334,6 +334,14 @@ The reply names the reason: no answer, busy, the limit of the day, or this perso
 | An allergy to something no menu records, such as kiwi | Dishes with it in the name are kept out, and Genie says at once and in the preview that it cannot check the rest |
 | Food somebody does not want or eat | Left out of lists by name, until they ask for it |
 
+### Repeat, receipt and surprise (8F)
+
+**Repeat** (`server/orders/repeat.ts`, `server/genie/repeat.ts`). Only the person's own orders without a group are read. Each line is looked up again by its ID in the same kitchen and judged under the profile and order limits of now. A replacement is the same food or family, offered beside the line and never put in its place. The plan changes nothing. The cart changes through the ordinary `add_meal` or `replace_with_meal`, at the shown prices and cart version, after a yes. Checkout checks everything again.
+
+**Receipt** (`server/orders/receipt.ts`). Written in the checkout transaction from the values the checks used, into `orders.receipt`, and never worked out again. Orders from before have none and say so. A group receipt holds no diet, allergy or dish limit of anybody.
+
+**Surprise** (`server/genie/surprise.ts`). Candidates come from the same searches as every list, so no limit is loosened. Food and families already ordered or just shown rank lower, then kitchen cuisine, meal of the day, weather and rating. A reason is given only for a signal that counted. When nothing new fits, the reply says so.
+
 ### Preference memory (8C)
 
 `server/genie/memory.ts` reads the person's newest 20 delivered orders each time it is needed: not cancelled, 90 seconds old, placed after the last reset. What it learns is never stored, so it cannot disagree with the orders or outlive them. `preference_memory` holds one row per user with the two decisions of that person, `enabled` and `since`. No row means on.

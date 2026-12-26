@@ -192,7 +192,7 @@ The list for every release. Ticked is what was done this time:
 - [ ] Voice and layout on real phones, see [the list](HANDOFF.md#voice-checks-by-hand).
 - [ ] `/health` after 20 minutes without visitors. Write down how long the first page takes.
 
-## The next release: migrations 0009 to 0011
+## The next release: migrations 0009 to 0012
 
 `0009_display_name.sql` adds the nullable `profiles.name` with a length check. Apply it before the code, like 0006 to 0008, because `/ready` needs the column. It changes no row, and the code of Release 1 ignores it. Applied on this computer to a database at 0008. Not rehearsed on a copy of production and **not applied to Neon**.
 
@@ -201,6 +201,8 @@ The list for every release. Ticked is what was done this time:
 `0011_group_planning.sql` adds the nullable `group_orders.plan` and `group_people.heat`, `appetite`, `proposal` and `ready`, and one check. It changes no row and needs 0010. Apply it before the code as well, because `/ready` needs the columns. Rehearsed on this computer on a database at 0010 that held a group: the rows stayed, and an insert of the code before it still works. **Not applied to Neon**.
 
 Going back to the old code is safe for the data, but a cart that holds a group is then an ordinary cart, checked for the host alone. Before going back, empty such carts: `delete from cart_items where user_id in (select user_id from carts where group_id is not null)`, then `update carts set group_id = null, version = version + 1 where group_id is not null`.
+
+`0012_order_receipt.sql` adds the nullable `orders.receipt`. It changes no row. Apply it before the code, because `/ready` needs the column and checkout writes it. Code from before ignores it. Applied to local test databases only, **not** to Neon, and not rehearsed on a copy of production.
 
 ## A cleaner address (O-21)
 

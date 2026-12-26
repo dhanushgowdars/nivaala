@@ -1,5 +1,9 @@
 # Significant milestones
 
+## 26 December 2026
+
+- **8F, repeat, safety receipt and surprise**, on `p8e1-intelligence`, not deployed, no model called. Migration 0012, additive, **not** on Neon. "Order again" shows today's prices and limits before anything is added. Every new order keeps a record of what was checked. "Surprise me" finds food not ordered before and says why. Eight MCP tools as before.
+
 ## 25 December 2026
 
 - **8E.4B, group planning**, on `p8e1-intelligence`, not deployed, no model called. Migration 0011, additive, **not** on Neon. The host compares kitchens that have a meal for everybody and sends one plan round. Each person gets their own suggestion and takes it or not, says "I am done", and is asked again when anything of their part changes. A meal card starts a group with its dishes as a suggestion. Rules: [ARCHITECTURE](../ARCHITECTURE.md#group-planning-8e4b). Eight MCP tools as before.

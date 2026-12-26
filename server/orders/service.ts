@@ -7,6 +7,7 @@ import {lockedBasket, type assess} from '../commerce/cart.js';
 import {describe,unplaced} from '../commerce/refusals.js';
 import {estimate} from '../commerce/search.js';
 import {agreed} from '../groups/party.js';
+import {record,type Receipt} from './receipt.js';
 
 
 export type OrderSummary = {
@@ -111,7 +112,9 @@ export function orderService(db:DB,userId:string) {
       }
 
       await tx.delete(approvals).where(eq(approvals.userId,userId));
-      const [order] = await tx.insert(orders).values({userId,version,digest:pending.digest,groupId:party?.group.id,
+      // Written with the order, from the values that were just checked, so it can never differ from what was judged.
+      const receipt = record({current,profile,limits,cap:previous,party,stage:pending.stage,asked:pending.created,now,kitchen:r});
+      const [order] = await tx.insert(orders).values({userId,version,digest:pending.digest,groupId:party?.group.id,receipt,
         total:current.items.reduce((sum,i)=>sum+i.quantity*products.get(i.dish_id)!.dish.price_paise,0),summary,placed:now,observed:now}).returning();
       await tx.insert(orderItems).values(current.items.map(({dish_id,quantity,unit_price,line_total,...detail})=>({
         orderId:order!.id,dishId:dish_id,quantity,price:products.get(dish_id)!.dish.price_paise,detail
@@ -140,7 +143,15 @@ export function orderService(db:DB,userId:string) {
         total,limit,offset,next_offset:rows.length && next<total?next:null};
     },{isolationLevel:'repeatable read',accessMode:'read only'});
   }
+  /** What was checked when this order was placed. null for an order from before receipts were kept: nothing is worked out afterwards. */
+  async function receipt_of(id:string):Promise<{code:string,error:string}|{order_id:string,placed_at:Date,cancelled_at:Date|null,restaurant:{id:string,name:string},receipt:Receipt|null}> {
+    const [row] = await db.select({id:orders.id,placed:orders.placed,cancelled:orders.cancelled,summary:orders.summary,receipt:orders.receipt})
+      .from(orders).where(and(eq(orders.id,id),eq(orders.userId,userId)));
+    if(!row) return {code:'not_found',error:'Order not found'};
+    return {order_id:row.id,placed_at:row.placed,cancelled_at:row.cancelled,restaurant:row.summary.restaurant,receipt:row.receipt};
+  }
   return {
+    receipt:receipt_of,
     list_orders,
     preview_order:()=>checkout(),
     place_order:(confirmation_id:string)=>checkout(confirmation_id),

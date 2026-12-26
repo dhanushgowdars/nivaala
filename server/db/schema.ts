@@ -1,6 +1,7 @@
 import { jsonb, unique } from 'drizzle-orm/pg-core';
 import type { ConversationState, PendingApproval, TurnResult } from '../genie/types.js';
 import type { OrderSummary, ItemDetail } from '../orders/service.js';
+import type { Receipt } from '../orders/receipt.js';
 import type { GroupPlan, Proposal } from '../groups/party.js';
 import { boolean, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
@@ -216,6 +217,8 @@ export const orders = pgTable('orders',{
   groupId:uuid('group_id').unique().references(()=>groupOrders.id,{onDelete:'set null'}),
   total:integer('total_paise').notNull(),
   summary:jsonb().$type<OrderSummary>().notNull(),
+  /** What was checked at placement (8F.2). Apart from the summary, which order replies carry whole. Orders from before have none. */
+  receipt:jsonb().$type<Receipt>(),
   placed:timestamp({withTimezone:true}).notNull(),
   observed:timestamp({withTimezone:true}).notNull(),
   cancelled:timestamp({withTimezone:true})

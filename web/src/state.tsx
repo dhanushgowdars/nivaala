@@ -158,6 +158,16 @@ export function useOrdering() {
     });
     /** Takes a group's food out of the order. The group itself stays as it is. */
     const letGo = () => once(async () => { try { await edit({ operation: 'clear', expected_version: seen()?.version }); ui.close(); ui.say('Taken out of your order. The group is still locked.'); } catch (error) { explain(error); } });
-    return { add, set, swap, replace, letGo, busy };
+    /** Several dishes of one kitchen in one step, at the prices that were shown. False when nothing was changed. */
+    const meal = async (change: Extract<Edit, { operation: 'add_meal' | 'replace_with_meal' }>, done: string) => {
+      let changed = false;
+      await once(async () => {
+        const before = seen()?.items.map(({ dish_id, quantity }) => ({ dish_id, quantity })) ?? [];
+        try { const cart = await edit(change); changed = true; ui.close(); ui.say(done, before.length ? undo({ operation: 'replace', lines: before }, cart) : undefined); }
+        catch (error) { explain(error, 'One of these dishes'); }
+      });
+      return changed;
+    };
+    return { add, set, swap, replace, letGo, meal, busy };
   }, [q, ui, refresh, busy]);
 }

@@ -191,7 +191,8 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
   // Why past orders counted stands right above the list it is about, never out of sight below it.
   const memory = first && r.memory, daytime = first && r.daytime, weather = (first || r.meals) && r.weather;
-  const list = [memory, daytime, weather].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, turn.text);
+  const surprise = first && r.surprise;
+  const list = [memory, daytime, weather, surprise].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, turn.text);
   const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/m, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : summary ? withoutCart(turn.text) : current(turn.text, r.order, now);
   const [lead, after] = last && r.tradeoff ? around(text) : r.meals ? aroundMeals(memoryless(weather ? text.replace(weather.says, '').trim() : text, r)) : [text, ''];
@@ -199,6 +200,7 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
     {r.meals && r.memory && <p className="soft small say">{r.memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {daytime && <p className="soft small say">{daytime.says}</p>}
+    {surprise && <p className="soft small say">{surprise.says}</p>}
     {weather && <p className="soft small say">{weather.says}{weather.report && <> <Source of={weather.report} /></>}</p>}
     {first && <>{small ? <div className="cps">{shown.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
       : <><article className="lead"><Link className="ph" to={dishLink(first)} tabIndex={-1} aria-hidden="true"><Photo name={first.name} sizes="(max-width: 600px) 40vw, 300px" eager /></Link>
@@ -210,6 +212,9 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
       {group.length > shown.length && <button className="tool again" onClick={() => { opened.add(turn.id); setAll(true); }}><Icon name="plus" size={18} />Show {group.length - shown.length} more</button>}
       {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
     {!first && !r.meals && r.memory && <div className="next"><Link to="/profile">See what Genie remembers</Link></div>}
+    {last && r.asks === 'repeat' && r.repeat && offer([...(r.repeat.add.length ? [[r.repeat.cart_from ? 'Replace my order' : 'Add these', 'yes'] as const] : []),
+      ...(r.repeat.items.some(i => i.problems.length && i.replacement?.restaurant_id === r.repeat!.restaurant.id) ? [['Add with replacements', 'add with replacements'] as const] : []), ['Not now', 'no']])}
+    {r.receipt && <div className="next"><Link to={'/orders/' + r.receipt.order_id}>Open order</Link></div>}
     {r.group && <div className="next">{r.group_id && <Link to={'/group/' + r.group_id}>Open the group</Link>}<Link to="/group/new">Start a {r.group_id && 'new '}group order</Link></div>}
     {last && <Approval reply={r} />}
     {r.order && tracks && <OrderStrip id={r.order.order_id} past={past} />}

@@ -878,6 +878,17 @@ p.small:is(.rb>*,.db>*,.rcpt *){margin-top:10px;text-align:center}
 .facts2 dt{color:var(--soft);font-size:15px}
 .facts2 dd{margin:0;font-weight:600}
 .oh{margin-top:28px}
+.quick{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.again-list{list-style:none;padding:0;margin:14px 0}
+.again-list li{padding:10px 0;border-bottom:1px solid #0000001a}
+.again-list label,.again-list li>p:first-child{display:flex;gap:12px;align-items:center;min-height:44px;margin:0}
+.again-list input{width:20px;height:20px;accent-color:var(--pea);flex:none}
+.again-list span{flex:1}
+.again-list small{display:block;color:var(--soft)}
+.again-list small.no{color:var(--bad,#a3261b)}
+.receipt{margin-top:22px}
+.receipt summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.receipt .facts2{margin-top:8px}
 .hist{margin-top:16px;display:grid;gap:12px}
 .hist article{display:grid;grid-template-columns:84px minmax(0,1fr) auto auto;gap:20px;align-items:center;padding:14px 20px 14px 14px;background:#fff;border-radius:14px;box-shadow:var(--lift)}
 .hist img,.hist .nophoto{width:84px;height:84px;border-radius:9px}
