@@ -60,7 +60,7 @@ test('without a model', { skip: !url }, async t => {
     for (const message of ['is that a good idea?', 'explain that again please']) {
       const body = await (await stage.person()).say(message);
       assert.deepEqual([body.kind, body.options], ['unavailable', undefined], message);
-      assert.match(body.reply, /Until it is back I can look food up by dish, cuisine, meal/);
+      assert.match(body.reply, /I am not sure what you mean, so I have not guessed\. You can name a dish, a taste or a budget/);
       assert.equal(body.usage.unaided, undefined);
     }
   });

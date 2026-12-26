@@ -81,6 +81,8 @@ export type ConversationState = {
   rejected?: { id: string, name: string }[],
   /** "For two" says who eats, not how many plates. Kept until a quantity is settled. */
   people?: number,
+  /** How many plates of the last wish were asked for, "do plate biryani". Kept until one of its dishes is added or another food is meant. */
+  plates?: number,
   /** The meals offered last. They are looked up again before anything is added. See meals.ts. */
   meals?: Offer,
   /** The plans compared last (8G). known: the orders that were there before, so later ones count against limit. chosen: the plan whose food was added. */
@@ -176,5 +178,9 @@ export type TurnResult = {
   surprise?: { says: string, dishes: string[] },
   reply: string, awaiting_approval: boolean,
   approval?: { stage: number, expires_at: string, total: number },
+  /** How many plates of a listed dish the person asked for. */
+  plates?: number,
+  /** Every order this reply is about, in the order of its text. `order` is the last of them. */
+  orders?: unknown[],
   cart?: unknown, order?: unknown, trace: Trace[], usage: Usage
 };

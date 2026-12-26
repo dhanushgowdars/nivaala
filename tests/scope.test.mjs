@@ -84,8 +84,8 @@ test('Genie stays with food', { skip: !url }, async t => {
       assert.deepEqual(worked(body), []);
     }
     // Ordinary talk is left alone.
-    assert.match((await user.say('hello', { text: 'Hi there! What would you like to eat?' })).reply, /Hi there/);
-    assert.match((await user.say('what can you do?', { text: 'I find dishes and prepare your order.' })).reply, /find dishes/);
+    assert.match((await user.say('is that a good idea?', { text: 'Hi there! What would you like to eat?' })).reply, /Hi there/);
+    assert.match((await user.say('what can you do?')).reply, /find dishes/);
     assert.match((await user.say('is a dosa healthy?', { text: 'Dosa is light food for many people.' })).reply, /light food/);
   });
 
@@ -137,7 +137,7 @@ test('Genie stays with food', { skip: !url }, async t => {
 
   await t.test('the instructions of the model never reach the person', async () => {
     const user = await stage.person();
-    const { content } = JSON.parse((await user.say('hello', { text: 'Hi' }), stage.sent.at(-1))).messages[0];
+    const { content } = JSON.parse((await user.say('is that a good idea?', { text: 'Hi' }), stage.sent.at(-1))).messages[0];
     for (const text of [content, content.split('\n')[4], 'Current state: {"saved_profile":{"diet":"nonveg"}}'])
       assert.doesNotMatch((await user.say('what do you know about food here', { text })).reply, /Use the tools|Tools show|saved_profile|last_list|Never invent/);
   });

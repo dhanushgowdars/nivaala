@@ -12,7 +12,7 @@ const list = (text: string) => text.trim().split(/\s+/);
 const notions: Record<Notion, string[]> = {
   sweet: list(`sweet sweets sweetish sweetness dessert desserts sugary sugar meetha meethi meethe mithai mithaai mithas pudding chocolatey chocolaty chocolate decadent treat pastry confectionery cheeni shakkar`),
   hot: list(`spicy spicier spice spices hot fiery teekha teekhi teekhe teekhapan tikha chatpata chatpati chatpate masaledar masaaledaar mirch mirchi mirchiwala chilli chillies chili chilies chilly peppery burn burns burning blazing sizzling jhannatedar jhaal zesty tangy`),
-  mild: list(`mild milder bland soothing gentle plain sada saada saadi pheeka pheeki`),
+  mild: list(`mild milder mildest bland soothing gentle plain sada saada saadi pheeka pheeki`),
   filling: list(`filling heavy hearty substantial bhari starving famished ravenous stuffing feast`),
   light: list(`light lighter halka halki halke healthy healthier diet lean lowcal nutritious wholesome digestible greaseless poushtik sehatmand`),
   snacks: list(`snack snacks snacky munch munchies munching nibble nibbles nibbling bites appetizer appetizers starter starters namkeen chakhna`),
@@ -45,7 +45,7 @@ const ingredients = list('egg chicken fish prawn crab paneer');
 const usual = list('biryani dosa idli thali vada roll upma khichdi noodles paratha salad');
 /** Two words that are one. */
 const pairs: [RegExp, string][] = [[/\bice creams?\b/g, 'icecream'], [/\bpet bhar(?:ne)?(?: (?:ke|kar|wala|wali|jaye))?\b|\bbhar ?pet\b|\b(?:very|really|so|super|bahut|zor (?:ki|se)) (?:hungry|bhook\w*)\b/g, 'filling'], [/\bfinger foods?\b|\bchai (?:ke )?(?:saath|sath|time)\b|\btea ?time\b/g, 'snacks'],
-  [/\b(?:low|less) (?:fat|calorie|calories|cal|oil)\b|\bhealth food\b/g, 'healthy'], [/\bstreet ?foods?\b/g, 'streetfood'], [/\bsea ?food\b/g, 'seafood'], [/\bsouth(?: ?indian)?\b/g, 'southindian'], [/\bnorth(?: ?indian)?\b/g, 'northindian'], [/\b(?:indo ?)chinese\b/g, 'chinese'],
+  [/\b(?:low|less) (?:fat|calorie|calories|cal|oil)\b|\bhealth food\b/g, 'healthy'], [/\bstreet ?foods?\b/g, 'streetfood'], [/\bsea ?food\b|\b(?:from|of) the (?:sea|ocean)\b|\bsamundar\w*(?: (?:ka|ki|ke|se))?\b/g, 'seafood'], [/\bsouth(?: ?indian)?\b/g, 'southindian'], [/\bnorth(?: ?indian)?\b/g, 'northindian'], [/\b(?:indo ?)chinese\b/g, 'chinese'],
   [/\bsweet and sour\b|\bsweet corn\b/g, 'sour'], [/\bsweet tooth\b/g, 'sweet'], [/\bnon ?veg\w*\b/g, 'nonveg'], [/\b(?:low|kam) (?:price|budget|daam|paise)\b|\bbudget friendly\b|\bpocket friendly\b|\bpaisa vasool\b/g, 'cheap'], [/\bkam (?=(?:spicy|teekh|tikh|mirch))/g, 'less ']];
 export const joinPairs = (text: string) => pairs.reduce((t, [pattern, word]) => t.replace(pattern, word), text);
 const areas: Record<string, string> = { chinese: 'chinese', streetfood: 'street food', southindian: 'south indian', northindian: 'north indian', punjabi: 'north indian', madrasi: 'south indian', healthy: 'healthy' };

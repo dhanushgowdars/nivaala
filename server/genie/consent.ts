@@ -2,7 +2,7 @@ import { respell } from './spelling.js';
 
 // Consent is decided here, never by the model. The whole message must be an approval.
 // Word lists stay small on purpose: an unknown word means ask again, never buy.
-const phrases = /\b(place (?:the |my |this )?order|place it|go ahead|order (?:kar do|kardo|karo|kar dijiye|kar do))\b/g;
+const phrases = /\b(place (?:the |my |this )?order|confirm (?:the |my |this )order|place it|go ahead|order (?:kar do|kardo|karo|kar dijiye|kar do))\b/g;
 /** A yes with "do it" right behind it. "Haan do kar do" asks for two, so nothing else may stand between. */
 const together = /\b(?:(?:haan|haanji|yes|han)(?: (?:ji|bhai|yaar|please|bilkul|pakka|(?:theek|thik|sahi) hai))* (?:kar do|kardo|kar dijiye|mangwa do|mangwa dijiye)|confirm (?:kar do|kardo|kar dijiye))\b/g;
 const strong = new Set(['yes', 'yeah', 'yep', 'yup', 'haan', 'haanji', 'han', 'confirm', 'confirmed', 'approve', 'approved', 'हाँ', 'हां']);

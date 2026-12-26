@@ -346,7 +346,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     assert.equal(empty.awaiting_approval, false);
     assert.match(empty.reply, /Nothing has been ordered yet\. The cart is empty/);
     // Offering a preview is not the same as imitating one.
-    assert.match((await user.say('hi', { text: 'Would you like to see the order preview?' })).reply, /Would you like/);
+    assert.match((await user.say('is that a good idea?', { text: 'Would you like to see the order preview?' })).reply, /Would you like/);
   });
 
   await t.test('duplicate turns replay, including a first message sent twice at once', async () => {
@@ -395,7 +395,7 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
       const unlucky = await ready();
       drop = { name: 'place_order', times: 2 };
       assert.match((await unlucky.say('yes')).reply, /could not confirm/);
-      const next = await unlucky.say('hello', { text: 'Hi' });
+      const next = await unlucky.say('is that a good idea?', { text: 'Hi' });
       assert.match(next.reply, /did go through[\s\S]*Hi/);
       assert.equal(await unlucky.orders(), 1);
       // The requests never arrived. A second yes shows a new preview, because the first outcome was unknown.
@@ -522,19 +522,19 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
 
   await t.test('provider failures, tool limits and the daily ceiling end safely', async () => {
     const user = await person();
-    assert.match((await user.say('hi', 503, { text: 'Hello' })).reply, /Hello/);
-    assert.match((await user.say('hi', 429)).reply, /busy/);
-    assert.match((await user.say('hi', 401)).reply, /unavailable/);
-    assert.match((await user.say('hi', { badCall: true }, { text: 'Hello' })).reply, /Hello/);
+    assert.match((await user.say('is that a good idea?', 503, { text: 'Hello' })).reply, /Hello/);
+    assert.match((await user.say('is that a good idea?', 429)).reply, /busy/);
+    assert.match((await user.say('is that a good idea?', 401)).reply, /unavailable/);
+    assert.match((await user.say('is that a good idea?', { badCall: true }, { text: 'Hello' })).reply, /Hello/);
     // A short rate limit is waited out once. A daily limit, or a second refusal, ends the turn.
-    const waited = await user.say('hi', { wait: '0.05' }, { text: 'Hello' });
+    const waited = await user.say('is that a good idea?', { wait: '0.05' }, { text: 'Hello' });
     assert.match(waited.reply, /Hello/);
     assert.deepEqual(waited.usage.failures, ['http_429']);
-    assert.match((await user.say('hi', { wait: '900' })).reply, /busy/);
+    assert.match((await user.say('is that a good idea?', { wait: '900' })).reply, /busy/);
     // The pause it asked for is kept: the next message does not ask again.
-    assert.match((await user.say('hi')).reply, /busy/);
+    assert.match((await user.say('is that a good idea?')).reply, /busy/);
     base = await serve(env);
-    assert.match((await user.say('hi', { wait: '0.05' }, { wait: '0.05' })).reply, /busy/);
+    assert.match((await user.say('is that a good idea?', { wait: '0.05' }, { wait: '0.05' })).reply, /busy/);
     const partial = await user.say('add from Test cart and tell me why', menu, add('D8000'), 503, 503);
     assert.match(partial.reply, /unavailable[\s\S]*1 × Dish/);
     assert.deepEqual(partial.usage.failures, ['http_503', 'http_503']);
@@ -556,8 +556,8 @@ test('Genie controller over HTTP, MCP and PostgreSQL', { skip: !url }, async t =
     const { rows: [{ total }] } = await db.execute(sql`select sum(model_calls)::int total from turns where created_at > now() - interval '24 hours'`);
     base = await serve({ ...env, AI_DAILY_CALLS: String(total + 1), AI_PERSON_DAILY_CALLS: '100000', AI_EVALUATION_CALLS: '0' });
     // The limit also stops a turn midway, and counts every attempt.
-    assert.match((await user.say('hi', 503)).reply, /limit for today[\s\S]*checkout|limit for today[\s\S]*check out/);
-    assert.match((await user.say('hi')).reply, /limit for today/);
+    assert.match((await user.say('is that a good idea?', 503)).reply, /limit for today[\s\S]*checkout|limit for today[\s\S]*check out/);
+    assert.match((await user.say('is that a good idea?')).reply, /limit for today/);
     // Checkout and simple edits keep working without a model.
     assert.equal((await user.say('make it two')).cart.items[0].quantity, 2);
     assert.equal((await user.say('checkout')).awaiting_approval, true);

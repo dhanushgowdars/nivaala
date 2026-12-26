@@ -115,7 +115,7 @@ test('Genie and the memory of delivered orders', { skip: !url }, async t => {
     assert.ok(body.trace.every(x => ['search_restaurants', 'view_cart'].includes(x.tool)));
     // The model is not told what was learned, now or in the history of the conversation.
     const from = stage.sent.length;
-    await user.say('hello', { text: 'Hi there!' });
+    await user.say('is that a good idea?', { text: 'Hi there!' });
     assert.doesNotMatch(stage.sent.slice(from).join(''), /delivered orders|little more weight/);
     const hindi = await (await usual()).say('kuch khana dikhao raat ke liye', dinner);
     assert.match(hindi.memory.says, /pichle 3 delivered orders/);

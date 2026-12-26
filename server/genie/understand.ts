@@ -48,8 +48,8 @@ const phrases: [string, RegExp][] = [
   ['clear', / (?:(?:clear|empty|reset) (?:my |the )?(?:whole )?(?:cart|basket)|(?:cart|basket) (?:ko )?(?:clear|empty|khali|saaf)|remove (?:everything|all)|sab (?:kuch )?hata\w*) /],
   ['done', / (?:(?:aur )?kuch nahi|nothing (?:else|more)|thats (?:all|it)|bas(?: (?:itna|yahi|ho gaya))?(?: hi)?|im done|i am done) /],
   ['view', / (?:whats in (?:my |the )?(?:cart|basket)|(?:show|view|see|check|open)(?: me)? (?:my |the )?(?:cart|basket)|(?:my |mera )?(?:cart|basket) (?:dikha\w*|mein kya hai|me kya hai|dekh\w*)) /],
-  ['checkout', / (?:check ?out|(?:show|dikha\w*)(?: me)? (?:the |my )?(?:order )?preview|(?:order )?(?:ka )?preview(?: dikha\w*)?|proceed|place (?:the |my |this )?order|order (?:now|karna hai|kar ?do|karo|kar dijiye)) /],
-  ['milder', new RegExp(` (?:less ${hot}|not (?:so|too|that) ${hot}|milder|kam ${hot}|${hot} (?:thod[aei] )?kam) `)],
+  ['checkout', / (?:(?:take|bring|get) me to (?:the )?(?:check ?out|payment)|order (?:laga|place) (?:do|de|dijiye|dena)|order laga|check ?out|(?:show|dikha\w*)(?: me)? (?:the |my )?(?:order )?preview|(?:order )?(?:ka )?preview(?: dikha\w*)?|proceed(?: (?:to|with) (?:the |my )?(?:order|check ?out))?|place (?:the |my |this )?order|order (?:now|karna hai|kar ?do|karo|kar dijiye)) /],
+  ['milder', new RegExp(` (?:(?:itn[aei]|utn[aei]) ${hot} (?:nahi|nahin|mat)|less ${hot}|not (?:so|too|that) ${hot}|milder|kam ${hot}|${hot} (?:thod[aei] )?kam) `)],
   ['spicier', new RegExp(` (?:more ${hot}|spicier|hotter|(?:zyada|jyada|aur) ${hot}) `)],
   ['cheaper', / (?:cheaper|less expensive|less costly|more affordable|lower price|(?:aur |thod[aei] |kuch )*sast[aei]\w*|kam (?:daam|price|paise|paiso)) /],
   ['faster', / (?:faster|quicker|sooner|(?:aur |thod[aei] )*jaldi (?:wal\w+|aane wal\w+|aaye\w*)|aur jaldi) /],
@@ -61,7 +61,7 @@ const phrases: [string, RegExp][] = [
 ];
 
 const ways: [Extract<Change, 'cheaper' | 'milder' | 'spicier' | 'faster' | 'similar'>, RegExp][] = [
-  ['milder', new RegExp(` (?:less ${hot}|milder|kam ${hot}|${hot} kam|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) ${hot}(?! (?:chahiye|do|de|dikha\\w*|khana)))(?= )`)],
+  ['milder', new RegExp(` (?:(?:tone|turn|bring|dial) (?:it |down |the )*(?:heat|spice|mirch\\w*)(?: down)?|less (?:heat|spice)|(?:itn[aei]|utn[aei]) ${hot} (?:nahi|nahin|mat)|less ${hot}|milder|kam ${hot}|${hot} kam|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) ${hot}(?! (?:chahiye|do|de|dikha\\w*|khana)))(?= )`)],
   ['spicier', new RegExp(` (?:more ${hot}|spicier|hotter|zyada ${hot}(?= (?:chahiye|do|de|dikha))|not ${hot} enough)(?= )`)],
   ['cheaper', / (?:cheaper|less (?:expensive|costly|pricey)|(?:aur |thod[aei] )?sast[aei]|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) (?:expensive|costly|pricey|steep|mehe?ng[aei]|mahang[aei]|much money)|out of my budget)(?= )/],
   ['faster', / (?:faster|quicker|sooner|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) (?:slow|long|late|der|time)|takes? too long|jaldi wal[aei])(?= )/],
@@ -92,7 +92,7 @@ const quantityWord = /^(?:quantity|qty|matra)$/;
 const filler = new Set(['please', 'pls', 'plz', 'ji', 'bhai', 'bhaiya', 'yaar', 'the', 'a', 'an', 'ok', 'okay', 'theek', 'thik', 'to', 'toh', 'ab', 'abhi', 'now', 'mujhe', 'mere',
   'me', 'my', 'mera', 'meri', 'for', 'in', 'from', 'mein', 'ko', 'se', 'ka', 'ke', 'ki', 'cart', 'basket', 'of', 'i', 'id', 'ill', 'will', 'would', 'like', 'lets',
   'let', 'us', 'with', 'go', 'then', 'phir', 'fir', 'one', 'wala', 'wali', 'wale', 'something', 'anything', 'kuch', 'koi', 'thoda', 'thodi', 'and', 'aur', 'also', 'bhi',
-  'just', 'only', 'sirf', 'number', 'option', 'some', 'dish', 'do', 'de', 'yes', 'haan', 'han', 'yeah', 'bahut', 'zara', 'lekin', 'but', 'par', 'magar', 'dijiye', 'dena', 'hai', 'hi', 'can', 'you', 'could']);
+  'just', 'only', 'sirf', 'number', 'option', 'some', 'dish', 'do', 'de', 'yes', 'haan', 'han', 'yeah', 'bahut', 'zara', 'lekin', 'but', 'par', 'magar', 'dijiye', 'dena', 'hai', 'hi', 'can', 'you', 'could', 'actually', 'instead', 'them', 'inme', 'inmein', 'unme', 'unmein']);
 // Words that ask for food without saying anything about it.
 const vague = new Set(['nice', 'good', 'tasty', 'yummy', 'delicious', 'accha', 'acha', 'achha', 'achcha', 'mann', 'man', 'raha', 'badhiya', 'badiya', 'mast', 'food', 'khana', 'hungry', 'bhook',
   'bhookh', 'lagi', 'lag', 'rahi', 'eat', 'khane', 'khaana', 'suggest', 'recommend', 'suggestion', 'am', 'im', 'want', 'need', 'find', 'best', 'surprise', 'choose', 'decide',
@@ -176,6 +176,8 @@ export function read(message: string): Reading {
   if (instead && (out.verb !== 'set' || out.quantity === undefined || out.pick !== undefined || tags.size)) unknown++;
   out.previous = tags.has('previous');
   for (const tag of ['clear', 'view', 'done', 'checkout'] as const) out[tag] = tags.has(tag);
+  // "That's all, take me to checkout" and "bas ab order laga do" go on to the order.
+  if (out.checkout) out.done = false;
   const changes = (['skip', 'milder', 'spicier', 'cheaper', 'faster', 'similar', 'different', 'another'] as const).filter(tag => tags.has(tag));
   out.change = changes[0];
   out.more = tags.has('more');
@@ -331,7 +333,7 @@ export function aboutOrder(message: string): OrderRequest {
     if (/ (?:can i|could i|how (?:do|can|to)|is it possible|kya (?:main|mai|mein)|if i|policy|sakt[aei]|charges?|fees?) /.test(text)) return 'cancel_question';
     return 'cancel';
   }
-  if (/ (?:track\w*|order (?:ka )?status|status of|(?:wheres?|kahan|kidhar|kaha)(?: is| hai| tak)?(?: my| the| mera| mere)? (?:order|food|khana)|(?:my|mera|the) (?:order|food|khana) (?:where|kahan|kidhar|kaha|kab)|when will (?:my|the|it) (?:order |food )?(?:arrive|reach|come|be here)|(?:order|khana) kab (?:aayega|aaega|ayega|milega|tak)|(?:order|khana) (?:kaha|kahan|kidhar)(?! se )|order (?:place )?(?:ho (?:gaya|gya|chuka)|hua)) /.test(text)) return 'track';
+  if (/ (?:track\w*|how (?:far|long|much longer|soon)(?: \w+){0,3} (?:my|the|our) (?:order|food|delivery|meal)|(?:my|the|our) (?:order|food|delivery) (?:is |ka |kab )?(?:late|delayed|coming|reached|arrived|pahunch\w*)|(?:order|khana|food|delivery) (?:ab )?(?:kahan|kidhar|kaha|kab)(?: tak)?(?: \w+)? (?:pahunch\w*|aay\w*|ayeg\w*)|(?:any )?update on (?:my|the) (?:order|food|delivery)|kitni der (?:mein|me|aur|lagegi)(?: \w+){0,3} (?:order|khana|food)|order (?:ka )?status|status of|(?:wheres?|kahan|kidhar|kaha)(?: is| hai| tak)?(?: my| the| mera| mere)? (?:order|food|khana)|(?:my|mera|the) (?:order|food|khana) (?:where|kahan|kidhar|kaha|kab)|when will (?:my|the|it) (?:order |food )?(?:arrive|reach|come|be here)|(?:order|khana) kab (?:aayega|aaega|ayega|milega|tak)|(?:order|khana) (?:kaha|kahan|kidhar)(?! se )|order (?:place )?(?:ho (?:gaya|gya|chuka)|hua)) /.test(text)) return 'track';
   return undefined;
 }
 

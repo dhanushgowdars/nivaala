@@ -3,10 +3,13 @@
 const variants: Record<string, string> = {
   nahi: 'nhi|nhin|nahii|nahee|naheen', hai: 'h', hoon: 'hu|hun', zyada: 'jyada|zyaada|jyaada|ziyada|jada|zada', chahiye: 'chaiye|chaiyye|chahie|chahye|chiye|chahiyen', mujhe: 'mujhey|muje|mjhe', kuch: 'kch|kuchh',
   kar: 'kr', karo: 'kro', kardo: 'krdo', karna: 'krna', jaldi: 'jldi|jaldee', bahut: 'bhot|bohot|bohat|bahot|bhut', theek: 'thk|theak', tak: 'tk', pehla: 'phela|pehela', pehle: 'phele|pehele', pehli: 'pheli|peheli',
-  bhook: 'bhukh|bhuk|bhookh', baare: 'bare', mein: 'mei', doodh: 'dudh', ande: 'anday|andey', jhinga: 'jheenga|jhingha', haanji: 'hanji|haanjee', kaunsa: 'kaun sa|kon sa', kaunsi: 'kaun si|kon si', moongfali: 'm(?:oo|u)(?:ng|n|m)(?:ph|f)al+i'
+  under: 'undr|undar|uner|udner', within: 'witin|withn|wthin', below: 'belw|bellow', vegetarian: 'vejetarian|vegitarian|vegeterian|vegetarion', veg: 'vej|vegg?ie', accha: 'acha|achha|achcha|achchha|achaa|acchha', acchi: 'achi|achhi|achchi', acche: 'ache|achhe|achche',
+  bhook: 'bhukh|bhuk|bhookh', baare: 'bare', mein: 'mei', doodh: 'dudh', ande: 'anday|andey', jhinga: 'jheenga|jhingha', haanji: 'hanji|haanjee', kaunsa: 'kaun sa|kon sa', kaunsi: 'kaun si|kon si', weather: 'vedar|wedar|veather|wheather|weathar', mausam: 'mosam|mausum|mosum', mazedaar: 'majedar|majedaar|mazedar|mazzedar', moongfali: 'm(?:oo|u)(?:ng|n|m)(?:ph|f)al+i'
 };
 const lists = Object.entries(variants).map(([word, list]) => [word, new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, 'giu')] as const);
-export const respell = (text: string) => lists.reduce((t, [word, pattern]) => t.replace(pattern, word), text);
+export const respell = (text: string) => lists.reduce((t, [word, pattern]) => t.replace(pattern, word), text)
+  // After an amount "mai" is "mein", as in "300 mai". Elsewhere it is "I".
+  .replace(/(\d(?: ?(?:rs|rupaye|rupees?|rupay|₹))?) mai(?![\p{L}\p{N}])/giu, '$1 mein');
 
 const units: Record<string, number> = { ek: 1, do: 2, teen: 3, tin: 3, char: 4, chaar: 4, paanch: 5, panch: 5, paach: 5, chhe: 6, che: 6, chhah: 6, saat: 7, aath: 8, aat: 8, nau: 9,
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, dedh: 1.5, dhai: 2.5, adhai: 2.5, dhaai: 2.5 };

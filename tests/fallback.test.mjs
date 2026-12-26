@@ -123,15 +123,15 @@ test('Fallback between providers over HTTP, MCP and PostgreSQL', { skip: !url },
 
   await t.test('quota refusals are remembered, and both providers down ends calmly', async () => {
     const user = await person(await serve(env));
-    await user.say('hi', ['groq', 429, '900'], ['gemini', { text: 'Hello' }]);
+    await user.say('is that a good idea?', ['groq', 429, '900'], ['gemini', { text: 'Hello' }]);
     // The first provider is not asked again while it is resting.
-    await user.say('hi', ['gemini', { text: 'Hello' }]);
+    await user.say('is that a good idea?', ['gemini', { text: 'Hello' }]);
     const base = await serve(env);
     const other = await person(base);
-    const down = await other.say('hi', ['groq', 503], ['gemini', 503], ['gemini', 503]);
+    const down = await other.say('is that a good idea?', ['groq', 503], ['gemini', 503], ['gemini', 503]);
     assert.equal(down.kind, 'unavailable');
     assert.match(down.reply, /Nothing was ordered/);
-    const busy = await other.say('hi', ['groq', 429, '900'], ['gemini', 429, '900']);
+    const busy = await other.say('is that a good idea?', ['groq', 429, '900'], ['gemini', 429, '900']);
     assert.match(busy.reply, /busy/);
     assert.equal(await other.orders(), 0);
   });
@@ -143,7 +143,7 @@ test('Fallback between providers over HTTP, MCP and PostgreSQL', { skip: !url },
     const hinglish = await user.say('150 tak dosa dikhao', ['groq', 429, '0.05'], ['groq', { text: '' }], ['groq', dosa]);
     assert.deepEqual([hinglish.options.map(d => d.id), hinglish.usage.failures, hinglish.usage.model_calls], [['D6001'], ['http_429', 'empty'], 3]);
     // A long pause: no request at all, and the code looks the food up within every limit.
-    await user.say('hi', ['groq', 429, '900']);
+    await user.say('is that a good idea?', ['groq', 429, '900']);
     const direct = await user.say('150 tak dosa dikhao');
     assert.deepEqual([direct.kind, direct.options.map(d => d.id), direct.usage.model_calls], ['options', ['D6001'], 0]);
     assert.equal(direct.usage.unaided, true, 'never taken for an answer of the model');
@@ -160,11 +160,11 @@ test('Fallback between providers over HTTP, MCP and PostgreSQL', { skip: !url },
 
     // A date is as good as seconds.
     const dated = await person(await serve(alone));
-    await dated.say('hi', ['groq', 429, new Date(Date.now() + 600_000).toUTCString()]);
-    assert.equal((await dated.say('hi')).usage.model_calls, 0);
+    await dated.say('is that a good idea?', ['groq', 429, new Date(Date.now() + 600_000).toUTCString()]);
+    assert.equal((await dated.say('is that a good idea?')).usage.model_calls, 0);
     // The same failure twice ends the turn, and all retries of a turn together are two.
     const twice = await person(await serve(alone));
-    assert.equal((await twice.say('hi', ['groq', 503], ['groq', 503])).usage.model_calls, 2);
+    assert.equal((await twice.say('is that a good idea?', ['groq', 503], ['groq', 503])).usage.model_calls, 2);
     const many = await twice.say('add masala dosa from Dosa Hut and tell me why it is good', ['groq', 503], ['groq', dosa], ['groq', add()], ['groq', { text: '' }], ['groq', 503]);
     assert.deepEqual([many.usage.model_calls, await twice.cart()], [5, [['D6001', 1]]]);
     // A check with a fixed number of requests: the last one must answer, and a retry is never one more.
@@ -214,11 +214,11 @@ test('Fallback between providers over HTTP, MCP and PostgreSQL', { skip: !url },
   await t.test('each provider has its own daily allowance', async () => {
     await db.execute(sql`update turns set created_at = now() - interval '2 days'`);
     const user = await person(await serve({ ...env, AI_DAILY_CALLS: '1', AI_FALLBACK_DAILY_CALLS: '2' }));
-    await user.say('hi', ['groq', { text: 'Hello' }]);
-    const second = await user.say('hi', ['gemini', { text: 'Hello' }]);
+    await user.say('is that a good idea?', ['groq', { text: 'Hello' }]);
+    const second = await user.say('is that a good idea?', ['gemini', { text: 'Hello' }]);
     assert.deepEqual(second.usage.switched, { from: 'groq', reason: 'daily_limit' });
-    await user.say('hi', ['gemini', { text: 'Hello' }]);
-    assert.match((await user.say('hi')).reply, /limit for today/);
+    await user.say('is that a good idea?', ['gemini', { text: 'Hello' }]);
+    assert.match((await user.say('is that a good idea?')).reply, /limit for today/);
     const { rows } = await db.execute(sql`select sum((provider_calls->>'groq')::int)::int groq, sum((provider_calls->>'gemini')::int)::int gemini, sum(model_calls)::int total from turns where created_at > now() - interval '1 day'`);
     assert.deepEqual(rows[0], { groq: 1, gemini: 2, total: 3 });
   });
@@ -228,7 +228,7 @@ test('Fallback between providers over HTTP, MCP and PostgreSQL', { skip: !url },
     const log = t.mock.method(console, 'error', text => lines.push(String(text)));
     for (const bad of [{ AI_PROVIDER: 'nobody' }, { GROQ_API_KEY: '', AI_FALLBACK: '' }, { AI_PROVIDER: '', AI_FALLBACK: '' }]) {
       const user = await person(await serve({ ...env, ...bad, ...(bad.AI_PROVIDER === 'nobody' ? { AI_FALLBACK: '' } : {}) }));
-      const reply = await user.say('hi');
+      const reply = await user.say('is that a good idea?');
       assert.equal(reply.kind, 'unavailable');
       assert.deepEqual(await user.cart(), []);
       assert.ok((await user.get('restaurants/R601/menu')).total >= 1, 'the store keeps working');

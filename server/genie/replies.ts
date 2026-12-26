@@ -12,6 +12,7 @@ import type { Receipt } from '../orders/receipt.js';
 import { sum, type Adding, type Problem, type RepeatLine, type RepeatPlan } from '../orders/repeat.js';
 import type { Finding, Need, Plan } from './plan.js';
 import type { Evidence } from './surprise.js';
+import type { Talk } from './dialogue.js';
 
 // Every reply that code writes, in the user's language. Prices, times, items and status come from tool results only.
 export type Language = 'en' | 'hi';
@@ -45,7 +46,8 @@ export function replies(lang: Language) {
   const most = (n: number) => t(`${strict(n) ? 'under' : 'up to'} ${rupees(saidAs(n))}`, `${rupees(saidAs(n))} ${strict(n) ? 'se kam' : 'tak'}`);
   const cart = (c: any) => c.items.length ? t(`Your cart has ${lines(c)}. Total ${rupees(c.total)}.`, `Aapke cart mein ${lines(c)} hai. Total ${rupees(c.total)}.`)
     : t('Your cart is empty.', 'Aapka cart khali hai.');
-  const option = (d: Dish, i: number) => `${i + 1}. ${short(d.name)}, ${short(d.restaurant)}: ${rupees(d.price)}, spice ${d.spice}/5` +
+  /** plates: how many were asked for, so the sum stands beside the price of one. */
+  const option = (d: Dish, i: number, plates = 1) => `${i + 1}. ${short(d.name)}, ${short(d.restaurant)}: ${rupees(d.price)}${plates > 1 ? t(` each, ${rupees(+(d.price * plates).toFixed(2))} for ${plates}`, ` ek, ${plates} ke ${rupees(+(d.price * plates).toFixed(2))}`) : ''}, spice ${d.spice}/5` +
     (d.minutes === undefined ? '' : t(`, about ${d.minutes} minutes`, `, lagbhag ${d.minutes} minute`));
   const reason = ({ limit, source, values }: Limit) => {
     const v = names(values).join(', ');
@@ -106,8 +108,43 @@ export function replies(lang: Language) {
     },
     unsureYes: t('That was not heard clearly, so I did nothing. Say it again, or type or press your answer.', 'Awaaz saaf nahi aayi, isliye maine kuch nahi kiya. Dobara boliye, ya jawab type ya press kijiye.'),
     memoryPlace: t('Only you can do that, in your profile under “What Genie remembers”. I changed nothing.', 'Yeh sirf aap kar sakte ho, profile mein “What Genie remembers” ke neeche. Maine kuch nahi badla.'),
-    options: (dishes: Dish[], lead = t('Here is what I found:', 'Yeh mila:')) => [lead, ...dishes.map(option)].join('\n'),
-    which: (dishes: number) => dishes === 1 ? t('Shall I add it?', 'Add kar doon?') : t('Which one would you like?', 'Kaunsa chahiye?'),
+    options: (dishes: Dish[], lead = t('Here is what I found:', 'Yeh mila:'), plates = 1) => [lead, ...dishes.map((d, i) => option(d, i, plates))].filter(Boolean).join('\n'),
+    which: (dishes: number, plates = 1) => plates > 1 ? dishes === 1 ? t(`Shall I add ${plates} of it?`, `${plates} plate add kar doon?`) : t(`Which one should I add ${plates} of?`, `Kaunsi dish ki ${plates} plate daalun?`)
+      : dishes === 1 ? t('Shall I add it?', 'Add kar doon?') : t('Which one would you like?', 'Kaunsa chahiye?'),
+    /** What Genie answers when nothing to eat was asked for. It says only what the app does. */
+    talk(kind: Talk, city: string, live: number): string {
+      const next = t('What would you like to eat?', 'Kya khana hai?');
+      switch (kind) {
+        case 'greeting': return t(`Hello! I am Genie. I can find food in ${city}, plan a meal or look after an order. ${next}`, `Namaste! Main Genie hoon. ${city} mein khana dhoondh sakta hoon, meal plan kar sakta hoon ya order dekh sakta hoon. ${next}`);
+        case 'thanks': return t('Happy to help. Tell me when you want something else.', 'Khushi hui madad karke. Kuch aur chahiye toh bata dena.');
+        case 'bye': return t('Goodbye! Your cart and this chat stay as they are.', 'Alvida! Aapka cart aur yeh chat aise hi rahenge.');
+        case 'identity': return t('I am Genie, Nivaala’s food assistant. I am a program and not a person. I find dishes on real menus and order only after you approve.', 'Main Genie hoon, Nivaala ka food assistant. Main ek program hoon, insaan nahi. Menu se dishes dhoondhta hoon aur order sirf aapke approve karne par karta hoon.');
+        case 'capability': return [t(`I help you order food in ${city}:`, `Main ${city} mein khana order karne mein madad karta hoon:`),
+          t('• find dishes by name, taste, diet, price or time: “spicy paneer under ₹300”', '• naam, taste, diet, price ya time se khana dhoondhna: “300 tak teekha paneer”'), t('• compare dishes and suggest one', '• dishes compare karna aur ek suggest karna'),
+          t('• plan a meal for several people: “dinner for 4 under ₹1500”', '• kai logon ka meal plan karna: “4 logon ka dinner 1500 mein”'), t('• fill your cart, show a preview, and order after you approve', '• cart bharna, preview dikhana, aur aapke approve karne par order karna'),
+          t('• track, cancel or repeat an order', '• order track, cancel ya repeat karna'), next].join('\n');
+        case 'recipe': return t('I can’t give recipes. I only find food that a kitchen can bring you. Name the dish if you want to order it.', 'Main recipe nahi de sakta, sirf kitchen se khana mangwa sakta hoon. Order karna ho toh dish ka naam bolo.');
+        case 'payment': return t('Nothing is paid here. Orders on Nivaala are simulated, so no card, UPI or cash is needed or taken.', 'Yahan koi payment nahi hoti. Nivaala ke orders simulated hain, isliye card, UPI ya cash ki zaroorat nahi, aur kuch kat-ta nahi.');
+        case 'refund': return t('There is nothing to refund: orders here are simulated and no money was taken.', 'Refund ke liye kuch nahi hai: orders simulated hain aur koi paisa nahi liya gaya.') + (live ? ' ' + t('If you want to stop an order, say “cancel my order”.', 'Order rokna ho toh “order cancel karo” bolo.') : '');
+        case 'coupon': return t('There are no coupons or discounts on Nivaala, only the menu prices. I can look for the cheapest dishes if you like.', 'Nivaala par coupon ya discount nahi hain, sirf menu ke price. Chaho toh sabse sasti dishes dikha sakta hoon.');
+        case 'schedule': return t('I cannot schedule an order for later. It starts as soon as you approve it. You can fill the cart now and order when you are ready.', 'Order baad ke liye schedule nahi ho sakta. Approve karte hi shuru hota hai. Cart abhi bhar lo aur jab chaho tab order karo.');
+        case 'contact': return t('I cannot call or message anybody, and there is no phone number for a kitchen or a rider here.', 'Main kisi ko call ya message nahi kar sakta, aur kitchen ya rider ka number yahan nahi hai.') + ' ' + (live ? t('I can track your order: ask “where is my order?”', 'Order track kar sakta hoon: “order kahan hai” poocho.') : t('Once you have an order I can track or cancel it.', 'Order hone ke baad use track ya cancel kar sakta hoon.'));
+        case 'tip': return t('I cannot add a tip. Deliveries here are simulated and no money is taken.', 'Tip nahi de sakte. Delivery simulated hai aur koi paisa nahi liya jaata.');
+      }
+    },
+    /** One dish, as the menu has it. */
+    about: (d: Dish) => t(`${short(d.name)} is from ${short(d.restaurant)}${d.restaurant_rating ? `, a kitchen rated ${d.restaurant_rating}` : ''}. It costs ${rupees(d.price)}, spice ${d.spice}/5${d.minutes === undefined ? '' : `, about ${d.minutes} minutes`}${d.rating ? `, rated ${d.rating}` : ''}.`,
+        `${short(d.name)} ${short(d.restaurant)} ki dish hai${d.restaurant_rating ? ` (kitchen ki rating ${d.restaurant_rating})` : ''}. ${rupees(d.price)}, spice ${d.spice}/5${d.minutes === undefined ? '' : `, lagbhag ${d.minutes} minute`}${d.rating ? `, rating ${d.rating}` : ''}.`) + ' ' +
+      ({ veg: t('It is vegetarian', 'Yeh veg hai'), egg: t('It has egg', 'Isme anda hai'), nonveg: t('It is not vegetarian', 'Yeh non-veg hai') }[d.veg_type] ?? '') + (d.jain_friendly ? t(' and Jain friendly', ' aur Jain friendly') : '') + '. ' +
+      (d.allergens.length ? t(`Listed allergens: ${names(d.allergens).join(', ')}.`, `Menu mein likhe allergens: ${names(d.allergens).join(', ')}.`) : t('The menu lists no allergens for it.', 'Menu mein iske koi allergen nahi likhe.')) + ' ' + t('The menu does not list ingredients.', 'Menu mein ingredients nahi likhe hote.'),
+    /** Nothing in the message was understood as food, and it is not guessed at. */
+    unread: (kinds: string[]) => t(`I am not sure what you mean, so I have not guessed. You can name a dish, a taste or a budget${kinds.length ? `, or start with ${spoken(kinds, or)}` : ''}. Which would you like?`, `Mujhe samajh nahi aaya, isliye maine andaza nahi lagaya. Dish, taste ya budget bolo${kinds.length ? `, ya ${spoken(kinds, or)} se shuru karo` : ''}. Kya chahiye?`),
+    /** A comparison of which only one side is there. */
+    onlyOne: (what: string, city: string) => t(`Only one ${what ? `“${what}” dish` : 'dish'} fits your limits in ${city} right now, so there is nothing to compare it with.`, `${city} mein abhi aapki limits mein ${what ? `“${what}” ki` : ''} ek hi dish hai, isliye compare karne ko kuch nahi.`),
+    others: t('Here are some others:', 'Yeh kuch aur hain:'),
+    /** Against what was on the screen, in rupees or minutes. */
+    against: (kind: 'cheaper' | 'faster' | 'milder', was: number, now: number) => kind === 'cheaper' ? t(`From ${rupees(now)}. The cheapest before was ${rupees(was)}.`, `${rupees(now)} se shuru. Pehle sabse sasta ${rupees(was)} tha.`)
+      : kind === 'faster' ? t(`From about ${now} minutes. The fastest before was ${was}.`, `Lagbhag ${now} minute se shuru. Pehle sabse jaldi ${was} minute tha.`) : t(`Spice ${now}/5 or more gentle than before, when the mildest was ${was}/5.`, `Spice ${now}/5, pehle sabse halka ${was}/5 tha.`),
     /** What was applied to a list, so the user can see why these dishes fit. */
     checked(q: Record<string, any>, extra: { diet?: string, allergens: string[], /** The amount may still mean the whole order. */ open?: boolean }) {
       const order: Record<string, [string, string]> = { fastest: ['fastest first', 'sabse jaldi pehle'], lowest_price: ['cheapest first', 'sabse sasta pehle'], highest_rated: ['best rated first', 'sabse acchi rating pehle'] };
@@ -312,7 +349,7 @@ export function replies(lang: Language) {
     surprise: {
       lead: (count: number, orders: number | undefined) => orders === undefined ? t('Something different. Your past orders were not read, because memory is off, so this is new only against what we looked at here.', 'Kuch alag. Memory band hai, isliye purane orders nahi dekhe. Ye sirf is chat ke hisaab se naya hai.')
         : orders ? t(`Something different from your last ${orders} delivered order${orders > 1 ? 's' : ''}.`, `Aapke pichle ${orders} delivered order${orders > 1 ? 's' : ''} se kuch alag.`)
-          : t('You have no delivered orders to compare with yet, so here is a spread of different food.', 'Abhi compare karne ko koi delivered order nahi hai, isliye alag alag tarah ka khana.'),
+          : t('Here is a mix of different food:', 'Yeh alag alag tarah ka khana hai:'),
       known: t('Everything that fits and you have not seen here is food you have ordered before, so these are not new to you.', 'Jo fit hota hai aur yahan nahi dikha, woh sab aap pehle mangwa chuke ho, isliye ye naya nahi hai.'),
       why(name: string, e: Evidence[]) {
         const say = (x: Evidence) => x.why === 'new_food' ? t('not in those orders', 'un orders mein nahi tha') : x.why === 'new_kind' ? t(`no ${x.value} at all in them`, `unmein koi ${x.value} nahi tha`)
@@ -323,7 +360,7 @@ export function replies(lang: Language) {
       already: (kind: 'cheaper' | 'faster', d: Dish, more: boolean) => (kind === 'cheaper' ? t(`${short(d.name)} at ${rupees(d.price)} is already the cheapest that fits here.`, `${short(d.name)}, ${rupees(d.price)}, yahan sabse sasta hai jo fit hota hai.`)
         : t(`${short(d.name)}, about ${d.minutes} minutes, is already the fastest that fits here.`, `${short(d.name)}, lagbhag ${d.minutes} minute, yahan sabse jaldi hai.`)) + (more ? kind === 'cheaper' ? t(' The next lowest prices:', ' Iske baad ke kam daam:') : t(' The next fastest:', ' Iske baad jaldi wale:') : ''),
       mains: (names_: string[]) => t(`New to you in these meals: ${spoken(names_.map(short), and)}.`, `In meals mein aapke liye naya: ${spoken(names_.map(short), and)}.`),
-      ask: t('Say “another surprise”, “cheaper” or “faster”. Nothing is added unless you say so.', '“Ek aur surprise”, “cheaper” ya “faster” bolo. Aapke bole bina kuch add nahi hoga.'),
+      ask: t('Does one of these sound good?', 'Inme se kuch pasand aaya?'),
       none: t('I found nothing different that keeps your limits. Nothing changed.', 'Aapki limits mein kuch alag nahi mila. Kuch nahi badla.')
     },
 

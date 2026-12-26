@@ -6,7 +6,7 @@ import { mealSaid } from './daytime.js';
 import { mildly } from './meals.js';
 import { weatherSaid } from './sky.js';
 import { preference } from './support.js';
-import { clean, namedFood, ranking } from './understand.js';
+import { clean, namedFood, ranking, unread } from './understand.js';
 
 // What a message asks for when no model can be asked (8E.3A). Rules read it: the foods the table knows, the kinds of food, the meal of the
 // day, spice, price, time, rating and diet. The tools then search with every limit as always, and the reply says that no assistant took part.
@@ -45,8 +45,8 @@ const vague = /(?:something|anything|some|kuch|koi|suggest\w*|recommend\w*|what|
 const about = /^(?:everything|nothing|all|anyone|top|rated|things?|stuff|menu|menus|kitchens?|restaurants?|arrives?|arriving|cool|place|places|near|nearby|there|here|help|robot|question|day|time|life|half|hours?|minutes?|hurry|hunger|taste|flavou?r|delivery|deliver|service|app|site|genie|nivaala)$/;
 const asked = /(?:something|anything|some|kuch|koi|suggest\w*|recommend\w*|hungry|bhook\w*|food|khan[ae]|eat|menu|craving|mood|dish\w*|menu|options?|kha(?:u|un|aye|ye|na))/;
 const wanting = /(?:want|show|find|get|give|have|need|like|looking|craving|chahiye|dikha\w*|milega|mil jayega|khana hai|suggest\w*|recommend\w*|search|mangta|eat|serve)/;
-const good = /(?:good|nice|tasty|best|accha|acch[aei]|badhiya|mast|famous|special|yummy|delicious)/;
-const talked = /(?:why|how|when|who|kyun?|kaise|kab|joke|story|thanks|thank|hello|hi|hey|bye|where|my|mera|mere|who|tum|aap|kaun|idea|sure|mean|matlab)/;
+const good = /(?:good|nice|tasty|best|accha|acch[aei]|badhiya|mast|maze\w*|mazaa?dar\w*|lajawab|swadisht|zabardast|dhamake\w*|famous|special|yummy|delicious)/;
+const talked = /(?:why|how|when|who|name|naam|work|kaam|kyun?|kaise|kab|joke|story|thanks|thank|hello|hi|hey|bye|where|my|mera|mere|who|tum|aap|kaun|idea|sure|mean|matlab)/;
 const has = (text: string, words: RegExp) => new RegExp(` ${words.source} `).test(text);
 
 /** Undefined when nothing in the message says what food is wanted. */
@@ -61,7 +61,9 @@ export function plainWish(message: string, limited: boolean): Wish | undefined {
   const open = has(text, asked) && !has(text, talked) || has(text, good) && (/ (?:what|whats|kya|kuch) /.test(text) || taste);
   const unknown = foods.length || kind || has(text, vague) ? '' : words(namedFood(message)).filter(w => !about.test(w)).join(' ');
   // A name no menu knows is only taken for a food when the message asks for it, or is hardly more than the name.
-  const asks = unknown && words(unknown).length <= 3 && !has(text, talked) && (has(text, wanting) || text.trim().split(' ').length <= 3);
+  const asks = unknown && words(unknown).length <= 3 && !has(text, talked) && has(text, wanting);
   if (!foods.length && !kind && !taste && !open && !asks) return;
+  // "Quickly" among words nobody here knows is no wish. A price or a taste by itself is one.
+  if (mode === 'fastest' && !foods.length && !kind && !limited && !open && !asks && args.max_spice === undefined && args.min_spice === undefined && unread(message).length > 1) return;
   return { foods: foods.slice(0, 3), args, open, refines: taste && !foods.length && !kind && !open && !asks, ...(asks ? { unknown } : {}) };
 }

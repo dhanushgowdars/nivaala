@@ -195,7 +195,7 @@ test('Genie and the time of day', { skip: !url }, async t => {
     stage.at(ist('08:00:00'));
     const user = await stage.person(veg), from = stage.sent.length, body = await user.free(open, find(), use('add_to_cart', { dish_id: 'D9106' }));
     assert.deepEqual((await user.cart()).items, []);
-    await user.say('hello', { text: 'Hi there!' });
+    await user.say('is that a good idea?', { text: 'Hi there!' });
     assert.doesNotMatch(stage.sent.slice(from).join(''), /breakfast time/);
     const { turns } = await user.read('chat/' + body.conversation_id);
     assert.deepEqual(turns[0].daytime, body.daytime);

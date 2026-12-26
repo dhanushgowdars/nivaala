@@ -181,6 +181,8 @@ function scope(all: string[], about: (i: number) => boolean) {
       return;
     }
     if (open && opens.has(word) && all.slice(0, i).some((_, j) => off[j])) open = false;
+    // "Bina ande ke chawal": the refusal ends with its "ke".
+    if (open && word === 'ke' && off[i - 1]) { open = false; return; }
     if (open && about(i)) off[i] = true;
   });
   return off;

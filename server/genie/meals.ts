@@ -40,7 +40,7 @@ export const sweetSaid = (message: string) => / (?:no|without|skip|bina) (?:any 
   : / (?:desserts?|sweet dish|meeth[aei]|mithai) /.test(spaced(message)) ? 'yes' as const : undefined;
 /** The foods a message names beside each other, at most three. */
 export function foodsSaid(message: string): string[] {
-  const bare = message.toLowerCase().replace(/\S+ log\w*(?: (?:ke|k) (?:liye|liy))?/g, ' ').replace(occasion, ' ');
+  const bare = message.toLowerCase().replace(/\S+ (?:log|band|jan[eo]|aadmi)\w*(?: (?:ke|k) (?:liye|liy))?|\b(?:we|hum)(?: are)? (?:two|three|four|five|six|do|teen|chaar|char|paanch|\d+)\b|\b(?:sort|figure|work)(?: it)? out\b|\b(?:arrange|organi[sz]e|sort|manage)\b/g, ' ').replace(occasion, ' ');
   const foods = bare.split(/\s(?:and|aur|with|plus|ke saath)\s|[&+]/).map(part => namedFood(part.replace(/\s+/g, ' ').trim())).filter(f => f && !onlyKind(f) && !mildlyOnly(f));
   return [...new Set(foods)].slice(0, 3);
 }

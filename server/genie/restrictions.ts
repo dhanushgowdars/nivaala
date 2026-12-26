@@ -53,6 +53,10 @@ function statedAmounts(text: string) {
   read('\\b(?:up ?to|within|max(?:imum)?|at most|not more than|no more than|not over|not above|spend(?:ing)?(?: only| just)?|afford(?: only| just)?|stay (?:under|below|within)|budget(?: is| of| hai)?)\\s+' + amount, false);
   read(amount + '\\s*(?:tak|ke (?:andar|under|bhitar)|max(?:imum)?|tops|at (?:the )?most|or (?:less|under|below)|and (?:under|below)|between (?:us|the)|(?:ka )?budget)\\b', false);
   read('(?:<|≤)\\s*=?\\s*' + amount, false);
+  // "Between 200 and 300", "200 to 300 rupees", "400 limit". The lower amount is no limit here, and only the upper one can be kept.
+  read('\\b(?:between|from)\\s+(?:₹|rs\\.?|inr)?\\s*\\d{2,7}\\s*(?:and|to|se|-|–|aur)\\s*' + amount, false);
+  read('(?<![\\d.,])\\d{2,7}\\s*(?:to|-|–|se)\\s*(?=\\d{3})' + amount + '(?!\\s*(?:min|se|ghant))', false);
+  read(amount + '\\s*(?:(?:is |as |ka |ki |hai |rupees? )*(?:the |my |meri )?(?:limit|cap|ceiling)|ke beech)\\b', false);
   // Three digits or a currency make a number an amount here. "I have 450", "dosa for 150", and an amount that is a clause of its own.
   const money_ = '(?=(?:₹|rs\\.?|inr)?\\s*\\d{3}|(?:₹|rs)|\\d+\\s*(?:rs|rup|bucks))';
   read('\\b(?:i|we|ive|weve|ill)(?: only| just)?(?: have| got|)(?: got)?(?: only| just)?\\s+(?<=(?:have|got|ive|weve)(?: only| just)?\\s+)' + money_ + amount, false);

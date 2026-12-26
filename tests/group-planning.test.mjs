@@ -289,7 +289,8 @@ test('planning a group order', { skip: !url }, async t => {
     assert.deepEqual([short.plans, short.problem], [[], { why: 'group_budget', least: 270 }]);
     const hard = await party([{ diet: 'jain', budget: 40 }, {}]), none = await hard.host.ok(`groups/${hard.id}/plans`, {});
     assert.deepEqual([none.fitting, none.problem, none.plans.map(p => [p.kind, p.missing])], [0, { why: 'limits', fed: 2, people: 3 }, [['closest', 1]]]);
-    assert.ok(!/jain|40\b|Asha/.test(JSON.stringify(none)));
+    // The keys of plans and kitchens are random and may hold the digits of a limit.
+    assert.ok(!/jain|40\b|Asha/.test(JSON.stringify(none).replace(/"[0-9a-f-]{12,}"/g, '""')));
     assert.deepEqual(states((await send(hard.host, hard.id)).group).filter(s => s === 'choosing'), ['choosing'], 'whoever has no meal is not offered one');
   });
 
