@@ -153,6 +153,14 @@ export function planService(db: Tx, userId: string) {
       if ('error' in result && result.error && result.code !== 'not_found') await db.update(mealPlanParts).set({ error: result.code }).where(and(eq(mealPlanParts.id, part), eq(mealPlanParts.planId, id), sql`exists (select 1 from meal_plans p where p.id = ${id} and p.user_id = ${userId})`,
         sql`not exists (select 1 from orders o where o.plan_part_id = ${part})`));
       return { ...result, ...await now(id) };
+    },
+    /** Every kitchen that is left, reviewed and ordered together. */
+    previewAll: async (id: string) => ({ ...await service.preview_plan(id), ...await now(id) }),
+    async placeAll(id: string, confirmation: string) {
+      const result = await service.place_plan(id, confirmation);
+      // Nothing was placed then. What stopped it is kept with the kitchen it was about, and no other kitchen is marked.
+      if ('parts' in result && result.parts) for (const p of result.parts) await db.update(mealPlanParts).set({ error: p.code }).where(and(eq(mealPlanParts.id, p.part), sql`not exists (select 1 from orders o where o.plan_part_id = ${p.part})`));
+      return { ...result, ...await now(id) };
     }
   };
   async function now(id: string) { const planned = await readPlan(db, userId, id); return planned ? { plan: await show(db, planned, await profileOf(db)) } : {}; }

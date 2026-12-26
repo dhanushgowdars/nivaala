@@ -62,7 +62,8 @@ const account = evaluation.extend({
   address: z.string().trim().min(1).max(500).regex(/^[^\x00]+$/),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
-  /** The person was asked and says that an address naming another city is right. */
+  budget_from: z.enum(['start', 'person']).optional(),
+  /** Still accepted from older pages, and without any effect since 9D: a yes does not move an address into another city. */
   address_confirmed: z.literal(true).optional()
 });
 /** Coordinates are optional. Without them the city reference point is used and ETAs say they are approximate. */
@@ -84,6 +85,7 @@ export const login = z.strictObject({
   password: z.string().min(12).max(256)
 });
 /** What a visitor tells us before the first search. Nothing is assumed for them. */
-export const guestProfile = evaluation;
+/** budget_from: whether the amount is Nivaala's starting amount or one the person set. Left out, nothing is said about it. */
+export const guestProfile = evaluation.extend({ budget_from: z.enum(['start', 'person']).optional() });
 export const keyLabel = z.strictObject({ label: z.string().trim().min(1).max(40).regex(/^[^\x00-\x1f]+$/) });
 export const signup = login.extend({ profile });

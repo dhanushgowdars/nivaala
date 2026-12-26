@@ -166,6 +166,25 @@ test('six cities, one behaviour', { skip: !url || !existsSync('data/twiggy_genie
       assert.equal((await who.ok('cart')).cart.items.length, 1, 'the own cart is not touched');
     });
 
+    await feature('Several kitchens with one yes, and an address that names another city', async () => {
+      const who = await person({ city, budget: 5000 }), [a, b] = [...new Set(cheap.map(d => d.restaurant_id))].map(id => kitchen(id)[0]), n = Math.ceil(2050 / (a.price + b.price));
+      const part = d => ({ restaurant_id: d.restaurant_id, items: [{ dish_id: d.id, quantity: n, expected_price: d.price }] });
+      const { plan } = await who.ok('plans', { people: 2, budget: 5000, parts: [part(a), part(b)] }), sum = n * (a.price + b.price);
+      assert.equal((await who.call(`plans/${plan.id}/preview`, {})).body.code, 'address_missing');
+      const wrong = { address: `12 Park Street, ${cities.find(x => x !== city)}` };
+      for (const body of [wrong, { ...wrong, address_confirmed: true }]) assert.deepEqual([(await who.call('profile', body, 'PATCH')).body.code, (await who.ok('profile')).address], ['address_city', null]);
+      await who.street();
+      const one = await who.ok(`plans/${plan.id}/preview`, {}), two = await who.ok(`plans/${plan.id}/order`, { confirmation_id: one.confirmation_id });
+      assert.deepEqual([one.preview.combined, two.code, (await who.ok('orders')).total], [sum, 'additional_confirmation_required', 0], 'neither kitchen alone needs the second yes, both together do');
+      const done = await who.ok(`plans/${plan.id}/order`, { confirmation_id: two.confirmation_id }), again = await who.ok(`plans/${plan.id}/order`, { confirmation_id: two.confirmation_id });
+      assert.deepEqual([done.orders.length, again.orders.map(o => o.order_id), (await who.ok('orders')).total], [2, done.orders.map(o => o.order_id), 2]);
+      // Genie and the history keep them apart.
+      const { orders } = await who.say('mere orders kahan hain');
+      assert.deepEqual(new Set(orders.map(o => o.order_id)), new Set(done.orders.map(o => o.order_id)));
+      const past = (await who.ok('orders')).orders;
+      for (const o of past) assert.ok(o.placed_at && o.destination.city === city && o.restaurant.name && o.items.length);
+    });
+
     await feature('Personal order: address, approval, tracking, cancellation, receipt', async () => {
       const who = await person({ city, budget: 5000 }), d = cheap[0], n = Math.min(99, Math.ceil(2050 / d.price));
       await who.ok('cart/items', { dish_id: d.id, quantity: 1 });
@@ -245,6 +264,33 @@ test('six cities, one behaviour', { skip: !url || !existsSync('data/twiggy_genie
       assert.deepEqual([receipt.approvals.length, receipt.source, receipt.budget.total], [order.total > 2000 ? 2 : 1, 'group', dear.price + d.price]);
       const [brief] = (await host.ok('groups')).groups;
       assert.deepEqual([brief.status, brief.people, brief.total], ['ordered', 2, dear.price + d.price]);
+    });
+
+    await feature('Group: a friend from another city, sharing, settlement, only the host places', async () => {
+      const home = kitchen(cheap[0].restaurant_id), [d, e] = [home[0], home[1] ?? home[0]], next = cities[(cities.indexOf(city) + 1) % cities.length];
+      const host = await person({ city, budget: 5000 }, true), asha = await person({ city: next }), ravi = await person({ city });
+      const { group: { id }, invitation } = await host.ok('groups', { restaurant_id: d.restaurant_id, city, budget: 3000 });
+      const no = await asha.call('groups/join', { invitation, name: 'Asha' });
+      assert.deepEqual([no.status, no.body.code], [409, 'other_city']);
+      await asha.ok('groups/join', { invitation, name: 'Asha', accept_city: city });
+      await ravi.ok('groups/join', { invitation, name: 'Ravi' });
+      const see = async who => (await who.ok('groups/' + id)).group, put = x => ({ operation: 'add', items: [{ dish_id: x.id, quantity: 1, expected_price: x.price }] });
+      await asha.ok(`groups/${id}/items`, put(d));
+      assert.equal((await asha.call(`groups/${id}/lock`, { expected_version: (await see(asha)).version })).status, 403);
+      const ids = Object.fromEntries((await see(host)).people.map(p => [p.name, p.id]));
+      await host.ok(`groups/${id}/items`, { ...put(e), shared: true, split: { eat: [ids.Asha, ids.Ravi], pay: 'equal' } });
+      let g = await see(host);
+      const total = d.price + e.price, sum = g => g.people.reduce((n, p) => n + Math.round(p.total * 100), 0);
+      assert.deepEqual([sum(g), g.people.find(p => p.host).total], [total * 100, 0], 'the host neither eats nor pays, and not a paisa is lost');
+      await host.ok(`groups/${id}/settle`, { expected_version: g.version, mode: 'host' });
+      g = await see(host);
+      assert.deepEqual([sum(g), g.people.find(p => p.host).total], [total * 100, total]);
+      assert.equal((await host.call(`groups/${id}/lock`, { expected_version: g.version })).body.code, 'not_ready');
+      for (const who of [asha, ravi]) await who.ok(`groups/${id}/ready`, { ready: true, review: (await see(who)).mine.review });
+      await host.ok(`groups/${id}/lock`, { expected_version: (await see(host)).version });
+      assert.notEqual((await asha.call(`groups/${id}/items`, put(d))).status, 200, 'locked');
+      assert.equal((await pay(host, 'groups/' + id)).destination.city, city);
+      assert.equal((await asha.ok('profile')).city, next, 'their own city stays');
     });
 
     await feature('Group planning', async () => {

@@ -85,7 +85,7 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
     const diet = await stage.person({ diet: 'veg' });
     assert.match((await diet.say('I want chicken biryani', find({ dish: 'biryani' }))).reply, /saved veg diet/);
     const poor = await stage.person({ budget: 200 });
-    assert.match((await poor.say('shahi thali please', find({ cuisine: 'North Indian' }))).reply, /more than your saved budget of ₹200/);
+    assert.match((await poor.say('shahi thali please', find({ cuisine: 'North Indian' }))).reply, /more than the order limit in your profile, ₹200/);
     const shut = await stage.person();
     assert.match((await shut.say('kung pao potato please', find({ cuisine: 'Chinese' }))).reply, /closed now/);
     // The words are looked up, not guessed at: a dish that fits is shown, and no reason is made up for an unknown one.

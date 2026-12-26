@@ -58,7 +58,7 @@ export function replies(lang: Language) {
         : t(`it lists ${v}, which you asked to avoid`, `usmein ${v} hai, jo aapne mana kiya hai`);
       case 'diet': return saved ? t(`it does not fit your saved ${v} diet`, `woh aapki saved ${v} diet ke hisaab se nahi hai`)
         : t(`it is not ${v}`, `woh ${v} nahi hai`);
-      case 'budget': return t(`it costs more than your saved budget of ₹${saidAs(+v)}`, `woh aapke saved budget ₹${saidAs(+v)} se mehenga hai`);
+      case 'budget': return t(`it costs more than the order limit in your profile, ₹${saidAs(+v)}`, `woh aapke profile ki order limit ₹${saidAs(+v)} se mehenga hai`);
       case 'max_price': return strict(+v) ? t(`nothing matching costs under ₹${saidAs(+v)}`, `₹${saidAs(+v)} se kam mein koi match nahi hai`) : t(`nothing matching costs ₹${v} or less`, `₹${v} tak mein koi match nahi hai`);
       case 'max_eta_minutes': return t(`nothing matching arrives within ${v} minutes`, `${v} minute mein koi match nahi pahunchega`);
       case 'spice': return t('nothing matching has that spice level', 'us spice level mein kuch nahi hai');
@@ -77,15 +77,15 @@ export function replies(lang: Language) {
     remembered(l: Learned, raised: { name: string, why: Why }[]) {
       const used = { cuisines: l.cuisines.filter(c => raised.some(r => r.why.cuisine === c.name)), spice: raised.some(r => r.why.spice) ? l.spice : undefined, dishes: l.dishes.filter(d => raised.some(r => r.why.dish === d.name)) };
       const which = spoken([...new Set(raised.map(r => short(r.name)))], and);
-      return deliveries(l.orders) + spoken(habits(used), and) + t(`, so I gave ${which} a little more weight. You can switch this off in your profile.`, `, isliye ${which} ko thoda zyada weight diya. Yeh profile mein band kar sakte ho.`);
+      return deliveries(l.orders) + spoken(habits(used), and) + t(`, so I put ${which} a little higher. You can switch this off in your profile.`, `, isliye ${which} ko thoda upar rakha. Yeh profile mein band kar sakte ho.`);
     },
     /** Why the time of day moved some of the listed dishes up. */
     timely({ meal, said }: Time, city: string, raised: string[]) {
       const which = spoken([...new Set(raised.map(short))], and);
       const [food, moment, hindi] = { breakfast: ['breakfast', 'breakfast time', 'breakfast ka time'], lunch: ['lunch', 'lunch time', 'lunch ka time'], snacks: ['evening snack', 'evening snack time', 'shaam ke snacks ka time'],
         dinner: ['dinner', 'dinner time', 'dinner ka time'], late: ['late-night', 'late at night', 'der raat'] }[meal] as [string, string, string];
-      return said ? t(`As typical ${food} food, ${which} got a little more weight.`, `${which} ko ${food} ke hisaab se thoda zyada weight diya.`)
-        : t(`It is ${moment} in ${city}, so I gave ${which} a little more weight.`, `${city} mein abhi ${hindi} hai, isliye ${which} ko thoda zyada weight diya.`);
+      return said ? t(`As typical ${food} food, ${which} came a little higher.`, `${which} ko ${food} ke hisaab se thoda upar rakha.`)
+        : t(`It is ${moment} in ${city}, so I put ${which} a little higher.`, `${city} mein abhi ${hindi} hai, isliye ${which} ko thoda upar rakha.`);
     },
     /** What the weather did to the list, and who says what it is. The provider's words stay the provider's, the person's stay theirs. */
     weather(s: Season, city: string, raised: string[], fit: string[]) {
@@ -93,7 +93,7 @@ export function replies(lang: Language) {
       const [kind, hindi] = { rainy: ['rainy-day', 'baarish wala'], cool: ['cool-weather', 'thand wala'], hot: ['hot-weather', 'garmi wala'] }[s.sky] as [string, string];
       const [is, hai] = { rainy: ['it is raining', 'baarish ho rahi hai'], cool: ['it is cold', 'thand hai'], hot: ['it is hot', 'garmi hai'] }[s.sky] as [string, string];
       const lead = r ? t(`${r.source.name} reports ${r.condition.toLowerCase()} and ${Math.round(r.temperature)} °C in ${city}`, `${r.source.name} ke hisaab se ${city} mein ${Math.round(r.temperature)} °C hai (${r.condition})`) : t(`You said ${is}`, `Aapne kaha ${hai}`);
-      if (raised.length) return lead + (s.asked ? t(`, so usual ${kind} food comes first: ${which}.`, `, isliye ${hindi} khana pehle hai: ${which}.`) : t(`, so I gave ${which} a little more weight.`, `, isliye ${which} ko thoda zyada weight diya.`));
+      if (raised.length) return lead + (s.asked ? t(`, so usual ${kind} food comes first: ${which}.`, `, isliye ${hindi} khana pehle hai: ${which}.`) : t(`, so I put ${which} a little higher.`, `, isliye ${which} ko thoda upar rakha.`));
       return lead + (which ? t(`. Usual ${kind} food in this list: ${which}.`, `. Is list mein ${hindi} khana: ${which}.`) : t(`. Nothing I found within your limits is usual ${kind} food, so this is simply what fits.`, `. Aapki limits mein ${hindi} khana nahi mila, isliye yeh wahi hai jo limits mein aata hai.`));
     },
     /** They asked for food for "this weather", and the report names nothing special or there is none. */
@@ -231,7 +231,7 @@ export function replies(lang: Language) {
         return `${id}. ${say}: ${short(d.name)}, ${short(d.restaurant)}, ${rupees(d.price)}${with_('price')}` + (d.minutes === undefined ? '' : t(`, about ${d.minutes} minutes`, `, lagbhag ${d.minutes} minute`) + with_('time')) +
           (with_('rating') && t(`, kitchen rated ${d.restaurant_rating}`, `, kitchen rating ${d.restaurant_rating}`) + with_('rating')) + (with_('spice') && `, spice ${d.spice}/5` + with_('spice')) + '.';
       };
-      const stays = [fixed.diet, fixed.allergens.length && t(`no ${spoken(names(fixed.allergens), or)} listed`, `${spoken(names(fixed.allergens), or)} listed nahi`), t(`your saved budget of ${rupees(fixed.budget)}`, `aapka saved budget ${rupees(fixed.budget)}`)].filter(Boolean) as string[];
+      const stays = [fixed.diet, fixed.allergens.length && t(`no ${spoken(names(fixed.allergens), or)} listed`, `${spoken(names(fixed.allergens), or)} listed nahi`), t(`the order limit in your profile, ${rupees(fixed.budget)}`, `profile ki order limit, ${rupees(fixed.budget)}`)].filter(Boolean) as string[];
       return [list[0]!.changes.length > 1 ? t('No single change is enough here. It would take two, and only you decide that:', 'Yahan ek badlaav kaafi nahi hai. Do chahiye, aur yeh sirf aap tay karte ho:')
         : list.length > 1 ? t('These limits exclude each other here. One of them can give way, and only you decide which:', 'Yeh limits yahan ek saath nahi ho sakti. Kaunsi badle, yeh sirf aap tay karte ho:') : t('It would work with this change, and only you decide that:', 'Is badlaav ke saath ho sakta hai, aur yeh sirf aap tay karte ho:'),
         ...list.map(line), t(`What never changes: ${spoken(stays, and)}. I have not added anything.`, `Yeh kabhi nahi badlega: ${spoken(stays, and)}. Maine kuch add nahi kiya.`)].join('\n');
@@ -571,6 +571,7 @@ export function replies(lang: Language) {
     tooLate: (o: any) => t(`I could not cancel it because preparation has started.`, `Cancel nahi ho paya kyunki khana banna shuru ho gaya hai.`),
     noOrder: t('There is no order in this conversation or in your account. If you have an order ID, send it to me.', 'Is baatcheet ya aapke account mein koi order nahi hai. Order ID ho toh bhej do.'),
     unknownOrder: t('I could not find that order in your account.', 'Aapke account mein woh order nahi mila.'),
+    running: (n: number) => t(`Here are your ${n} orders, each with its own number.`, `Yeh rahe aapke ${n} orders, har ek apne number ke saath.`),
     cancelRule: t('An order can be cancelled until preparation starts, about 35 seconds after it is placed.', 'Order banna shuru hone tak cancel ho sakta hai, yaani place hone ke lagbhag 35 second tak.'),
     previewCancelled: t('The earlier preview is cancelled, so nothing was ordered.', 'Pehla preview cancel ho gaya, kuch order nahi hua.'),
     nothingOrdered: t('Okay, nothing was ordered.', 'Theek hai, kuch order nahi hua.'),

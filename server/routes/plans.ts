@@ -48,6 +48,8 @@ export function planRoutes(db?: NodePgDatabase, { weather }: { weather?: Weather
   post('/:id/budget', input.budget, (s, data, id) => s.budget(id, data));
   post('/:id/close', input.nothing, (s, _, id) => s.close(id, true));
   post('/:id/reopen', input.nothing, (s, _, id) => s.close(id, false));
+  post('/:id/preview', input.nothing, (s, _, id) => s.previewAll(id));
+  post('/:id/order', input.place, (s, data, id) => s.placeAll(id, data.confirmation_id));
   post('/:id/parts/:part/items', input.edit, (s, data, id, part) => s.edit(id, part, data));
   post('/:id/parts/:part/skip', input.skip, (s, data, id, part) => s.skip(id, part, data));
   post('/:id/parts/:part/preview', input.nothing, (s, _, id, part) => s.preview(id, part));

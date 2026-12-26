@@ -16,22 +16,17 @@ function derive(password: string, salt: string) {
       (error, key) => error ? reject(error) : resolve(key)));
 }
 
-function fields({ budget, ...rest }: Omit<z.infer<typeof patch>, 'address_confirmed'>) {
+function fields({ budget, ...rest }: Omit<z.infer<typeof patch>, 'address_confirmed' | 'budget_from'>) {
   return { ...rest, budgetPaise: budget === undefined ? undefined : Math.round(budget * 100) };
 }
 
-const place = (city: string, address: string) => digest(city + '|' + address);
-/** The other city a saved address names, unless the person confirmed exactly this address for exactly this city. */
-export function openQuestion({ city, address, addressConfirmed }: Pick<typeof profiles.$inferSelect, 'city' | 'address' | 'addressConfirmed'>) {
-  const named = otherCity(address, city);
-  return named && addressConfirmed !== place(city, address!) ? named : undefined;
-}
+/** The other city a saved address names. Nothing is ordered to such an address: it has to be corrected, or the delivery city has to change. A plain yes
+    does not settle it, because the text and the city contradict each other and nobody can deliver to both. */
+export const openQuestion = ({ city, address }: Pick<typeof profiles.$inferSelect, 'city' | 'address'>) => otherCity(address, city);
 
-function present({ userId, revision, budgetPaise, addressConfirmed, name, ...rest }: typeof profiles.$inferSelect) {
-  const names = openQuestion({ ...rest, addressConfirmed });
-  return { ...(name ? { name } : {}), ...rest, budget: budgetPaise / 100, ...(names ? { address_names: names } : {}),
-    // They said that this address is in the delivery city. That is taken at their word and stays visible, because nothing here can look an address up.
-    ...(!names && otherCity(rest.address, rest.city) ? { address_kept: otherCity(rest.address, rest.city) } : {}) };
+function present({ userId, revision, budgetPaise, budgetFrom, addressConfirmed: _, name, ...rest }: typeof profiles.$inferSelect) {
+  const names = openQuestion(rest);
+  return { ...(name ? { name } : {}), ...rest, budget: budgetPaise / 100, ...(budgetFrom ? { budget_from: budgetFrom } : {}), ...(names ? { address_names: names } : {}) };
 }
 
 async function issue(db: NodePgDatabase, table: typeof sessions, userId: string, ttl = lifetime) {
@@ -52,10 +47,10 @@ export function accounts(db: NodePgDatabase) {
   return {
     /** With a guest, the guest becomes the account and keeps the cart, chats and orders. */
     async register({ email, password, profile }: z.infer<typeof signup>, guest?: string) {
-      const { budget, latitude, longitude, address_confirmed, ...given } = profile;
+      const { budget, budget_from, latitude, longitude, address_confirmed: _, ...given } = profile;
       const point = locate(profile.city, latitude, longitude);
       if (!point) return 'outside_city' as const;
-      const details = { ...given, addressConfirmed: address_confirmed ? place(given.city, given.address) : null };
+      const details = { ...given, addressConfirmed: null, ...(budget_from ? { budgetFrom: budget_from } : {}) };
       const names = openQuestion(details);
       if (names) return { names };
       const salt = random();
@@ -98,11 +93,11 @@ export function accounts(db: NodePgDatabase) {
         await resolve(accessTokens as unknown as typeof sessions, token));
     },
     /** An isolated visitor: a real owner with a profile and a session, but no email or password. */
-    async guest({ budget, ...data }: z.infer<typeof guestProfile>) {
+    async guest({ budget, budget_from, ...data }: z.infer<typeof guestProfile>) {
       const [latitude, longitude] = origins[data.city];
       return db.transaction(async tx => {
         const [user] = await tx.insert(users).values({}).returning({ id: users.id, email: users.email });
-        await tx.insert(profiles).values({ ...data, latitude, longitude, userId: user.id, budgetPaise: Math.round(budget * 100) });
+        await tx.insert(profiles).values({ ...data, latitude, longitude, userId: user.id, budgetPaise: Math.round(budget * 100), budgetFrom: budget_from });
         return { user, token: await issue(tx, sessions, user.id) };
       });
     },
@@ -156,7 +151,7 @@ export function accounts(db: NodePgDatabase) {
     async update(id: string, data: z.infer<typeof patch>) {
       return db.transaction(async tx => {
         const [old] = await tx.select().from(profiles).where(eq(profiles.userId, id)).for('update');
-        const { latitude, longitude, address_confirmed, ...rest } = data;
+        const { latitude, longitude, address_confirmed: _, budget_from, ...rest } = data;
         const city = data.city ?? old.city;
         const moved = city !== old.city || (data.address !== undefined && data.address !== old.address);
         // A form that sends every field repeats the old point. After a move that point is out of date.
@@ -165,12 +160,13 @@ export function accounts(db: NodePgDatabase) {
         if (!point) return 'outside_city' as const;
         // An address belongs to the city it was written for. A move without a new one leaves none, never the old street in the new city.
         const address: { address?: null } = city !== old.city && data.address === undefined ? { address: null } : {};
-        const next = { city, address: data.address ?? address.address ?? (city === old.city ? old.address : null), addressConfirmed: old.addressConfirmed };
-        if (address_confirmed && next.address) next.addressConfirmed = place(city, next.address);
+        const next = { city, address: data.address ?? address.address ?? (city === old.city ? old.address : null) };
         // Asked only when the place itself is being saved, so an old address never blocks a change of diet or budget.
         const names = data.address === undefined && data.city === undefined ? undefined : openQuestion(next);
         if (names) return { names };
-        const [row] = await tx.update(profiles).set({ ...fields(rest), ...address, addressConfirmed: next.addressConfirmed, ...point,
+        const [row] = await tx.update(profiles).set({ ...fields(rest), ...address, addressConfirmed: null, ...point,
+          // Another amount than before is one that this person set. The same one sent along with a form says nothing new, unless they say that it is theirs.
+          ...(rest.budget !== undefined && (budget_from === 'person' || Math.round(rest.budget * 100) !== old.budgetPaise) ? { budgetFrom: 'person' as const } : {}),
           // A name changes nothing about an order, so an open check stays good.
           ...(Object.keys(data).every(k => k === 'name') ? {} : { revision: sql`${profiles.revision} + 1` }) })
           .where(eq(profiles.userId, id)).returning();

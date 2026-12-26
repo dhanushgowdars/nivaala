@@ -2,7 +2,7 @@ import { jsonb, unique } from 'drizzle-orm/pg-core';
 import type { ConversationState, PendingApproval, TurnResult } from '../genie/types.js';
 import type { OrderSummary, ItemDetail } from '../orders/service.js';
 import type { Receipt } from '../orders/receipt.js';
-import type { GroupPlan, Proposal } from '../groups/party.js';
+import type { GroupPlan, Proposal, Split } from '../groups/party.js';
 import { boolean, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { bigint, check, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid, uniqueIndex } from 'drizzle-orm/pg-core';
@@ -39,10 +39,13 @@ export const profiles = pgTable('profiles', {
   diet: diet().notNull(),
   allergens: text().array().notNull(),
   budgetPaise: integer('budget_paise').notNull(),
+  /** Who set the amount above: Nivaala as a starting amount, or the person. Nothing for profiles from before this was kept, and then nobody is said to have chosen it. */
+  budgetFrom: text('budget_from', { enum: ['start', 'person'] }),
   revision: integer().notNull().default(1)
 }, t => [
   check('valid_location', sql`${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180`),
   check('positive_budget', sql`${t.budgetPaise} > 0`),
+  check('budget_from', sql`${t.budgetFrom} in ('start','person')`),
   check('name_length', sql`length(trim(${t.name})) between 1 and 40`),
   check('address_length', sql`length(trim(${t.address})) between 1 and 500`)
 ]);
@@ -126,6 +129,10 @@ export const groupOrders = pgTable('group_orders', {
   budgetPaise: integer('budget_paise').notNull(),
   /** The host's own yes, on the site, to a limit above their saved budget (9B). For this group only. Their profile stays as it is. */
   authorizedPaise: integer('authorized_paise'),
+  /** How the bill of the whole order is settled among friends (9D). It never changes who may eat what. */
+  settle: text({ enum: ['individual', 'equal', 'host', 'custom'] }).notNull().default('individual'),
+  /** For 'custom': how many equal portions of the bill each person takes. */
+  settleParts: jsonb('settle_parts').$type<Record<string, number>>(),
   status: text({ enum: ['open', 'locked', 'ordered', 'cancelled'] }).notNull().default('open'),
   /** Counts every change that somebody has to see before the host approves. */
   version: integer().notNull().default(1),
@@ -140,6 +147,7 @@ export const groupOrders = pgTable('group_orders', {
   check('group_title', sql`length(trim(${t.title})) between 1 and 40`),
   check('group_limits', sql`${t.budgetPaise} > 0 and ${t.version} > 0`),
   check('group_authorized', sql`${t.authorizedPaise} > 0`),
+  check('group_settle', sql`${t.settle} in ('individual','equal','host','custom') and (${t.settle} = 'custom') = (${t.settleParts} is not null)`),
   check('group_status', sql`${t.status} in ('open','locked','ordered','cancelled')`),
   check('group_invite', sql`(${t.inviteDigest} is null) = (${t.inviteExpires} is null)`)
 ]);
@@ -175,10 +183,12 @@ export const groupItems = pgTable('group_items', {
   personId: uuid('person_id').notNull().references(() => groupPeople.id, { onDelete: 'cascade' }),
   dishId: text('dish_id').notNull().references(() => dishes.id),
   shared: boolean().notNull(),
-  quantity: integer().notNull()
+  quantity: integer().notNull(),
+  /** Of shared food: who eats it and who pays for it. Nothing means everybody, in equal parts. */
+  split: jsonb().$type<Split>()
 }, t => [
   primaryKey({ columns: [t.personId, t.dishId, t.shared] }), index().on(t.dishId),
-  check('group_quantity', sql`${t.quantity} between 1 and 99`)
+  check('group_quantity', sql`${t.quantity} between 1 and 99`), check('group_split', sql`${t.split} is null or ${t.shared}`)
 ]);
 
 /** What members of a group wrote to each other (9B). Plain text. Only the newest are kept (server/groups/chat.ts), and all go with the group. */
@@ -257,6 +267,8 @@ export const sourceApprovals = pgTable('source_approvals', {
   userId: owner(),
   groupId: uuid('group_id').unique().references(() => groupOrders.id, { onDelete: 'cascade' }),
   partId: uuid('part_id').unique().references(() => mealPlanParts.id, { onDelete: 'cascade' }),
+  /** One yes for every kitchen of a plan that is still to be ordered (9D). */
+  planId: uuid('plan_id').unique().references(() => mealPlans.id, { onDelete: 'cascade' }),
   digest: text().unique().notNull(),
   binding: text().notNull(),
   stage: integer().notNull(),
@@ -264,7 +276,7 @@ export const sourceApprovals = pgTable('source_approvals', {
   revision: integer().notNull(),
   created: timestamp({ withTimezone: true }).notNull(),
   expires: timestamp({ withTimezone: true }).notNull()
-}, t => [index().on(t.userId), check('source_approval_limits', sql`${t.stage} in (1,2) and ${t.expires} > ${t.created} and num_nonnulls(${t.groupId}, ${t.partId}) = 1`)]);
+}, t => [index().on(t.userId), check('source_approval_limits', sql`${t.stage} in (1,2) and ${t.expires} > ${t.created} and num_nonnulls(${t.groupId},${t.partId},${t.planId}) = 1`)]);
 
 export const orders = pgTable('orders',{
   id:uuid().primaryKey().defaultRandom(),

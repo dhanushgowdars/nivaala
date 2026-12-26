@@ -183,7 +183,8 @@ test('planning a group order', { skip: !url }, async t => {
   const send = async (host, id, pick = plans => plans[0], more = {}) => { const { version, plans } = await host.ok(`groups/${id}/plans`, {}), plan = pick(plans); assert.ok(plan, 'a plan to send'); return { plan, ...await host.ok(`groups/${id}/plan`, { expected_version: version, plan: plan.key, ...more }) }; };
   const accept = (who, id, p) => who.ok(`groups/${id}/proposal`, { operation: 'accept', proposal: p.id, expected_total: p.total });
   const done = async (who, id) => { const { group } = await who.ok('groups/' + id); return (await who.ok(`groups/${id}/ready`, { ready: true, review: group.mine.review })).group; };
-  const lock = async (host, id, more = {}) => { const { group } = await host.ok('groups/' + id); return host.ok(`groups/${id}/lock`, { expected_version: group.version, ...more }); };
+  const unfinished = g => { const n = g.people.filter(p => !p.host && p.state !== 'ready').length; return n ? { leave_unfinished: n } : {}; };
+  const lock = async (host, id, more) => { const { group } = await host.ok('groups/' + id); return host.ok(`groups/${id}/lock`, { expected_version: group.version, ...more ?? unfinished(group) }); };
   const states = g => g.people.map(p => p.state);
 
   await t.test('only the host asks for plans, they name nobody, and asking changes nothing', async () => {
@@ -346,7 +347,10 @@ test('planning a group order', { skip: !url }, async t => {
     await host.no('group_closed', `groups/${id}/plans`, {});
     const second = await party([{}]);
     await second.host.ok(...add(second.id, false, ['D9001']));
-    assert.equal((await lock(second.host, second.id)).group.status, 'locked', 'without waiting, as before');
+    // Going on without somebody is said with their number. Without it, or with another one, nothing is locked.
+    const seen = (await second.host.ok('groups/' + second.id)).group;
+    for (const more of [{}, { leave_unfinished: 2 }]) assert.equal((await second.host.no('not_ready', `groups/${second.id}/lock`, { expected_version: seen.version, ...more })).group.status, 'open');
+    assert.equal((await lock(second.host, second.id)).group.status, 'locked');
   });
 
   await t.test('what members learn about each other’s limits is as little as the page needs', async () => {

@@ -91,7 +91,8 @@ test('group orders', { skip: !url }, async t => {
   const start = (host, patch = {}) => host.ok('groups', { restaurant_id: 'R901', city: 'Pune', budget: 5000, ...patch });
   const add = (id, shared, ...dishes) => [`groups/${id}/items`, { operation: 'add', shared, items: dishes.map(([dish_id, quantity = 1]) => ({ dish_id, quantity, expected_price: prices[dish_id] })) }];
   const enter = async (someone, invitation, more = {}) => (await someone.ok('groups/join', { invitation, ...more })).group;
-  const lock = async (host, id) => { const { group } = await host.ok('groups/' + id); return (await host.ok(`groups/${id}/lock`, { expected_version: group.version })).group; };
+  const unfinished = g => { const n = g.people.filter(p => !p.host && p.state !== 'ready').length; return n ? { leave_unfinished: n } : {}; };
+  const lock = async (host, id) => { const { group } = await host.ok('groups/' + id); return (await host.ok(`groups/${id}/lock`, { expected_version: group.version, ...unfinished(group) })).group; };
   /** A locked group in the host's cart. */
   const transfer = async (host, id) => { const { version } = await lock(host, id); return host.ok('groups/' + id, undefined, 'GET').then(({ group }) => ({ version, group })); };
   const rows = async query => (await db.execute(query)).rows;
@@ -327,7 +328,7 @@ test('group orders', { skip: !url }, async t => {
     await host.no('stale_version', `groups/${id}/lock`, { expected_version: early });
     await asha.no('host_only', `groups/${id}/lock`, { expected_version: seen }, 403);
     await host.no('not_locked', `groups/${id}/preview`, {});
-    const { group: locked } = await host.ok(`groups/${id}/lock`, { expected_version: seen });
+    const locked = await lock(host, id);
     await asha.no('group_closed', ...add(id, false, ['D9003']));
     await asha.no('group_closed', `groups/${id}/me`, { diet: null });
     await asha.no('group_closed', `groups/${id}/leave`, {});
@@ -524,5 +525,147 @@ test('group orders', { skip: !url }, async t => {
     const { confirmation_id } = await host.ok(`groups/${id}/preview`, {}), placed = (await rpc('tools/call', { name: 'place_order', arguments: { confirmation_id } })).structuredContent;
     assert.equal(placed.code, 'invalid_confirmation', 'the yes of a group is worth nothing to an assistant');
     assert.ok(!/Meera|Secret/.test(JSON.stringify(preview)));
+  });
+
+  // ---- 9D: who eats, who pays and who is responsible are three things
+  const people = async (n, more = {}, city = 'Pune') => {
+    const host = await member(more), { group, invitation } = await start(host), guests = [];
+    for (let i = 0; i < n; i++) { const g = await person('guest', { ...about, city }); await g.ok('groups/join', { invitation, name: 'G' + i, ...(city === 'Pune' ? {} : { accept_city: 'Pune' }) }); guests.push(g); }
+    const see = async who => (await who.ok('groups/' + group.id)).group, g = await see(host);
+    return { host, id: group.id, invitation, guests, see, ids: g.people.map(p => p.id) };
+  };
+  const put = (ids, extra = {}) => ({ operation: 'add', items: ids.map(([dish_id, quantity = 1]) => ({ dish_id, quantity, expected_price: prices[dish_id] })), ...extra });
+  const totals = g => g.people.map(p => p.total);
+
+  await t.test('9D: shared food is for whom the host says and paid as the host says, and every sum adds up', async () => {
+    const { host, id, guests: [asha, ravi], see, ids: [h, a, r] } = await people(2), items = `groups/${id}/items`;
+    await asha.ok(items, put([['D9001']]));
+    await host.ok(items, put([['D9003']], { shared: true }));
+    assert.deepEqual(totals(await see(host)), [50, 250, 50], 'everybody, in equal parts, unless said otherwise');
+    const share = (split, dish_id = 'D9003') => ({ operation: 'share', dish_id, split });
+    await host.ok(items, share({ eat: [h, a], pay: 'equal' }));
+    let g = await see(ravi);
+    assert.deepEqual([totals(g), g.shared[0].eat, g.shared[0].everybody], [[75, 275, 0], [h, a], false]);
+    await host.ok(items, share({ eat: [h, a], pay: 'host' }));
+    assert.deepEqual(totals(await see(host)), [150, 200, 0]);
+    // Portions that do not divide: the paise go to somebody and none is lost.
+    await host.ok(items, share({ eat: null, pay: 'custom', parts: { [h]: 3, [a]: 2, [r]: 2 } }));
+    g = await see(host);
+    assert.deepEqual([totals(g), +(totals(g).reduce((x, y) => x + y, 0)).toFixed(2), g.total], [[64.29, 242.86, 42.85], 350, 350]);
+    for (const split of [{ eat: [], pay: 'equal' }, { eat: [h, h], pay: 'equal' }, { eat: null, pay: 'custom' }, { eat: null, pay: 'custom', parts: { [h]: 0 } }, { eat: null, pay: 'equal', parts: { [h]: 1 } }]) assert.equal((await host.call(items, share(split))).status, 400, JSON.stringify(split));
+    await host.no('not_found', items, share({ eat: [h, '11111111-1111-4111-8111-111111111111'], pay: 'equal' }));
+    await asha.no('host_only', items, share({ eat: [a], pay: 'host' }), 403);
+    assert.equal((await host.call(items, { ...put([['D9001']]), split: { eat: null, pay: 'host' } })).status, 400, 'own food has no split');
+  });
+
+  await t.test('9D: paying is not eating: food is judged for those who eat it, whoever pays', async () => {
+    const { host, id, guests: [asha, ravi], ids: [h, a, r], see } = await people(2), items = `groups/${id}/items`;
+    await asha.ok(`groups/${id}/me`, { allergens: ['peanut'] });
+    await host.no('allergen', items, put([['D9004']], { shared: true }));
+    // Not for her, so it may be there. Paying for it does not put it on her plate, and covering it does not put it on anybody's.
+    await host.ok(items, put([['D9004']], { shared: true, split: { eat: [h, r], pay: 'equal' } }));
+    const no = await host.no('member_limits', items, { operation: 'share', dish_id: 'D9004', split: { eat: [h, a], pay: 'host' } });
+    assert.doesNotMatch(no.error, /peanut|allerg/i, 'for a few people the rule is not named');
+    await asha.no('member_limits', `groups/${id}/involve`, { dish_id: 'D9004', in: true });
+    // Somebody whose limits tighten later is found again at the lock.
+    await ravi.ok(`groups/${id}/me`, { allergens: ['peanut'] });
+    const g = await see(host);
+    assert.deepEqual([g.valid, g.shared[0].conflicts], [false, ['member_limits']]);
+  });
+
+  await t.test('9D: a person takes themselves off shared food and back on', async () => {
+    const { host, id, guests: [asha, ravi], ids: [h, a, r], see } = await people(2), items = `groups/${id}/items`;
+    await host.ok(items, put([['D9003']], { shared: true }));
+    await done(host, asha, ravi, id);
+    assert.equal((await see(asha)).mine.ready, true);
+    await ravi.ok(`groups/${id}/involve`, { dish_id: 'D9003', in: false });
+    let g = await see(asha);
+    assert.deepEqual([totals(g), g.shared[0].eat, g.mine.ready, g.mine.again], [[75, 75, 0], [h, a], false, true], 'who pays more has to look again');
+    await ravi.ok(`groups/${id}/involve`, { dish_id: 'D9003', in: true });
+    assert.deepEqual(totals(await see(asha)), [50, 50, 50]);
+    // The last one who turns it down takes it off the table.
+    for (const p of [host, asha, ravi]) await p.ok(`groups/${id}/involve`, { dish_id: 'D9003', in: false });
+    assert.equal((await see(host)).shared.length, 0);
+    await asha.no('missing_line', `groups/${id}/involve`, { dish_id: 'D9003', in: false });
+    void r;
+  });
+  async function done(host, ...rest) { const id = rest.pop(); for (const p of rest) { const { group } = await p.ok('groups/' + id); await p.ok(`groups/${id}/ready`, { ready: true, review: group.mine.review }); } }
+
+  await t.test('9D: the bill is settled alone, equally, by the host or by portions, and no way goes round a limit', async () => {
+    const { host, id, guests: [asha, ravi], ids: [h, a, r], see } = await people(2), items = `groups/${id}/items`;
+    const settle = async (mode, parts) => { const { version } = await see(host); return host.call(`groups/${id}/settle`, { expected_version: version, mode, ...(parts ? { parts } : {}) }); };
+    await asha.ok(items, put([['D9002']]));
+    await ravi.ok(items, put([['D9004']]));
+    assert.deepEqual(totals(await see(host)), [0, 300, 100]);
+    assert.equal((await settle('equal')).status, 200);
+    assert.deepEqual(totals(await see(host)), [133.34, 133.33, 133.33]);
+    assert.equal((await settle('host')).status, 200);
+    assert.deepEqual(totals(await see(host)), [400, 0, 0]);
+    assert.equal((await settle('custom', { [h]: 1, [a]: 1 })).status, 200);
+    assert.deepEqual(totals(await see(host)), [200, 200, 0]);
+    assert.equal((await settle('custom')).status, 400);
+    assert.equal((await asha.call(`groups/${id}/settle`, { expected_version: 1, mode: 'host' })).status, 403);
+    // Ravi's own limit is below an equal part. The host reads that somebody's limit is in the way and not whose or how much.
+    assert.equal((await settle('individual')).status, 200);
+    await ravi.ok(`groups/${id}/me`, { budget: 120 });
+    const no = await settle('equal');
+    assert.deepEqual([no.status, no.body.code, no.body.details], [409, 'member_limits', undefined]);
+    assert.doesNotMatch(JSON.stringify(no.body), /120|Ravi's|G1.*limit/);
+    assert.deepEqual([(await see(host)).settle, totals(await see(host))], [{ mode: 'individual' }, [0, 300, 100]], 'and nothing changed');
+    // Nobody is charged for more than they chose without having seen it.
+    await settle('custom', { [a]: 1 });
+    await done(host, ravi, id);
+    const g = await see(host), open = await host.no('unreviewed_share', `groups/${id}/lock`, { expected_version: g.version, leave_unfinished: 1 });
+    assert.deepEqual(open.details, { waiting: 1, unreviewed: 1 });
+    await done(host, asha, id);
+    await host.ok(`groups/${id}/lock`, { expected_version: g.version });
+    void r;
+  });
+
+  await t.test('9D: being done keeps every edit open, and an edit asks again', async () => {
+    const { host, id, guests: [asha], see } = await people(1), items = `groups/${id}/items`;
+    await done(host, asha, id);
+    let g = await see(host);
+    assert.deepEqual([g.people[1].state, g.people[1].items], ['ready', []], 'eating nothing of one’s own is an answer');
+    await asha.ok(items, put([['D9003', 2]]));
+    assert.deepEqual([(await see(asha)).mine.ready, (await see(asha)).mine.again], [false, true]);
+    await done(host, asha, id);
+    await asha.ok(items, { operation: 'set', dish_id: 'D9003', quantity: 1 });
+    await asha.ok(items, { operation: 'remove', dish_id: 'D9003' });
+    await done(host, asha, id);
+    await asha.ok(`groups/${id}/ready`, { ready: false });
+    // The host has no way to touch what she chose.
+    await asha.ok(items, put([['D9003']]));
+    await host.no('missing_line', items, { operation: 'remove', dish_id: 'D9003' });
+    g = await see(host);
+    await host.no('not_ready', `groups/${id}/lock`, { expected_version: g.version });
+    assert.deepEqual(g.people[1].items.map(i => i.dish_id), ['D9003']);
+  });
+
+  await t.test('9D: somebody who looks at food in another city says that they saw where this goes', async () => {
+    const host = await member(), { group, invitation } = await start(host), far = await person('guest', { ...about, city: 'Mumbai' });
+    const no = await far.no('other_city', 'groups/join', { invitation, name: 'Far' });
+    assert.deepEqual(no.details, { city: 'Pune', yours: 'Mumbai' });
+    for (const accept_city of ['Mumbai', 'Delhi']) await far.no('other_city', 'groups/join', { invitation, name: 'Far', accept_city });
+    assert.equal((await host.ok('groups/' + group.id)).group.people.length, 1);
+    await far.ok('groups/join', { invitation, name: 'Far', accept_city: 'Pune' });
+    await far.ok(`groups/${group.id}/items`, put([['D9003']]));
+    // Food of their own city is not on this menu.
+    await far.no('restaurant_conflict', `groups/${group.id}/items`, { operation: 'add', items: [{ dish_id: 'D9008', quantity: 1, expected_price: 90 }] });
+    // Their own delivery city stays, and only the host's address is ever needed.
+    assert.equal((await far.ok('profile')).city, 'Mumbai');
+  });
+
+  await t.test('9D: who leaves is taken out of what is shared', async () => {
+    const { host, id, guests: [asha, ravi], ids: [h, a, r], see } = await people(2), items = `groups/${id}/items`;
+    await host.ok(items, put([['D9003']], { shared: true, split: { eat: [a, r], pay: 'custom', parts: { [a]: 1, [r]: 1 } } }));
+    await host.ok(`groups/${id}/settle`, { expected_version: (await see(host)).version, mode: 'custom', parts: { [a]: 1 } });
+    await asha.ok(`groups/${id}/leave`, {});
+    let g = await see(host);
+    assert.deepEqual([g.settle, g.shared[0].eat, totals(g)], [{ mode: 'individual' }, [r], [0, 150]]);
+    await ravi.ok(`groups/${id}/leave`, {});
+    g = await see(host);
+    assert.deepEqual([g.shared, g.total], [[], 0], 'food for nobody is gone');
+    void h;
   });
 });

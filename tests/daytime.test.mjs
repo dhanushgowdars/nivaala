@@ -88,8 +88,8 @@ test('Genie and the time of day', { skip: !url }, async t => {
   const veg = { diet: 'veg', allergens: ['peanut'], budget: 300 };
 
   await t.test('each meal brings its food forward and says so, with the city', async () => {
-    for (const [time, dish, says] of [['08:00:00', 'Idli Sambar', /^It is breakfast time in Pune, so I gave Idli Sambar a little more weight\.$/], ['13:00:00', 'Veg Thali', /^It is lunch time in Pune, so I gave .*Veg Thali/], ['17:00:00', 'Bhel Puri', /^It is evening snack time in Pune, so I gave .*Bhel Puri/],
-      ['20:00:00', 'Veg Thali', /^It is dinner time in Pune, so I gave .*Veg Thali/], ['23:30:00', 'Paneer Kathi Roll', /^It is late at night in Pune, so I gave Paneer Kathi Roll/]]) {
+    for (const [time, dish, says] of [['08:00:00', 'Idli Sambar', /^It is breakfast time in Pune, so I put Idli Sambar a little higher\.$/], ['13:00:00', 'Veg Thali', /^It is lunch time in Pune, so I put .*Veg Thali/], ['17:00:00', 'Bhel Puri', /^It is evening snack time in Pune, so I put .*Bhel Puri/],
+      ['20:00:00', 'Veg Thali', /^It is dinner time in Pune, so I put .*Veg Thali/], ['23:30:00', 'Paneer Kathi Roll', /^It is late at night in Pune, so I put Paneer Kathi Roll/]]) {
       stage.at(ist(time));
       const user = await stage.person(veg), before = await user.cart(), body = await user.say(open, find());
       assert.ok(names(body).includes(dish), `${time}: ${names(body)}`);
@@ -141,14 +141,14 @@ test('Genie and the time of day', { skip: !url }, async t => {
     for (const [message, args] of [['show me the cheapest food', { mode: 'lowest_price' }], ['something light please', {}]]) assert.equal((await user.say(message, find(args))).daytime, undefined, message);
     const dinner = await user.say('show me dinner for tonight', find());
     assert.equal(dinner.daytime.meal, 'dinner');
-    assert.match(dinner.daytime.says, /^As typical dinner food, .+ got a little more weight\.$/);
+    assert.match(dinner.daytime.says, /^As typical dinner food, .+ came a little higher\.$/);
     assert.ok(!dinner.daytime.dishes.includes('D9106'), 'no idli because of the hour');
   });
 
   await t.test('in Hinglish, and without a model', async () => {
     stage.at(ist('20:00:00'));
     const user = await stage.person(veg);
-    assert.match((await user.say('ghar jaisa garam khana dikhao', find())).daytime.says, /^Pune mein abhi dinner ka time hai, isliye .*Veg Thali ko thoda zyada weight diya\.$/);
+    assert.match((await user.say('ghar jaisa garam khana dikhao', find())).daytime.says, /^Pune mein abhi dinner ka time hai, isliye .*Veg Thali ko thoda upar rakha\.$/);
     assert.match((await user.say('subah ke liye kuch dikhao', find())).daytime.says, /ko breakfast ke hisaab se/);
     const plain = await stage.person(veg);
     assert.equal((await plain.say('I am hungry')).asks, 'craving');

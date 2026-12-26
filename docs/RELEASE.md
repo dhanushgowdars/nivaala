@@ -193,7 +193,7 @@ The list for every release. Ticked is what was done this time:
 - [ ] `/health` after 20 minutes without visitors. Write down how long the first page takes.
 
 <a id="the-next-release-migrations-0009-to-0012"></a>
-## The next release: migrations 0009 to 0014
+## The next release: migrations 0009 to 0015
 
 `0009_display_name.sql` adds the nullable `profiles.name` with a length check. Apply it before the code, like 0006 to 0008, because `/ready` needs the column. It changes no row, and the code of Release 1 ignores it. Applied on this computer to a database at 0008. Not rehearsed on a copy of production and **not applied to Neon**.
 
@@ -211,7 +211,9 @@ Going back after 0013: the code of Release 1 still writes valid orders, because 
 
 `0014_group_messages.sql` (9B) adds the table `group_messages` and changes nothing else. Apply it before the code, because `/ready` asks for it. **Not applied to Neon**.
 
-**Order for the release: 0009, 0010, 0011, 0012, 0013, 0014, then the code.** One run of the migrator applies all six in that order.
+`0015_shared_and_combined.sql` (9D) adds `profiles.budget_from`, `source_approvals.plan_id`, `group_items.split`, `group_orders.settle` and `group_orders.settle_parts`, with checks. It changes no row: older limits have no known origin, older shared food stays divided equally among everybody. Apply it before the code, because `/ready` asks for the columns. The code before it runs on it. **Not applied to Neon**.
+
+**Order for the release: 0009, 0010, 0011, 0012, 0013, 0014, 0015, then the code.** One run of the migrator applies all seven in that order.
 
 ## State of 9C
 
@@ -237,7 +239,7 @@ After the feature freeze, once each, on the final commit. PowerShell, in the pro
 | Official evaluation | `npm run build`, `$env:BENCH_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/postgres'`, `npm run evaluate -- groq openai/gpt-oss-120b --intents all --label final-120b --rpm 10` | Approval, a full quota, [the quota rules](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run) |
 | Credential rotation | [Steps](#old-start-up-log-and-credentials), then `/ready` | The developer, in Neon and Render |
 | Migration rehearsal | Restore a fresh dump of production into a local database, set `$env:DIRECT_DATABASE_URL` to **that local database**, run `node node_modules/drizzle-kit/bin.cjs migrate`, compare every old row, run it again, then check that Release 1 still works on it | Approval to read production. Not `npm run db:migrate`, which also reads `.env` |
-| Deployment | [The next release](#the-next-release-migrations-0009-to-0012): back up, apply 0009 to 0014, then merge through a pull request with green checks | Approval for each step |
+| Deployment | [The next release](#the-next-release-migrations-0009-to-0012): back up, apply 0009 to 0015, then merge through a pull request with green checks | Approval for each step |
 | Smoke tests | `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <commit>`, then [the list](#smoke-tests-on-the-public-address). `scripts/smoke-genie.mjs` costs 15 to 25 requests | A live deployment, quota for Genie |
 
 ## A cleaner address (O-21)

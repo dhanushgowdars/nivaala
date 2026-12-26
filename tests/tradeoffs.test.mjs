@@ -63,7 +63,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     assert.match(shown.reply, /A\. Raise the price limit to ₹260: Veg Biryani, Quick Stove, ₹260, ₹60 over your ₹200 limit, about 20 minutes\./);
     assert.match(shown.reply, /B\. Allow 48 minutes: Veg Biryani, Slow Pot, ₹180, about 48 minutes, 18 more than your 30\./);
     assert.match(shown.reply, /C\. Accept a kitchen rated 3\.4: Veg Biryani, Low Star, ₹190, about 25 minutes, kitchen rated 3\.4, 0\.6 below the 4 you asked for\./);
-    assert.match(shown.reply, /What never changes: veg, no dairy listed and your saved budget of ₹500/);
+    assert.match(shown.reply, /What never changes: veg, no dairy listed and the order limit in your profile, ₹500/);
     assert.deepEqual(shown.tradeoff.fixed, { diet: 'veg', allergens: ['dairy'], budget: 500 });
     assert.doesNotMatch(JSON.stringify(shown.tradeoff), /D6004|D6005/);
     // What fits every limit is still the list below, and only that can be picked by number.
@@ -147,7 +147,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
     assert.deepEqual([none.kind, none.tradeoff], ['refusal', undefined], none.reply);
     const poor = await stage.person({ budget: 400 });
     const over = await poor.say('shahi paneer within 60 minutes', find({ dish: 'shahi paneer', max_eta_minutes: 60 }));
-    assert.match(over.reply, /saved budget of ₹400/);
+    assert.match(over.reply, /order limit in your profile, ₹400/);
     assert.equal(over.tradeoff, undefined);
     // Said for this order, a diet or an allergen is as fixed as a saved one.
     const said = await stage.person();

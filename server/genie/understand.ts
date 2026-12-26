@@ -327,12 +327,15 @@ export type OrderRequest = 'cancel' | 'cancel_question' | 'track' | undefined;
 const cancels = / (?:cancel\w*|cancle\w*|radd) /;
 /** What the user wants done with an order that already exists. */
 export function aboutOrder(message: string): OrderRequest {
-  const text = ' ' + clean(message) + ' ';
+  // Several orders are asked about like one: "where are my orders", "mere orders kahan hain".
+  const text = (' ' + clean(message) + ' ').replace(/ (?:active |running |open |current |live )?orders (?:are |hain |hai )?/g, ' order ').replace(/ where are /g, ' where is ').replace(/ mere order /g, ' mera order ');
   if (cancels.test(text)) {
     if (/ (?:dont|do not|not|mat|nahi|nahin|never|without) (?:\w+ )?cancel\w* | cancel\w* (?:mat|nahi|nahin|na) /.test(text)) return undefined;
     if (/ (?:can i|could i|how (?:do|can|to)|is it possible|kya (?:main|mai|mein)|if i|policy|sakt[aei]|charges?|fees?) /.test(text)) return 'cancel_question';
     return 'cancel';
   }
+  // In the plural it is never the order that is being put together. "Show my order" may be that one.
+  if (/ (?:(?:show|list|see|check)(?: me)?(?: all)? (?:of )?my|my|mere|meri|sab|sare|saare|what|which) (?:active |running |open |current |live |all )?orders(?! (?:again|from|with|under))| orders (?:dikha\w*|batao|do i have|have i) /.test(' ' + clean(message) + ' ')) return 'track';
   if (/ (?:track\w*|how (?:far|long|much longer|soon)(?: \w+){0,3} (?:my|the|our) (?:order|food|delivery|meal)|(?:my|the|our) (?:order|food|delivery) (?:is |ka |kab )?(?:late|delayed|coming|reached|arrived|pahunch\w*)|(?:order|khana|food|delivery) (?:ab )?(?:kahan|kidhar|kaha|kab)(?: tak)?(?: \w+)? (?:pahunch\w*|aay\w*|ayeg\w*)|(?:any )?update on (?:my|the) (?:order|food|delivery)|kitni der (?:mein|me|aur|lagegi)(?: \w+){0,3} (?:order|khana|food)|order (?:ka )?status|status of|(?:wheres?|kahan|kidhar|kaha)(?: is| hai| tak)?(?: my| the| mera| mere)? (?:order|food|khana)|(?:my|mera|the) (?:order|food|khana) (?:where|kahan|kidhar|kaha|kab)|when will (?:my|the|it) (?:order |food )?(?:arrive|reach|come|be here)|(?:order|khana) kab (?:aayega|aaega|ayega|milega|tak)|(?:order|khana) (?:kaha|kahan|kidhar)(?! se )|order (?:place )?(?:ho (?:gaya|gya|chuka)|hua)) /.test(text)) return 'track';
   return undefined;
 }

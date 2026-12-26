@@ -15,7 +15,7 @@ import { replies } from '../genie/replies.js';
 import type { Dish } from '../genie/types.js';
 import { timeline } from '../orders/service.js';
 import type * as input from './input.js';
-import { eaters, everyone, readParty, review, shares, together, type Chosen, type Party, type Person, type Portion } from './party.js';
+import { eaters, eats, everyone, readParty, review, shares, together, type Chosen, type Party, type Person, type Portion, type Split } from './party.js';
 import { kitchen, mealtime, partOf, personal, plain, remembered, workOut, type Offered, type Product } from './propose.js';
 
 // Group orders (8E.4, 9B). Friends choose, the host decides. Nothing here places an order: a locked group goes to the checkout that every order
@@ -62,7 +62,9 @@ export function groupService(db: Tx, userId: string) {
     const line = (c: Chosen) => [...new Set((state.items.find(i => i.dish_id === c.dish)?.conflicts ?? []).flatMap(code => {
       if (!personalRules.includes(code)) return [code];
       if (!c.shared) return !breaks(people.find(p => p.id === c.person)!, code, all.get(c.dish)!) ? [] : [c.person === me.id ? code : 'member_limits'];
-      return people.some(p => breaks(p, code, all.get(c.dish)!)) ? [breaks(me, code, all.get(c.dish)!) || me.host && code !== 'dish_limit' ? code : 'member_limits'] : [];
+      const at = people.filter(p => eats(c, p.id));
+      // Food for everybody has rules that name nobody. For a few of them, the rule would tell whose it is.
+      return at.some(p => breaks(p, code, all.get(c.dish)!)) ? [at.includes(me) && breaks(me, code, all.get(c.dish)!) || me.host && at.length === people.length && code !== 'dish_limit' ? code : 'member_limits'] : [];
     }))];
     return { line, conflicts: [...new Set([...state.conflicts.filter(c => !personalRules.includes(c)), ...chosen.flatMap(line).filter(c => personalRules.includes(c) || c === 'member_limits'),
       ...(over(me.id) ? ['personal_budget'] : []), ...(people.some(p => p !== me && over(p.id)) ? ['member_limits'] : [])])] };
@@ -105,7 +107,8 @@ export function groupService(db: Tx, userId: string) {
         ...(checking ? { state: p.ready && p.ready === review(party, p, price) ? 'ready' as const : ownFood(p.id).length ? 'chosen' as const : p.proposal?.items.length ? 'proposed' as const : 'choosing' as const } : {}),
         // That something has to change, and not whose diet, allergy or money it is about. The other members do not even learn that.
         ...(me.host || p === me ? { attention: over(p.id) || ownFood(p.id).some(c => wrong(c).length > 0) } : {}) })),
-      shared: chosen.filter(c => c.shared).map(c => ({ ...line(c), conflicts: wrong(c) })),
+      shared: chosen.filter(c => c.shared).map(c => ({ ...line(c), conflicts: wrong(c), /** Who eats it, who pays, and by which portions. */ eat: people.filter(p => eats(c, p.id)).map(p => p.id), everybody: !c.split?.eat, pay: c.split?.pay ?? 'equal' as const, ...(c.split?.parts ? { parts: c.split.parts } : {}) })),
+      settle: { mode: group.settle, ...(group.settleParts ? { parts: group.settleParts } : {}) },
       mine: { name: me.name, diet: me.diet, allergens: me.allergens, budget: rupees(me.budget), remaining: rupees(me.budget - parts.get(me.id)!.total), over: over(me.id),
         conflicts: Object.fromEntries(ownFood(me.id).filter(c => wrong(c).length).map(c => [c.dish, wrong(c)])), taste: me.taste,
         saved: { diet: saved.diet, allergens: saved.allergens, budget: rupees(saved.budgetPaise) },
@@ -136,7 +139,10 @@ export function groupService(db: Tx, userId: string) {
   type Refusal = ReturnType<typeof refuse>;
   /** Runs one change under the lock of the group, so changes of several people happen one after the other. A refusal leaves everything as it was.
       asHost: the host's profile is locked first, in the order in which the cart does it. */
-  function change(id: string, asHost: boolean, work: (tx: Tx, party: Party) => Promise<Refusal | { data?: object } | void>) {
+  async function change(id: string, asHost: boolean, work: (tx: Tx, party: Party) => Promise<Refusal | { data?: object } | void>) {
+    try { return await changed(id, asHost, work); } catch (error) { if (error instanceof Undone) return { ...error.refusal, ...await answer(db, id) }; throw error; }
+  }
+  function changed(id: string, asHost: boolean, work: (tx: Tx, party: Party) => Promise<Refusal | { data?: object } | void>) {
     return db.transaction(async tx => {
       const profile = asHost ? await profileOf(tx, userId, true) : undefined;
       const party = await readParty(tx, id, true);
@@ -150,10 +156,12 @@ export function groupService(db: Tx, userId: string) {
   const bump = (tx: Tx, id: string, more: Partial<typeof groupOrders.$inferInsert> = {}) => tx.update(groupOrders).set({ ...more, version: sql`${groupOrders.version} + 1` as any, updatedAt: new Date() }).where(eq(groupOrders.id, id));
   /** The saved budget is for one order of the host alone. A group may cost more only when the host says so for it, which changes nothing else. */
   const above = (budget: number, saved: number, yes?: true) => budget > saved && !yes
-    ? refuse('over_saved_budget', `Your saved limit for one order is INR ${rupees(saved)}. A group may go above it only when you allow it for this group.`, { limit: rupees(saved) }) : { authorizedPaise: budget > saved ? budget : null };
+    ? refuse('over_saved_budget', `The order limit in your profile is INR ${rupees(saved)}. A group may go above it only when you allow it for this group.`, { limit: rupees(saved) }) : { authorizedPaise: budget > saved ? budget : null };
   const stale = (version: number) => refuse('stale_version', `The group changed since you looked at it. It is now at version ${version}. Check it again.`, { version });
   /** Food as it would be when this person had `next` in place of what they chose, for themselves or for everyone. */
-  const having = (party: Party, me: Person, shared: boolean, next: Map<string, number>): Party => ({ ...party, chosen: [...party.chosen.filter(c => !(c.person === me.id && c.shared === shared)), ...[...next].map(([dish, quantity]) => ({ person: me.id, dish, shared, quantity }))] });
+  const having = (party: Party, me: Person, shared: boolean, next: Map<string, number>, splits = splitsOf(party, me)): Party => ({ ...party, chosen: [...party.chosen.filter(c => !(c.person === me.id && c.shared === shared)),
+    ...[...next].map(([dish, quantity]) => { const split = shared ? splits.get(dish) : undefined; return { person: me.id, dish, shared, quantity, ...(split ? { split } : {}) }; })] });
+  const splitsOf = (party: Party, me: Person) => new Map(party.chosen.filter(c => c.shared && c.person === me.id && c.split).map(c => [c.dish, c.split!]));
   /** Why more food does not fit, or nothing. The same for a person who adds it, a suggestion that is shown and one that is taken. Somebody else's rule is
       never told apart from another of theirs, except what shared food has to leave out, which the host can see anyway. */
   async function refusedBy(tx: Tx, party: Party, after: Party, me: Person, touched: string[], shared: boolean, all: Map<string, Product>) {
@@ -161,8 +169,10 @@ export function groupService(db: Tx, userId: string) {
     if (next.some(c => c.quantity > most)) return refuse('quantity_limit', `A dish can be ordered 1 to ${most} times.`);
     const now = await judge(tx, after, all), was = await judge(tx, party, all);
     // A dish that somebody else took as well may have become wrong for them. That is no reason to keep it from this person.
-    const code = now.items.filter(i => touched.includes(i.dish_id)).flatMap(i => i.conflicts.filter(c => !personalRules.includes(c) || (shared ? party.people : [me]).some(p => breaks(p, c, all.get(i.dish_id)!))))[0];
+    const code = now.items.filter(i => touched.includes(i.dish_id)).flatMap(i => i.conflicts.filter(c => !personalRules.includes(c) || (shared ? eaters({ people: party.people, chosen: next }, i.dish_id) : [me]).some(p => breaks(p, c, all.get(i.dish_id)!))))[0];
     if (code === 'dish_limit' && !touched.some(id => breaks(me, code, all.get(id)!))) return somebody();
+    // For some of the group only, the name of the rule would say whose it is.
+    if (code && personalRules.includes(code) && shared && next.some(c => touched.includes(c.dish) && c.split?.eat) && !touched.some(id => next.some(c => c.dish === id && eats(c, me.id)) && breaks(me, code, all.get(id)!))) return somebody();
     if (code) return refuse(code, ({ closed: 'This kitchen is closed now.', wrong_city: `This kitchen cannot deliver to the host in ${group.city}.`, quantity_limit: `One order holds at most ${most} of a dish.`, dish_limit: 'This dish costs more than your own limit for one dish.' } as Record<string, string>)[code]
       ?? (shared ? 'This dish does not fit what everybody it is for can eat.' : code === 'diet' ? 'This dish does not fit your diet.' : 'This dish lists something you avoid.'));
     if (now.total > now.budget && now.total > was.total) return refuse('budget_exceeded', `That would make INR ${now.total}, INR ${now.excess} over the group’s limit of INR ${now.budget}.`, { limit: now.budget, total: now.total, excess: now.excess, remaining: was.remaining });
@@ -182,11 +192,12 @@ export function groupService(db: Tx, userId: string) {
   }
   /** One person's change of their own food or of the food for everyone. Whatever they choose answers what was suggested to them. */
   async function choosing(tx: Tx, party: Party, edit: z.output<typeof input.edit>) {
-    const { group, chosen } = party, me = mine(party)!, shared = edit.shared;
+    const { group, chosen, people } = party, me = mine(party)!, shared = edit.operation === 'share' || edit.shared;
     if (group.status !== 'open') return closed(group.status);
     // Food for the table spends everybody's money, so only the host puts it there.
     if (shared && !me.host) return refuse('host_only', 'Only the host adds food for everyone.');
-    const next = sums(party, me, shared), before = new Map(next);
+    const next = sums(party, me, shared), before = new Map(next), splits = splitsOf(party, me), split = edit.operation === 'add' || edit.operation === 'share' ? edit.split : undefined;
+    if (split && [...split.eat ?? [], ...Object.keys(split.parts ?? {})].some(id => !people.some(p => p.id === id))) return refuse('not_found', 'Somebody named here is not in the group any more. Look at it again.');
     const touched = edit.operation === 'add' ? edit.items.map(i => i.dish_id) : [edit.dish_id];
     const all = await products(tx, [...new Set([...chosen.map(c => c.dish), ...touched])], true);
     if (edit.operation === 'add') for (const i of edit.items) {
@@ -196,16 +207,17 @@ export function groupService(db: Tx, userId: string) {
       next.set(i.dish_id, (next.get(i.dish_id) ?? 0) + i.quantity);
     } else {
       if (!next.has(edit.dish_id)) return refuse('missing_line', 'You have not chosen this dish.');
-      if (edit.operation === 'set') next.set(edit.dish_id, edit.quantity); else next.delete(edit.dish_id);
+      if (edit.operation === 'set') next.set(edit.dish_id, edit.quantity); else if (edit.operation === 'remove') next.delete(edit.dish_id);
     }
+    if (split) for (const dish of touched) splits.set(dish, split);
     // Taking food away is always possible. More food has to fit, whatever else in the group still waits to be put right.
-    if ([...next].some(([dish, n]) => n > (before.get(dish) ?? 0))) {
-      const no = await refusedBy(tx, party, having(party, me, shared, next), me, touched, shared, all);
+    if (split || [...next].some(([dish, n]) => n > (before.get(dish) ?? 0))) {
+      const no = await refusedBy(tx, party, having(party, me, shared, next, splits), me, touched, shared, all);
       if (no) return no;
     }
-    if (next.size === before.size && [...next].every(([d, n]) => before.get(d) === n)) return;
+    if (!split && next.size === before.size && [...next].every(([d, n]) => before.get(d) === n)) return;
     await tx.delete(groupItems).where(and(eq(groupItems.personId, me.id), eq(groupItems.shared, shared)));
-    if (next.size) await tx.insert(groupItems).values([...next].map(([dishId, quantity]) => ({ personId: me.id, dishId, shared, quantity })));
+    if (next.size) await tx.insert(groupItems).values([...next].map(([dishId, quantity]) => ({ personId: me.id, dishId, shared, quantity, split: shared ? splits.get(dishId) ?? null : null })));
     if (!shared && me.proposal) await tx.update(groupPeople).set({ proposal: null }).where(eq(groupPeople.id, me.id));
     await bump(tx, group.id);
   }
@@ -298,21 +310,24 @@ export function groupService(db: Tx, userId: string) {
       };
       const fits = open.filter(p => may(me, p)), table = open.filter(p => people.every(x => may(x, p)));
       const ranked = [...fits].sort((a, b) => b.dish.rating - a.dish.rating || a.dish.price_paise - b.dish.price_paise || a.dish.id.localeCompare(b.dish.id));
-      return { version: group.version, dishes: ranked.map(p => ({ ...plain(p), ...(me.host ? { /** Fits everybody, so the host may put it on the table. */ table: table.includes(p) } : {}) })), hidden: rows.length - fits.length,
+      return { version: group.version, dishes: ranked.map(p => ({ ...plain(p), /** What it is within a meal, by its name. */ part: ({ whole: 'main', curry: 'main', base: 'base', side: 'side', sweet: 'sweet' } as const)[rolesOf(p.dish.name, p.restaurant.cuisine)[0]!], ...(me.host ? { /** Fits everybody, so the host may put it on the table. */ table: table.includes(p) } : {}) })), hidden: rows.length - fits.length,
         meals: { mine: meals(fits, 1, Math.min(left, spare(me))),
           // Everyone pays an equal part, so the person with the least left decides how much food for all may cost.
           table: me.host && people.length > 1 ? meals(table, people.length, Math.min(left, people.length * Math.min(...people.map(spare))), left) : [] } };
     },
 
     /** Joining twice changes nothing, so a repeated request is harmless. */
-    async join({ invitation, name, diet, allergens, budget }: z.output<typeof input.join>) {
+    async join({ invitation, name, diet, allergens, budget, accept_city }: z.output<typeof input.join>) {
       return db.transaction(async tx => {
-        const [group] = await tx.select({ id: groupOrders.id }).from(groupOrders).where(and(eq(groupOrders.inviteDigest, hash(invitation)), active)).for('update');
+        const [group] = await tx.select({ id: groupOrders.id, city: groupOrders.city }).from(groupOrders).where(and(eq(groupOrders.inviteDigest, hash(invitation)), active)).for('update');
         if (!group) return noInvitation();
         const [was] = await tx.select().from(groupPeople).where(and(eq(groupPeople.groupId, group.id), eq(groupPeople.userId, userId)));
         if (was?.removed) return noInvitation();
         if (was) return answer(tx, group.id);
         const [{ held }] = await tx.select({ held: count() }).from(groupPeople).where(and(eq(groupPeople.groupId, group.id), isNull(groupPeople.removed))) as [{ held: number }];
+        // One order, one kitchen and one destination. Whoever looks at food elsewhere says that they have seen where this goes.
+        const { city } = await profileOf(tx, userId);
+        if (city !== group.city && accept_city !== group.city) return refuse('other_city', `This group orders in ${group.city} and the food goes to the host there. You look at food in ${city}. Say that this is right before you join.`, { city: group.city, yours: city });
         if (held >= limits.people) return refuse('group_full', `This group already has ${limits.people} people.`);
         await tx.insert(groupPeople).values({ groupId: group.id, userId, name, diet, allergens, budgetPaise: budget === null ? null : paise(budget) });
         await bump(tx, group.id);
@@ -395,6 +410,7 @@ export function groupService(db: Tx, userId: string) {
       if (!party || !me) return missing();
       if (me.host) return refuse('host_stays', 'The host cannot leave. Cancel the group instead.');
       if (party.group.status === 'locked') return closed('locked');
+      if (party.group.status === 'open') await without(tx, party, me.id);
       // After an order the row only decides who may still look at it.
       await tx.delete(groupPeople).where(eq(groupPeople.id, me.id));
       if (party.group.status === 'open') await bump(tx, id);
@@ -404,6 +420,7 @@ export function groupService(db: Tx, userId: string) {
       if (party.group.status !== 'open') return closed(party.group.status);
       const other = party.people.find(p => p.id === person);
       if (!other || other.host) return refuse('not_found', 'This person is not in the group.');
+      await without(tx, party, other.id);
       await tx.delete(groupItems).where(eq(groupItems.personId, other.id));
       await tx.update(groupPeople).set({ removed: new Date(), proposal: null, ready: null }).where(eq(groupPeople.id, other.id));
       // They know the link, and could come back with it as somebody new or pass it on. A new one takes its place and ends when the old one would have.
@@ -426,16 +443,51 @@ export function groupService(db: Tx, userId: string) {
       await bump(tx, id, { budgetPaise: paise(budget), ...allowed });
     }),
 
+    /** How the bill is settled. Everybody it changes something for has to say again that they are done. */
+    settle: (id: string, { expected_version, mode, parts }: z.output<typeof input.settle>) => change(id, true, async (tx, party) => {
+      const { group, people } = party;
+      if (group.status !== 'open') return closed(group.status);
+      if (group.version !== expected_version) return stale(group.version);
+      if (parts && Object.keys(parts).some(p => !people.some(x => x.id === p))) return refuse('not_found', 'Somebody named here is not in the group any more. Look at it again.');
+      const set = { settle: mode, settleParts: parts ?? null }, all = await products(tx, [...new Set(party.chosen.map(c => c.dish))]), price = (d: string) => all.get(d)!.dish.price_paise, was = shares(party, price);
+      await tx.update(groupOrders).set(set).where(eq(groupOrders.id, id));
+      const after = (await readParty(tx, id))!, now = shares(after, price), short = after.people.filter(p => now.get(p.id)!.total > p.budget && now.get(p.id)!.total > was.get(p.id)!.total);
+      if (short.length) throw new Undone(short.some(p => p.userId === userId) ? refuse('personal_budget', `You would pay INR ${rupees(now.get(mine(after)!.id)!.total)}, over your own limit of INR ${rupees(mine(after)!.budget)}. To cover the whole bill, allow that amount for this group first.`) : somebody());
+      await bump(tx, id);
+    }),
+    /** One's own yes or no to a shared dish. Nobody pays for or is judged by food that they turned down. */
+    involve: (id: string, { dish_id, in: joining }: z.output<typeof input.involve>) => change(id, false, async (tx, party) => {
+      const { group, people, chosen } = party, me = mine(party)!, line = chosen.find(c => c.shared && c.dish === dish_id);
+      if (group.status !== 'open') return closed(group.status);
+      if (!line) return refuse('missing_line', 'This dish is not shared any more.');
+      const others = (line.split?.eat ?? people.map(p => p.id)).filter(p => p !== me.id), eat = joining ? [...others, me.id] : others;
+      const { [me.id]: _, ...parts } = line.split?.parts ?? {}, paid = Object.values(parts).some(n => n > 0), pay = line.split?.pay ?? 'equal';
+      if (joining === eats(line, me.id) && (joining || !line.split?.parts?.[me.id])) return;
+      const at = and(eq(groupItems.personId, line.person), eq(groupItems.dishId, dish_id), eq(groupItems.shared, true));
+      if (!eat.length) { await tx.delete(groupItems).where(at); await bump(tx, id); return; }
+      const split: Split = joining ? { ...line.split, eat, pay } : pay === 'custom' ? paid ? { eat, pay, parts } : { eat, pay: 'equal' } : { eat, pay };
+      if (joining) {
+        const all = await products(tx, [...new Set(chosen.map(c => c.dish))]), after = { ...party, chosen: chosen.map(c => c === line ? { ...c, split } : c) }, price = (d: string) => all.get(d)!.dish.price_paise, state = await judge(tx, after, all);
+        if (['diet', 'allergen', 'dish_limit'].some(code => breaks(me, code, all.get(dish_id)!))) return refuse('member_limits', 'This dish does not fit your own limits.');
+        if (shares(after, price).get(me.id)!.total > me.budget) return refuse('personal_budget', `Your part would be INR ${rupees(shares(after, price).get(me.id)!.total)}, over your own limit of INR ${rupees(me.budget)}.`);
+        if (state.conflicts.includes('budget_exceeded')) return refuse('budget_exceeded', 'The group is over its limit already.');
+      }
+      await tx.update(groupItems).set({ split }).where(at);
+      await bump(tx, id);
+    }),
+
     /** Ends choosing. Only what the host has just seen can be locked, and only when it fits everybody. */
-    lock: (id: string, { expected_version, everyone_ready }: z.output<typeof input.lock>) => change(id, true, async (tx, party) => {
+    lock: (id: string, { expected_version, everyone_ready, leave_unfinished }: z.output<typeof input.lock>) => change(id, true, async (tx, party) => {
       if (party.group.status !== 'open') return closed(party.group.status);
       if (party.group.version !== expected_version) return stale(party.group.version);
       const problem = await unfit(tx, party);
       if (problem) return problem;
-      if (everyone_ready) {
-        const all = await products(tx, [...new Set(party.chosen.map(c => c.dish))]), waiting = party.people.filter(p => !p.host && p.ready !== review(party, p, d => all.get(d)!.dish.price_paise)).length;
-        if (waiting) return refuse('not_ready', `${waiting} ${waiting === 1 ? 'person has' : 'people have'} not said that they are done. Nothing is locked.`, { waiting });
-      }
+      const all = await products(tx, [...new Set(party.chosen.map(c => c.dish))]), price = (d: string) => all.get(d)!.dish.price_paise, parts = shares(party, price);
+      const open = party.people.filter(p => !p.host && p.ready !== review(party, p, price)), waiting = open.length;
+      // Somebody who would pay for more than what they chose themselves has to have seen that. Nobody can say it for them.
+      const charged = open.filter(p => parts.get(p.id)!.total > 0 && (party.group.settle !== 'individual' || parts.get(p.id)!.shared > 0));
+      if (charged.length) return refuse('unreviewed_share', `${charged.length} ${charged.length === 1 ? 'person has' : 'people have'} not agreed to what they would pay for shared food or the common bill. Wait for them, take them off the shared food, or cover it yourself. Nothing is locked.`, { waiting, unreviewed: charged.length });
+      if (waiting && (everyone_ready || leave_unfinished !== waiting)) return refuse('not_ready', `${waiting} ${waiting === 1 ? 'person has' : 'people have'} not said that they are done. Nothing is locked.`, { waiting });
       await bump(tx, id, { status: 'locked' });
     }),
     /** Opens it again. The version moves on, so an approval that was asked for no longer counts. */
@@ -450,6 +502,19 @@ export function groupService(db: Tx, userId: string) {
     })
   };
 
+  /** Takes a person who goes out of everything that is shared, so nobody pays in their name. */
+  async function without(tx: Tx, party: Party, person: string) {
+    const at = (c: Chosen) => and(eq(groupItems.personId, c.person), eq(groupItems.dishId, c.dish), eq(groupItems.shared, true));
+    for (const c of party.chosen) if (c.shared && c.split) {
+      const { [person]: _, ...parts } = c.split.parts ?? {}, eat = c.split.eat?.filter(p => p !== person) ?? null;
+      if (eat && !eat.length) await tx.delete(groupItems).where(at(c));
+      else await tx.update(groupItems).set({ split: c.split.pay === 'custom' ? Object.values(parts).some(n => n > 0) ? { eat, pay: 'custom', parts } : { eat, pay: 'equal' } : { eat, pay: c.split.pay } }).where(at(c));
+    }
+    if (party.group.settleParts) {
+      const { [person]: _, ...parts } = party.group.settleParts, left = Object.values(parts).some(n => n > 0);
+      await tx.update(groupOrders).set(left ? { settleParts: parts } : { settle: 'individual', settleParts: null }).where(eq(groupOrders.id, party.group.id));
+    }
+  }
   /** Adds suggested food at today's prices, when their sum is the one that the person agreed to. */
   async function agree(tx: Tx, party: Party, items: Portion[], shared: boolean, expected: number) {
     const all = await products(tx, items.map(i => i.dish), true), total = items.reduce((sum, i) => sum + i.quantity * (all.get(i.dish)?.dish.price_paise ?? 0), 0);

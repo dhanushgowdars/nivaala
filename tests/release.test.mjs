@@ -90,17 +90,17 @@ test('address, token endpoint and cleanup over HTTP', { skip: !url }, async t =>
   const visit = async () => (await call('api/auth/guest', plain)).cookie;
   const place = async cookie => { const { body } = await call('api/profile', undefined, { cookie }); return [body.city, body.address, body.address_names?.name]; };
 
-  await t.test('an address that names another city is not saved without the person saying so', async () => {
+  await t.test('an address that names another city is not saved, whatever the person confirms', async () => {
     const who = login(), wrong = { ...plain, address: '4 Street, Mumbai' };
     const refused = await call('api/auth/signup', { ...who, profile: wrong });
     assert.deepEqual([refused.status, refused.body.code, refused.body.names, refused.body.served], [409, 'address_city', 'Mumbai', true]);
     assert.equal((await sql('select count(*)::int n from users where email=$1', [who.email]))[0].n, 0, 'no account is made');
-    const { cookie } = await call('api/auth/signup', { ...who, profile: { ...wrong, address_confirmed: true } });
-    assert.deepEqual(await place(cookie), ['Pune', '4 Street, Mumbai', undefined]);
-    // The yes was for this address in this city, and for nothing else.
-    for (const change of [{ address: '5 Street, Mumbai' }, { city: 'Delhi', address: '4 Street, Mumbai' }]) assert.equal((await call('api/profile', change, { cookie, method: 'PATCH' })).status, 409, JSON.stringify(change));
-    assert.deepEqual(await place(cookie), ['Pune', '4 Street, Mumbai', undefined]);
-    assert.equal((await call('api/profile', { city: 'Pune', address: '4 Street, Mumbai' }, { cookie, method: 'PATCH' })).status, 200, 'saving the same again is fine');
+    // A yes does not move a street into another city (9D). Older pages may still send it.
+    assert.equal((await call('api/auth/signup', { ...who, profile: { ...wrong, address_confirmed: true } })).body.code, 'address_city');
+    const { cookie } = await call('api/auth/signup', { ...who, profile: { ...wrong, address: '4 Street' } });
+    for (const change of [{ address: '5 Street, Mumbai' }, { address: '5 Street, Mumbai', address_confirmed: true }, { city: 'Delhi', address: '4 Street, Mumbai', address_confirmed: true }, { address: 'Vijayanagar, Mysuru', address_confirmed: true }])
+      assert.equal((await call('api/profile', change, { cookie, method: 'PATCH' })).status, 409, JSON.stringify(change));
+    assert.deepEqual(await place(cookie), ['Pune', '4 Street', undefined]);
     assert.equal((await call('api/profile', { city: 'Mumbai', address: '4 Street, Mumbai' }, { cookie, method: 'PATCH' })).status, 200);
     assert.equal((await call('api/profile', { city: 'Pune' }, { cookie, method: 'PATCH' })).status, 200);
     assert.deepEqual(await place(cookie), ['Pune', null, undefined], 'a move leaves the old street behind');
@@ -140,7 +140,9 @@ test('address, token endpoint and cleanup over HTTP', { skip: !url }, async t =>
     assert.equal((await call('api/profile', { address_confirmed: true }, { authorization: 'Bearer ' + token, method: 'PATCH' })).status, 401, 'a key cannot say yes for the person');
     assert.equal((await call('api/profile', { budget: 4000 }, { cookie, method: 'PATCH' })).status, 200, 'other changes are not blocked');
     assert.equal((await sql('select count(*)::int n from orders'))[0].n, 0);
-    assert.equal((await call('api/profile', { address_confirmed: true }, { cookie, method: 'PATCH' })).status, 200);
+    assert.equal((await call('api/profile', { address_confirmed: true }, { cookie, method: 'PATCH' })).body.address_names.name, 'Delhi', 'nor can the person');
+    assert.equal((await call('api/orders/preview', {}, { cookie })).body.code, 'address_city');
+    assert.equal((await call('api/profile', { address: '4 Street' }, { cookie, method: 'PATCH' })).status, 200, 'another address can');
     const next = (await call('api/orders/preview', {}, { cookie })).body;
     assert.equal((await call('api/orders', { confirmation_id: next.confirmation_id }, { cookie })).body.order.destination.city, 'Pune');
   });

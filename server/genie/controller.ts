@@ -1224,9 +1224,11 @@ async function turn({ db, userId, turnId, message: heard_, unsure = false, run, 
     return (open.length ? open : recent.slice(-1)).slice(-5).map(o => o.order_id);
   }
   async function existing(): Promise<TurnResult | undefined> {
-    const given = uuid.exec(message)?.[0].toLowerCase();
+    // A number is said as the pages show it, by its first eight signs, and only an own order is found by it.
+    const short = /\b[0-9a-f]{8}\b/i.exec(message)?.[0].toLowerCase();
+    const given = uuid.exec(message)?.[0].toLowerCase() ?? (short && /\border/i.test(message) ? (await orderService(db, userId).list_orders({ limit: 50, offset: 0 })).orders.find(o => o.order_id.startsWith(short))?.order_id : undefined);
     const ids = given ? [given] : await mine(request === 'cancel');
-    const mentionsOrder = !!given || / (?:order|food|khana) /.test(' ' + clean(message) + ' ');
+    const mentionsOrder = !!given || / (?:orders?|food|khana) /.test(' ' + clean(message) + ' ');
     const bare = /^(?:please )?(?:cancel|cancle|radd)(?: (?:it|this|that|karo|kar do|please|isko|kardo))*$|^(?:isko |ise )?cancel (?:karo|kar do|kardo)$/.test(clean(message));
     if (request === 'cancel') {
       // "Cancel the biryani" with a cart is about the cart.
@@ -1248,7 +1250,7 @@ async function turn({ db, userId, turnId, message: heard_, unsure = false, run, 
       if (!orders.length) return done('answer', request === 'track' ? given ? say.unknownOrder : say.noOrder : say.cancelRule);
       order = orders.at(-1);
       tracked = orders;
-      return done('order', [...orders.map(say.status), request === 'cancel_question' && say.cancelRule].filter(Boolean).join('\n'));
+      return done('order', [orders.length > 1 && say.running(orders.length), ...orders.map(say.status), request === 'cancel_question' && say.cancelRule].filter(Boolean).join('\n'));
     }
   }
 

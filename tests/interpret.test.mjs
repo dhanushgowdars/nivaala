@@ -37,3 +37,9 @@ test('an address is usable when it says more than the city', () => {
   for (const good of ['12 Lake View, Hill Road', 'Flat 4B, MG Road', '4 FC Road', 'Banjara Hills 12']) assert.equal(usable(good), true, good);
   for (const bad of [null, undefined, '', '  ', 'Pune', 'Pune, India', 'x', '411004', '....', 'Mumbai Mumbai']) assert.equal(usable(bad), false, String(bad));
 });
+
+test('9D: several orders are asked about like one, and an order that is being put together is not one of them', async () => {
+  const { aboutOrder } = await import('../server/genie/understand.ts');
+  for (const m of ['where are my orders', 'show my orders', 'mere orders kahan hain', 'my active orders', 'orders dikhao', 'what orders do i have', 'where is my order 0db06efb?']) assert.equal(aboutOrder(m), 'track', m);
+  for (const m of ['show my order', 'order me a pizza', 'repeat my last order', 'are my orders within budget', 'no orders today']) assert.equal(aboutOrder(m), undefined, m);
+});

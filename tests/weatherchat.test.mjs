@@ -47,7 +47,7 @@ test('Genie and the weather', { skip: !url }, async t => {
     assert.equal(plain.weather, undefined, 'neutral weather is not mentioned');
     all(wet);
     const body = await (await stage.person()).say(open, find());
-    assert.match(body.weather.says, /^Open-Meteo reports light rain and 24 °C in Pune, so I gave .*(?:Noodles|Dal Makhani).* a little more weight\.$/);
+    assert.match(body.weather.says, /^Open-Meteo reports light rain and 24 °C in Pune, so I put .*(?:Noodles|Dal Makhani).* a little higher\.$/);
     assert.ok(body.trace.some(x => x.weather && x.args.exclude_families.includes('biryani')));
     assert.equal(names(body)[0], names(plain)[0], 'half a star better stays ahead');
     const moved = body.options.filter(d => body.weather.dishes.includes(d.id));

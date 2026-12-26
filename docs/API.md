@@ -28,7 +28,9 @@ GET /api/profile returns the profile shape above. PATCH /api/profile accepts a n
 {"code":"address_city","names":"Mumbai","served":true,"error":"Nothing was saved. The address names Mumbai, and the delivery city is Pune. …"}
 ~~~
 
-If the person says the address is right, send the same body with `address_confirmed: true`. The yes is stored for exactly that address in that city, so a later change asks again. `{"address_confirmed":true}` alone confirms the saved address. Only the website session can do this, never an MCP token. A profile saved before this rule carries `address_names: {name, served}` until it is confirmed or corrected, and its previews and orders answer 409 `address_city` in REST, MCP and Genie. Other profile changes are not blocked. The check compares names in the text with a short list (`server/auth/place.ts`). It does not show that an address exists or lies in the city, and it misses places that are not in the list, streets, areas and PIN codes.
+No confirmation gets past this (9D). `address_confirmed` is still accepted, so older clients do not break, and it changes nothing: the address is corrected, or another delivery city is chosen. An address that was saved before that rule answers `address_city` at every preview and order, in REST, MCP and Genie, until it is corrected, and its profile carries `address_names: {name, served}`. Other profile changes are not blocked. The check compares names in the text with a short list (`server/auth/place.ts`). It does not show that an address exists or lies in the city, and it misses places that are not in the list, streets, areas and PIN codes.
+
+**Website and evaluator.** The site, its REST routes for an ordinary session and Genie also need a usable street address, else `address_missing`. A user of `POST /api/eval/token` and an assistant with a personal access key work with the city alone. No MCP tool has a new or required argument for an address.
 
 Errors use an error string with 400 invalid input, 401 invalid credentials or session, 403 missing mutation header, 409 duplicate email or address_city, 413 oversized body, 415 unsupported media, 429 throttled or 503 unconfigured database.
 
@@ -388,6 +390,18 @@ A refusal has `code` and `error`, sometimes `details` and the `group` as it is n
 
 Additions elsewhere, all optional: `cart.group` and `order.group` with `id` and `people`, on REST and MCP. A Genie reply has `group: true` when the person asks to order together or about their group, and `group_id` when one is going on. Cart edits other than `clear` answer `group_cart` while the cart holds a group. `group_changed` and `personal_budget` can appear in `conflicts`.
 
+### Who eats, who pays, who is done (9D)
+
+| Route | Who | Body | Does |
+|---|---|---|---|
+| POST `/api/groups/join` | Session | also `accept_city` | Needed, with the group's city, when the person's own city is another one. Without it 409 `other_city`. Their own profile stays as it is, and only the host needs an address |
+| POST `/api/groups/:id/items` | Host | `shared: true` with `split`, or `operation` `share` with `dish_id` and `split` | `split.eat`: the people who eat it, `null` for everybody. `split.pay`: `equal`, `host` or `custom`, the last with `parts` as portions for each person. The dish has to fit everybody who eats it, whoever pays |
+| POST `/api/groups/:id/involve` | Member | `dish_id`, `in` | Takes oneself off a shared dish, or back on |
+| POST `/api/groups/:id/settle` | Host | `expected_version`, `mode` `individual`, `equal`, `host` or `custom`, the last with `parts` | How the bill of the whole order is divided |
+| POST `/api/groups/:id/lock` | Host | also `leave_unfinished`: how many are not done | Without it, and with somebody not done, 409 `not_ready`. 409 `unreviewed_share` when one of them would pay for shared food or a part of a common bill, which nobody can say yes to for them |
+
+Parts are worked out on the server in paise and always add up to the order. `people[].total` is what each of them pays. A change of somebody's amount ends their "done". `profile.budget_from` is `start`, `person` or `null` (before this was kept): who set the order limit.
+
 ### A group ordered from itself, and its messages (9B)
 
 | Route | Who | Body | Does |
@@ -410,6 +424,7 @@ For the session of the site only. Answers only for the person's own plans, 404 o
 | POST `/api/plans/:id/budget`, `/close`, `/reopen` | `expected_version` and `budget`, or `{}` | |
 | POST `/api/plans/:id/parts/:part/items`, `/skip` | `expected_version` and `items` or `skipped` | Changes one kitchen |
 | POST `/api/plans/:id/parts/:part/preview`, `/order` | `{}`, `confirmation_id` | One order. What the plan has ordered and still wants stays within its amount and the saved budget, and a plan above ₹2,000 needs the second approval at each kitchen |
+| POST `/api/plans/:id/preview`, `/order` | `{}`, `confirmation_id` | Every kitchen that is still to be ordered, together (9D). The preview has `kitchens` with items, estimate and total, `total` of what is ordered now, `spent` before, `combined`, `limit` and `remaining`. All orders are placed in one transaction or none is: `orders`. The same `confirmation_id` again returns the same orders with `replayed: true`. A combined sum above ₹2,000 answers with a second `confirmation_id`. When one kitchen cannot be ordered nothing is, and `parts` names it with a `code` |
 
 ## Repeat and safety receipt (8F)
 

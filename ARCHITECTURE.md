@@ -330,6 +330,8 @@ A sentence becomes a frame: foods and kinds, wishes (hot, mild, sweet, light, fi
 
 Food that cannot be had is replaced only by its relatives (`kinOf`): the same family, then the same kind. Without any, Genie says so and offers other kinds as a question. Diet, allergens and amounts are not part of this. They are read by `restrictions.ts` and enforced by the commerce services as before.
 
+One reading serves every handler since 9D (`interpret.ts`, `lexicon.ts`). A word that is neither food on a menu, nor a wish, nor a limit is said to be unknown and never becomes a search. A yes to one named dish adds it with the number that was said. Adding never orders.
+
 ### An address before an order (9C)
 
 `orderService(…, { site: true })` refuses an order without a usable street with `address_missing`. The site's routes, groups, plans and Genie ask for it. Genie is told apart from outside assistants by its own two-minute token for a person who is no evaluation user. The evaluation endpoint and personal access keys keep their contract, which has no street in it. Usable means at least five letters or digits beyond the names of cities. Nothing looks the address up.
@@ -365,6 +367,10 @@ The delivery city's weather counts as for a meal of one kitchen, unless foods or
 One checkout serves three sources (`server/orders/source.ts`): the personal cart, a locked group and one kitchen of a meal plan. Each source says which food, whose limits and which total count. Everything after that is one code path: fresh prices, availability, diet, allergens, budget, preview, one or two approvals, one order, one receipt. A cart is only read and emptied for an order from the cart.
 
 A plan (`server/orders/plans.ts`, tables `meal_plans` and `meal_plan_parts`) belongs to one person and holds two to four kitchens. Each kitchen is its own order with its own yes. The money of the whole plan is checked every time, so splitting an order gets round neither the budget nor the second approval. `orders.plan_part_id` is unique, so no kitchen is ordered twice. One kitchen can fail while another is on its way, and the page says so.
+
+All open kitchens of a plan can also be ordered with one yes (9D). `checkoutPlan` locks the plan, judges every open kitchen as it would alone, and writes all orders in one transaction or none. The approval is a row of `source_approvals` for the plan. Each order gets its own digest from the same reference and the kitchen, so the same yes sent twice, or in two tabs, finds the same orders. The amount that decides about the second yes is that of the whole plan. Orders placed before are not touched.
+
+**Eating, paying and settling in a group (9D)** are three things (`server/groups/party.ts`). `group_items.split` says who eats a shared dish and who pays for it, `group_orders.settle` how the whole bill is divided. Diet and allergens look at who eats, limits at who pays. `divide` hands out whole paise, the odd ones to the first in a fixed order, so parts always add up. Each person's review digest holds their own amount and the settlement, so a change of either asks them again.
 
 A group limit above the host's saved budget needs the host's own yes on the page and holds for that group alone (`group_orders.authorized_paise`). The saved budget is never changed by it.
 
@@ -462,7 +468,7 @@ Signup and login share five attempts per normalized email per fixed minute and f
 
 **Evaluation users (P7.4A).** `users.evaluation_until` is set only by `POST /api/eval/token`, and a database constraint refuses it for anybody with an email. `server/auth/cleanup.ts` looks at no one else. It removes a user 7 days after the token ended (2 at least, because the daily count of model calls reads the turns of the last 24 hours) and only without a session, a personal key, a valid token, a running answer, or an order or message of the last 2 days. It locks 200 users at a time, skips those in use, and asks every condition again in the delete itself. Profile, cart, orders and conversations go with the user through foreign keys. `npm run db:cleanup` counts, and deletes only with `--delete --expect <count>`. Nothing starts it by itself. Guests and evaluation users from before migration 0007 cannot be told apart, so neither is ever removed.
 
-**Address and city (P7.4A).** One function in `server/auth/place.ts` serves the server and the page. A confirmation is a digest of city and address in `profiles.address_confirmed`, so it ends by itself when either changes. Saving asks, and checkout asks again for addresses that are older than the rule.
+**Address and city (P7.4A).** One function in `server/auth/place.ts` serves the server and the page. Since 9D no confirmation counts: an address that names another place is corrected before anything is saved or ordered, and `profiles.address_confirmed` is left empty. Saving asks, and checkout asks again for addresses that are older than the rule.
 
 ## Storage and future trust boundaries
 

@@ -153,6 +153,68 @@ test('a meal from several kitchens is ordered kitchen by kitchen', { skip: !url 
     assert.equal((await api(user, at(plan, 1) + '/preview', {})).body.code, 'preview');
   });
 
+  await t.test('9D: all kitchens that are left, with one yes', async () => {
+    const all = (user, plan, confirmation_id) => api(user, `plans/${plan.id}/${confirmation_id ? 'order' : 'preview'}`, confirmation_id ? { confirmation_id } : {});
+    const user = await stage.person({ budget: 1000 });
+    await api(user, 'cart/items', { dish_id: 'D7021', quantity: 2 });
+    const cart = await cartOf(user), plan = await make(user), alone = (await api(user, at(plan, 0) + '/preview', {})).body, open = (await all(user, plan)).body;
+    assert.deepEqual([open.code, open.stage, open.preview.total, open.preview.combined, open.preview.limit, open.preview.remaining, open.preview.kitchens.map(k => [k.restaurant.id, k.total, k.items[0].quantity, k.items[0].unit_price, k.eta.minutes > 0])],
+      ['preview', 1, 450, 450, 600, 150, [['R701', 250, 1, 250, true], ['R702', 200, 2, 100, true]]]);
+    assert.equal((await ordersOf(plan)).length, 0, 'looking orders nothing');
+    // Pressed often and in two tabs: every kitchen once.
+    const pressed = await Promise.all(Array.from({ length: 5 }, () => all(user, plan, open.confirmation_id)));
+    assert.deepEqual([...new Set(pressed.map(r => r.body.orders.map(o => o.order_id).join()))].length, 1);
+    assert.deepEqual([pressed.map(r => r.status), pressed.filter(r => r.body.replayed).length, (await ordersOf(plan)).length, states(pressed[0].body.plan)], [[200, 200, 200, 200, 200], 4, 2, ['placed', 'placed']]);
+    assert.deepEqual(await cartOf(user), cart);
+    assert.equal((await api(user, at(plan, 0) + '/order', { confirmation_id: alone.confirmation_id })).body.code, 'already_ordered', 'the earlier yes for one of them is over');
+    assert.equal((await all(user, plan)).body.code, 'already_ordered');
+    for (const o of pressed[0].body.orders) assert.equal((await api(user, `orders/${o.order_id}/receipt`)).body.receipt.source, 'plan');
+
+    // What was ordered or left out before is not ordered again, and its money counts.
+    const part = await make(user, wanted({ R701: [['D7001']], R702: [['D7011']], R703: [['D7021']] }));
+    const { order } = (await orderPart(user, part, 0)).body, rest = (await all(user, part)).body;
+    assert.deepEqual([rest.preview.kitchens.map(k => k.restaurant.id), rest.preview.spent, rest.preview.total, rest.preview.combined], [['R702', 'R703'], 250, 220, 470]);
+    const done = (await all(user, part, rest.confirmation_id)).body;
+    assert.deepEqual([done.orders.length, done.plan.parts[0].order.order_id, done.plan.spent], [2, order.order_id, 470]);
+
+    // One that cannot be ordered stops all of them, by name, and nothing is half ordered.
+    const shut = await make(user), yes = (await all(user, shut)).body;
+    await db.query("update restaurants set is_open = false where id = 'R702'");
+    try {
+      const no = await all(user, shut, yes.confirmation_id);
+      assert.deepEqual([no.status, no.body.code, no.body.parts, (await ordersOf(shut)).length, states(no.body.plan)], [409, 'closed', [{ part: shut.parts[1].id, code: 'closed' }], 0, ['pending', 'failed']]);
+      const without = (await api(user, at(shut, 1) + '/skip', { expected_version: no.body.plan.version, skipped: true })).body.plan;
+      const next = (await all(user, without)).body;
+      assert.deepEqual([next.preview.kitchens.length, (await all(user, without, next.confirmation_id)).body.orders.length], [1, 1]);
+    } finally { await db.query("update restaurants set is_open = true where id = 'R702'"); }
+
+    // A price, the address or the plan that changes needs a new yes. Somebody else has none at all.
+    const other = await stage.person({ budget: 1000 }), late = await make(user), old = (await all(user, late)).body;
+    assert.deepEqual([(await all(other, late)).status, (await all(other, late, old.confirmation_id)).status], [404, 404]);
+    await db.query("update dishes set price_paise = 11000 where id = 'D7011'");
+    try { assert.equal((await all(user, late, old.confirmation_id)).body.code, 'changed_snapshot'); } finally { await db.query("update dishes set price_paise = 10000 where id = 'D7011'"); }
+    await db.query("update profiles set address = '9 New Street', revision = revision + 1 where user_id = (select user_id from meal_plans where id = $1)", [late.id]);
+    assert.equal((await all(user, late, old.confirmation_id)).body.code, 'changed_profile');
+    await db.query("update profiles set address = '9 New Street, Delhi', revision = revision + 1 where user_id = (select user_id from meal_plans where id = $1)", [late.id]);
+    assert.equal((await all(user, late)).body.code, 'address_city');
+    assert.equal((await ordersOf(late)).length, 0);
+
+    // Above ₹2,000 together, though no kitchen is: two answers, and the first one orders nothing.
+    const rich = await stage.person({ budget: 5000 }), big = await make(rich, wanted({ R701: [['D7003'], ['D7001']], R702: [['D7013']] }, { budget: 3000 })), first = (await all(rich, big)).body;
+    const second = (await all(rich, big, first.confirmation_id)).body;
+    assert.deepEqual([first.preview.additional_approval_required, second.code, second.stage, (await ordersOf(big)).length], [true, 'additional_confirmation_required', 2, 0]);
+    assert.equal((await all(rich, big, first.confirmation_id)).body.code, 'invalid_confirmation', 'the first yes twice is not two');
+    const both = (await all(rich, big, second.confirmation_id)).body;
+    assert.deepEqual([both.orders.length, both.plan.spent], [2, 2300]);
+    for (const o of both.orders) assert.equal((await api(rich, `orders/${o.order_id}/receipt`)).body.receipt.approvals.length, 2);
+    // The single and the common way at the same moment: each kitchen once.
+    const two = await stage.person({ budget: 1000 }), race = await make(two), [one, lot] = [(await api(two, at(race, 0) + '/preview', {})).body, (await all(two, race)).body];
+    await Promise.all([api(two, at(race, 0) + '/order', { confirmation_id: one.confirmation_id }), all(two, race, lot.confirmation_id)]);
+    const got = await ordersOf(race);
+    assert.ok(got.length === 1 || got.length === 2);
+    assert.equal(new Set(got.map(o => o.id)).size, got.length);
+  });
+
   await t.test('Genie makes the plan that was chosen and orders nothing', async () => {
     for (const [ask, take] of [['biryani and dessert from two different kitchens under ₹600', 'order plan 1'], ['do alag kitchen se biryani aur meetha chahiye 600 tak', 'plan 1 order karo'], ['biryani and dessert from two different kitchens under ₹600', 'order the first plan']]) {
       const user = await stage.person({ budget: 1000 });

@@ -1,7 +1,7 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {and,count,desc,eq,inArray,sql} from 'drizzle-orm';
 import type {NodePgDatabase as DB} from 'drizzle-orm/node-postgres';
-import {approvals,carts,cartItems,groupOrders,mealPlanParts,mealPlans,orderLimits,orders,orderItems,sourceApprovals,users} from '../db/schema.js';
+import {approvals,carts,cartItems,groupOrders,mealPlanParts,mealPlans,orderLimits,orders,orderItems,profiles,sourceApprovals,users} from '../db/schema.js';
 import {openQuestion} from '../auth/service.js';
 import {usable} from '../auth/place.js';
 import type {assess} from '../commerce/cart.js';
@@ -9,7 +9,8 @@ import {describe,unplaced} from '../commerce/refusals.js';
 import {estimate} from '../commerce/search.js';
 import {agreed} from '../groups/party.js';
 import {record,type Receipt} from './receipt.js';
-import {basketOf,type Source} from './source.js';
+import {assessPart,basketOf,productsOf,readPlan,type Source} from './source.js';
+import {readLimits} from '../commerce/limits.js';
 
 
 export type OrderSummary = {
@@ -158,6 +159,81 @@ export function orderService(db:DB,userId:string,{site=false}:{site?:boolean}={}
       return reconcile(tx,userId,order!.id);
     });
   }
+  /** Every kitchen of a plan that is still to be ordered, with one yes (9D). All of them are placed in one transaction or none is, so there is no half of it
+      to put right. Each kitchen is judged as when it is ordered alone, the amounts that ask for a second yes are those of the whole plan, and what was
+      ordered before is neither touched nor ordered again. */
+  function checkoutPlan(id:string,reference?:string) {
+    const followed = async (tx:DB,ids:string[])=>{ const all = []; for(const x of ids) { const found = await reconcile(tx,userId,x); if(found.order) all.push(found.order); } return all; };
+    const conflict = (code:string,reason?:string)=>unplaced(code,reference!==undefined,reason);
+    // One yes, several orders: each has its own mark made from the same reference, so the same yes sent twice finds them all.
+    const mark = (part:string)=>hash(reference+':'+part);
+    return db.transaction(async tx=>{
+      const [profile] = await tx.select().from(profiles).where(eq(profiles.userId,userId)).for('update');
+      if(!profile) throw Error('Missing profile');
+      const plan = await readPlan(tx,userId,id,true);
+      if(!plan) return conflict('not_found');
+      if(reference!==undefined) {
+        const marks = new Set(plan.parts.map(p=>mark(p.id))), mine = plan.parts.flatMap(p=>{ const o = plan.placed.get(p.id); return o && marks.has(o.digest) ? [o] : []; });
+        if(mine.length) return {orders:await followed(tx,mine.map(o=>o.id)),replayed:true};
+      }
+      if(plan.plan.closed) return conflict('plan_closed');
+      const open = plan.parts.filter(p=>!p.skipped && !plan.placed.has(p.id));
+      if(!open.length) return conflict('already_ordered','Every kitchen of this plan was ordered or left out already.');
+      const {revision} = profile, version = plan.plan.version, digest = reference===undefined ? null : hash(reference);
+      let pending:typeof sourceApprovals.$inferSelect|undefined;
+      if(digest) {
+        [pending] = await tx.select().from(sourceApprovals).where(and(eq(sourceApprovals.userId,userId),eq(sourceApprovals.digest,digest),eq(sourceApprovals.planId,id))).for('update');
+        if(!pending) return conflict('invalid_confirmation');
+        if(pending.version!==version) return conflict('changed_cart');
+        if(pending.revision!==revision) return conflict('changed_profile');
+      }
+      const limits = await readLimits(tx,userId), all = await productsOf(tx,[...new Set(plan.parts.flatMap(p=>p.items.map(i=>i.dish)))],true);
+      const judged = open.map(part=>({part,...assessPart(plan,part,all,profile,limits)})), {sums} = judged[0]!;
+      // One kitchen that cannot be ordered stops all of them, and is named, so nothing is ordered that the person did not see together.
+      const bad = judged.filter(j=>!j.current.valid);
+      if(bad.length) {
+        const {error,details} = describe(bad[0]!.current,{profile,limits,products:all,plan});
+        return {...conflict(bad[0]!.current.conflicts[0]!,error),details,parts:bad.map(j=>({part:j.part.id,code:j.current.conflicts[0]!}))};
+      }
+      if(openQuestion(profile)) return conflict('address_city');
+      if(site && !usable(profile.address)) {
+        const [who] = await tx.select({evaluation:users.evaluationUntil}).from(users).where(eq(users.id,userId));
+        if(!who?.evaluation) return conflict('address_missing');
+      }
+      const kitchens = judged.map(({part,current})=>{
+        const own = part.items.map(i=>all.get(i.dish)!), {restaurant:r} = own[0]!, eta = estimate(r,Math.max(...own.map(p=>p.dish.prep_minutes)),{...profile,budget:profile.budgetPaise/100});
+        return {part:part.id,position:part.position,current,restaurant:{id:r.id,name:r.name},eta};
+      });
+      const asksTwice = sums.total>200000;
+      const preview = {kitchens:kitchens.map(({current,...k})=>({...k,items:current.items,total:current.total})),total:sums.pending/100,spent:sums.spent/100,combined:sums.total/100,limit:sums.limit/100,remaining:(sums.limit-sums.total)/100,
+        destination:{city:profile.city,source:kitchens[0]!.eta.origin},additional_approval_required:asksTwice,profile_revision:revision};
+      const binding = (step:number)=>hash(JSON.stringify([step,preview,profile,limits,plan.plan.id,plan.plan.budgetPaise,plan.parts.map(p=>[p.id,p.items,p.skipped]),[...plan.placed.values()].map(o=>[o.id,!!o.cancelled])]));
+      const now = await clock(tx), stage = pending?.stage ?? 1;
+      if(pending && now>=pending.expires) return conflict('expired_confirmation');
+      if(pending && (pending.binding!==binding(stage) || (stage===2 && !asksTwice))) return conflict('changed_snapshot');
+      const own = eq(sourceApprovals.planId,id);
+      if(!pending || (stage===1 && asksTwice)) {
+        const confirmation_id = randomBytes(32).toString('hex'), expires = new Date(+now+300000), next = pending?2:1;
+        await tx.delete(sourceApprovals).where(own);
+        await tx.insert(sourceApprovals).values({userId,planId:id,digest:hash(confirmation_id),version,revision,stage:next,binding:binding(next),created:now,expires});
+        return {code:pending?'additional_confirmation_required':'preview',preview,confirmation_id,expires_at:expires,stage:next};
+      }
+      // An open question about one of these kitchens alone is over as well.
+      await tx.delete(sourceApprovals).where(own);
+      await tx.delete(sourceApprovals).where(inArray(sourceApprovals.partId,open.map(p=>p.id)));
+      const ids:string[] = [];
+      for(const {part,current,restaurant:kitchen,eta} of kitchens) {
+        const receipt = record({current,profile,limits,plan,stage,asked:pending.created,now,kitchen}), price = (dish:string)=>all.get(dish)!.dish.price_paise;
+        const [order] = await tx.insert(orders).values({userId,version,source:'plan',digest:mark(part),planPartId:part,receipt,total:current.items.reduce((sum,i)=>sum+i.quantity*price(i.dish_id),0),
+          summary:{restaurant:kitchen,destination:{city:profile.city,source:eta.origin},eta},placed:now,observed:now}).returning({id:orders.id});
+        await tx.insert(orderItems).values(current.items.map(({dish_id,quantity,unit_price,line_total,...detail})=>({orderId:order!.id,dishId:dish_id,quantity,price:price(dish_id),detail})));
+        ids.push(order!.id);
+      }
+      await tx.update(mealPlanParts).set({error:null}).where(inArray(mealPlanParts.id,open.map(p=>p.id)));
+      await tx.update(mealPlans).set({version:version+1,updatedAt:now}).where(eq(mealPlans.id,id));
+      return {orders:await followed(tx,ids)};
+    });
+  }
   /** Newest first. Reads the current status without writing it, so listing never competes with checkout. */
   async function list_orders({limit,offset}:{limit:number,offset:number}) {
     const mine = eq(orders.userId,userId);
@@ -188,6 +264,9 @@ export function orderService(db:DB,userId:string,{site=false}:{site?:boolean}={}
     /** A group or one kitchen of a plan, for the site's own routes. */
     preview_of:(source:Exclude<Source,{kind:'cart'}>)=>checkout(undefined,source),
     place_of:(source:Exclude<Source,{kind:'cart'}>,confirmation_id:string)=>checkout(confirmation_id,source),
+    /** All kitchens of a plan that are left, together. */
+    preview_plan:(id:string)=>checkoutPlan(id),
+    place_plan:(id:string,confirmation_id:string)=>checkoutPlan(id,confirmation_id),
     track_order:(id:string)=>db.transaction(tx=>reconcile(tx,userId,id)),
     cancel_order:(id:string)=>db.transaction(tx=>reconcile(tx,userId,id,true))
   };

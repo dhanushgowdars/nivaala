@@ -93,6 +93,8 @@ export function groupRoutes(db?: NodePgDatabase) {
   act('plan', input.take, (s, id, data) => s.take(id, data));
   act('proposal', input.proposal, (s, id, data) => s.propose(id, data));
   act('ready', input.ready, (s, id, data) => s.ready(id, data));
+  act('settle', input.settle, (s, id, data) => s.settle(id, data));
+  act('involve', input.involve, (s, id, data) => s.involve(id, data));
   act('lock', input.lock, (s, id, data) => s.lock(id, data));
   act('unlock', input.nothing, (s, id) => s.unlock(id));
   // The host's approval. It goes through the checkout of every order, from the group itself, and no cart is read or changed by it.

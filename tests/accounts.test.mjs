@@ -89,7 +89,7 @@ test('disposable PostgreSQL accounts over HTTP', { skip: !url }, async t => {
     await request('profile', 400, { budget: -1 }, signed.cookie);
     await request('profile', 400, { userId: second.data.id, budget: 1 }, signed.cookie);
     await request('profile', 200, { budget: 123.45 }, signed.cookie);
-    assert.deepEqual((await request('profile', 200, undefined, first.cookie)).data, { ...profile, budget: 123.45 });
+    assert.deepEqual((await request('profile', 200, undefined, first.cookie)).data, { ...profile, budget: 123.45, budget_from: 'person' });
     assert.deepEqual((await request('profile', 200, undefined, second.cookie)).data, profile);
     await request('auth/logout', 204, {}, signed.cookie);
     await request('auth/me', 401, undefined, signed.cookie);

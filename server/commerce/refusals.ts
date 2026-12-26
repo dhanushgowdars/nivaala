@@ -85,7 +85,7 @@ const checkout: Record<string, string> = {
   not_found: 'It was not found.', not_locked: 'Lock the group first, so nobody changes it while it is ordered.', group_closed: 'This group is over. Nothing more is ordered from it.',
   already_ordered: 'This kitchen of the plan was ordered already.', plan_closed: 'This kitchen is not part of the plan any more.',
   empty_cart: 'The cart is empty. Add a dish first.',
-  address_city: 'The saved address names another city than the delivery city. The user has to correct or confirm it on the Nivaala website. Do not guess it and do not order.',
+  address_city: 'The saved address names another city than the delivery city. The user has to correct the address or the delivery city on the Nivaala website. Confirming it as it is does not help. Do not guess it and do not order.',
   address_missing: 'There is no delivery address yet. The user has to add one on the Nivaala website. Do not guess it and do not order.',
   invalid_confirmation: `This is not the latest confirmation reference for this user. ${again}`,
   expired_confirmation: `The confirmation reference is older than five minutes. ${again}`,

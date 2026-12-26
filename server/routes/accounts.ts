@@ -105,7 +105,7 @@ export function accountRoutes(db?: NodePgDatabase) {
   }));
 
   const elsewhere = (res: express.Response, city: string, { name, served }: { name: string, served: boolean }) => { res.status(409).json({ code: 'address_city', names: name, served,
-    error: `Nothing was saved. The address names ${name}, and the delivery city is ${city}. Correct one of them, or send address_confirmed: true if the person says the address is in ${city}.` }); };
+    error: `Nothing was saved. The address names ${name}, and the delivery city is ${city}. Correct the address or choose the other city. A confirmation alone does not settle it.` }); };
   const outside = (res: express.Response) => { res.status(400).json({ error: 'Location is outside the selected city' }); };
   const limit = throttle();
   router.post('/auth/signup', limit, validate(signup, async (data, res) => {
@@ -167,7 +167,7 @@ export function accountRoutes(db?: NodePgDatabase) {
   // through set_limit, as before, and never above the profile budget.
   const shown = async (id: string) => {
     const saved = await service!.read(id);
-    return { saved: { city: saved.city, diet: saved.diet, allergens: saved.allergens, budget: saved.budget },
+    return { saved: { city: saved.city, diet: saved.diet, allergens: saved.allergens, budget: saved.budget, ...(saved.budget_from ? { budget_from: saved.budget_from } : {}) },
       order: presentLimits(await limitService(db!, id).read()) ?? { allergens: [] } };
   };
   router.get('/limits', authenticated, async (_, res) => { res.json(await shown(res.locals.user.id)); });
