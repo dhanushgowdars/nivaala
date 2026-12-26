@@ -394,4 +394,4 @@ Both routes take the sign-in of the other order routes, answer only for the call
 
 ## Compared plans in chat (8G)
 
-A reply of `POST /api/chat` may carry `plans:{text,limit,spent,options}`. Each option has `kind` (`recommended`, `one`, `cheaper`, `faster`), `total`, `left`, `minutes`, `covers`, `missing`, `why` and `parts`, one for a kitchen, in the shape of an offered meal. `text` is the part of `reply` that says the same. No route and no MCP tool was added.
+A reply of `POST /api/chat` may carry `plans:{text,limit,spent,until,options}`. `until` is when Genie stops counting the kitchens together. Checkout limits each order by itself, before and after. Each option has `kind` (`recommended`, `one`, `cheaper`, `faster`), `total`, `left`, `minutes`, `covers`, `missing`, `why` and `parts`, one for a kitchen, in the shape of an offered meal. `text` is the part of `reply` that says the same. No route and no MCP tool was added.

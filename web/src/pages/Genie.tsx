@@ -149,7 +149,7 @@ function Plans({ of, last, hi }: { of: NonNullable<Reply['plans']>, last: boolea
     {p.why.length > 0 && <p className="soft small why"><b>Why:</b> {p.why.join('; ')}.</p>}
     <div className="meals">{p.parts.map((m, x) => <MealCard key={m.restaurant_id} of={m} label={`Plan ${i + 1}, ${m.restaurant}`} lead={p.parts.length > 1 ? `${x + 1}. ` : undefined} left={`About ${m.minutes} min for this delivery, an estimate`}>
       {m.ordered ? <p className="yes"><Icon name="check" size={16} />Ordered</p> : last && <button className="btn line wide" disabled={working} onClick={() => ask(hi ? `kitchen ${x + 1} of plan ${i + 1} add kar do` : `Add kitchen ${x + 1} of plan ${i + 1}`)}>Add from {m.restaurant}, {inr(m.total)}</button>}</MealCard>)}</div></section>)}
-    <p className="soft small">A plan is not an order. Each kitchen is checked again, added only when you say so, and ordered only after you approve it.</p></div>;
+    <p className="soft small">A plan is not an order. Each kitchen is checked again, added only when you say so, and ordered only after you approve it.{of.until && ` Genie counts the kitchens together until ${new Date(of.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} (${day(of.until)}). Checkout limits each order by itself.`}</p></div>;
 }
 
 /** A refused change always comes with ways forward. The cart is as it was until one is chosen. */
@@ -203,7 +203,7 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
   const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
   // Why past orders counted stands right above the list it is about, never out of sight below it.
-  const memory = first && r.memory, daytime = first && r.daytime, weather = (first || r.meals) && r.weather;
+  const memory = first && r.memory, daytime = first && r.daytime, weather = (first || r.meals || r.plans) && r.weather;
   const surprise = first && r.surprise;
   const list = [memory, daytime, weather, surprise].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, r.plans ? turn.text.replace(r.plans.text, '').trim() : turn.text);
   const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/m, () => opening(r.options!, r.language === 'hi'))

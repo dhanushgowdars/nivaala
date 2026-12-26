@@ -120,7 +120,7 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | server/genie/mcp.ts | Official SDK client on loopback with a two-minute bearer for the current user |
 | server/genie/seal.ts | AES-256-GCM for confirmation references |
 
-**Consent.** The model is offered six tools. `place_order` and `cancel_order` are not among them. A preview ends the turn and code writes its text. The next message approves only when every word is on a short list. "do" is excluded outside "kar do" because it also means two. Unclear agreement such as "ok" or "looks good" is on a second list: it keeps the preview with its original expiry and Genie asks again (P6e). Any other message clears the approval in the same transaction that accepts the message, so a later crash cannot revive it. One turn submits at most one reference.
+**Consent.** The model is offered six tools backed by MCP, and `plan_food`, which is Genie's own (9A, below). `place_order` and `cancel_order` are not among them. A preview ends the turn and code writes its text. The next message approves only when every word is on a short list. "do" is excluded outside "kar do" because it also means two. Unclear agreement such as "ok" or "looks good" is on a second list: it keeps the preview with its original expiry and Genie asks again (P6e). Any other message clears the approval in the same transaction that accepts the message, so a later crash cannot revive it. One turn submits at most one reference.
 
 **Concurrency.** A 90-second lease admits one turn per conversation. A lease alone is not enough: a second yes sent with the first could run after it and approve the new stage 2 challenge unseen. Each message therefore names the reply it answers, and an outdated one is refused.
 
@@ -346,7 +346,13 @@ The reply names the reason: no answer, busy, the limit of the day, or this perso
 
 `server/genie/plan.ts`, pure, no model. A request is split into needs: a main course or the named foods or cuisines, and a dessert. Each kitchen offers its best, cheapest and fastest way to meet each need, the main course through the meal builder's `combine`. All combinations under the one limit and within three kitchens are compared: more of the request first, then fewer kitchens, then the points of the food. Several kitchens are recommended only when they cover what one cannot.
 
-A plan is kept in the conversation and changes nothing. "Add kitchen 1" looks every unordered part up again (price, availability, restrictions, the combined sum with what was ordered since) and then adds that one kitchen as an ordinary meal, with the same questions before a cart is replaced. Each order has its own checkout and approval. There is no combined checkout, and the combined budget is held by Genie, not by checkout.
+The delivery city's weather counts as for a meal of one kitchen, unless foods or cuisines were named, and past orders count as there. A plan is kept in the conversation for 60 minutes, is dropped when the person moves to another city, and changes nothing. Orders placed since that hold a dish of any compared plan count against the one limit, also when another plan is followed. "Add kitchen 1" looks every unordered part up again (price, availability, restrictions, the combined sum with what was ordered since) and then adds that one kitchen as an ordinary meal, with the same questions before a cart is replaced. Each order has its own checkout and approval. There is no combined checkout, and the combined budget is held by Genie, not by checkout.
+
+### Wording no rule knows (9A)
+
+The planners above read known wordings. Anything else goes to the model, which until 9A could only search single dishes. It is now also offered `plan_food` (`server/genie/intent.ts`): `kind` is `meal`, `surprise` or `repeat`, with a few facts about a meal. It is not an MCP tool and writes nothing. Code checks the arguments against the schema, keeps only foods the message names, reads the number of people and cuisines itself where it can, and then runs the same planner as for known words, so the answer is an offer that needs the person's own yes. An amount the person said limits the whole offer. A diet or an allergy the model passes can only make the search stricter and shows among the limits. A request for one dish is sent back to the search.
+
+What a real model makes of it is not measured. The tool adds about 1,000 characters to every request.
 
 ### Preference memory (8C)
 

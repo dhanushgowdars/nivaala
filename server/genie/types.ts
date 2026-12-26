@@ -143,7 +143,7 @@ export type TurnResult = {
   meals?: (Combination & { limit: number, left: number, why: string[] })[],
   /** Meals compared across kitchens. text is the part of the reply that says the same as these, so a page that draws them can leave it out.
       spent: what orders of this plan have cost already. */
-  plans?: { text: string, limit: number, spent: number, options: (Omit<Plan, 'parts'> & { left: number, why: string[], parts: (Combination & { limit: number, left: number, why: string[], ordered?: boolean })[] })[] },
+  plans?: { text: string, limit: number, spent: number, /** The shared limit is counted until then. */ until: string, options: (Omit<Plan, 'parts'> & { left: number, why: string[], parts: (Combination & { limit: number, left: number, why: string[], ordered?: boolean })[] })[] },
   /** The limits exclude each other. What each way out costs, and what never changes. */
   tradeoff?: Tradeoff,
   /** outside: the message was not about food, so nothing was done. mixed: only its food part was handled. */

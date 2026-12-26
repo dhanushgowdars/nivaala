@@ -171,7 +171,26 @@ Built on `ab952c6`. TESTED on this computer: scripted model that is given no ste
 | Diet, allergens, city, availability, budget on every part | TESTED | The preferences of the signed-in person. Diets of different eaters are not planned apart, group ordering stays one kitchen |
 | Nothing added by comparing, each kitchen looked up again and added on its own, no silent replacement | TESTED | |
 | One budget for all kitchens, orders placed since counted | TESTED | Held by Genie while the plan lasts (60 minutes, one conversation). Checkout itself limits each order, not the sum |
-| Preference memory counts and is named when it changes the recommendation | Built | No test of its own. Weather is not counted in plans |
+| Preference memory and the weather count, and are named when they change the recommendation | TESTED in 9A, intent.test.mjs | Until 9A, naming "different kitchens" switched memory off, and weather was not counted. Surprise-me does not compare kitchens |
+
+## Integration and quality (9A)
+
+On `ae1561d`. TESTED on this computer with a scripted model: `tests/intent.test.mjs`. No request to a real model, nothing on Neon, nothing deployed. No migration, no MCP tool.
+
+| Finding | Correction | Limit |
+|---|---|---|
+| Unfamiliar wording could reach no planner, only the dish search | A tool of Genie's own, `plan_food`, leads to the meal, multi-kitchen, surprise and repeat planners ([rules](../ARCHITECTURE.md#wording-no-rule-knows-9a)) | Real model not measured. The official grader reads listed dishes and not meals or plans |
+| Orders placed for one compared plan did not count when another plan was followed | All compared plans count | Food added to the cart beside a plan is not counted until it is ordered |
+| A plan could read as protecting its budget after it ended | The reply and the page say until when it is counted, and that checkout limits each order | Checkout itself holds no combined limit |
+| Weather did not count in plans | It does, and is named | |
+| "Different kitchens" switched preference memory off | It no longer does | |
+| A plan survived a move to another city | Dropped with the other lists | |
+| An amount in unfamiliar wording did not limit a planner | It limits the whole offer | |
+| "do alag kitchen se" was not read | Read | |
+| Could one dish sent to `plan_food` become a meal? | No: it is answered with a search | |
+| Incremental streaming | Already there, sentence by sentence. Nothing changed | In the real runs Groq sent no text before it had finished |
+
+Local review site without a model, official catalogue, migrations 0000 to 0012 on a disposable database: started on 26 December. [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run) and [release checks](RELEASE.md#release-verification-prepared-in-9a-not-run) prepared, none run.
 
 ## Audit corrections (8E.3A)
 

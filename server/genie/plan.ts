@@ -18,7 +18,7 @@ export type Plan = {
 
 const spaced = (message: string) => ` ${clean(message)} `;
 // "A different restaurant" asks for another one, so several have to be said: a plural, or "alag alag".
-const several = '(?:(?:different|separate|multiple|two|three|2|3|several) (?:kitchens|restaurants|places|shops)|more than one (?:kitchen|restaurant|place)|(?:alag alag|do|teen) (?:kitchens?|restaurants?|jagah|dukaan\\w*)|kitchens? alag alag)';
+const several = '(?:(?:do|teen) alag (?:kitchens?|restaurants?|jagah|dukaan\\w*)|(?:different|separate|multiple|two|three|2|3|several) (?:kitchens|restaurants|places|shops)|more than one (?:kitchen|restaurant|place)|(?:alag alag|do|teen) (?:kitchens?|restaurants?|jagah|dukaan\\w*)|kitchens? alag alag)';
 const apartSaid = new RegExp(` ${several} `);
 const place = new RegExp(`\\b(?:(?:from|in|at|se|mein) )?${several}(?: se)?\\b`, 'gi');
 /** A request whose answer may need more than one kitchen: it says so, or it asks for a whole meal with a dessert, two foods or two cuisines. */

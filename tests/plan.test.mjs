@@ -10,7 +10,7 @@ const url = process.env.TEST_DATABASE_URL;
 test('requests for several kitchens are told from ordinary ones', () => {
   for (const [message, expected] of [
     ['dinner for two with dessert', { people: 2, sweet: 'yes' }], ['biryani and masala dosa from different restaurants', { apart: true, foods: ['biryani', 'masala dosa'] }],
-    ['a complete meal from two kitchens', { apart: true }], ['alag alag kitchen se biryani aur gulab jamun', { apart: true }]
+    ['a complete meal from two kitchens', { apart: true }], ['alag alag kitchen se biryani aur gulab jamun', { apart: true }], ['do alag kitchen se biryani aur gulab jamun', { apart: true }]
   ]) {
     const got = planAsked(message);
     for (const [key, value] of Object.entries(expected)) assert.deepEqual(got?.[key], value, `${message}: ${key}`);

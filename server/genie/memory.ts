@@ -83,8 +83,10 @@ const feel = / (?:spic\w*|mild\w*|hot|chill?i\w*|bland|teekh\w*|tikh\w*|mirch\w*
 
 export type Signals = Pick<Learned, 'cuisines' | 'spice' | 'dishes'>;
 /** What of the memory may count for this search. Whatever the person says now replaces what they usually do. */
+/** Food from several kitchens is about where it comes from. It asks for nothing new. */
+const apart = / (?:(?:two|three|2|3|several|multiple) (?:different |separate )?|different |separate |alag alag |do alag )(?:kitchens|restaurants|places|shops)(?: se)? | alag alag (?:kitchen|restaurant|jagah|dukaan\w*)(?: se)? /g;
 export function signals(l: Learned, query: Record<string, any>, message: string): Signals | undefined {
-  const text = ` ${clean(message)} `;
+  const text = ` ${clean(message)} `.replace(apart, ' ');
   if (fresh.test(text) || query.mode && query.mode !== 'best_match' || query.restaurant || query.restaurant_id) return;
   const heat = ['spice', 'min_spice', 'max_spice'].some(key => query[key] !== undefined) || feel.test(text);
   const use: Signals = { cuisines: query.cuisine || query.category ? [] : l.cuisines, ...(l.spice && !heat ? { spice: l.spice } : {}),

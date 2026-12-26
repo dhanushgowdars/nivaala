@@ -74,7 +74,7 @@ export type Reply = {
   /** A change refused because of money. */
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
   /** `text` says in words what the cards show. */
-  plans?: { text: string, limit: number, spent: number, options: Plan[] },
+  plans?: { text: string, limit: number, spent: number, until?: string, options: Plan[] },
   /** An earlier order offered again, what was chosen of it and what a yes would add. */
   repeat?: RepeatPlan & { chosen: string[], add: { dish_id: string }[] },
   receipt?: { order_id: string },

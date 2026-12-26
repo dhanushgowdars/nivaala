@@ -204,6 +204,22 @@ Going back to the old code is safe for the data, but a cart that holds a group i
 
 `0012_order_receipt.sql` adds the nullable `orders.receipt`. It changes no row. Apply it before the code, because `/ready` needs the column and checkout writes it. Code from before ignores it. Applied to local test databases only, **not** to Neon, and not rehearsed on a copy of production.
 
+## Release verification (prepared in 9A, not run)
+
+After the feature freeze, once each, on the final commit. PowerShell, in the project folder. Database addresses are local and disposable. One browser run at a time.
+
+| Check | Commands | Needs |
+|---|---|---|
+| Server suite | `npm run typecheck`, `npm run build`, then `$env:TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_test'` and `node --import tsx --test --test-concurrency=6 tests/*.test.mjs` | Local PostgreSQL, the official dataset in `data/`. Never plain `npm test` while a clone lies in `.local` |
+| Chrome | `$env:E2E_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_e2e_c'` and `npm run test:e2e` | The build, an empty database |
+| Firefox, then WebKit | As Chrome, with `$env:E2E_BROWSER='firefox'`, then `'webkit'` | `npx playwright install firefox webkit`. Present on this computer |
+| External MCP client | `node scripts/rehearse-mcp.mjs http://127.0.0.1:3310` (15 tasks, official SDK). Then a client that is not ours, such as MCP Inspector, Claude Desktop or Cursor, on `/mcp` with a token from `/connect` | A running server. The second part is by hand |
+| Official evaluation | `npm run build`, `$env:BENCH_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/postgres'`, `npm run evaluate -- groq openai/gpt-oss-120b --intents all --label final-120b --rpm 10` | Approval, a full quota, [the quota rules](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run) |
+| Credential rotation | [Steps](#old-start-up-log-and-credentials), then `/ready` | The developer, in Neon and Render |
+| Migration rehearsal | Restore a fresh dump of production into a local database, set `$env:DIRECT_DATABASE_URL` to **that local database**, run `node node_modules/drizzle-kit/bin.cjs migrate`, compare every old row, run it again, then check that Release 1 still works on it | Approval to read production. Not `npm run db:migrate`, which also reads `.env` |
+| Deployment | [The next release](#the-next-release-migrations-0009-to-0012): back up, apply 0009 to 0012, then merge through a pull request with green checks | Approval for each step |
+| Smoke tests | `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <commit>`, then [the list](#smoke-tests-on-the-public-address). `scripts/smoke-genie.mjs` costs 15 to 25 requests | A live deployment, quota for Genie |
+
 ## A cleaner address (O-21)
 
 Nothing was changed. Read on 25 December: Render's pages on [custom domains](https://render.com/docs/custom-domains), [web services](https://render.com/docs/web-services) and the [free plan](https://render.com/docs/free).
