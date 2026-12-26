@@ -6,7 +6,8 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 | | |
 |---|---|
-| 9A | 26 December, on `p8e1-intelligence`: [integration fixes](ROADMAP.md#integration-and-quality-9a), tested by the affected files only, no model. [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run) and [release checks](RELEASE.md#release-verification-prepared-in-9a-not-run) prepared. Waiting for the owner's review before 9B |
+| **9B, now** | 26 December, on `p8e1-intelligence`, commits `bcb37e3`, `147a3dc`, `abb82d8`, `e12fb57` and `29b8d40`. Every finding of the owner's review: [register](FINAL_ACCEPTANCE_REGISTER.md). **Waiting for the owner's acceptance.** On this computer every server test file and all browser specs passed in Chrome, in parts. CI run 51921185148 on `29b8d40` passed `test`, `postgres` and `browser`. Firefox and WebKit were not run for 9B. No request to a real model, nothing on Neon, not merged, not deployed |
+| 9A | 26 December, on `p8e1-intelligence`: [integration fixes](ROADMAP.md#integration-and-quality-9a), tested by the affected files only, no model. [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run) and [release checks](RELEASE.md#release-verification-prepared-in-9a-not-run) prepared. Reviewed by the owner, which led to 9B |
 | Release 1 | **Live since 25 December, 14:45 IST.** Merge commit `5afe9b9`, tag `release-1`. Contains P7.1 to P7.4A, 8A, 8B, 8C, 8D.1, 8D.2 and 8D.3 |
 | Accepted | All of that at the local level. 8C and 8D on 25 December, and the integrated release check at `5447db9` |
 | In work | **8E.1** on `p8e1-intelligence`, from the released main with the documents about the release. 8E.1 is accepted locally at `1af92f7`, with its open checks. 8E.2, the meal builder, is accepted locally at `cf8d1e6`, with its open checks: [below](#8e2-meal-builder). Its CI run 51782327403 passed: `test`, `browser` and `postgres`. **8E.3, weather**, is committed on top, was audited at `26a8748`, and 8E.3A corrects what the audit found: [below](#8e3-weather). 8E.3A is accepted at `ec00e33` with its documented limits, CI run 51814878974 passed. **8E.4, group ordering**, is accepted as the foundation at `9449f01`. **8E.4B, group planning**, is accepted at `a46b083` with its documented limits, CI passed: [below](#8e4b-group-planning). **8F, repeat, safety receipt and surprise**, is accepted at `ab952c6` with its documented limits: [below](#8f-repeat-receipt-and-surprise). **8G, multi-kitchen planning**, is committed on top and waits for the review: [below](#8g-multi-kitchen-planning). It is the last planned feature: next come quality and release. The branch is on GitHub as a backup only: not merged, not deployed |
@@ -23,12 +24,14 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 Each step needs the developer's go-ahead in that session.
 
+**After 9B:** the owner tests by hand and accepts or not. Then the [pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run), at most 20 requests. Then the [40 intents](RELEASE.md#release-verification-prepared-in-9a-not-run), Firefox and WebKit on the final commit, migrations [0009 to 0014](RELEASE.md#the-next-release-migrations-0009-to-0012) on a copy of production and then on Neon, the pull request, the deployment, smoke tests, and the rotation of the credential. The older list:
+
 1. **Render** is checked by the developer: branch `main`, pull request previews off, deployment only after the CI checks pass.
 2. **[Pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) is merged and deployed.**
 3. **The lost choice is corrected** (see [below](#gate-r1c-the-lost-choice)), pushed, CI green, checked with the real model.
 4. **Open after the release:** the false "cheapest" and the Hinglish search below, the [credential](#pending-security-maintenance), then voice and layout on real phones: [list](#voice-checks-by-hand).
 5. **Review of [8G](#8g-multi-kitchen-planning)**, then integrated quality work and the release. No further feature is planned. X-01 stays open.
-6. **Before the next deployment:** migrations 0009, 0010, 0011 and 0012 on Neon, before the code: [RELEASE](RELEASE.md#the-next-release-migrations-0009-to-0012). Then the full suites on the final commit, and the credential rotation below.
+6. **Before the next deployment:** migrations 0009 to 0014 on Neon, before the code: [RELEASE](RELEASE.md#the-next-release-migrations-0009-to-0012). Then the full suites on the final commit, and the credential rotation below.
 
 The result of P7.3D describes the frozen build and not 8A, 8B, 8C or 8D.
 
