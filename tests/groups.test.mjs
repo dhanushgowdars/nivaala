@@ -405,7 +405,11 @@ test('group orders', { skip: !url }, async t => {
     const open = await host.ok(`groups/${id}/preview`, {});
     assert.deepEqual([open.preview.total, open.preview.budget, open.preview.order_limits], [1200, 1500, undefined]);
     const { order } = await host.ok(`groups/${id}/order`, { confirmation_id: open.confirmation_id });
-    assert.equal((await host.ok(`orders/${order.order_id}/receipt`)).receipt.budget.from, 'group');
+    const { receipt } = await host.ok(`orders/${order.order_id}/receipt`);
+    assert.equal(receipt.budget.from, 'group');
+    // What was held for everybody is written down, and never whose limit it was or what it said.
+    assert.deepEqual([receipt.source, receipt.group.checked, receipt.diet, receipt.allergens], ['group', ['diet', 'allergens', 'own_limits'], undefined, undefined]);
+    assert.deepEqual(Object.keys(receipt.group).sort(), ['checked', 'people']);
     assert.deepEqual([(await host.ok('profile')).profile?.budget ?? (await host.ok('profile')).budget, (await host.ok('limits')).order.max_total], [1000, 100], 'nothing saved has changed');
     // The next group starts without that yes, and a yes ends when the limit comes down again.
     await host.no('over_saved_budget', 'groups', { ...wanted, budget: 1500 });

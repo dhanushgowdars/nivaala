@@ -145,6 +145,8 @@ Left out on purpose: section fade-ins while scrolling, page transitions, paralla
 
 Navigation since 9B: Home, Explore, Meal Planner, Group Orders, Genie, Orders. A group has the sections People, My food and menu, Genie's plans, Final review and Chat. An amount says what it is of: Item total, Order total, Kitchen subtotal, Combined total. What cards show is not written above them again.
 
+**An answer of Genie (9B.2).** One heading, which is its first sentence. Then at most two sentences to a paragraph, amounts and names in bold. Then the cards, then small notes, then one question and the buttons. A comparison table comes before several meals or plans. "Recommended", "Lowest total" and "Arrives soonest" stand only on complete meals and only when true. "Arrives soonest" needs five minutes. The parts are in `web/src/replyview.tsx`, `planview.tsx` (shared with the planner) and `rich.tsx`. Listen, pause, start again and stop stand beside the heading. An answer from another city has the same cards without links or buttons.
+
 ## Finding, returning and claims (P7.2C)
 
 **Search.** Suggestions appear while typing, dishes and kitchens in separate groups, without a model. On Explore the results follow the words. Emptying the field ends the search at once and keeps the filters. The Genie box on Home says that it is an AI assistant, so the two are not confused.

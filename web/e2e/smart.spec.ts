@@ -9,7 +9,7 @@ test('a repeat is reviewed first, the receipt says what was checked, and a surpr
   const step = (await call(page, 'orders/preview', {})).body;
   const placed = (await call(page, 'orders', { confirmation_id: step.confirmation_id })).body.order;
   await page.goto('/orders/' + placed.order_id);
-  await page.getByText('Safety receipt').click();
+  await expect(page.getByRole('heading', { name: 'Safety receipt' })).toBeVisible();
   await expect(page.locator('.receipt')).toContainText('Prices, menus and limits may differ now');
   await healthy(page);
   await page.getByRole('button', { name: 'Order again' }).click();
@@ -31,6 +31,6 @@ test('a repeat is reviewed first, the receipt says what was checked, and a surpr
   await expect(page.getByRole('button', { name: 'Surprise me' })).toBeVisible();
   await fits(page);
   await page.goto('/orders/' + placed.order_id);
-  await page.getByText('Safety receipt').click();
+  await expect(page.getByRole('heading', { name: 'Safety receipt' })).toBeVisible();
   await fits(page);
 });

@@ -101,6 +101,27 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 | P-04 | No request to Groq, nothing on Neon, no merge, no deployment | local | Every model answer of 9B was scripted. Nothing on Neon, no merge, no deployment |
 | P-05 | Migrations 0009 to 0012 and the new ones listed for the release | local | [RELEASE](RELEASE.md#the-next-release-migrations-0009-to-0012): 0009 to 0014 with what each changes. Not on Neon and not tried on a copy of production |
 
+## Part 1b: the owner's second review (Phase 9B.2)
+
+On `b6e34e6`. Origin: prompt 9B.2. Everything is checked with the official catalogue or the test catalogue and a scripted model, never with a real one. No migration, no MCP tool, the dataset unchanged.
+
+| ID | Finding | Sev | Correction | Status | Evidence, remaining |
+|---|---|---|---|---|---|
+| P-01 | Mumbai, lunch for two with North and South Indian and a dessert: sides and one main stand in for a meal | S1 | One main dish for each person. A side, starter or dessert is never one. Every part that was asked for is a need of its own | local | `tests/planner.test.mjs`. Mumbai sells no North Indian main dish and no dessert, so no plan is complete there and the page says exactly that |
+| P-02 | A missing part is replaced without a word, or explained wrongly ("the city lacks it") | S1 | Nothing is put in its place on the planner. The reason is looked up first: not sold, closed, diet, allergen, spice, price, time, or not a main dish | local | `tests/planner.test.mjs`, `tests/owner-review.test.mjs`. In the chat a side dish may be offered for a missing dessert, and is called that |
+| P-03 | A kitchen's cuisine is taken for the dish's | S2 | Read from the dish (`isOf` in `taxonomy.ts`) | local | `tests/planner.test.mjs`, six cities |
+| P-04 | Two cuisines: either or both is unclear | S2 | The form asks, and "or" and "and" are read in the chat | local | `tests/planner.test.mjs` |
+| P-05 | Pune, one kitchen and several do not compare fairly | S2 | Only complete plans are compared, with real differences in rupees and minutes | local | `tests/planner.test.mjs`. ₹900 with a dessert: ₹874 in 34 min or ₹568 in 42 min on the catalogue |
+| P-06 | No way on when nothing is complete | S2 | Buttons for one change each, tried before they are shown. None is made without a press, and none raises a saved limit | local | `tests/planner.test.mjs` |
+| P-07 | The planner page: hidden choices, a list in a scroll box, unclear words | S2 | One form with everything visible, "Find meals" always in reach, the request in one line above the results, complete and incomplete apart, a comparison, a card for each plan | local | `web/e2e/workspace.spec.ts`, axe, seen at 1440 and 390 px |
+| P-08 | The recommended card slid over the others while scrolling | S2 | Found on the way: its class was that of the page header. Renamed | local | `web/e2e/polish.spec.ts` |
+| P-09 | A group begins with a list of kitchen names | S2 | Food first: search a dish, a kind of food or a kitchen, see dishes and prices, read the menu, then choose. Nothing is chosen for the host | local | `web/e2e/groups.spec.ts`. The menu shows what fits the host. A friend may see more or less |
+| P-10 | Genie's answers read like a log | S2 | One heading, short paragraphs, bold amounts and names, notes small below, one question at the end. Meals, plans, repeats, orders and receipts are drawn from data | local | `web/e2e/polish.spec.ts`, `tests/web-logic.test.mjs`, every type seen on desktop, most on a phone. Free text of a real model has the same frame, but its own words are not measured |
+| P-11 | "I counted one main", "Status PLACED", "within ₹599.99" | S3 | Said as a person would, in both languages | local | `tests/conversation.test.mjs`, `tests/plan.test.mjs` |
+| P-12 | After a move the old answers are a bare list | S2 | The same cards with photos and prices of that moment, no link and no button in them, and "Find similar meals in" the present city, which sends the last whole request again | local | `web/e2e/polish.spec.ts`, `web/e2e/intelligence.spec.ts`. An answer that recorded no dishes shows its text only |
+| P-13 | The voice controls are at the end of an answer | S2 | Beside its heading. Out of sight while it reads, the same small controls stand above the message box | local | `web/e2e/voice.spec.ts`. Real voices by hand |
+| P-14 | A receipt is closed, and that of a group shows only a budget and prices | S1 | Open. The code had checked every person's diet, allergens and limit and did not write that down. New group orders record that it was held, never for whom or what. Every new order also records whose it is | local | `tests/groups.test.mjs`, `tests/mealplans.test.mjs`, `tests/smart.test.mjs`, `web/e2e/orders.spec.ts`. Older receipts say "Not written down in this older record" |
+
 ## Part 2: everything before 9B
 
 Reconciled on 26 December. The evidence is in the linked rows and is not copied. "live" is Release 1 of 25 December (`5afe9b9`) and says nothing about the newer code.

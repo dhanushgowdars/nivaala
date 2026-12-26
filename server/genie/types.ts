@@ -142,8 +142,13 @@ export type TurnResult = {
   options?: Dish[],
   /** On a question, what it is about, so a client can offer the answers as buttons. */
   asks?: string,
+  /** The parts of the text around cards, so a page can set them apart without reading them. lead: above the cards. reason: what could not be had.
+      notes: what is good to know. ask: the question at the end. */
+  said?: { lead?: string, reason?: string, notes: string[], /** Which limits these were held against. */ checked?: string, ask?: string },
+  /** The part of the text that only says how the answer was made, for example that no model was there. A page shows it small. */
+  aside?: string,
   /** Whole meals from one kitchen each. limit is what the order may cost, left what remains of it with everything else in the cart. */
-  meals?: (Combination & { limit: number, left: number, why: string[] })[],
+  meals?: (Combination & { limit: number, left: number, why: string[], /** Against the first of them, as for compared plans. */ versus?: { rupees: number, minutes: number }, cheapest?: boolean, soonest?: boolean, rated?: number })[],
   /** Meals compared across kitchens. text is the part of the reply that says the same as these, so a page that draws them can leave it out.
       spent: what orders of this plan have cost already. */
   plans?: { text: string, /** Why no plan has all of it. */ reason?: string, limit: number, spent: number, /** The shared limit is counted until then. */ until: string, options: (Omit<Plan, 'parts'> & { left: number, why: string[], parts: (Combination & { limit: number, left: number, why: string[], ordered?: boolean })[] })[] },

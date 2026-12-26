@@ -35,8 +35,22 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await host(page);
   await page.goto('/orders');
   await page.getByRole('link', { name: 'Start a group order' }).click();
-  await expect(page.locator('select[name=kitchen]')).toBeVisible();
+  // Food first: kitchens show what they cook, a menu can be read, and nothing is chosen before a press.
+  await expect(page.getByRole('heading', { name: 'What does the group want to eat?' })).toBeVisible();
+  await expect(page.locator('.kcard').first()).toContainText(/from ₹\d/);
+  await page.getByLabel('Search a dish or a kitchen').fill('dosa');
+  await expect(page.locator('.kcard').first()).toContainText('Dosa');
+  await expect(page.getByRole('button', { name: 'Start the group' })).toHaveCount(0);
   await healthy(page);
+  await page.getByRole('button', { name: /^View menu of/ }).first().click();
+  const menu = page.getByRole('dialog');
+  await expect(menu.locator('li').first()).toContainText('₹');
+  await healthy(page);
+  await menu.getByRole('button', { name: /^Choose / }).click();
+  await expect(page.getByRole('region', { name: 'Chosen kitchen' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start the group' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change kitchen' }).click();
+  await expect(page.locator('.kcard').first()).toBeVisible();
   const { link } = await start(page);
   expect(link).toMatch(/\/join#[\w-]{43}$/);
   await healthy(page);
@@ -163,10 +177,10 @@ test('Genie, meals and kitchens lead to a group order, and a guest is asked for 
   await page.getByLabel('Address').fill('Test lane 3');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page).toHaveURL(/\/group\/new\?kitchen=R901$/);
-  await expect(page.locator('select[name=kitchen]')).toHaveValue('R901');
+  await expect(page.getByRole('region', { name: 'Chosen kitchen' })).toContainText('Udupi Corner');
   await ask(page, 'A complete meal under ₹600');
   // The meal comes along as a suggestion, and is food only after a yes.
-  const meal = page.locator('.meal').first(), dish = (await meal.locator('h4').first().innerText()).replace(/^\d+ × /, '');
+  const meal = page.locator('.turn').last().locator('.pcard').first(), dish = (await meal.locator('li h4').first().innerText()).replace(/^\d+ × /, '');
   await meal.getByRole('link', { name: 'Start a group with this meal' }).click();
   await expect(page.locator('.gbring')).toContainText(dish);
   await healthy(page);

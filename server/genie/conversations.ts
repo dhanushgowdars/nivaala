@@ -108,8 +108,9 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
       return { conversation_id: id, last_turn: row.lastTurn, busy: row.busy,
         awaiting_approval: !!row.pending && Date.parse(row.pending.expires) > Date.now(),
         turns: items.map(({ id, message, createdAt, result }) => {
-          const { reply, kind, asks, language, options, approval, order, tradeoff, memory, daytime, city } = result!;
-          return { turn_id: id, message, reply, at: createdAt, kind, asks, language, options, approval, order, tradeoff, memory, daytime, city };
+          // Everything a page draws, as it was then. What the server keeps for itself, the cart of that moment and the technical records stay out.
+          const { trace: _, usage: __, cart: ___, awaiting_approval: ____, ...shown } = result!;
+          return { turn_id: id, message, at: createdAt, ...shown };
         }) };
     },
     /** Reserves one model call before it is made, so retries, crashes and other processes on this database all count.

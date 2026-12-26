@@ -1,15 +1,33 @@
+import { useEffect, useRef, useState } from 'react';
 import { again, hush, pause, resume, speak, useReading } from './speech.ts';
 import { Icon } from './ui.tsx';
 
-/** What is being read out, with everything that can be done about it. Pausing keeps the sentence it stopped in and starts there again. */
-export function Player() {
-  const { state } = useReading();
-  if (state === 'idle') return null;
-  return <div className="player" role="group" aria-label="Reading aloud"><Icon name="sound" size={18} /><b role="status">{state === 'playing' ? 'Reading aloud' : state === 'paused' ? 'Paused' : state === 'failed' ? 'This browser did not read it. Choose another voice in your profile.' : 'Read to the end'}</b>
-    {state === 'playing' && <button type="button" onClick={pause}><Icon name="pause" size={18} />Pause</button>}
-    {state === 'paused' && <button type="button" onClick={resume}><Icon name="play" size={18} />Resume</button>}
-    {state !== 'failed' && <button type="button" onClick={again}><Icon name="repeat" size={18} />{state === 'done' ? 'Read again' : 'Start again'}</button>}
-    <button type="button" aria-label={state === 'playing' || state === 'paused' ? 'Stop reading aloud' : 'Close'} onClick={hush}><Icon name={state === 'playing' || state === 'paused' ? 'stop' : 'x'} size={18} />{(state === 'playing' || state === 'paused') && 'Stop'}</button></div>;
+const says = { idle: '', playing: 'Reading aloud', paused: 'Paused', done: 'Read to the end', failed: 'This browser did not read it. Choose another voice in your profile.' };
+const Do = ({ name, icon, on }: { name: string, icon: 'pause' | 'play' | 'repeat' | 'stop' | 'x' | 'sound', on: () => void }) => <button type="button" className="vb" aria-label={name} title={name} onClick={on}><Icon name={icon} size={19} /></button>;
+/** What can be done with a reading. Pausing keeps the sentence it stopped in and starts there again. */
+function Controls() {
+  const { state } = useReading(), on = state === 'playing' || state === 'paused';
+  return <>{state === 'playing' && <Do name="Pause" icon="pause" on={pause} />}{state === 'paused' && <Do name="Resume" icon="play" on={resume} />}
+    {state !== 'failed' && <Do name={state === 'done' ? 'Read again' : 'Start again'} icon="repeat" on={again} />}<Do name={on ? 'Stop reading aloud' : 'Close'} icon={on ? 'stop' : 'x'} on={hush} /></>;
 }
-/** Reads one reply, also an earlier one and also when replies are not read by themselves. */
-export const Listen = ({ text, language }: { text: string, language: 'en' | 'hi' }) => 'speechSynthesis' in window && text ? <button type="button" className="tool listen" onClick={() => void speak(text, language)}><Icon name="sound" size={18} />Listen</button> : null;
+/** Beside every reply, at its beginning: one button, and while this reply is read, what can be done with that (9B.2). */
+export function Voice({ id, text, language }: { id: string, text: string, language: 'en' | 'hi' }) {
+  const { state, id: of } = useReading(), box = useRef<HTMLDivElement>(null), pressed = useRef(false), mine = of === id && state !== 'idle';
+  // The button that was pressed is gone then. Its place in the page is taken by the next one.
+  useEffect(() => { if (pressed.current && document.activeElement === document.body) box.current?.querySelector('button')?.focus({ preventScroll: true }); }, [mine, state]);
+  if (!('speechSynthesis' in window) || !text) return null;
+  return <div className={'voice' + (mine ? ' on' : '')} ref={box} data-voice={id} role={mine ? 'group' : undefined} aria-label={mine ? 'Reading aloud' : undefined} onClick={() => { pressed.current = true; }}>
+    {mine ? <><b role="status">{says[state]}</b><Controls /></> : <button type="button" className="vb" title="Listen to this reply" onClick={() => void speak(text, language, undefined, id)}><Icon name="sound" size={19} /><span>Listen</span></button>}</div>;
+}
+/** The same controls beside the message box, only while the reply that is read has its own out of sight. */
+export function Away() {
+  const { state, id } = useReading(), [away, setAway] = useState(false);
+  useEffect(() => {
+    const el = id && state !== 'idle' ? document.querySelector(`[data-voice="${id}"]`) : null;
+    if (!el) return setAway(false);
+    const look = new IntersectionObserver(([e]) => setAway(!e!.isIntersecting), { rootMargin: '-80px 0px -100px 0px' });
+    look.observe(el);
+    return () => look.disconnect();
+  }, [id, state]);
+  return away && (state === 'playing' || state === 'paused') ? <div className="voice on away" role="group" aria-label="Controls of the voice"><b>{says[state]}</b><Controls /></div> : null;
+}

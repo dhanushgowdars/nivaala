@@ -61,7 +61,7 @@ test('a plan on a small catalogue: nothing added without a yes, each kitchen on 
   const offer = await user.say('dinner with dessert');
   const [best] = offer.plans.options;
   assert.deepEqual([best.parts.map(p => p.restaurant), best.total, best.left, await held(user)], [['Tadka Lane', 'Meetha Ghar'], 380, 120, []]);
-  assert.match(offer.reply, /a plan and not an order[\s\S]*2 separate orders[\s\S]*Nothing is added or ordered yet/);
+  assert.match(offer.reply, /2 separate orders[\s\S]*Nothing is ordered yet/);
   assert.ok((await user.say('add kitchen 1')).cart);
   assert.deepEqual(await held(user), ['D7001', 'D7002']);
   assert.equal((await user.read('orders')).total, 0, 'adding is not ordering');

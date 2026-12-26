@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { aroundMeals, best, better, current, deltas, grouped, later, opening, prose, reasons, tradeoff, unlike, wins, withoutCart } from '../web/src/logic.ts';
+import { airy, best, better, current, deltas, grouped, headline, later, opening, prose, reasons, similar, tradeoff, unlike, wins, withoutCart } from '../web/src/logic.ts';
 import { choose, prompts } from '../web/src/prompts.ts';
 import { read, words } from '../web/src/markdown.ts';
 import { fitting, heard, otherScript, pick, pieces, spoken } from '../web/src/speech.ts';
@@ -27,8 +27,8 @@ test('an order only moves forward, and a reply drops the sentence that is no lon
   assert.equal(current(reply, placed, placed), reply);
   assert.equal(current(reply, placed), reply, 'nothing is changed before the order is known');
   assert.equal(current(reply, placed, accepted), 'Your simulated order is placed. 1 × Dosa. Total ₹95. Estimated delivery 23 minutes.');
-  assert.equal(current('Your order from Dosa Point is ACCEPTED. Cooking is next.\nIt can be cancelled until cooking starts.', accepted, cancelled), 'It can be cancelled until cooking starts.');
-  assert.equal(current('Dosa Point ka order ACCEPTED hai. Khana banne wala hai.', accepted, cancelled), '');
+  assert.equal(current('Your order from Dosa Point is accepted by the restaurant.\nIt can be cancelled until cooking starts.', accepted, cancelled), 'It can be cancelled until cooking starts.');
+  assert.equal(current('Dosa Point ka order restaurant ne accept kar liya hai.', accepted, cancelled), '');
 });
 test('marks, trade-offs and reasons state only true differences', () => {
   const a = dish('1', 100, 45, 4.6), b = dish('2', 100, 36, 4.1), c = dish('3', 171, 53, 4.7);
@@ -181,8 +181,19 @@ test('repeated steps are one line, and the card replaces the words about the car
   assert.equal(withoutCart('Your cart is empty.'), 'Your cart is empty.');
 });
 
-test('what was checked and the question about meals come after the meals', () => {
-  const line = 'Masala Dosa ₹120 + Idli Sambar ₹90, Lake Kitchen: total ₹210, about 20 minutes, ₹90 left of ₹300. Why: the quickest of these.';
-  assert.deepEqual(aroundMeals(`Here are 2 meals, each from one kitchen:\n1. ${line}\n2. ${line}\nChecked: veg.\nWhich one shall I add?`), ['Here are 2 meals, each from one kitchen:', 'Checked: veg.\nWhich one shall I add?']);
-  assert.deepEqual(aroundMeals('Nothing fits.'), ['Nothing fits.', '']);
+test('the first sentence of a reply is its heading, and long text is broken up', () => {
+  assert.deepEqual(headline('Here are 2 meals, each from one kitchen:\nWhich one?'), ['Here are 2 meals, each from one kitchen', 'Which one?']);
+  assert.deepEqual(headline('It is rated 4.7 and costs ₹184.50 today. ₹20 less than before.'), ['It is rated 4.7 and costs ₹184.50 today.', '₹20 less than before.']);
+  assert.deepEqual(headline('1. Dosa\n2. Idli'), ['', '1. Dosa\n2. Idli'], 'a list has no heading of its own');
+  assert.deepEqual(headline('x'.repeat(130) + '.'), ['', 'x'.repeat(130) + '.']);
+  assert.equal(airy('One. Two. Three. Four. Five.'), 'One. Two.\n\nThree. Four.\n\nFive.');
+  assert.equal(airy('- One. Two. Three. Four.'), '- One. Two. Three. Four.');
+});
+test('similar food is asked for with the last whole request, without the city it was for', () => {
+  const dish = { id: 'D1', name: 'Veg Dum Biryani (Large)', veg_type: 'veg', quantity: 2, role: 'whole' }, at = (message, result = {}) => ({ message, result: { city: 'Mumbai', meals: [{ items: [dish], limit: 600 }], ...result } }), cities = ['Mumbai', 'Pune'];
+  assert.equal(similar([at('vegetarian dinner for two under 600')], 0, cities), 'vegetarian dinner for two under 600');
+  assert.equal(similar([at('vegetarian dinner for two in Mumbai under 600'), at('cheaper'), at('something else')], 2, cities), 'vegetarian dinner for two under 600');
+  assert.equal(similar([at('Mumbai mein do logon ke liye dinner')], 0, cities), 'do logon ke liye dinner');
+  assert.equal(similar([at('dinner for two', { city: 'Delhi' }), at('cheaper', { looking: { max_price: 599.99 } })], 1, cities), 'vegetarian meal for 2 under ₹600', 'a request for another city is not taken');
+  assert.equal(similar([at('hello there', { meals: undefined })], 0, cities), '', 'nothing to look for');
 });

@@ -191,7 +191,7 @@ A search made by Genie uses a price, time or rating only when the person gave th
 
 A preview ends the turn. Only a whole-message yes such as "yes", "haan ji" or "confirm" approves it. A friendly but unclear reply such as "ok", "looks good" or "theek hai" orders nothing: Genie asks again and the same preview stays open until its original expiry. Anything else cancels it. Above ₹2,000 the first yes returns stage 2 and orders nothing. Model outages and wrong provider settings return 200 with a plain explanation and the current cart. `usage.switched` {from, reason} appears when the second provider answered.
 
-GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting_approval`. Each turn has its message, reply, time, `kind`, `language`, `options`, `approval` and `order`, so a reloaded page can redraw it. GET /api/chat lists the 20 newest conversations with a title.
+GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting_approval`. Each turn has its message, reply, time, `kind`, `language`, `options`, `approval` and `order`, so a reloaded page can redraw it. Since 9B.2 it has all other parts of the reply too, for example `meals`, `plans`, `repeat`, `receipt`, `said` and `city`, without `cart`, `trace` and `usage`. `said` holds the parts of the text around cards: `lead`, `reason`, `notes`, `checked`, `ask`. GET /api/chat lists the 20 newest conversations with a title.
 
 ### Reply kinds and streaming (P6c)
 
@@ -400,7 +400,7 @@ For the session of the site only. Answers only for the person's own plans, 404 o
 
 | Route | Body | Does |
 |---|---|---|
-| POST `/api/plans/find` | See `planQuery` in `server/genie/planner.ts`: people, budget, food, sides, dessert, time, one or several kitchens | The planner of Genie without words and without a model. Saves nothing |
+| POST `/api/plans/find` | See `planQuery` in `server/genie/planner.ts`: people, budget, food, sides, dessert, time, one or several kitchens | The planner of Genie without words and without a model. Saves nothing. `mode` is `one`, `several` or `both`, `match` is `either` or `both` for two cuisines. Returns `{limit,limited_by,checked,kept,asked,reason?,also?,note?,changes,options}`: `options` are all complete, or at most two that say what is `missing`. `changes` are requests that were tried and work |
 | GET `/api/plans`, `/api/plans/:id` | | The person's plans, or one with today's prices, problems, orders and what was spent |
 | POST `/api/plans` | `people`, `budget`, `parts` of two to four kitchens with `items` of `{dish_id, quantity, expected_price}` | 201. Changes no cart |
 | POST `/api/plans/:id/budget`, `/close`, `/reopen` | `expected_version` and `budget`, or `{}` | |
@@ -413,7 +413,7 @@ Both routes take the sign-in of the other order routes, answer only for the call
 
 `GET /api/orders/:id/repeat` returns `{plan:{order_id,placed_at,restaurant,items,budget,beside,cart_version,cart_from?}}`. Each item has `dish_id,name,quantity,was,price?,in_cart`, `problems` (`gone`, `closed`, `city`, `diet`, `allergen`, `dish_limit`) and sometimes `replacement {dish_id,name,price,restaurant_id,restaurant}`. 404 for a group order, an unknown order and another person's. The cart is then changed with `POST /api/cart/items`, operation `add_meal` or `replace_with_meal`, with the expected prices and version.
 
-`GET /api/orders/:id/receipt` returns `{order_id,placed_at,cancelled_at,restaurant,receipt}`. `receipt` is null for an order placed before receipts were kept. Otherwise: `checked_at,kitchen,diet?,allergens?,budget{total,limit,from,each?},prices,listed_allergens,nothing_listed,approvals,group?`. A group order has no `diet`, `allergens` or `each`. No other order response changed.
+`GET /api/orders/:id/receipt` returns `{order_id,placed_at,cancelled_at,restaurant,receipt}`. `receipt` is null for an order placed before receipts were kept. Otherwise: `checked_at,kitchen,diet?,allergens?,budget{total,limit,from,each?},prices,listed_allergens,nothing_listed,approvals,source?,group?`. `source` is `cart`, `group` or `plan`. `group` is `{people,checked?}`, where `checked` names what was held for every person (`diet`, `allergens`, `own_limits`), without whose or what. Receipts from before 9B.2 have neither `source` nor `checked`. A group order has no `diet`, `allergens` or `each`. No other order response changed.
 
 ## Compared plans in chat (8G)
 

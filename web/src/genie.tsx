@@ -114,7 +114,7 @@ export function GenieProvider({ children }: { children: ReactNode }) {
               if (data.order) put(data.order);
               if (data.cart) q.setQueryData(['cart'], { cart: data.cart });
               void refresh('cart', 'limits', 'food', 'orders', 'chats');
-              if (aloud.current) void say(data.reply, data.language === 'hi' ? 'hi' : 'en');
+              if (aloud.current) void say(data.reply, data.language === 'hi' ? 'hi' : 'en', undefined, turn);
               return;
             }
           }

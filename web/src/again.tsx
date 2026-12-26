@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { LimitsDialog } from './limits.tsx';
 import { api, type Order, type Receipt, type RepeatLine, type RepeatPlan } from './api.ts';
 import { useOrdering } from './state.tsx';
-import { Dialog, Failed, Loading, useUi } from './ui.tsx';
-import { day, inr } from './words.ts';
+import { Dialog, Failed, Icon, Loading, useUi, type IconName } from './ui.tsx';
+import { allergen, capital, day, DIETS, inr, listed, plural, whole } from './words.ts';
 
 // An earlier order looked at again, and the record of what was checked when an order was placed.
 
@@ -57,20 +57,27 @@ function RepeatDialog({ id }: { id: string }) {
 }
 
 const when = (at: string) => `${day(at)}, ${new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
-const source = { saved: 'your saved setting', order: 'set for that order', group: 'the group’s budget', plan: 'what the rest of the plan left' };
+const source = { saved: 'your saved setting', order: 'set for that order', group: 'the group’s budget', plan: 'what the rest of the meal plan left' };
+const owners = { cart: 'Your own order, placed by you', group: 'A group order, placed by you as its host', plan: 'One kitchen of your meal plan, placed by you' };
+/** Every check that was written down with an order, each with what it found. What the record does not hold is said to be missing, never filled in. */
+export function ReceiptFacts({ of: r }: { of: Receipt }) {
+  const limit = whole(r.budget.limit), held = r.group?.checked, items = plural(r.prices.reduce((n, p) => n + p.quantity, 0), 'item'), missing = 'Not written down in this older record';
+  const rows: [IconName, string, ReactNode, ReactNode?][] = [
+    ['pot', 'Diet', r.diet ? r.diet.applied === 'nonveg' ? 'No diet was set, so every kind of food was allowed' : `Every dish is ${DIETS[r.diet.applied].toLowerCase()}` : held?.includes('diet') ? 'Every dish fits the diet of the people who eat it' : missing, r.diet ? r.diet.applied !== 'nonveg' && capital(source[r.diet.from]) : held && 'Shared dishes fit everybody'],
+    ['alert', 'Declared allergens', r.allergens ? r.allergens.length ? `No dish lists ${r.allergens.map(a => allergen(a.name)).join(' or ')}` : 'No allergen was set to avoid' : held?.includes('allergens') ? 'No dish lists what the people who eat it avoid' : missing,
+      <>The menu lists {r.listed_allergens.length ? listed(r.listed_allergens) : 'no allergens'} for this order{r.nothing_listed.length > 0 && r.listed_allergens.length > 0 && `, and nothing for ${r.nothing_listed.join(', ')}`}</>],
+    ['rupee', 'Budget', <><b>{inr(r.budget.total)}</b> of {inr(limit)}, {inr(+(limit - r.budget.total).toFixed(2))} left</>, <>{capital(source[r.budget.from])}{r.budget.each !== undefined && `. Each dish up to ${inr(whole(r.budget.each))}`}{held?.includes('own_limits') && '. Everybody stayed within their own limit'}</>],
+    ['list', 'Prices', `${items} at the menu price of that moment`, <ul>{r.prices.map((p, i) => <li key={i}><span>{p.quantity} × {p.name}</span><b>{inr(p.unit_price)}{p.quantity > 1 && ' each'}</b></li>)}</ul>],
+    ['store', 'Kitchen', `${r.kitchen.name} was open`, `Delivering in ${r.kitchen.city}`],
+    ['user', 'Whose order', r.source ? owners[r.source] : missing, r.group && `${plural(r.group.people, 'person', 'people')} ate together. Their diets, allergies and limits stay private`],
+    ['check', r.approvals.length > 1 ? 'Approved twice' : 'Approved', r.approvals.map(when).join(' and '), r.approvals.length > 1 ? 'Above ₹2,000 a second approval is needed' : 'You approved exactly this order before it was placed']];
+  return <><ul className="checks">{rows.map(([icon, name, what, more]) => <li key={name} className={what === missing ? 'none' : ''}><Icon name={icon} size={20} /><div><h4>{name}</h4><p>{what}</p>{more && <div className="soft small">{more}</div>}</div></li>)}</ul>
+    <p className="soft small rfoot">Checked: {when(r.checked_at).toLowerCase()}. Prices, menus and limits may differ now. Allergens are what the kitchen declares, not a lab test. The order and delivery are simulated.</p></>;
+}
+/** On the page of an order it is open, because it is there to be read. */
 export function SafetyReceipt({ id }: { id: string }) {
   const { data, error, refetch } = useQuery({ queryKey: ['receipt', id], queryFn: () => api<{ receipt: Receipt | null }>(`orders/${id}/receipt`) });
   if (!data) return error ? <p className="soft small">The safety receipt cannot be read now. <button className="link" onClick={() => void refetch()}>Try again</button></p> : null;
   const r = data.receipt;
-  // Closed, it says what it holds. A heading by itself looked like an empty one.
-  return <details className="receipt"><summary><span><b>Safety receipt</b><small>{r ? `Checked before ordering: ${[r.diet && 'diet', r.allergens && 'allergens', 'budget', `${r.prices.length} ${r.prices.length === 1 ? 'price' : 'prices'}`].filter(Boolean).join(', ')}` : 'Not recorded for this order'}</small></span></summary>{!r ? <p className="soft">No checks were recorded for this order. It was placed before receipts were kept.</p> : <>
-    <dl className="facts2"><div><dt>Checked</dt><dd>{when(r.checked_at)}</dd></div><div><dt>Kitchen</dt><dd>{r.kitchen.name}, open and delivering in {r.kitchen.city}</dd></div>
-      {r.diet && <div><dt>Diet</dt><dd>{r.diet.applied === 'nonveg' ? 'No restriction' : `${r.diet.applied}, ${source[r.diet.from]}`}</dd></div>}
-      {r.allergens && <div><dt>Allergies avoided</dt><dd>{r.allergens.length ? r.allergens.map(a => `${a.name} (${source[a.from]})`).join(', ') : 'None set'}</dd></div>}
-      <div><dt>Allergens the kitchen lists</dt><dd>{r.listed_allergens.join(', ') || 'None'}{r.nothing_listed.length > 0 && `. Nothing listed for ${r.nothing_listed.join(', ')}`}</dd></div>
-      <div><dt>Budget</dt><dd>{inr(r.budget.total)} within {inr(r.budget.limit)}, {source[r.budget.from]}{r.budget.each !== undefined && `. Each dish up to ${inr(r.budget.each)}`}</dd></div>
-      <div><dt>Prices checked</dt><dd>{r.prices.map(p => `${p.quantity} × ${p.name} at ${inr(p.unit_price)}`).join(', ')}</dd></div>
-      <div><dt>{r.approvals.length > 1 ? 'Approved twice, above ₹2,000' : 'Approved'}</dt><dd>{r.approvals.map(when).join('; ')}</dd></div>
-      {r.group && <div><dt>Group</dt><dd>{r.group.people} people. Each person’s own limits were checked and stay private.</dd></div>}</dl>
-    <p className="soft small">This is what was checked then. Prices, menus and limits may differ now. Allergens are what the kitchen declares, not a lab test. The order and delivery are simulated.</p></>}</details>;
+  return <details className="receipt" open><summary><Icon name="shield" size={26} /><span><h2>Safety receipt</h2><small>{r ? 'What was checked before this order was placed' : 'Not recorded for this order'}</small></span><Icon name="down" size={20} /></summary>{r ? <ReceiptFacts of={r} /> : <p className="soft">No checks were recorded for this order. It was placed before receipts were kept, and they are not worked out afterwards.</p>}</details>;
 }

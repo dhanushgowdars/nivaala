@@ -82,7 +82,7 @@ test('without a model', { skip: !url }, async t => {
     assert.deepEqual([preview.awaiting_approval, await user.orders()], [true, 0]);
     const placed = await user.say('yes');
     assert.deepEqual([placed.kind, await user.orders()], ['order', 1]);
-    assert.match((await user.say('where is my order')).reply, /Status|is PLACED|PLACED/);
+    assert.match((await user.say('where is my order')).reply, /is (?:placed|accepted)/);
   });
   await t.test('a request that names no listed dish adds nothing', async () => {
     const user = await stage.person();

@@ -1,5 +1,5 @@
-import type { Change, Dish, Limits, Order, Status } from './api.ts';
-import { allergen, capital, DIETS, inr, listed, version, whole, within } from './words.ts';
+import type { Change, Dish, Limits, Order, Reply, Status } from './api.ts';
+import { allergen, capital, DIETS, foodName, inr, listed, version, whole, within } from './words.ts';
 
 /* Everything here is arithmetic on facts the server sent. Nothing is estimated, and a sentence is only written for a real difference. */
 
@@ -140,14 +140,36 @@ export function opening(dishes: Dish[], hi: boolean) {
   const more = [cheap && (hi ? `${cheap.name} in sab mein sabse sasta hai, ${inr(cheap.price)}` : `${cheap.name} is the cheapest of these at ${inr(cheap.price)}`), quick && (hi ? `${quick.name} in sab mein sabse jaldi aayega, ${quick.minutes} minute mein` : `${quick.name} is the fastest of these at ${quick.minutes} minutes`)].filter(Boolean);
   return more.length ? `${lead} ${more.join(hi ? ', aur ' : ', and ')}.` : lead;
 }
-/** The cards show the meals, so their lines are taken out of the text. */
-const mealLine = /: total ₹[\d.]+, (?:about|lagbhag) \d+ min/;
 /** The same cart as in the card below, so the words leave it out and never contradict a later change. */
 export const withoutCart = (text: string) => text.replace(/(?:^|\s)(?:Your cart has|Aapke cart mein)\s[^\n]*?Total ₹[\d,]+(?:\.\d+)?\./g, '').trim();
-/** What Genie says about meals, without the lines the cards show. What was checked and the question come after the cards, as in the text itself. */
-export function aroundMeals(text: string): [string, string] {
-  const lines = text.split('\n'), at = lines.findIndex(line => mealLine.test(line));
-  return at < 0 ? [text.trim(), ''] : [lines.slice(0, at).join('\n').trim(), lines.slice(at).filter(line => !mealLine.test(line)).join('\n').trim()];
+/** The first sentence of a reply where it can stand as its heading, and what follows it. Long ones and lists have none. */
+export function headline(text: string): [string, string] {
+  const all = text.trim(), end = all.indexOf('\n'), line = end < 0 ? all : all.slice(0, end), below = end < 0 ? '' : all.slice(end + 1);
+  if (/^\s*(?:[-*•|#]|\d+[.)]\s)/.test(line)) return ['', all];
+  // A point inside a number or before a small letter ends no sentence.
+  const cut = /[.!?](?=\s+[\p{Lu}₹“"'\d]|\s*$)/u.exec(line), first = (cut ? line.slice(0, cut.index + 1) : line).trim();
+  return first.length > 120 ? ['', all] : [first.replace(/:$/, ''), [line.slice(first.length).trim(), below].filter(Boolean).join('\n').trim()];
+}
+/** At most two sentences stand together. Lines that are lists or tables stay as they are. */
+export const airy = (text: string) => text.split('\n').flatMap(line => /^\s*(?:[-*•|#]|\d+[.)]\s)|\|/.test(line) ? [line] : (line.match(/.+?[.!?](?=\s+[\p{Lu}₹“"'\d])\s+|.+$/gu) ?? [line]).reduce<string[]>((out, s, i) => { if (i % 2) out[out.length - 1] += s; else out.push(s); return out; }, []).flatMap((p, i) => i ? ['', p.trim()] : [p.trim()])).join('\n');
+/** Words that change what was there before and say nothing by themselves. */
+const follows = /^(?:please\s+)?(?:(?:show me |give me )?something (?:else|cheaper|new)|(?:make it |thoda |aur )?(?:cheap|sast|fast|quick|jaldi|less|more|mild|spicier|kam)|another|others?\b|kuch aur|koi aur|aur dikha|compare|add\b|remove|replace|swap|order\b|surprise|yes\b|no\b|not now|haan|nahi|ok|the (?:first|second|third|cheap|fast)|why\b|meal \d|plan \d|kitchen \d|[a-d]\b)/i;
+/** The words that look for the same food again in another city: the last whole request before it, without the city it named. Where nobody made one,
+    it is put together from what the cards record. */
+export function similar(turns: { message: string, result?: Pick<Reply, 'city' | 'options' | 'meals' | 'plans' | 'looking'> }[], at: number, cities: readonly string[]) {
+  const now = turns[at]?.result;
+  if (!now) return '';
+  for (let i = at; i >= 0 && turns[i]!.result?.city === now.city; i--) {
+    const words = turns[i]!.message.trim(), r = turns[i]!.result!;
+    if ((r.options?.length || r.meals?.length || r.plans?.options.length) && words.split(/\s+/).length > 1 && !follows.test(words))
+      return cities.reduce((all, c) => all.replace(new RegExp(`\\s*\\b(?:in|at|near|from)\\s+${c}\\b|\\b${c}\\s+(?:mein|me|main)\\b\\s*`, 'gi'), ' '), words).replace(/\s+/g, ' ').trim();
+  }
+  const under = now.looking ? ` under ${inr(whole(now.looking.max_price))}` : '', parts = now.meals?.[0] ? [now.meals[0]] : now.plans?.options[0]?.parts ?? [];
+  if (parts.length) {
+    const items = parts.flatMap(p => p.items), mains = items.filter(i => i.role === 'whole' || i.role === 'curry').reduce((n, i) => n + i.quantity, 0);
+    return `${items.every(i => i.veg_type === 'veg') ? 'vegetarian ' : ''}meal for ${mains || 1}${items.some(i => i.role === 'sweet') ? ' with dessert' : ''}${under || ` under ${inr(Math.ceil(now.meals?.[0]?.limit ?? now.plans!.limit))}`}`;
+  }
+  return now.options?.[0] ? foodName(now.options[0].name) + under : '';
 }
 /** Steps one after the other with the same name are one line that counts. All of them stay in "What Genie did". */
 export function grouped<T extends { label: string, done: boolean, ok?: boolean, ms?: number }>(steps: T[]) {
@@ -167,6 +189,6 @@ export const later = (known: Order | undefined, next: Order) => known && known.h
 /** A reply keeps the words it was given. Once the order has moved on, only the sentence that names its old state is left out. */
 export function current(text: string, then?: Order, now?: Order) {
   if (!then || !now || then.status === now.status) return text;
-  const line = [`Your order from ${then.restaurant.name} is ${then.status}.`, `${then.restaurant.name} ka order ${then.status} hai.`];
+  const line = [`Your order from ${then.restaurant.name} is `, `${then.restaurant.name} ka order `];
   return text.split('\n').filter(l => !line.some(start => l.startsWith(start))).join('\n').replace(` Status ${then.status}.`, '');
 }

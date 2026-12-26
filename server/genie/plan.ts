@@ -1,4 +1,4 @@
-import { foodOf, kindOf, rolesOf, suitsAll, type Suit } from '../commerce/taxonomy.js';
+import { foodOf, isMainFood, isOf, kindOf, rolesOf, suitsAll, type Suit } from '../commerce/taxonomy.js';
 import { includesWords, words } from '../commerce/text.js';
 import { combine, cuisinesSaid, isMain, foodsSaid, mealAsked, points, sweetSaid, totals, type Bounds, type Meal, type MealAsk, type MealItem } from './meals.js';
 import type { Dish } from './types.js';
@@ -7,7 +7,8 @@ import { clean, people } from './understand.js';
 // A meal from one kitchen compared with the same meal from several (8G). Planning only: there is one cart for one kitchen, so a plan
 // of several kitchens is several orders, each with its own cart, check and yes. Code reads the request and does every sum. No model.
 
-export type PlanAsk = MealAsk & { /** Different kitchens were asked for in words. */ apart?: boolean, cuisines?: string[] };
+export type PlanAsk = MealAsk & { /** Different kitchens were asked for in words. */ apart?: boolean, /** Each of these is wanted. */ cuisines?: string[],
+  /** Any of these will do for the main dishes. */ either?: string[], /** It is a whole meal, so it needs a main dish for everybody, also when only a snack was named. */ whole?: boolean };
 /** One thing the meal has to have: a whole main course, a dessert, or a food or cuisine that was named. */
 export type Need = { kind: 'main' | 'sweet' | 'food' | 'cuisine' | 'side', name: string, /** Portions. */ quantity: number };
 export type Plan = {
@@ -17,7 +18,7 @@ export type Plan = {
   covers: string[], missing: string[], /** What an alternative has in place of the missing things. */ instead?: string[]
 };
 /** Why one thing could not be had anywhere in the city. together: each can be had, but not all within the limit. */
-export type Finding = { need: string, why: 'not_sold' | 'closed' | 'diet' | 'allergen' | 'excluded' | 'late' | 'price' | 'together', /** The least it would cost, in rupees. */ least?: number, /** The soonest it could come, in minutes. */ soonest?: number };
+export type Finding = { need: string, kind?: Need['kind'], /** not_meal: it is sold, and none of it is a main dish for this meal. spice: only of another heat. */ why: 'not_sold' | 'not_meal' | 'spice' | 'closed' | 'diet' | 'allergen' | 'excluded' | 'late' | 'price' | 'together', /** The least it would cost, in rupees. */ least?: number, /** The soonest it could come, in minutes. */ soonest?: number };
 /** One dish of the city with everything that keeps this person from having it now. */
 export type CityDish = { dish: Dish, by: ('closed' | 'diet' | 'allergen' | 'excluded' | 'late' | 'price')[] };
 
@@ -32,35 +33,42 @@ export function planAsked(message: string): PlanAsk | undefined {
   if (/ (?:one|single|same|ek) (?:hi )?(?:kitchen|restaurant|place|jagah) /.test(text) || / (?:no|not|dont|mat|nahi) (?:\w+ ){0,2}(?:different|separate|multiple|alag) /.test(text)) return;
   if (/^ (?:is|are|was|does|did|has|can i|why|how) /.test(text)) return;
   const apart = apartSaid.test(text), meal = mealAsked(apart ? message.replace(place, ' ') : message);
-  const cuisines = cuisinesSaid(message), sweet = sweetSaid(message);
-  if (meal) return apart || meal.sweet === 'yes' || (meal.foods?.length ?? 0) > 1 || cuisines.length > 1 ? { ...meal, ...(apart ? { apart } : {}), ...(cuisines.length > 1 ? { cuisines, cuisine: undefined } : {}) } : undefined;
+  const cuisines = cuisinesSaid(message), sweet = sweetSaid(message), or = / (?:or|ya) /.test(text) && cuisines.length > 1;
+  if (meal) return apart || meal.sweet === 'yes' || (meal.foods?.length ?? 0) > 1 || cuisines.length > 1 ? { ...meal, ...(apart ? { apart } : {}), ...(cuisines.length > 1 ? or ? { either: cuisines, cuisine: undefined } : { cuisines, cuisine: undefined } : {}) } : undefined;
   // "Dinner with dessert" for one person is a whole meal too.
   const course = / (meals?|lunch|dinner|breakfast|khan[ae]) (?:\w+ ){0,3}?(?:with|and|plus|aur|ke saath) (?:a |some |kuch )?(?:desserts?|sweets?|sweet dish|meeth[aei]|mithai) /.exec(text)?.[1];
   if (!apart && course && sweet === 'yes') return { people: people(message) ?? 1, suits: [course === 'lunch' || course === 'dinner' || course === 'breakfast' ? course : 'meal'], sweet };
   if (!apart) return;
   const foods = foodsSaid(message.replace(place, ' '));
   if (!foods.length && sweet !== 'yes' && cuisines.length < 2) return;
-  return { people: people(message) ?? 1, suits: ['meal'], apart, ...(foods.length ? { foods } : {}), ...(sweet ? { sweet } : {}), ...(cuisines.length > 1 ? { cuisines } : {}) };
+  return { people: people(message) ?? 1, suits: ['meal'], apart, ...(foods.length ? { foods } : {}), ...(sweet ? { sweet } : {}), ...(cuisines.length > 1 ? or ? { either: cuisines } : { cuisines } : {}) };
 }
 
-/** At most four things, so the combinations stay bounded. */
+/** At most five things, so the combinations stay bounded. The main dishes always add up to the number of people: a snack, a side or a
+    dessert that was named comes beside them and never counts as one. */
 export function needs(ask: PlanAsk): Need[] {
-  const n = ask.people, foods = (ask.foods ?? []).slice(0, 3), cuisines = foods.length ? [] : (ask.cuisines ?? []).slice(0, 2);
-  const each = (of: unknown[]) => Math.max(1, Math.ceil(n / of.length));
-  const main: Need[] = foods.length ? foods.map(name => ({ kind: 'food', name, quantity: each(foods) }))
-    : cuisines.length ? cuisines.map(name => ({ kind: 'cuisine', name, quantity: each(cuisines) })) : [{ kind: 'main', name: 'main course', quantity: n }];
-  return [...main, ...(ask.sweet === 'yes' ? [{ kind: 'sweet' as const, name: 'dessert', quantity: n }] : []),
+  const n = ask.people, foods = (ask.foods ?? []).slice(0, 3), cuisines = foods.length ? [] : (ask.cuisines ?? (ask.cuisine ? [ask.cuisine] : [])).slice(0, 2), half = Math.max(1, Math.ceil(n / 2));
+  const share = (of: number, at: number) => Math.max(1, Math.floor(n / of) + (at < n % of ? 1 : 0)), mains = foods.filter(isMainFood);
+  const named = foods.map((name): Need => ({ kind: 'food', name, quantity: mains.includes(name) ? share(mains.length, mains.indexOf(name)) : rolesOf(name)[0] === 'side' && ask.whole ? half : n }));
+  const plain: Need = { kind: 'main', name: 'main course', quantity: n }, extra = ask.sweet === 'yes' || ask.side === 'yes';
+  const main: Need[] = foods.length ? [...(ask.whole && !mains.length ? [plain] : []), ...named]
+    : cuisines.length ? cuisines.map((name, i) => ({ kind: 'cuisine', name, quantity: share(cuisines.length, i) }))
+    // Two people and two kitchens, and nothing else was asked for: each kitchen cooks for one of them.
+    : ask.apart && ask.whole && n > 1 && !extra ? [{ ...plain, quantity: half }, { ...plain, name: 'second main course', quantity: n - half }] : [plain];
+  return [...main, ...(ask.sweet === 'yes' && !foods.some(f => rolesOf(f).includes('sweet')) ? [{ kind: 'sweet' as const, name: 'dessert', quantity: n }] : []),
     // Asked for by itself on the planner's page. In a sentence a side belongs to the main course of its kitchen.
-    ...(ask.side === 'yes' && ask.apart && main.length < 3 ? [{ kind: 'side' as const, name: 'side dish', quantity: Math.max(1, Math.ceil(n / 2)) }] : [])];
+    ...(ask.side === 'yes' && (ask.apart || ask.whole) && !foods.some(f => rolesOf(f)[0] === 'side') ? [{ kind: 'side' as const, name: 'side dish', quantity: half }] : [])];
 }
 
+const heated = (d: Dish, ask: PlanAsk) => ask.heat === undefined || (ask.heat === 'hot' ? d.spice >= 3 : d.spice <= 2);
 /** Whether a dish is what this need is about. A main course is put together by combine, so here only its main dish counts. */
 export function serves(d: Dish, need: Need, ask: PlanAsk) {
   const roles = rolesOf(d.name, d.cuisine);
   if (need.kind === 'sweet' || need.kind === 'side') return (need.kind === 'sweet' ? roles.includes('sweet') : roles[0] === 'side') && (need.kind === 'sweet' || ask.heat !== 'mild' || d.spice <= 2);
-  if (ask.heat !== undefined && (ask.heat === 'hot' ? d.spice < 3 : d.spice > 2)) return false;
+  // How hot a dessert is does not matter.
+  if (!heated(d, ask) && !roles.includes('sweet')) return false;
   if (need.kind === 'food') return includesWords(d.name, words(need.name));
-  return (roles.includes('whole') || roles.includes('curry')) && suitsAll(kindOf(d.name, d.cuisine), ask.suits) && (need.kind !== 'cuisine' || d.cuisine?.toLowerCase() === need.name);
+  return (roles.includes('whole') || roles.includes('curry')) && suitsAll(kindOf(d.name, d.cuisine), ask.suits) && (need.kind === 'cuisine' ? isOf(d.name, d.cuisine, need.name) : !ask.either || ask.either.some(c => isOf(d.name, d.cuisine, c)));
 }
 
 type Option = { meal: Meal, score: number };
@@ -79,9 +87,10 @@ function ways(menu: Dish[], need: Need, ask: PlanAsk, bounds: Bounds): Option[] 
   if (need.kind === 'side') return few(dishes(menu.filter(d => serves(d, need, ask)), 'side').map(o => ({ ...o, score: o.score - o.meal.total / 10 })));
   if (need.kind === 'sweet') return few(dishes(menu.filter(d => serves(d, need, ask)), 'sweet'));
   if (need.kind === 'food') return few(dishes(menu.filter(d => serves(d, need, ask)), undefined));
-  const of = need.kind === 'cuisine' ? menu.filter(d => d.cuisine?.toLowerCase() === need.name) : menu;
-  const { foods: _, sweet: __, cuisine: ___, ...plain } = ask;
-  return few(combine(of, { ...plain, people: need.quantity, suits: ask.suits as Suit[], sweet: 'no' }, bounds).map(meal => ({ meal, score: points(meal, ask, bounds) })));
+  const { foods: _, sweet: __, cuisine: ___, ...plain } = ask, kinds = need.kind === 'cuisine' ? [need.name] : ask.either;
+  return few(combine(menu, { ...plain, ...(kinds ? { kinds } : {}), people: need.quantity, suits: ask.suits as Suit[], sweet: 'no',
+    // A side that was asked for is a need of its own there.
+    ...(ask.side === 'yes' && (ask.apart || ask.whole) || ask.whole && !ask.side ? { side: 'no' as const } : {}) }, bounds).map(meal => ({ meal, score: points(meal, ask, bounds) })));
 }
 
 /** How much cheaper or sooner another plan has to be to be worth showing. */
@@ -100,10 +109,10 @@ function narrowed(options: Option[][], most: number) {
 
 /** menus: what each kitchen may offer this person. limit: the most all parts may cost together. Everything that was asked for comes first, and
     different kitchens when those were asked for. The first plan is the recommended one, or the closest one when nothing has all of it. */
-export function compare(menus: Dish[][], ask: PlanAsk, bounds: Bounds, list = needs(ask)): Plan[] {
-  const options = narrowed(list.map(need => menus.flatMap(menu => menu.length ? ways(menu, need, ask, bounds) : [])), list.length > 3 ? 4 : 8);
+export function compare(menus: Dish[][], ask: PlanAsk, bounds: Bounds, list = needs(ask), most = 3): Plan[] {
+  const options = narrowed(list.map(need => menus.flatMap(menu => menu.length ? ways(menu, need, ask, bounds) : [])), list.length > 4 ? 2 : list.length > 3 ? 4 : 8);
   type Found = { parts: Meal[], total: number, minutes: number, covered: number[], score: number };
-  const found: Found[] = [];
+  const found: Found[] = [], split = list.some(n => n.name === 'second main course');
   const walk = (at: number, taken: { need: number, option: Option }[], total: number) => {
     if (at === list.length) {
       if (!taken.length) return;
@@ -115,6 +124,8 @@ export function compare(menus: Dish[][], ask: PlanAsk, bounds: Bounds, list = ne
       }
       // One order holds at most eight dishes and twenty of each.
       if (by.size > 3 || [...by.values()].some(items => items.length > 8 || items.some(i => i.quantity > 20))) return;
+      // Two kitchens for the same food are no choice at the table.
+      if (split) { const foods = taken.flatMap(t => t.option.meal.items.map(i => foodOf(i.name))); if (new Set(foods).size < foods.length) return; }
       // The larger part first, which is the order to place first.
       const parts = [...by.values()].map(asMeal).sort((a, b) => b.total - a.total || a.restaurant_id.localeCompare(b.restaurant_id));
       found.push({ parts, total, minutes: Math.max(...parts.map(p => p.minutes)), covered: taken.map(t => t.need), score: taken.reduce((all, t) => all + t.option.score, 0) / taken.length });
@@ -145,13 +156,39 @@ export function compare(menus: Dish[][], ask: PlanAsk, bounds: Bounds, list = ne
   // Other food, not only another price for the same.
   const mains = (p: Pick<Found, 'parts'>) => p.parts.flatMap(m => m.items.filter(i => isMain(i) || i.role === 'base')).map(i => foodOf(i.name)), had = out.flatMap(mains);
   if (full) offer(as.find(p => mains(p).some(f => !had.includes(f)) && [...shown].every(o => JSON.stringify(mains(o)) !== JSON.stringify(mains(p)))), 'other');
-  return out.slice(0, 3);
+  return out.slice(0, most);
+}
+
+/** How complete plans differ from each other and from the first of them. Nothing is said about one that lacks something: it is no cheaper or faster
+    way to the same meal. Times are estimates, so a few minutes are no difference. */
+export function standing(p: Plan, list: Plan[]) {
+  const whole = list.filter(o => !o.missing.length), first = whole[0], eaten = p.parts.flatMap(m => m.items), known = eaten.filter(i => i.rating !== undefined), portions = known.reduce((n, i) => n + i.quantity, 0);
+  const rated = portions ? { /** The mean rating of its portions. */ rated: +(known.reduce((n, i) => n + i.rating! * i.quantity, 0) / portions).toFixed(1) } : {};
+  if (p.missing.length || !first || whole.length < 2) return { complete: !p.missing.length, ...rated };
+  const others = whole.filter(o => o !== p);
+  return { complete: true, ...rated, cheapest: others.every(o => o.total > p.total), soonest: others.every(o => o.minutes - p.minutes >= 5), ...(p === first ? {} : { versus: { rupees: +(p.total - first.total).toFixed(2), minutes: p.minutes - first.minutes } }) };
+}
+/** What is left of a request without the things that cannot be had. Undefined when no main dish is left: a dessert alone is no meal. */
+export function without(ask: PlanAsk, missing: string[]): PlanAsk | undefined {
+  const all = needs(ask), main = (n: Need) => n.kind === 'main' || n.kind === 'cuisine' || n.kind === 'food' && isMainFood(n.name), kept = all.filter(n => !missing.includes(n.name));
+  if (all.some(main) && !kept.some(main)) return;
+  const names = kept.map(n => n.name), { foods: _, cuisines: __, cuisine: ___, sweet: ____, side: _____, ...rest } = ask, foods = ask.foods?.filter(f => names.includes(f)), cuisines = kept.filter(n => n.kind === 'cuisine').map(n => n.name);
+  return { ...rest, ...(foods?.length ? { foods } : {}), ...(cuisines.length ? { cuisines } : {}), ...(names.includes('dessert') ? { sweet: 'yes' as const } : ask.sweet === 'no' ? { sweet: 'no' as const } : {}), ...(ask.side && (ask.side === 'no' || !missing.includes('side dish')) ? { side: ask.side } : {}) };
+}
+/** Everything a page needs to answer a request: the plans that have all of it, and only when there are none, what comes closest with a main dish
+    for everybody, and the reason for each thing it lacks. Nothing is ever put in the place of a missing thing. */
+export function arrange(city: CityDish[], ask: PlanAsk, bounds: Bounds): { complete: Plan[], partial: Plan[], lacking: Finding[] } {
+  const menus = menusOf(city), found = compare(menus, ask, bounds, needs(ask), 5), complete = found.filter(p => !p.missing.length);
+  if (complete.length) return { complete, partial: found.filter(p => p.missing.length > 0), lacking: [] };
+  const missing = found[0]?.missing ?? needs(ask).map(n => n.name), less = without(ask, missing);
+  return { complete, lacking: findings(city, ask, bounds, missing), partial: less ? compare(menus, less, bounds, needs(less), 5).filter(p => !p.missing.length).map(p => ({ ...p, kind: 'partial', missing })) : [] };
 }
 
 /** The same plan with something else in place of what cannot be had: a side for a dessert, another main course for a main one. It is never called complete. */
 export function instead(menus: Dish[][], ask: PlanAsk, bounds: Bounds, missing: string[]): Plan | undefined {
   const all = needs(ask), kept = all.filter(n => !missing.includes(n.name)), gone = all.filter(n => missing.includes(n.name));
-  if (!gone.length) return;
+  // A side is never put in the place of a main dish or a cuisine. The rest of the plan then has to feed everybody by itself.
+  if (!gone.length || gone.some(n => n.kind !== 'sweet') && kept.some(k => k.kind !== 'sweet')) return;
   const other = (need: Need): Need => need.kind === 'sweet' || kept.some(k => k.kind !== 'sweet') ? { kind: 'side', name: 'side dish', quantity: Math.max(1, Math.ceil(ask.people / 2)) } : { kind: 'main', name: 'main course', quantity: need.quantity };
   const added = [...new Map(gone.map(other).map(n => [n.name, n])).values()].filter(n => !kept.some(k => k.name === n.name));
   if (!added.length || kept.length + added.length < 2) return;
@@ -164,21 +201,26 @@ export function findings(city: CityDish[], ask: PlanAsk, bounds: Bounds, missing
   const menus = menusOf(city), free = { ...bounds, limit: 1e6 };
   const alone = needs(ask).filter(n => missing.includes(n.name)).map((need): Finding | undefined => {
     let left = city.filter(c => serves(c.dish, need, ask));
-    if (!left.length) return { need: need.name, why: 'not_sold' };
+    const of = { need: need.name, kind: need.kind };
+    if (!left.length) {
+      // Sold, but not as this: only of another heat, or no main dish for this meal.
+      const { heat: _, ...any } = ask, cooler = ask.heat !== undefined && city.some(c => serves(c.dish, need, any));
+      return { ...of, why: cooler ? 'spice' : (need.kind === 'cuisine' ? [need.name] : need.kind === 'main' ? ask.either ?? [] : []).some(k => city.some(c => isOf(c.dish.name, c.dish.cuisine, k))) ? 'not_meal' : 'not_sold' };
+    }
     for (const why of ['closed', 'diet', 'allergen', 'excluded', 'late', 'price'] as const) {
       const next = left.filter(c => !c.by.includes(why));
-      if (!next.length) return { need: need.name, why, ...(why === 'price' ? { least: +Math.min(...left.map(c => c.dish.price * need.quantity)).toFixed(2) } : {}), ...(why === 'late' ? { soonest: Math.min(...left.map(c => c.dish.minutes ?? 0)) } : {}) };
+      if (!next.length) return { ...of, why, ...(why === 'price' ? { least: +Math.min(...left.map(c => c.dish.price * need.quantity)).toFixed(2) } : {}), ...(why === 'late' ? { soonest: Math.min(...left.map(c => c.dish.minutes ?? 0)) } : {}) };
       left = next;
     }
     const ways_ = menus.flatMap(menu => ways(menu, need, ask, free));
-    if (!ways_.length) return { need: need.name, why: 'not_sold' };
+    if (!ways_.length) return { ...of, why: 'not_meal' };
     const least = Math.min(...ways_.map(o => o.meal.total));
-    return least > bounds.limit ? { need: need.name, why: 'price', least } : undefined;
+    return least > bounds.limit ? { ...of, why: 'price', least } : undefined;
   });
   const why = alone.filter((f): f is Finding => !!f);
   if (why.length || !missing.length) return why;
   const least = cheapest(menus, ask, free);
-  return missing.map(need => ({ need, why: 'together' as const, ...(least === undefined ? {} : { least }) }));
+  return missing.map(need => ({ need, kind: needs(ask).find(n => n.name === need)?.kind, why: 'together' as const, ...(least === undefined ? {} : { least }) }));
 }
 /** The least that everything together costs. */
 function cheapest(menus: Dish[][], ask: PlanAsk, free: Bounds) {

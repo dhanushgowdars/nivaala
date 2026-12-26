@@ -24,7 +24,7 @@ test('every dish Genie names has its own card, and an allergen is never called a
     'Here are fresh, peanut‑free picks:\n\n1. Masala Dosa (Large) – ₹170 – Udupi Corner\n2. Masala Dosa – ₹95 – Dosa Point\n\nAll completely safe for your allergy! Pick any you like.' } });
   await ask(page, message);
   const turn = page.locator('.turn').last();
-  await expect(turn).toContainText('Here are fresh picks with no peanut listed:');
+  await expect(turn).toContainText('Here are fresh picks with no peanut listed');
   await expect(turn).toContainText('The menu only shows declared allergens');
   await expect(turn).not.toContainText(/peanut.free|safe/i);
   // The cards replace the numbered lines, and no hole stays where those were.

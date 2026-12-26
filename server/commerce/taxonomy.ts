@@ -78,6 +78,10 @@ export function kindOf(name: string, cuisine = ''): Kind {
   if (kinds.size < 5000) kinds.set(key, kind);
   return kind;
 }
+/** Whether a dish is of a cuisine: by what it is, not by who cooks it. A vegetable thali from a seafood kitchen is no seafood. */
+export const isOf = (name: string, kitchen: string | undefined, cuisine: string) => kindOf(name, kitchen).categories.some(c => c.toLowerCase() === cuisine.toLowerCase());
+/** Whether a food that was only named can be the main dish of a meal: biryani can, pani puri and gulab jamun cannot. */
+export const isMainFood = (name: string) => rolesOf(name).some(r => r === 'whole' || r === 'curry');
 export const suitsAll = (kind: Kind, wanted: readonly Suit[]) => wanted.every(s => kind.suits.includes(s));
 /** What dishes can be browsed by, in the order of the site. Kitchens are browsed by their cuisine. */
 export const categories = ['Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Indian', 'Seafood', 'South Indian', 'Street Food', 'Thali'] as const;

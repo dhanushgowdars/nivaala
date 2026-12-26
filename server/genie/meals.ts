@@ -1,4 +1,4 @@
-import { foodOf, kindOf, rolesOf, suitsAll, type Role, type Suit } from '../commerce/taxonomy.js';
+import { foodOf, isOf, kindOf, rolesOf, suitsAll, type Role, type Suit } from '../commerce/taxonomy.js';
 import { includesWords, words } from '../commerce/text.js';
 import { onlyKind, wants, wantsHeat } from './craving.js';
 import { mealSaid } from './daytime.js';
@@ -15,7 +15,8 @@ export type MealAsk = {
   people: number, suits: Suit[],
   /** Nobody asked for several dishes, only for something filling. One dish may do, and then the usual list is the better answer. */
   loose?: boolean,
-  side?: 'yes' | 'no', sweet?: 'yes' | 'no', heat?: 'hot' | 'mild', /** Foods that were named. Every one of them has to be in the meal. */ foods?: string[], cuisine?: string
+  side?: 'yes' | 'no', sweet?: 'yes' | 'no', heat?: 'hot' | 'mild', /** Foods that were named. Every one of them has to be in the meal. */ foods?: string[], cuisine?: string,
+  /** The main dishes have to be of one of these cuisines. Without it, of `cuisine` when one was named. */ kinds?: string[]
 };
 export type MealItem = Dish & { quantity: number, role: Role };
 export type Meal = { restaurant_id: string, restaurant: string, cuisine: string, rating?: number, items: MealItem[], total: number, minutes: number };
@@ -116,10 +117,11 @@ export function combine(dishes: Dish[], ask: MealAsk, bounds: Bounds): Meal[] {
   if (!dishes.length) return [];
   const n = ask.people, few = Math.ceil(n / 2), light = ask.suits.includes('light');
   const all = versions(dishes, bounds.limit).sort((a, b) => worth(b, bounds.limit) - worth(a, bounds.limit));
+  const kinds = ask.kinds ?? (ask.cuisine ? [ask.cuisine] : undefined);
   const has = (d: Dish, role: Role) => rolesOf(d.name, d.cuisine).includes(role);
   // A salad or an idli is a meal when something light or a breakfast was wanted. Otherwise it goes beside one.
   const small = light || ask.suits.includes('breakfast') || !!ask.foods;
-  const mains = all.filter(d => (has(d, 'whole') || has(d, 'curry')) && (small || !has(d, 'side')) && fits(d, ask.suits) &&
+  const mains = all.filter(d => (has(d, 'whole') || has(d, 'curry')) && (small || !has(d, 'side')) && fits(d, ask.suits) && (!kinds || kinds.some(k => isOf(d.name, d.cuisine, k))) &&
     (ask.heat === undefined || (ask.heat === 'hot' ? d.spice >= 3 : d.spice <= 2)) && (!light || fits(d, ['light'])));
   const beside = (d: Dish) => (ask.heat !== 'mild' || d.spice <= 2) && (!light || fits(d, ['light']));
   const bases = all.filter(d => has(d, 'base') && beside(d)).slice(0, width), sides = ask.side === 'no' ? [] : all.filter(d => has(d, 'side') && beside(d)).slice(0, width);
@@ -127,8 +129,8 @@ export function combine(dishes: Dish[], ask: MealAsk, bounds: Bounds): Meal[] {
   const out: Meal[] = [];
   const add = (items: [Dish, Role, number][]) => {
     if (new Set(items.map(([d]) => foodOf(d.name))).size < items.length) return;
-    if (ask.foods?.some(food => !items.some(([d]) => includesWords(d.name, words(food))))) return;
     for (const sweet of [undefined, ...sweets]) {
+      if (ask.foods?.some(food => ![...items.map(([d]) => d), ...(sweet ? [sweet] : [])].some(d => includesWords(d.name, words(food))))) continue;
       const meal = made(dishes, sweet ? [...items, [sweet, 'sweet', n]] : items);
       if (within(meal, bounds)) out.push(meal);
     }
@@ -141,8 +143,9 @@ export function combine(dishes: Dish[], ask: MealAsk, bounds: Bounds): Meal[] {
     const curry = plate.every(([d]) => has(d, 'curry'));
     if (!curry && plate.some(([d]) => has(d, 'curry'))) continue;
     const main = plate.map(([d, q]) => [d, curry ? 'curry' : 'whole', q] as [Dish, Role, number]);
-    // A curry alone is no meal. What it is eaten with has to be on the same menu.
-    for (const base of curry ? bases : [undefined]) {
+    // A curry alone is no meal. What it is eaten with has to be on the same menu. When a curry was asked for by its name or cuisine and its
+    // kitchen sells neither rice nor bread, it is offered as it is, and the reason says so.
+    for (const base of curry ? bases.length || !ask.foods && !kinds ? bases : [undefined] : [undefined]) {
       const items = base ? [...main, [base, 'base', n] as [Dish, Role, number]] : main;
       if (ask.side !== 'yes') add(items);
       // Rice and a curry are a meal. A third dish is only added when it was asked for, or when more people share it.

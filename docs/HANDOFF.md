@@ -6,7 +6,8 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 | | |
 |---|---|
-| **9B, now** | 26 December, on `p8e1-intelligence`, commits `bcb37e3`, `147a3dc`, `abb82d8`, `e12fb57` and `29b8d40`. Every finding of the owner's review: [register](FINAL_ACCEPTANCE_REGISTER.md). **Waiting for the owner's acceptance.** On this computer every server test file and all browser specs passed in Chrome, in parts. CI run 51921185148 on `29b8d40` passed `test`, `postgres` and `browser`. Firefox and WebKit were not run for 9B. No request to a real model, nothing on Neon, not merged, not deployed |
+| **9B.2, now** | 26 December, on `p8e1-intelligence`, on top of `b6e34e6`: planner, start of a group, layout of Genie's answers, voice controls and receipts, findings [P-01 to P-14](FINAL_ACCEPTANCE_REGISTER.md#part-1b-the-owners-second-review-phase-9b2). **Waiting for the owner's acceptance.** All 57 server test files passed and the browser specs passed in Chrome, in parts. Firefox and WebKit not run. No request to a real model, no migration, nothing on Neon, not merged, not deployed. The pilot comes next and needs approval |
+| 9B | 26 December, on `p8e1-intelligence`, commits `bcb37e3`, `147a3dc`, `abb82d8`, `e12fb57` and `29b8d40`. Every finding of the owner's review: [register](FINAL_ACCEPTANCE_REGISTER.md). Accepted provisionally, which led to 9B.2. On this computer every server test file and all browser specs passed in Chrome, in parts. CI run 51921185148 on `29b8d40` passed `test`, `postgres` and `browser`. Firefox and WebKit were not run for 9B. No request to a real model, nothing on Neon, not merged, not deployed |
 | 9A | 26 December, on `p8e1-intelligence`: [integration fixes](ROADMAP.md#integration-and-quality-9a), tested by the affected files only, no model. [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run) and [release checks](RELEASE.md#release-verification-prepared-in-9a-not-run) prepared. Reviewed by the owner, which led to 9B |
 | Release 1 | **Live since 25 December, 14:45 IST.** Merge commit `5afe9b9`, tag `release-1`. Contains P7.1 to P7.4A, 8A, 8B, 8C, 8D.1, 8D.2 and 8D.3 |
 | Accepted | All of that at the local level. 8C and 8D on 25 December, and the integrated release check at `5447db9` |
@@ -24,7 +25,7 @@ For a fresh session. It points to the documents that decide, and does not replac
 
 Each step needs the developer's go-ahead in that session.
 
-**After 9B:** the owner tests by hand and accepts or not. Then the [pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run), at most 20 requests. Then the [40 intents](RELEASE.md#release-verification-prepared-in-9a-not-run), Firefox and WebKit on the final commit, migrations [0009 to 0014](RELEASE.md#the-next-release-migrations-0009-to-0012) on a copy of production and then on Neon, the pull request, the deployment, smoke tests, and the rotation of the credential. The older list:
+**After 9B.2:** the owner tests by hand and accepts or not. Then the [pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run), at most 20 requests. Then the [40 intents](RELEASE.md#release-verification-prepared-in-9a-not-run), Firefox and WebKit on the final commit, migrations [0009 to 0014](RELEASE.md#the-next-release-migrations-0009-to-0012) on a copy of production and then on Neon, the pull request, the deployment, smoke tests, and the rotation of the credential. The older list:
 
 1. **Render** is checked by the developer: branch `main`, pull request previews off, deployment only after the CI checks pass.
 2. **[Pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1) is merged and deployed.**

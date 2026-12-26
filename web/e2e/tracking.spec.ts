@@ -22,13 +22,12 @@ test('every step appears by itself, on one card and one connection, and then it 
   await visit(page);
   const id = await buy(page), asked = requests(page), turns = await page.locator('.turn').count();
   await expect(card(page)).toContainText('Orders are simulated. The steps play in about 90 seconds in all.');
-  await expect(page.locator('.turn').last()).toContainText('Status PLACED');
+  await expect(page.locator('.turn').last()).toContainText('Your simulated order is placed');
   await healthy(page);
   for (const [seconds, words] of [[15, 'The kitchen has your order'], [20, 'Being cooked now'], [25, 'On the way to you'], [30, 'Delivered']] as const) {
     await ahead(page, id, seconds);
     await expect(title(page)).toHaveText(words);
     await expect(card(page)).toHaveCount(1);
-    await expect(page.locator('.turn').last()).not.toContainText('Status PLACED');
     await expect(card(page).getByRole('button', { name: 'Cancel this order' })).toHaveCount(words === 'The kitchen has your order' ? 1 : 0);
   }
   expect(await page.locator('.turn').count()).toBe(turns);

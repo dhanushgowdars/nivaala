@@ -28,6 +28,7 @@ test('the planner answers from the real menus and keeps every limit', { skip: !u
     assert.ok(plan.total <= budget, `${plan.total} of ${budget}`);
     assert.equal(new Set(plan.parts.map(p => p.restaurant_id)).size, plan.parts.length);
   };
+  const mains = p => p.parts.flatMap(x => x.items).filter(i => ['whole', 'curry'].includes(i.role)).reduce((n, i) => n + i.quantity, 0);
   const names = p => p.parts.flatMap(x => x.items.map(i => i.name)).join(', ');
 
   await t.test('one kitchen: different whole meals for the number of people, in every city and at every meal', async () => {
@@ -42,7 +43,7 @@ test('the planner answers from the real menus and keeps every limit', { skip: !u
         assert.ok(p.parts[0].items.filter(x => ['whole', 'curry'].includes(x.role)).reduce((n, x) => n + x.quantity, 0) >= 2, names(p));
         if (meal !== 'breakfast') for (const x of p.parts[0].items.filter(x => ['whole', 'curry'].includes(x.role))) assert.doesNotMatch(x.name, /Pani Puri|Bhel Puri|Gulab Jamun|Chilli Paneer/);
       }
-      assert.equal(new Set(found.options.map(names)).size, found.options.length);
+      assert.equal(new Set(found.options.map(p => p.parts[0].restaurant + names(p))).size, found.options.length);
       assert.deepEqual((await user.cart()).items, [], 'asking adds nothing');
     }
   });
@@ -53,7 +54,61 @@ test('the planner answers from the real menus and keeps every limit', { skip: !u
       for (const p of found.options) sound(p, city, 900);
       const whole = found.options.filter(p => !p.missing.length);
       if (sweets.includes(city)) { assert.ok(whole.length && whole[0].parts.length > 1, `${city}: ${JSON.stringify(found.reason)}`); assert.equal(found.reason, undefined); }
-      else { assert.equal(whole.length, 0, city); assert.match(found.reason, new RegExp(`no kitchen in ${city} lists a dessert`)); assert.equal(found.options[0]?.kind, 'alternative'); }
+      else { assert.equal(whole.length, 0, city); assert.match(found.reason, new RegExp(`no kitchen in ${city} lists a dessert`)); assert.ok(found.options.length && found.options.every(p => p.kind === 'partial' && !p.complete && p.missing.join() === 'dessert' && mains(p) === 2 && !p.parts.some(m => m.items.some(i => i.role === 'side'))), city); }
+    }
+  });
+
+  await t.test('9B.2: the three requests of the owner', async () => {
+    const mumbai = await stage.person({ city: 'Mumbai', budget: 1500 }), lunch = { meal: 'lunch', people: 2, budget: 600, cuisines: ['North Indian', 'South Indian'], dessert: true };
+    for (const match of ['either', 'both']) for (const mode of ['one', 'several', 'both']) {
+      const found = await find(mumbai, { ...lunch, mode, match });
+      assert.ok(found.options.length <= 2 && found.options.every(p => !p.complete && p.missing.includes('dessert') && p.kind === 'partial'), JSON.stringify(found.options.map(names)));
+      for (const p of found.options) { sound(p, 'Mumbai', 600); assert.equal(mains(p), 2, names(p)); assert.doesNotMatch(names(p), /Pani Puri/); assert.equal(p.versus ?? p.cheapest ?? p.soonest, undefined, 'an incomplete plan is not compared'); }
+      assert.match(found.reason, /no kitchen in Mumbai lists a dessert/);
+      assert.equal(/North Indian main dish/.test(found.reason), match === 'both');
+      // What can be changed is offered, each checked to give a complete plan, and nothing is changed by itself.
+      assert.ok(found.changes.length > 0);
+      for (const c of found.changes) { const next = await find(mumbai, { ...lunch, mode, match, ...c.set }); assert.ok(next.options[0].complete, c.say); assert.equal(Math.min(...next.options.map(p => p.total)), c.from, c.say); }
+    }
+    const pune = await stage.person({ city: 'Pune', budget: 1500 }), dinner = { meal: 'dinner', people: 2, budget: 900, dessert: true };
+    const one = await find(pune, { ...dinner, mode: 'one' });
+    assert.match(one.reason, /can be had in Pune, but no single kitchen has a main course and a dessert within ₹900/);
+    assert.ok(one.options.length && one.options.every(p => !p.complete && mains(p) === 2 && p.cheapest === undefined));
+    assert.ok(one.changes.some(c => c.set.mode === 'both'));
+    for (const mode of ['several', 'both']) {
+      const more = await find(pune, { ...dinner, mode });
+      assert.ok(more.options.length > 1 && more.options.every(p => p.complete && mains(p) === 2 && p.parts.length === 2));
+      for (const p of more.options) { sound(p, 'Pune', 900); assert.deepEqual(p.parts.flatMap(m => m.items).filter(i => i.role === 'side'), [], 'nothing that was not asked for'); }
+      const [first, ...rest] = more.options, cheap = more.options.filter(p => p.cheapest);
+      for (const p of rest) assert.deepEqual(p.versus, { rupees: +(p.total - first.total).toFixed(2), minutes: p.minutes - first.minutes });
+      assert.ok(cheap.length <= 1 && cheap.every(p => more.options.every(o => o === p || o.total > p.total)));
+      assert.equal(more.reason, undefined);
+      if (mode === 'both') assert.match(more.note, /No single kitchen in Pune/);
+    }
+  });
+
+  await t.test('9B.2: a reason is true, and a complete plan is complete, for varied requests in every city', async () => {
+    const north = /butter chicken|dal makhani|paneer butter|chole bhature|aloo paratha|rajma|naan|roti|thali/i;
+    for (const city of cities) for (const [n, body] of [
+      { meal: 'lunch', people: 3, budget: 1200, cuisines: ['North Indian', 'South Indian'], match: 'both' }, { meal: 'dinner', people: 2, budget: 700, cuisines: ['Chinese', 'North Indian'] },
+      { meal: 'dinner', people: 4, budget: 1500, foods: ['biryani'], side: true }, { meal: 'lunch', people: 2, budget: 900, foods: ['pani puri'], dessert: true }, { meal: 'dinner', people: 1, budget: 350, heat: 'mild', minutes: 35 }].entries()) {
+      const user = await stage.person({ city, budget: 1500, ...(n % 2 ? { diet: 'veg', allergens: ['peanut'] } : {}) }), found = await find(user, { mode: 'both', ...body });
+      const here_ = dishes.filter(d => kitchen.get(d.restaurant_id).city === city), at = `${city} ${JSON.stringify(body)} ${found.reason}`;
+      assert.ok(found.options.length || found.reason, at);
+      for (const p of found.options) {
+        sound(p, city, body.budget, n % 2 ? { diet: 'veg', avoid: ['peanut'] } : {});
+        assert.equal(mains(p), body.people, at + names(p));
+        assert.equal(p.complete, !p.missing.length);
+        if (p.complete && body.side) assert.ok(p.parts.some(m => m.items.some(i => i.role === 'side')), names(p));
+        if (p.complete && body.dessert) assert.ok(p.parts.some(m => m.items.some(i => i.role === 'sweet')), names(p));
+        if (p.complete && body.foods) for (const f of body.foods) assert.match(names(p), new RegExp(f, 'i'));
+        if (body.minutes) assert.ok(p.minutes <= body.minutes);
+      }
+      assert.equal(new Set(found.options.map(p => p.complete)).size < 2, true, 'complete and incomplete plans are not mixed');
+      if (/lists a North Indian main dish/.test(found.reason ?? '')) assert.deepEqual(here_.filter(d => north.test(d.name) && kitchen.get(d.restaurant_id).cuisine === 'North Indian').map(d => d.name), [], at);
+      if (/lists a dessert/.test(found.reason ?? '')) assert.deepEqual(here_.filter(d => /gulab|rasmalai|halwa|kheer|jalebi|chikki|kulfi/i.test(d.name)).map(d => d.name), [], at);
+      if (/lists a biryani/.test(found.reason ?? '')) assert.deepEqual(here_.filter(d => /biryani/i.test(d.name)).map(d => d.name), [], at);
+      if (/lists a pani puri/.test(found.reason ?? '')) assert.deepEqual(here_.filter(d => /pani puri/i.test(d.name)).map(d => d.name), [], at);
     }
   });
 

@@ -11,7 +11,7 @@ test('an answer that a report shaped names the source beside it', async ({ page 
   await expect(answer.getByRole('link', { name: 'Open-Meteo.com' })).toBeVisible();
   await expect(answer).toContainText('As of');
   await ask(page, 'a complete meal for this weather');
-  await expect(page.locator('.turn').last().locator('.meal').first()).toBeVisible();
+  await expect(page.locator('.turn').last().locator('.pcard').first()).toBeVisible();
   await expect(page.locator('.turn').last()).toContainText('Open-Meteo reports light rain');
   await expect(page.locator('.turn').last()).toContainText('Medu Vada');
   await expect(page.locator('.turn').last()).not.toContainText('Nothing I found');

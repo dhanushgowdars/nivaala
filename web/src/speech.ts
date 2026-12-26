@@ -53,12 +53,12 @@ export function pieces(text: string, size = 180, most = 1500) {
 
 let latest = 0, ears = false;
 /** done: it ended by itself and can be heard again. failed: the browser said nothing at all. */
-type Reading = { state: 'idle' | 'playing' | 'paused' | 'done' | 'failed' };
+type Reading = { state: 'idle' | 'playing' | 'paused' | 'done' | 'failed', /** The reply it belongs to. */ id?: string };
 let reading: Reading = { state: 'idle' };
 /** What is or was read, and the piece it is at. */
-let held: { text: string, given: 'en' | 'hi', name?: string | null, at: number } | undefined;
+let held: { text: string, given: 'en' | 'hi', name?: string | null, id?: string, at: number } | undefined;
 const tellers = new Set<() => void>();
-const tell = (state: Reading['state']) => { if (reading.state !== state) { reading = { state }; for (const t of tellers) t(); } };
+const tell = (state: Reading['state']) => { if (reading.state !== state) { reading = { state, id: held?.id }; for (const t of tellers) t(); } };
 /** Whether a reply is being read out, waits, or has ended. */
 export const useReading = () => useSyncExternalStore(t => { tellers.add(t); return () => tellers.delete(t); }, () => reading);
 const quiet = () => { latest++; synth()?.cancel(); };
@@ -69,10 +69,10 @@ export const resume = () => { if (held && reading.state === 'paused') void from(
 export const again = () => { if (held) void from(0); };
 /** While the microphone listens nothing is read out, or Genie would hear itself. */
 export const listening = (on: boolean) => { ears = on; if (on) hush(); };
-export async function speak(text: string, given: 'en' | 'hi', name?: string | null) {
+export async function speak(text: string, given: 'en' | 'hi', name?: string | null, id?: string) {
   if (!synth()) return;
   hush();
-  held = { text, given, name, at: 0 };
+  held = { text, given, name, id, at: 0 };
   await from(0);
 }
 async function from(start: number) {

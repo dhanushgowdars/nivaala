@@ -548,7 +548,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.match((await user.say('cancel my order')).reply, /no order in this conversation/);
     const buy = async () => { await user.edit({ dish_id: 'D7001' }); await user.say('checkout'); return (await user.say('yes')).order.order_id; };
     const first = await buy();
-    assert.match((await user.say('Where is my order?')).reply, /from Dosa Hut is (PLACED|ACCEPTED)[\s\S]*still cancel/);
+    assert.match((await user.say('Where is my order?')).reply, /from Dosa Hut is (placed|accepted)[\s\S]*still cancel/);
     // Cancelling a preview leaves the placed order alone.
     await user.edit({ dish_id: 'D7002' });
     await user.say('checkout');

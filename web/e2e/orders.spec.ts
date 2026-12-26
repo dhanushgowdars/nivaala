@@ -17,11 +17,10 @@ test('O-01 to O-04: every order opens again, on its way, delivered or cancelled,
   const items = (await call(page, 'orders/' + running)).body.order.items as { name: string, quantity: number }[];
   for (const i of items) await expect(page.locator('.what')).toContainText(`${i.quantity} × ${i.name}`);
   await expect(page.locator('.what')).toContainText('each');
-  // Closed, the receipt already says what it is.
+  // The receipt is open, with every check it holds.
   const receipt = page.locator('.receipt');
-  await expect(receipt.locator('summary')).toContainText('Checked before ordering: diet, allergens, budget, 2 prices');
-  await receipt.locator('summary').click();
-  await expect(receipt).toContainText('Prices checked');
+  for (const name of ['Diet', 'Declared allergens', 'Budget', 'Prices', 'Kitchen', 'Whose order', 'Approved']) await expect(receipt.getByRole('heading', { name, exact: true })).toBeVisible();
+  await expect(receipt).toContainText('Your own order, placed by you');
   await healthy(page);
   await shot(page, 'order');
   await page.reload();
@@ -32,7 +31,7 @@ test('O-01 to O-04: every order opens again, on its way, delivered or cancelled,
   const past = page.getByRole('list', { name: 'What happened' });
   await expect(past).toContainText('Placed');
   await expect(past).toContainText('Cancelled');
-  await expect(receipt.locator('summary')).toContainText('Checked before ordering');
+  await expect(receipt.getByRole('heading', { name: 'Budget', exact: true })).toBeVisible();
   await healthy(page);
   await page.setViewportSize({ width: 360, height: 740 });
   await fits(page);
@@ -75,13 +74,12 @@ test('V-04: a thali has a picture of its own among the kinds of dish', async ({ 
 test('C-10, C-11: two kitchens stand side by side on a desktop and one below the other on a phone, with each amount named', async ({ page }) => {
   await visit(page);
   await ask(page, 'I want idli and gulab jamun from two different kitchens under ₹600');
-  const plan = page.getByRole('region', { name: 'Plan 1', exact: true }), card = (n: number) => plan.locator('.meal').nth(n);
-  await expect(plan).toContainText('Combined total');
-  await expect(card(0)).toContainText('Kitchen subtotal');
-  await expect(card(1)).toContainText('Kitchen subtotal');
+  const plan = page.getByRole('region', { name: 'Plan 1', exact: true }), card = (n: number) => plan.locator('.kpart').nth(n);
+  await expect(plan).toContainText('for 2 orders together');
+  for (const n of [0, 1]) await expect(card(n).locator('.ksum')).toHaveText(/^₹\d/);
   const at = async () => [(await card(0).boundingBox())!, (await card(1).boundingBox())!] as const;
   // The cards say it, so it is not written a second time above them.
-  await expect(page.locator('.turn').last().getByText('Idli Sambar')).toHaveCount(1);
+  await expect(page.locator('.turn').last().locator('.say').getByText('Idli Sambar')).toHaveCount(0);
   let [a, b] = await at();
   expect(Math.abs(a.y - b.y)).toBeLessThan(2);
   expect(b.x).toBeGreaterThan(a.x + a.width - 1);

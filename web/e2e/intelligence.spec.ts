@@ -52,10 +52,14 @@ test('an answer from another city can be read and not used', async ({ page }) =>
   await call(page, 'profile', { city: 'Delhi' }, 'PATCH');
   await page.reload();
   const turn = page.locator('.turn').first();
-  await expect(turn).toContainText('For Pune. You now order in Delhi');
-  await expect(turn.locator('.past li').first()).toBeVisible();
+  await expect(turn).toContainText('because you order in Delhi now');
+  await expect(turn.locator('.pdishes li').first()).toBeVisible();
   await expect(turn.getByRole('button', { name: /^Add/ })).toHaveCount(0);
+  await expect(turn.locator('.pdishes a')).toHaveCount(0);
   await healthy(page);
+  await turn.getByRole('button', { name: 'Find similar meals in Delhi' }).click();
+  await expect(page.locator('.turn').last().locator('.me')).toContainText('I want something spicy within ₹300');
+  await expect(page.locator('.turn').last()).toContainText('Delhi');
 });
 
 test('the next person on this device finds nothing of the last one, in any tab', async ({ page, context }) => {

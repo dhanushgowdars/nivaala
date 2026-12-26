@@ -20,7 +20,7 @@ import type { conversationStore, Run } from './conversations.js';
 import { baseName, grounded, honest, imitatesPreview, mentioned } from './grounding.js';
 import { withCommerce, type Commerce } from './mcp.js';
 import { allows, choose as chooseMeals, combine, exchange, kitchens, mealAnswer, mealAsked, namesMeal, ordersTogether, asksAboutGroup, partOf, perPerson, reasons, scaled, signature, totals, type Bounds, type Meal, type MealAsk, type Offer } from './meals.js';
-import { compare as comparePlans, findings, instead as insteadOf, menusOf, needs, planAsked, planSaid, type Finding, type Plan, type PlanAsk } from './plan.js';
+import { standing as beside_, without as reduced, compare as comparePlans, findings, instead as insteadOf, menusOf, needs, planAsked, planSaid, type Finding, type Plan, type PlanAsk } from './plan.js';
 import { readCity } from './city.js';
 import { refer, type Shown } from './refer.js';
 import { planTool, readIntent } from './intent.js';
@@ -258,6 +258,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   let notMeal = false;
   /** The meals this reply shows. */
   let meals: TurnResult['meals'];
+  /** The text around them, in its parts. */
+  let said: TurnResult['said'];
   /** A message that neither answers the open choice nor brings anything new leaves it open, with its old end. */
   const untouched = () => asked?.kind === 'tradeoff' && !wayOut && !offered && !state.asked && !failure && !options.length && !edited && !order && !approval && !cancelled &&
     !isRefusal(message) && asked.under === standing(eff(), saved) ? asked : undefined;
@@ -279,10 +281,11 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const daytime = now.length ? { meal: timed!.time.meal, says: say.timely(timed!.time, saved.city, now.map(d => d.name)), dishes: now.map(d => d.id) } : undefined;
     const sky = skied && (options.length || meals || compared.length) ? shone(skied) : undefined;
     const more = tie && options.length === tie.ids.length && options.every(d => tie!.ids.includes(d.id)) && tie.says;
-    return { kind, language: lang, city: saved.city, ...(state.search ? { looking: { max_price: Math.min(state.search.cap ?? Infinity, state.search.each ?? Infinity) / 100,
+    const aside = [...new Set([false, true, 'share', 'limit'].map(busy => say.direct(busy as Without)))].find(x => reply.includes(x) || notices.includes(x));
+    return { kind, language: lang, city: saved.city, ...(aside ? { aside } : {}), ...(state.search ? { looking: { max_price: Math.min(state.search.cap ?? Infinity, state.search.each ?? Infinity) / 100,
       ...(state.search.cap === undefined ? {} : { max_total: state.search.cap / 100 }), ...(state.search.each === undefined ? {} : { max_dish_price: state.search.each / 100 }) } } : {}), ...(money && kind !== 'cart' ? { over: money } : {}), ...(scope.kind === 'food' ? {} : { scope: scope.kind }),
     reply: [...notices, reply, more, memory?.says, daytime?.says, sky?.says, kept && say.choiceOpen(kept.choices.map(c => c.id))].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), ...(daytime ? { daytime } : {}), ...(sky ? { weather: sky } : {}), awaiting_approval: !!approval,
-    ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), ...(meals ? { meals } : {}), ...(offered ? { tradeoff: { subject: offered.subject, choices: offered.choices, fixed: fixed() } } : {}), cart, ...(order ? { order } : {}), trace, usage };
+    ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), ...(meals ? { meals, ...(said ? { said } : {}) } : {}), ...(offered ? { tradeoff: { subject: offered.subject, choices: offered.choices, fixed: fixed() } } : {}), cart, ...(order ? { order } : {}), trace, usage };
   };
   const question = (next: Asked, text: string) => { state.asked = next; return { ...done('question', text), asks: next.kind }; };
   const broken = () => violations(cart.items, cart.total, state.restrictions, say.violation);
@@ -1374,11 +1377,14 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     keepOffer({ meals: state.meals });
     remember(state, list.flatMap(m => m.items.map(({ quantity: _, role: __, ...d }) => d)));
     const home = cart.items[0];
-    meals = list.map(m => ({ ...m, limit, left: +(saidAs(limit) - m.total - beside(m.restaurant_id)).toFixed(2), why: say.meal.whys(reasons(m, list, ask, home?.restaurant_id)) }));
+    const alike = list.map((m): Plan => ({ kind: 'one', parts: [m], total: m.total, minutes: m.minutes, missing: [] } as unknown as Plan));
+    meals = list.map((m, i) => { const { complete: _, ...stands } = beside_(alike[i]!, alike); return { ...m, ...stands, limit, left: +(saidAs(limit) - m.total - beside(m.restaurant_id)).toFixed(2), why: say.meal.whys(reasons(m, list, ask, home?.restaurant_id)) }; });
     const away = home && next.kind === 'meal' && list.some(m => m.restaurant_id !== home.restaurant_id);
     const { max_price: _, ...query } = searchArguments({}, state, '');
-    return question(next, [lead || say.meal.lead(list.length, ask.people), ...meals.map((m, i) => say.meal.line(m, list.length > 1 ? i : undefined)), ask.people > 1 && say.meal.counted(ask.people), ...notes, away && say.meal.elsewhere(home.restaurant_name),
-      say.checked(query, { diet: stricter(saved.diet as Diet, state.restrictions.diet, query.diet), allergens: avoided() }), ending || say.meal.ask(list.length)].filter(Boolean).join('\n'));
+    const top = lead || say.meal.lead(list.length, ask.people), end = ending || say.meal.ask(list.length), checked = say.checked(query, { diet: stricter(saved.diet as Diet, state.restrictions.diet, query.diet), allergens: avoided() });
+    const about = [ask.people > 1 && say.meal.counted(ask.people), ...notes, away && say.meal.elsewhere(home.restaurant_name)].filter((x): x is string => !!x);
+    said = { lead: top, notes: about.filter(n => n !== say.meal.noSweet), ...(checked ? { checked } : {}), ask: end, ...(about.includes(say.meal.noSweet) ? { reason: say.meal.noSweet } : {}) };
+    return question(next, [top, ...meals.map((m, i) => say.meal.line(m, list.length > 1 ? i : undefined)), ...about, checked, end].filter(Boolean).join('\n'));
   }
   /** Puts meals together: one search finds the kitchens, the menus of the best few are read once, and code does the rest. Undefined when single dishes answer better. */
   async function buildMeals(ask: MealAsk, { lead = '', seen = [] as string[], under = Infinity, faster = Infinity } = {}): Promise<TurnResult | undefined> {
@@ -1691,7 +1697,7 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   }
   /** Writes the compared plans. Adds nothing. */
   function showPlans(list: Plan[], ask: PlanAsk, limit: number, spent: number, done_: string[] = []) {
-    const options = list.map(p => ({ ...p, left: +(saidAs(limit) - spent - p.total).toFixed(2), why: say.plan.why(p, list[0]!, !!ask.apart, saved.city),
+    const options = list.map(p => ({ ...p, ...beside_(p, list), left: +(saidAs(limit) - spent - p.total).toFixed(2), why: say.plan.why(p, list[0]!, !!ask.apart, saved.city),
       parts: p.parts.map(m => ({ ...m, limit, left: +(saidAs(limit) - spent - p.total).toFixed(2), why: [], ...(done_.includes(m.restaurant_id) ? { ordered: true } : {}) })) }));
     const text = [...options.map((p, i) => [`${say.t('Plan', 'Plan')} ${i + 1}, ${say.plan.name(p.kind, p.parts.length)}`,
       ...p.parts.map((m, x) => say.plan.part(x + 1, p.parts.length, m.restaurant, m.items.map(d => `${d.quantity} × ${d.name}`).join(', '), m.total, m.minutes, !!m.ordered)),
@@ -1716,11 +1722,13 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     // Not everything can be had. Why is read from the whole city, and what comes closest is offered as that.
     const lacking: Finding[] = missing.length ? findings(city, ask, rated, missing) : [];
     const closest = missing.length ? insteadOf(menus, ask, rated, missing) : undefined;
-    const list = closest ? [closest, ...best_.filter(p => p.kind !== 'cheaper' && p.kind !== 'faster')].slice(0, 3) : best_;
+    // Without the missing thing the rest still has to be a meal for everybody, so it is worked out again and not only cut.
+    const less = missing.length ? reduced(ask, missing) : undefined, near = less ? comparePlans(menus, less, rated).filter(p => !p.missing.length).map((p): Plan => ({ ...p, kind: 'partial', missing })) : [];
+    const list = missing.length ? [...(closest ? [closest] : []), ...near.slice(0, 2)] : best_;
     const reason = lacking.length ? say.plan.lacking(lacking, saved.city, saidAs(limit)) : '';
     // One kitchen that does as well is the meal builder's answer, unless several kitchens were asked about.
     const several = !!list[0] && list[0].parts.length > 1;
-    if (!ask.apart && single && (!several || !!lacking.length)) return { ...single, reply: reason && single.reply.includes(say.meal.noSweet) ? single.reply.replace(say.meal.noSweet, reason) : single.reply };
+    if (!ask.apart && single && (!several || !!lacking.length)) return { ...single, reply: reason && single.reply.includes(say.meal.noSweet) ? single.reply.replace(say.meal.noSweet, reason) : single.reply, ...(reason && single.said ? { said: { ...single.said, reason } } : {}) };
     if (!list.length) return single ?? done('refusal', [reason || say.plan.none, say.plan.nothingAdded].join(' '));
     state.plans = { list, ask, limit, known: (await latest()).map(o => o.order_id), until: new Date(clock().getTime() + planMinutes * 60_000).toISOString() };
     keepOffer({ plans: state.plans });
@@ -1737,10 +1745,14 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     const moved_ = use && JSON.stringify(dishesOf(comparePlans(menus, ask, { ...open, limit, ...(sky ? { sky: { fits: fitsSky, points: sky.asked ? 30 : 4 } } : {}) })[0])) !== JSON.stringify(dishesOf(best_[0]));
     const liked = moved_ ? list[0]!.parts.flatMap(m => m.items).map(d => ({ name: d.name, id: d.id, why: matching(d, use) })).filter(d => memoryPoints(d.why)) : [];
     const text = [`${reason ? `${reason} ${closest ? say.plan.closest(closest) : say.plan.rest}` : say.plan.lead}\n\n${plans.text}`, ask.people > 1 && say.meal.counted(ask.people), liked.length && say.remembered(learned!, liked), checked, say.plan.ask(several, saidAs(limit))].filter(Boolean).join('\n');
-    if (single?.meals) return { ...single, reply: `${single.reply}\n\n${text}`, plans };
+    // Meals without the dessert that was asked for say nothing beside plans that have it.
+    const whole = single?.meals && (ask.sweet !== 'yes' || single.meals.some(m => m.items.some(i => i.role === 'sweet')));
+    if (single && whole) return { ...single, reply: `${single.reply}\n\n${text}`, plans };
     delete state.meals;
+    if (state.asked?.kind === 'meal') delete state.asked;
+    meals = undefined;
     compared = list[0]!.parts.flatMap(m => m.items);
-    return { ...done('options', text), plans };
+    return { ...done('options', text), plans, said: { lead: say.plan.lead, ...(reason ? { reason } : {}), notes: ask.people > 1 ? [say.meal.counted(ask.people)] : [], ...(checked ? { checked } : {}), ask: say.plan.ask(several, saidAs(limit)) } };
   }
   /** Words about the plans on screen. Each kitchen is looked up again, and its food goes in the cart as any meal does. */
   async function aboutPlan(chosen?: number): Promise<TurnResult | undefined> {

@@ -45,7 +45,7 @@ export type RepeatPlan = { order_id: string, placed_at: string, restaurant: { id
 /** What was checked when an order was placed. An older order has none. */
 export type Receipt = { checked_at: string, kitchen: { name: string, city: string }, diet?: { applied: Diet, from: 'saved' | 'order' }, allergens?: { name: string, from: 'saved' | 'order' }[],
   budget: { total: number, limit: number, from: 'saved' | 'order' | 'group' | 'plan', each?: number }, prices: { name: string, quantity: number, unit_price: number }[],
-  listed_allergens: string[], nothing_listed: string[], approvals: string[], group?: { people: number } };
+  listed_allergens: string[], nothing_listed: string[], approvals: string[], source?: 'cart' | 'group' | 'plan', group?: { people: number, checked?: ('diet' | 'allergens' | 'own_limits')[] } };
 /** What the server worked out from this person's delivered orders. Empty while it is switched off. */
 export type Memory = { enabled: boolean, since: string | null, orders: number, cuisines: { name: string, orders: number }[], spice?: { level: 'spicy' | 'mild', orders: number }, dishes: { name: string, orders: number }[] };
 export type AccessKey = { id: string, label: string, createdAt: string, expiresAt: string };
@@ -57,9 +57,11 @@ export type Usage = { model_calls: number, model?: string, unaided?: true, combi
 export type Change = { limit: 'price' | 'time' | 'rating' | 'spice', kind: 'order' | 'taste', from: number, to: number, by: number, scope?: 'dish' | 'order' };
 export type Tradeoff = { subject: string, choices: { id: string, say: string, dish: Dish, changes: Change[] }[], fixed: { diet?: Diet, allergens: string[], budget: number } };
 /** Several dishes of one kitchen that make a meal. left is what remains of limit with everything else in the cart. */
-export type Combination = { restaurant_id: string, restaurant: string, cuisine: string, rating?: number, items: (Dish & { quantity: number, role: string })[], total: number, minutes: number, limit: number, left: number, why: string[] };
+export type Combination = { restaurant_id: string, restaurant: string, cuisine: string, rating?: number, items: (Dish & { quantity: number, role: string })[], total: number, minutes: number, limit: number, left: number, why: string[],
+  /** Where it stands among the meals shown with it. */ versus?: { rupees: number, minutes: number }, cheapest?: boolean, soonest?: boolean, rated?: number };
 /** Meals compared across kitchens. Nothing in it is in the cart. */
-export type Plan = { kind: 'recommended' | 'one' | 'cheaper' | 'faster' | 'other' | 'partial' | 'alternative', /** What it has in place of something missing. */ instead?: string[], total: number, left: number, minutes: number, missing: string[], why: string[], parts: (Combination & { ordered?: boolean })[] };
+export type Plan = { kind: 'recommended' | 'one' | 'cheaper' | 'faster' | 'other' | 'partial' | 'alternative', /** What it has in place of something missing. */ instead?: string[], total: number, left: number, minutes: number, missing: string[], why: string[],
+  /** Has everything that was asked for. Only then it is compared: with the first complete plan, and as the lowest total or the soonest of them. */ complete?: boolean, versus?: { rupees: number, minutes: number }, cheapest?: boolean, soonest?: boolean, /** The mean rating of its portions. */ rated?: number, mains?: number, parts: (Combination & { ordered?: boolean })[] };
 export type Reply = {
   reply: string, kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer', asks?: string, language: 'en' | 'hi',
   /** Past orders counted in this list. `says` is the sentence of the reply that explains how. */
@@ -78,7 +80,11 @@ export type Reply = {
   plans?: { text: string, /** Why no plan has everything. */ reason?: string, limit: number, spent: number, until?: string, options: Plan[] },
   /** An earlier order offered again, what was chosen of it and what a yes would add. */
   repeat?: RepeatPlan & { chosen: string[], add: { dish_id: string }[] },
-  receipt?: { order_id: string },
+  receipt?: { order_id: string, placed_at?: string, cancelled?: boolean, receipt?: Receipt | null },
+  /** The parts of the text around cards, each exactly as it stands in the reply. */
+  said?: { lead?: string, reason?: string, notes: string[], checked?: string, ask?: string },
+  /** The part of the text that only says how the answer was made. */
+  aside?: string,
   /** `says` is the sentence of the reply that explains why these are new. */
   surprise?: { says: string, dishes: string[] },
   /** The person wants to order together with others, which has its own page. */

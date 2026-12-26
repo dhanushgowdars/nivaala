@@ -47,7 +47,7 @@ export function OrderStrip({ id, past }: { id: string, past?: boolean }) {
   if (!o) return error ? <p className="soft">This order cannot be read just now. <Link className="link" to="/orders">See your orders</Link></p> : <Loading what="Reading the order" />;
   if (past && ended(o.status)) return <p className="soft small ocp"><Icon name={o.status === 'CANCELLED' ? 'x' : 'check'} size={16} />{titles[o.status]}, {o.restaurant.name}, {inr(o.total)} <Link className="link" to={'/orders/' + id}>Open order</Link></p>;
   return <section className="oc" aria-label={`Order from ${o.restaurant.name}`}>{o.status !== 'CANCELLED' && <Tick />}<div><b role="status">{titles[o.status]}</b><By id={o.restaurant.id} name={o.restaurant.name} size={24}><span className="soft">{inr(o.total)}, simulated</span></By></div><Bar order={o} /><Link className="link" to={'/orders/' + id}>Open order</Link>
-    <div className="more">{next[o.status] && <p>{next[o.status]}</p>}{o.can_cancel && <p className="canc"><Cancel order={o} /><span className="soft">Possible until cooking starts.</span></p>}
+    <div className="more"><Bill items={o.items} /><p className="sum"><span>Total</span><b>{inr(o.total)}</b></p>{next[o.status] && <p>{next[o.status]}</p>}{o.can_cancel && <p className="canc"><Cancel order={o} /><span className="soft">Possible until cooking starts.</span></p>}
       <Simulated>{o.status === 'CANCELLED' ? 'No kitchen was cooking and nothing was on its way.' : `The steps play in about 90 seconds in all. A real trip was estimated at ${o.eta.minutes} minutes.`}</Simulated></div></section>;
 }
 

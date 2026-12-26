@@ -2,25 +2,25 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Scene } from '../art.tsx';
-import { api, type Combination, type Conversation, type Dish, type Reply, type Tradeoff } from '../api.ts';
+import { api, type Conversation, type Dish, type Reply, type Tradeoff } from '../api.ts';
 import { Features } from '../features.tsx';
 import { LONGEST, useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Under, Versus, Why } from '../food.tsx';
 import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
 import { useOrder } from '../live.ts';
-import { current, ended, grouped, moved, opening, prose, withoutCart, aroundMeals, type Asked } from '../logic.ts';
+import { current, ended, grouped, headline, moved, opening, prose, similar, withoutCart, type Asked } from '../logic.ts';
 import { Bill, Budget, OrderDialog, useWaiting } from '../order.tsx';
 import { choose, prompts, seen } from '../prompts.ts';
 import { Rich } from '../rich.tsx';
 import { Sums } from '../refused.tsx';
 import { By, Sign } from '../sign.tsx';
-import { Sky, Source } from '../sky.tsx';
+import { Sky } from '../sky.tsx';
 import { useCart, useFoods, useLimits, useOrders, useProfile, useRemembered, useUser, useWeather } from '../state.tsx';
 import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
-import { allergen, cityHour, day, DIETS, dishLink, foodName, inr, listed, plural, SUITS, upTo } from '../words.ts';
+import { allergen, CITIES, cityHour, day, DIETS, dishLink, foodName, inr, listed, plural, SUITS, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
-import { MealCard } from '../meal.tsx';
-import { Listen, Player } from '../player.tsx';
+import { Away, Voice } from '../player.tsx';
+import { besides, Earlier, MealChoices, Missing, namesOf, Notes, PlanChoices, ReceiptView, RepeatView } from '../replyview.tsx';
 import { canListen, VoiceDialog } from '../voice.tsx';
 import { forgetTalk, leftTalk } from '../trail.tsx';
 
@@ -130,30 +130,23 @@ function around(text: string) {
 }
 
 /** Whole meals, each from one kitchen. A button only sends its words to Genie, which looks everything up again before it adds a meal. */
-function Meals({ of, last, asks, hi, says }: { of: Combination[], last: boolean, asks?: string, hi: boolean, /** What was checked, and the question. */ says: string }) {
-  const { ask, working } = useGenie();
-  const open = last && asks === 'meal', button = (kind: string, name: string, words: string, label?: string) => <button className={kind} disabled={working} aria-label={label} onClick={() => ask(words)}>{name}</button>;
-  return <><div className="meals">{of.map((m, i) => { const n = i + 1; return <MealCard key={n} of={m} label={`Meal ${n} from ${m.restaurant}`} lead={of.length > 1 ? `${n}. ` : undefined} left={m.left < 0 ? `${inr(-m.left)} over ${inr(Math.ceil(m.limit))}` : `${inr(m.left)} left of ${inr(Math.ceil(m.limit))}`}
-    part={open ? d => <p className="edit">{button('link', 'Replace', hi ? `meal ${n} mein ${d.name} badal do` : `Replace ${d.name} in meal ${n}`, `Replace ${d.name}`)}{m.items.length > 1 && button('link', 'Remove', hi ? `meal ${n} se ${d.name} hata do` : `Remove ${d.name} from meal ${n}`, `Remove ${d.name}`)}</p> : undefined}>
-    {open && <>{button('btn go wide', `Add this meal, ${inr(m.total)}`, hi ? `meal ${n} add kar do` : `Add meal ${n}`)}<Link className="link with" to={`/group/new?kitchen=${m.restaurant_id}&meal=${m.items.map(d => `${d.id}*${d.quantity}`).join(',')}`}>Start a group with this meal</Link></>}</MealCard>; })}</div>{says && <Rich>{says}</Rich>}
-    {last && asks === 'meal_replace' && <div className="next">{button('', 'Yes, start a new order', 'yes')}{button('', 'Keep my order', 'no')}</div>}
-    {open && <div className="next">{button('', 'Another combination', hi ? 'koi aur combination dikhao' : 'another combination')}{button('', 'Cheaper', 'cheaper')}{button('', 'Faster', 'faster')}</div>}</>;
+function Meals({ of: r, last, small }: { of: Reply, last: boolean, small?: boolean }) {
+  const { ask, working } = useGenie(), hi = r.language === 'hi';
+  const open = last && r.asks === 'meal', button = (kind: string, name: string, words: string, label?: string) => <button className={kind} disabled={working} aria-label={label} onClick={() => ask(words)}>{name}</button>;
+  return <><MealChoices of={r} small={small} acts={open ? {
+    part: (d, i) => <p className="edit">{button('link', 'Replace', hi ? `meal ${i + 1} mein ${d.name} badal do` : `Replace ${d.name} in meal ${i + 1}`, `Replace ${d.name}`)}{r.meals![i]!.items.length > 1 && button('link', 'Remove', hi ? `meal ${i + 1} se ${d.name} hata do` : `Remove ${d.name} from meal ${i + 1}`, `Remove ${d.name}`)}</p>,
+    under: (p, i) => <>{button('btn go wide', `Add this meal, ${inr(p.total)}`, hi ? `meal ${i + 1} add kar do` : `Add meal ${i + 1}`)}<Link className="link with" to={`/group/new?kitchen=${p.parts[0]!.restaurant_id}&meal=${p.parts[0]!.items.map(d => `${d.id}*${d.quantity}`).join(',')}`}>Start a group with this meal</Link></>
+  } : {}} /><Notes of={r} />{last && r.said?.ask && <p className="rask">{r.said.ask}</p>}
+    {last && r.asks === 'meal_replace' && <div className="next">{button('', 'Yes, start a new order', 'yes')}{button('', 'Keep my order', 'no')}</div>}
+    {open && <div className="next">{button('', 'Cheaper', 'cheaper')}{button('', 'Faster', 'faster')}{button('', 'Something else', hi ? 'koi aur combination dikhao' : 'another combination')}</div>}</>;
 }
-
-/** What is missing stands above already. */
-const why = (p: NonNullable<Reply['plans']>['options'][number]) => p.missing.length ? p.why.filter(w => !/^without | ke bina$|in place of| ki jagah /.test(w)) : p.why;
-const planNames = { recommended: 'Recommended', one: 'From one kitchen', cheaper: 'Cheaper', faster: 'Faster', other: 'Different food', partial: 'Only part of it', alternative: 'Closest alternative' };
 /** One kitchen compared with several. Each kitchen is added by itself, and so it is ordered by itself. */
-function Plans({ of, last, hi }: { of: NonNullable<Reply['plans']>, last: boolean, hi: boolean }) {
-  const { ask, working } = useGenie();
-  return <div className="plans">{of.options.map((p, i) => <section key={i} className="plan" aria-label={`Plan ${i + 1}`}>
-    <header><h3>Plan {i + 1}. {planNames[p.kind]}</h3><p className="soft">{p.parts.length === 1 ? 'One kitchen, one order' : `${p.parts.length} kitchens, ${p.parts.length} separate orders and deliveries`}</p></header>
-    <p className="sum"><span>{p.parts.length > 1 ? 'Combined total' : 'Order total'}</span><b>{inr(p.total)}</b></p><p className="soft small">{inr(p.left)} left of {inr(Math.ceil(of.limit))}{of.spent > 0 && `, after ${inr(of.spent)} already ordered`}{p.missing.length > 0 && `. Without ${listed(p.missing)}`}{!!p.instead?.length && `, with ${listed(p.instead)} in its place`}</p>
-    {why(p).length > 0 && <p className="soft small why"><b>Why:</b> {why(p).join('; ')}.</p>}
-    <div className="meals">{p.parts.map((m, x) => <MealCard key={m.restaurant_id} of={m} sum={p.parts.length > 1 ? 'Kitchen subtotal' : undefined} label={`Plan ${i + 1}, ${m.restaurant}`} lead={p.parts.length > 1 ? `${x + 1}. ` : undefined} left={`About ${m.minutes} min for this delivery, an estimate`}>
-      {m.ordered ? <p className="yes"><Icon name="check" size={16} />Ordered</p> : last && <button className="btn line wide" disabled={working} onClick={() => ask(hi ? `kitchen ${x + 1} of plan ${i + 1} add kar do` : `Add kitchen ${x + 1} of plan ${i + 1}`)}>Add from {m.restaurant}, {inr(m.total)}</button>}</MealCard>)}</div>
-    {last && p.parts.length > 1 && !p.parts.some(m => m.ordered) && <button className="btn go wide" disabled={working} onClick={() => ask(hi ? `plan ${i + 1} order karo` : `Order plan ${i + 1}`)}>Order plan {i + 1} from {p.parts.length} kitchens, {inr(p.total)}</button>}</section>)}
-    <p className="soft small">Each kitchen is checked again before anything is added, and ordered only after you approve it.{of.until && ` Genie counts the kitchens together until ${new Date(of.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} (${day(of.until)}).`}</p></div>;
+function Plans({ of: r, last, small }: { of: Reply, last: boolean, small?: boolean }) {
+  const { ask, working } = useGenie(), hi = r.language === 'hi', until = r.plans!.until;
+  return <><PlanChoices of={r} small={small} acts={{
+    inside: (m, i, x) => m.ordered ? <p className="yes"><Icon name="check" size={16} />Ordered</p> : last && <button className="btn line wide" disabled={working} onClick={() => ask(hi ? `kitchen ${x + 1} of plan ${i + 1} add kar do` : `Add kitchen ${x + 1} of plan ${i + 1}`)}>Add only this kitchen, {inr(m.total)}</button>,
+    under: (p, i) => last && p.parts.length > 1 && !p.parts.some(m => m.ordered) && <><button className="btn go wide" disabled={working} onClick={() => ask(hi ? `plan ${i + 1} order karo` : `Order plan ${i + 1}`)}>Order plan {i + 1} from {p.parts.length} kitchens, {inr(p.total)}</button><p className="soft small">You review it first and approve each kitchen by itself.</p></>
+  }} /><Notes of={r} extra={until && last && r.plans!.options.some(p => p.parts.length > 1) ? [hi ? `Sab kitchens milakar ${inr(Math.ceil(r.plans!.limit))} ke andar rahenge, ${new Date(until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} tak, sirf isi chat mein.` : `I keep all kitchens together within ${inr(Math.ceil(r.plans!.limit))} until ${new Date(until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}, in this chat only.`] : []} /></>;
 }
 
 /** A refused change always comes with ways forward. The cart is as it was until one is chosen. */
@@ -189,8 +182,6 @@ function Compact({ dish, asked, group, first, before }: { dish: Dish, asked?: As
 
 /** Answers whose comparison is open, so it is still open after a look at one of its dishes. */
 const compared = new Set<string>();
-/** Why past orders counted stands under the meals it is about. */
-const memoryless = (text: string, r: Reply) => r.memory ? text.replace(r.memory.says, '').trim() : text;
 /** After "cheaper" and the like, the dish offered before is what the new one is measured against. */
 const change = /cheap|sast|kam daam|spic|teekh|mild|fast|quick|jaldi|soon/i;
 function Answer({ turn, last, small, previous, tracks, before: past }: { /** A newer message follows. */ before?: boolean, turn: Turn, last: boolean, small?: boolean, previous?: Dish, /** The newest reply about its order, which is the one that shows it. */ tracks: boolean }) {
@@ -206,21 +197,21 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
   const asked = askedFor(r), before = change.test(turn.message) ? previous : undefined;
   const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
-  // Why past orders counted stands right above the list it is about, never out of sight below it.
-  const memory = first && r.memory, daytime = first && r.daytime, weather = (first || r.meals || r.plans) && r.weather;
-  const surprise = first && r.surprise;
-  const list = [memory, daytime, weather, surprise].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, r.plans ? turn.text.replace(r.plans.text, '').trim() : turn.text);
-  const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/m, () => opening(r.options!, r.language === 'hi'))
-    : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : summary ? withoutCart(turn.text) : current(turn.text, r.order, now);
-  const [lead, after] = last && r.tradeoff ? around(text) : r.meals ? aroundMeals(memoryless([weather?.says, r.plans?.text].reduce<string>((all, said) => said ? all.replace(said, '').trim() : all, text), r))
-    : r.plans && turn.text.includes(r.plans.text) ? turn.text.split(r.plans.text).map(part => weather ? part.replace(weather.says, '').trim() : part.trim()) as [string, string] : [text, ''];
-  return <>{lead && <Rich>{lead}</Rich>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && !r.meals && !r.plans && <Rich>{after}</Rich>}{r.meals && <Meals of={r.meals} last={last} asks={r.asks} hi={r.language === 'hi'} says={after} />}
-    {r.plans && <Plans of={r.plans} last={last} hi={r.language === 'hi'} />}{r.plans && !r.meals && after && <Rich>{after}</Rich>}
-    {r.meals && r.memory && <p className="soft small say">{r.memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
-    {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
-    {daytime && <p className="soft small say">{daytime.says}</p>}
-    {surprise && <p className="soft small say">{surprise.says}</p>}
-    {weather && <p className="soft small say">{weather.says}{weather.report && <> <Source of={weather.report} /></>}</p>}
+  const said = [first && r.memory?.says, first && r.daytime?.says, r.weather?.says, first && r.surprise?.says, r.aside].reduce<string>((all, x) => x ? all.replace(x, '').trim() : all, turn.text), hi = r.language === 'hi';
+  const parts = r.meals || r.plans ? besides(turn.text, r) : undefined;
+  const text = parts ? [parts.lead ?? r.said?.reason, parts.rest].filter(Boolean).join('\n')
+    : r.receipt?.receipt || last && r.asks === 'repeat' && r.repeat ? headline(said)[0]
+    : first ? prose(said).replace(/^(?:Here is what I found:|Yeh mila:)/m, () => opening(r.options!, hi)).split('\n').filter(l => !/^(?:Which one would you like\?|Kaunsa chahiye\?)$/.test(l)).join('\n').replace(/:$/, '.')
+    : last && r.awaiting_approval ? [hi ? 'Order place hone se pehle dekh lo.' : 'Check your order before it is placed.', said.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim()].join('\n') : summary ? withoutCart(said) : current(said, r.order, now);
+  // What an order holds and where it is stands in its card.
+  const [lead, after] = last && r.tradeoff ? around(text) : [r.order && tracks && !past ? headline(text)[0] : text, ''];
+  return <><div className="rhead"><Rich title names={namesOf(r)}>{lead || (hi ? 'Yeh raha' : 'Here it is')}</Rich><Voice id={turn.id} text={turn.text} language={hi ? 'hi' : 'en'} /></div>
+    {parts?.lead && r.said?.reason && <Missing>{r.said.reason}</Missing>}
+    {last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && <Rich names={namesOf(r)}>{after}</Rich>}{r.meals && <Meals of={r} last={last} small={small} />}
+    {r.plans && !r.meals && <Plans of={r} last={last} small={small} />}
+    {!r.meals && !r.plans && (first || r.aside) && <Notes of={first ? r : { ...r, memory: undefined, daytime: undefined, weather: undefined, surprise: undefined }} />}
+    {r.receipt && <ReceiptView of={r.receipt} />}
+    {last && r.repeat && r.asks === 'repeat' && <><RepeatView of={r.repeat} hi={hi} /><Rich names={namesOf(r)}>{said.split('\n').slice(1).filter(l => !l.startsWith('- ')).join('\n').trim()}</Rich></>}
     {first && <>{small ? <div className="cps">{shown.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
       : <><article className="lead"><Link className="ph" to={dishLink(first)} tabIndex={-1} aria-hidden="true"><Photo name={first.name} sizes="(max-width: 600px) 40vw, 300px" eager /></Link>
         <div><h3><Link to={dishLink(first)}>{first.name}</Link></h3><By id={first.restaurant_id} name={first.restaurant} size={32}><Rating of={first.restaurant_rating} what="Kitchen rated" /></By>
@@ -244,15 +235,13 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
     {summary && offer([['Order it', 'order it'], ['Make it two', 'make it two'], ['Something else', 'show me something else']])}
     {last && <Recover reply={r} />}
     {last && r.kind === 'unavailable' && <div className="next"><Link to="/explore">Browse dishes</Link><Link to="/orders">See my orders</Link></div>}
-    <Listen text={turn.text} language={r.language === 'hi' ? 'hi' : 'en'} />
     <Trace of={r} /></>;
 }
 
-/** An answer from before the person moved. What it found is kept to read, and nothing of it can be opened, added or confirmed here. */
-function Elsewhen({ turn, city }: { turn: Turn, city: string }) {
-  const r = turn.result!;
-  return <><p className="soft small say"><b>For {r.city}.</b> You now order in {city}, so ask again to see what can be ordered there.</p>
-    {r.options?.length ? <ul className="past">{r.options.map(d => <li key={d.id}>{d.name}, {d.restaurant}, {inr(d.price)}</li>)}</ul> : <Rich>{turn.text}</Rich>}</>;
+/** An answer from before the person moved. */
+function Elsewhen({ turns, at, city, small }: { turns: Turn[], at: number, city: string, small?: boolean }) {
+  const { ask, working } = useGenie(), turn = turns[at]!, r = turn.result!, words = similar(turns, at, CITIES);
+  return <Earlier of={r} text={turn.text} city={city} at={(r as { at?: string }).at} words={words} busy={working} small={small} voice={<Voice id={turn.id} text={turn.text} language={r.language === 'hi' ? 'hi' : 'en'} />} onFind={() => ask(words)} />;
 }
 
 /** Ideas that would find something for this person now. They change when the person asks, and never while they are being read. */
@@ -323,10 +312,10 @@ export function Thread({ small }: { small?: boolean }) {
     <Starters count={small ? 3 : 4} />{!small && <Features ask={ask} working={working} small />}<Sky /></div>{also}</div>;
   return <div className={'thread' + (small ? ' small' : '')}>{turns.map((t, i) => <section className="turn" key={t.id} ref={i === turns.length - 1 ? end : undefined} aria-label={'Message ' + (i + 1)}>
     <p className="me"><span className="sr">You said: </span>{t.message}</p>
-    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? city && t.result?.city && t.result.city !== city && !t.result.order ? <Elsewhen turn={t} city={city} /> : <Under value={t.result?.looking}><Answer turn={t} tracks={!!t.result?.order && orders.get(t.result.order.order_id) === t.id} last={i === turns.length - 1} before={i < turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /></Under> : t.status === 'failed'
+    <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? city && t.result?.city && t.result.city !== city && !t.result.order ? <Elsewhen turns={turns} at={i} city={city} small={small} /> : <Under value={t.result?.looking}><Answer turn={t} tracks={!!t.result?.order && orders.get(t.result.order.order_id) === t.id} last={i === turns.length - 1} before={i < turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /></Under> : t.status === 'failed'
       ? <div className="alert" role="alert"><b>{t.error}</b><p>Browsing and ordering still work without Genie.</p><div className="two"><button className="btn line" onClick={() => again(t)}>Try again</button><Link className="btn line" to="/explore">Browse dishes</Link></div></div>
       : <><ol className="doing" role="status">{grouped(t.steps).map((s, j) => <li key={j} className={s.done ? s.ok === false ? 'ok no' : 'ok' : ''}><Icon name={s.done ? s.ok === false ? 'x' : 'check' : toolIcons[s.tool] ?? 'clock'} size={18} />{s.label}{s.times > 1 && `, ${s.times} times`}{s.ms !== undefined && <small>{s.ms} ms</small>}</li>)}
-        {t.steps.every(s => s.done) && <li><Icon name="chat" size={18} />{t.text ? 'Writing the answer' : t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <Rich>{t.text}</Rich>}</>}</div></div></section>)}{also}</div>;
+        {t.steps.every(s => s.done) && <li><Icon name="chat" size={18} />{t.text ? 'Writing the answer' : t.steps.length ? 'Putting it together' : 'Reading your message'}</li>}</ol>{t.text && <Rich title>{t.text}</Rich>}</>}</div></div></section>)}{also}</div>;
 }
 
 /** Shown while the newest message is out of sight. Nothing moves until it is pressed. */
@@ -361,6 +350,6 @@ export function GeniePage() {
   return <><div className="gh"><h1>{turns.length > 0 && <GenieMark size={34} />}Genie</h1>
     <button className="tool only-s" onClick={() => ui.show(<Dialog title="Conversations" side onClose={ui.close}><Conversations onOpen={ui.close} /></Dialog>)}><Icon name="history" size={20} /><span>Conversations</span></button>
     {'speechSynthesis' in window && <button className="tool" aria-pressed={speak} onClick={() => setSpeak(!speak)}><Icon name={speak ? 'sound' : 'mute'} size={20} /><span>Read replies aloud</span></button>}</div>
-    {turns.length > 0 && <LimitsLine taste={tastes(turns)} onDrop={ask} busy={working} />}<Thread /><div className="cbar"><Latest /><Player />{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
+    {turns.length > 0 && <LimitsLine taste={tastes(turns)} onDrop={ask} busy={working} />}<Thread /><div className="cbar"><Latest /><Away />{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
 }
 export const useAskAnd = () => { const { ask } = useGenie(); const go = useNavigate(); return (words: string) => { ask(words); void go('/genie'); }; };

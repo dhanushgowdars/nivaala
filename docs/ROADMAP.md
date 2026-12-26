@@ -185,6 +185,17 @@ Each finding of the owner's review, with its state and evidence, is in the [fina
 | D. Group chat, order history and receipts, reading aloud, weather on Home, addresses that name another city, plans without repeats | TESTED | `tests/groupchat.test.mjs`, `web/e2e/orders.spec.ts`, `web/e2e/groups.spec.ts`, `web/e2e/voice.spec.ts`, `web/e2e/weather.spec.ts`. Migration 0014, one new table. No MCP tool. Real voices and microphones are not measured |
 | E. Pilot runner with a hard limit of 20, reconciliation, documents | TESTED | [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run), rehearsed with a stand-in. `tests/intent.test.mjs`: `plan_food` changes nothing. [Release order](RELEASE.md#the-next-release-migrations-0009-to-0012) of migrations 0009 to 0014. No request to a real model |
 
+### Second review (9B.2)
+
+| Part | State | Evidence |
+|---|---|---|
+| Meal planner: complete meals, exact reasons, explicit changes, new page | TESTED | `tests/planner.test.mjs`, `web/e2e/workspace.spec.ts` |
+| A group begins with the food | TESTED | `web/e2e/groups.spec.ts` |
+| Layout of every kind of answer, answers from another city, voice beside the answer | TESTED | `web/e2e/polish.spec.ts`, `web/e2e/intelligence.spec.ts`, `web/e2e/voice.spec.ts` |
+| Receipts open, group evidence recorded | TESTED | `tests/groups.test.mjs`, `tests/mealplans.test.mjs`, `web/e2e/orders.spec.ts` |
+
+Findings P-01 to P-14 are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1b-the-owners-second-review-phase-9b2). No migration, no MCP tool, no model, nothing deployed.
+
 ## Integration and quality (9A)
 
 On `ae1561d`. TESTED on this computer with a scripted model: `tests/intent.test.mjs`. No request to a real model, nothing on Neon, nothing deployed. No migration, no MCP tool.

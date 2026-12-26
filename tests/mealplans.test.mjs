@@ -55,6 +55,7 @@ test('a meal from several kitchens is ordered kitchen by kitchen', { skip: !url 
     const { orders } = (await api(user, 'orders')).body;
     assert.deepEqual(orders.map(o => o.plan), [{ id: plan.id, position: 2, kitchens: 2 }, { id: plan.id, position: 1, kitchens: 2 }]);
     assert.equal((await api(user, 'plans')).body.plans[0].id, plan.id);
+    for (const o of orders) { const { receipt } = (await api(user, `orders/${o.order_id}/receipt`)).body; assert.deepEqual([receipt.source, receipt.diet.applied !== undefined, Array.isArray(receipt.allergens), receipt.approvals.length], ['plan', true, true, 1]); }
     assert.equal((await api(user, `orders/${orders[0].order_id}/receipt`)).body.receipt.budget.from, 'plan');
   });
 

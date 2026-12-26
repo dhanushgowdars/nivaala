@@ -16,7 +16,10 @@ export type Receipt = {
   listed_allergens: string[], nothing_listed: string[],
   /** When each yes was given. Above ₹2,000 there are two. */
   approvals: string[],
-  group?: { people: number }
+  /** What was ordered: one's own cart, the food of a group, or one kitchen of a meal plan. Always by its owner, or the group's host. Older records do not have it. */
+  source?: 'cart' | 'group' | 'plan',
+  /** checked: what was held for each person. Whose limits these are, and what they say, is never written down. Older records do not have it. */
+  group?: { people: number, checked?: ('diet' | 'allergens' | 'own_limits')[] }
 };
 
 export function record({ current, profile, limits, party, plan, stage, asked, now, kitchen }: {
@@ -36,6 +39,8 @@ export function record({ current, profile, limits, party, plan, stage, asked, no
     nothing_listed: [...new Set(current.items.filter(i => !i.allergens.length).map(i => i.name))],
     // The second request was made when the first yes arrived.
     approvals: (stage === 2 ? [asked, now] : [now]).map(d => d.toISOString()),
-    ...(party ? { group: { people: party.people.length } } : {})
+    source: party ? 'group' : plan ? 'plan' : 'cart',
+    // An order is only placed when nothing conflicts, and for a group that was judged for every eater. If it ever were otherwise, this says nothing.
+    ...(party ? { group: { people: party.people.length, ...(current.valid ? { checked: ['diet' as const, 'allergens' as const, 'own_limits' as const] } : {}) } } : {})
   };
 }

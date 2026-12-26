@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, ApiError, getKitchens, getMenu, offline, type Combination, type Dish, type Group, type GroupLine, type GroupMenu, type Invited, type User } from '../api.ts';
 import { Lists, Minutes } from '../food.tsx';
+import { Chosen, KitchenFinder } from '../kitchenfinder.tsx';
 import { address, invite, keep, made, useGroup, useGrouping, useGroupMenu } from '../group.ts';
 import { LimitFields, readLimits } from '../limits.tsx';
 import { MealCard } from '../meal.tsx';
@@ -17,6 +18,7 @@ import { Dialog, DietMark, Failed, Heat, Icon, Loading, Photo, Rating, Roll, use
 import { allergen, ALLERGENS, capital, DIETS, inr, listed, plural, together } from '../words.ts';
 import { Welcome } from './Account.tsx';
 
+type Kitchen = Awaited<ReturnType<typeof getKitchens>>['kitchens'][number];
 const NameField = ({ value, label = 'Your name in the group' }: { value?: string | null, label?: string }) => <label className="fl"><span>{label} <span className="soft">Optional</span></span><input name="name" maxLength={40} autoComplete="given-name" defaultValue={value ?? ''} pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>;
 const Money = ({ name, label, value, optional, most }: { name: string, label: string, value?: number | null, optional?: boolean, most?: number }) => <label className="fl"><span>{label}{optional && <> <span className="soft">Optional</span></>}</span><span className="rs"><span aria-hidden="true">₹</span><input name={name} type="text" inputMode="decimal" autoComplete="off" required={!optional} pattern="\s*[0-9]{1,5}(\.[0-9]{1,2})?\s*" title="An amount in rupees" defaultValue={value ?? ''}
   onInput={e => { const n = Number(e.currentTarget.value || 1); e.currentTarget.setCustomValidity(!Number.isFinite(n) || n <= 0 ? 'Enter an amount in rupees.' : most !== undefined && n > most ? `Your saved limit for one order is ${inr(most)}.` : ''); }} /></span></label>;
@@ -42,14 +44,16 @@ export function NewGroup() {
   // A meal from Genie comes as dish numbers only. What it is and costs is read from the menu, and the server checks all of it again.
   const brought = [...(q.get('meal') ?? '').matchAll(/(?:^|,)(D\w+)\*(\d{1,2})(?=,|$)/g)].slice(0, 8).map(([, id, n]) => ({ id: id!, quantity: Number(n) })), from = q.get('kitchen') ?? '';
   const { data: menu, isPending: reading } = useQuery({ queryKey: ['food', 'menu', from], enabled: brought.length > 0 && !!from && !!user, queryFn: () => getMenu(from) });
-  const [chosen, setChosen] = useState<string>();
+  // Nothing is chosen by itself. A meal that was brought names its kitchen, and that is the person's own choice.
+  const [chosen, setChosen] = useState<Kitchen>(), [other, setOther] = useState(false), top = useRef<HTMLDivElement>(null);
+  const pick = (k?: Kitchen) => { setChosen(k); setOther(!k); requestAnimationFrame(() => { top.current?.scrollIntoView({ block: 'start' }); top.current?.focus({ preventScroll: true }); }); };
   if (!user || !profile) return <Loading what="Reading your profile" />;
   const back = encodeURIComponent('/group/new' + (q.size ? '?' + q : ''));
   const intro = <><h1>Order with friends</h1><p className="lede">Everybody chooses their own food from one kitchen. You check the whole order and approve it.</p></>;
   if (!user.email) return <div className="gnew">{intro}<div className="alert"><b>The host of a group needs an account.</b><p>The food goes to your address and you approve the order. What you did on this visit is kept. Your friends can join as guests.</p><div className="two"><Link className="btn go" to={'/welcome/new?next=' + back}>Create an account</Link></div></div></div>;
   if (unread && !data) return <Failed retry={refetch} />;
   if (!data) return <Loading what="Looking for open kitchens" />;
-  const open = data.kitchens.filter(k => k.is_open).sort((a, b) => a.name.localeCompare(b.name)), wanted = open.find(k => k.id === from), at = chosen ?? wanted?.id ?? '';
+  const open = data.kitchens.filter(k => k.is_open), kitchen = chosen ?? (other ? undefined : open.find(k => k.id === from)), at = kitchen?.id ?? '';
   const meal = brought.flatMap(b => { const dish = menu?.dishes.find(d => d.id === b.id); return dish ? [{ ...dish, quantity: b.quantity }] : []; }), whole = meal.length > 0 && meal.length === brought.length, many = meal.some(d => d.quantity > 1);
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -57,7 +61,7 @@ export function NewGroup() {
     setBusy(true);
     setError('');
     try {
-      const { group, invitation } = await api<{ group: Group, invitation: string }>('groups', { restaurant_id: f.get('kitchen'), city: profile.city, ...amountOf(f), title: text(f, 'title'), name: text(f, 'name'), hours: Number(f.get('hours')),
+      const { group, invitation } = await api<{ group: Group, invitation: string }>('groups', { restaurant_id: at, city: profile.city, ...amountOf(f), title: text(f, 'title'), name: text(f, 'name'), hours: Number(f.get('hours')),
         ...(['me', 'everyone'].includes(String(f.get('meal'))) ? { meal: { for: f.get('meal'), items: meal.map(d => ({ dish_id: d.id, quantity: d.quantity, expected_price: d.price })) } } : {}) });
       keep(group, invitation);
       client.setQueryData(['group', group.id], group);
@@ -65,13 +69,14 @@ export function NewGroup() {
       await go('/group/' + group.id, { replace: true });
     } catch (e) { setError(refused(e)); setBusy(false); }
   };
-  return <div className="gnew">{intro}
-    {!open.length ? <div className="alert"><b>No kitchen in {profile.city} is open with food for you now.</b><p>Try again later, or look at your limits.</p></div> : <form className="form" onSubmit={submit}>
-      <label className="fl">Kitchen<select name="kitchen" required value={at} onChange={e => setChosen(e.target.value)}><option value="" disabled>Choose one kitchen</option>{open.map(k => <option key={k.id} value={k.id}>{k.name}, {k.cuisine}</option>)}</select></label>
+  return <div className={'gnew' + (kitchen ? '' : ' finding')} ref={top} tabIndex={-1}>{intro}
+    {open.length > 0 && <ol className="gsteps"><li aria-current={kitchen ? undefined : 'step'} className={kitchen ? 'done' : ''}>Choose the food</li><li aria-current={kitchen ? 'step' : undefined}>Set up the group</li></ol>}
+    {!open.length ? <div className="alert"><b>No kitchen in {profile.city} is open with food for you now.</b><p>Try again later, or look at your limits.</p></div> : !kitchen ? <KitchenFinder city={profile.city} onChoose={pick} /> : <form className="form" onSubmit={submit}>
+      <Chosen of={kitchen} onChange={() => pick()} />
       {brought.length > 0 && at === from && (reading ? <Loading what="Reading the meal again" /> : whole ? <fieldset className="gbring"><legend>Bring this meal along</legend><ul>{meal.map(d => <li key={d.id}><Photo name={d.name} sizes="48px" /><span>{d.quantity > 1 && `${d.quantity} × `}{d.name}</span><b>{inr(d.price * d.quantity)}</b></li>)}</ul>
         <div className="opts"><label><input type="radio" name="meal" value="me" defaultChecked={!many} /><span>For me</span></label><label><input type="radio" name="meal" value="everyone" defaultChecked={many} /><span>For everyone to share</span></label><label><input type="radio" name="meal" value="" /><span>Start without it</span></label></div>
         <p className="soft small">It comes as a suggestion. Nothing is chosen until you take it.</p></fieldset> : <p className="alert"><b>This meal cannot come along as it was.</b> A dish of it is no longer on the menu within your limits. You can start the group without it.</p>)}
-      {brought.length > 0 && !!at && at !== from && <p className="soft small">The meal is from another kitchen, so it does not come along.</p>}
+      {brought.length > 0 && at !== from && <p className="soft small">The meal is from another kitchen, so it does not come along.</p>}
       <GroupAmount value={profile.budget} saved={profile.budget} />
       <label className="fl"><span>Name of the group <span className="soft">Optional</span></span><input name="title" maxLength={40} placeholder="Friday lunch" pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>
       <NameField value={profile.name} />

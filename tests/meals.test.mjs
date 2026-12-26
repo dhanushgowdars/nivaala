@@ -147,8 +147,10 @@ test('meals on the whole catalogue', { skip: !url || !here }, async t => {
   });
   await t.test('no kitchen sells a main and a dessert together, and that is said', async () => {
     const body = await (await stage.person({ city: 'Delhi', budget: 900 })).say('full meal with a dessert');
-    assert.ok(body.meals.every(m => !m.items.some(i => rolesOf(i.name).includes('sweet'))));
-    assert.match(body.reply, /dessert that fits too/);
+    // Since 9B.2 meals without the dessert are not listed beside plans that have it.
+    assert.equal(body.meals, undefined);
+    assert.ok(body.plans.options.filter(p => !p.missing.length).length > 0 && body.plans.options.filter(p => !p.missing.length).every(p => p.parts.length > 1 && p.parts.some(m => m.items.some(i => rolesOf(i.name).includes('sweet')))));
+    assert.match(body.reply, /no single kitchen I checked had main course and dessert together/);
   });
 });
 

@@ -191,7 +191,10 @@ test('V-01: a reply can be paused, resumed, heard again and heard later, never t
   const bar = page.getByRole('group', { name: 'Reading aloud' }), said = () => page.evaluate(() => window.said.map(s => s.text)), press = (name: string) => bar.getByRole('button', { name }).click();
   await expect(bar).toHaveCount(0);
   expect(await said()).toEqual([]);
-  await page.getByRole('button', { name: 'Listen' }).last().click();
+  const listen = page.getByRole('button', { name: 'Listen' }).last(), top = (await page.locator('.turn').last().locator('.it').boundingBox())!.y;
+  // At the beginning of the reply it belongs to, not below its cards.
+  expect((await listen.boundingBox())!.y - top).toBeLessThan(40);
+  await listen.click();
   await expect(bar.getByRole('status')).toHaveText('Reading aloud');
   const all = await said();
   expect(all.length).toBeGreaterThan(1);

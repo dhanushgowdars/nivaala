@@ -44,7 +44,8 @@ test('the owner’s conversations on the whole catalogue', { skip: !url || !here
     for (const [city, message, want] of [['Delhi', 'butter chicken and dessert from two different kitchens under ₹700', ['butter chicken', 'dessert']], ['Pune', 'masala dosa aur biryani alag alag kitchen se', null], ['Chennai', 'biryani and masala dosa from different restaurants under 600', ['biryani', 'masala dosa']]]) {
       const user = await stage.person({ city, budget: 1000 }), body = show(user, await user.say(message)), [best] = body.plans.options;
       if (want) assert.deepEqual([best.kind, best.missing, [...best.covers].sort(), best.parts.length], ['recommended', [], want, 2], city);
-      else assert.ok(best.parts.length === 2);
+      // Pune sells no biryani. Since 9B.2 no side stands in for a main dish that was named: it is left out, and said.
+      else assert.deepEqual([best.kind, best.missing, best.parts.flatMap(p => p.items).every(i => /dosa/i.test(i.name))], ['partial', ['biryani'], true]);
     }
   });
 

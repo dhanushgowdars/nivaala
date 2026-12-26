@@ -67,6 +67,8 @@ test('Genie explains what the weather did, with the source for a report and with
   await expect(page.locator('.turn').last()).toContainText('You said it is raining');
   await page.setViewportSize({ width: 360, height: 740 });
   await fits(page);
+  // The message box lies over whatever is scrolled behind it, so the size of links is measured at the end of the page.
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await healthy(page);
   await shot(page, 'sky-answer-phone');
 });
