@@ -1,6 +1,6 @@
 // Runs one build of the app on a disposable database, so that two builds can answer the same messages.
 // provider 'off' has no model at all, which is the fallback a person meets when the provider is down. 'standin' is the scripted
-// stand-in of the review site. Neither is a genuine model, and no result of this file says anything about one.
+// stand-in of the review site. 'timeout', 'quota' and 'malformed' are a provider that is configured and fails that way. None is a genuine model, and no result of this file says anything about one.
 import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -29,7 +29,12 @@ export async function openBuild({ url, folder = '.', provider = 'off', now = '20
   await seed(database.db, official());
   const env = { GENIE_STATE_KEY: randomBytes(32).toString('base64'), AI_DAILY_CALLS: '1000000', AI_PROVIDER: provider === 'off' ? '' : 'groq', GROQ_API_KEY: 'fixture' };
   // Reaching for a provider in 'off' mode is an error of this file, so it can never spend quota.
-  const send = provider === 'standin' ? standin : async () => { throw new TypeError('no provider here'); };
+  const broken = {
+    timeout: async () => { throw new DOMException('The operation timed out', 'TimeoutError'); },
+    quota: async () => new Response(JSON.stringify({ error: { message: 'Rate limit reached', code: 'rate_limit_exceeded' } }), { status: 429, headers: { 'content-type': 'application/json', 'retry-after': '3600' } }),
+    malformed: async () => new Response('<html>not json', { status: 200, headers: { 'content-type': 'application/json' } })
+  };
+  const send = provider === 'standin' ? standin : broken[provider] ?? (async () => { throw new TypeError('no provider here'); });
   const web = express();
   web.use('/api/chat', chatRoutes(database.db, { env, send, clock: () => new Date(now), weather }));
   web.use(app);
