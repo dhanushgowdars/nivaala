@@ -4,12 +4,13 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, type AccessKey, type Memory, type User } from '../api.ts';
 import { Window } from '../art.tsx';
 import { useGenie } from '../genie.tsx';
-import { LimitFields, Mismatch, PlaceDialog, readLimits } from '../limits.tsx';
+import { askStreet, LimitFields, Mismatch, PlaceDialog, readLimits } from '../limits.tsx';
 import { fitting, pick, reads, savedVoice, saveVoice, speak, useVoices } from '../speech.ts';
 import { become, useMemory, useProfile, useRefresh, useUser } from '../state.tsx';
+import { useInside } from '../inside.ts';
 import { Dialog, Icon, Loading, Logo, useTitle, useUi } from '../ui.tsx';
 import { useAskAnd } from './Genie.tsx';
-import { CITIES, day, otherCity } from '../words.ts';
+import { CITIES, day, otherCity, usable } from '../words.ts';
 
 /** Optional, and asked for in plain words. The server checks it with the same rule. */
 const NameField = ({ value }: { value?: string }) => <label className="fl"><span>What should we call you? <span className="soft">Optional</span></span><input name="name" maxLength={40} autoComplete="given-name" defaultValue={value ?? ''} pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>;
@@ -87,7 +88,7 @@ export function SignUp() {
       e.stopPropagation();
       setPlace({ address: address!, city: city! });
     }} onSubmit={enter('auth/signup', f => ({ email: f.get('email'), password: f.get('password'), profile: { ...(String(f.get('name')).trim() ? { name: f.get('name') } : {}), city: f.get('city'), address: f.get('address'), ...(kept.current === f.get('city') + '|' + f.get('address') ? { address_confirmed: true } : {}), ...readLimits(f) } }), { 409: 'That email already has an account. Sign in instead.', 429: 'Too many tries. Wait a minute.' })}>
-      <NameField value={profile?.name} /><Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" defaultValue={profile?.address ?? ''} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onKeep={() => { kept.current = place.city + '|' + place.address; setPlace(undefined); form.current?.requestSubmit(); }} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
+      <NameField value={profile?.name} /><Credentials fresh /><CityField value={profile?.city} /><label className="fl">Address<input name="address" required maxLength={500} autoComplete="street-address" placeholder="House, street and area" defaultValue={profile?.address ?? ''} onInput={e => askStreet(e.currentTarget)} /></label><LimitFields from={profile} start />{place && found && <Mismatch found={found} city={place.city} onKeep={() => { kept.current = place.city + '|' + place.address; setPlace(undefined); form.current?.requestSubmit(); }} />}{error}<button className="btn go wide" disabled={busy}>Create account</button></form>
     {!user && <p>Already have an account? <Link className="link" to={'/welcome' + next}>Sign in</Link></p>}</Welcome>;
 }
 
@@ -97,6 +98,7 @@ export function ProfilePage() {
   const { data: profile } = useProfile();
   const { speak: aloud, setSpeak } = useGenie();
   const { data: keys } = useKeys();
+  const [inside, showInside] = useInside();
   const ui = useUi();
   const go = useNavigate();
   const refresh = useRefresh();
@@ -111,22 +113,23 @@ export function ProfilePage() {
   if (!profile || !user) return <Loading what="Reading your profile" />;
   const guest = !user.email;
   return <><h1>{profile.name ?? (guest ? 'Your guest profile' : 'Your profile')}</h1><p className="lede">{guest ? 'A guest visit lasts 24 hours.' : user.email}</p>{guest && <Link className="btn deep" to="/welcome/new">Create an account to keep it</Link>}
-    <div className="pf"><section><h2>Food limits</h2><p className="soft">Dishes that break these are never shown, added or ordered, here, through Genie or by a connected assistant.</p>
+    <div className="pf"><section><h2>Your name</h2><form className="inl" key={profile.name ?? ''} onSubmit={rename}><NameField value={profile.name} /><button className="btn line" disabled={busy}>Save name</button></form><p className="soft small">Only used to greet you here. It is never sent to an AI model or a connected assistant.</p></section>
+      <section><h2>Delivery</h2>{usable(profile.address) ? <p className="pads"><b>{profile.address}</b><span>{profile.city}</span></p> : <><p className="pads"><b>{profile.city}</b><span>{profile.address ? `“${profile.address}” is not enough to find you` : 'No street address yet'}</span></p><p className="soft small">You can look around without one. It is needed before an order is placed.</p></>}<button className="btn line" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Change city or add an address'}</button></section>
+      <section><h2>Account</h2><p className="soft">{guest ? 'A guest visit lasts 24 hours.' : user.email}</p><button className="btn line" onClick={async () => {
+          try { await api('auth/logout', {}); } catch (e) { if (!(e instanceof ApiError && e.status === 401)) return ui.warn('We could not sign you out. Try again.'); }
+          become(null);
+          void go('/welcome', { replace: true });
+        }}>{guest ? 'End guest visit' : 'Sign out'}</button></section>
+      <section className="wide"><h2>Food limits</h2><p className="soft">Dishes that break these are never shown, added or ordered, here, through Genie or by a connected assistant.</p>
       <form className="form" key={JSON.stringify(profile)} onSubmit={async e => {
         e.preventDefault();
         setBusy(true);
         try { await api('profile', readLimits(new FormData(e.currentTarget)), 'PATCH'); await refresh(); ui.say('Saved. Your limits now apply everywhere.'); } catch { ui.warn('That was not saved. Try again.'); } finally { setBusy(false); }
       }}><LimitFields from={profile} /><button className="btn go" disabled={busy}>Save food limits</button></form></section>
-      <div><section><h2>Your name</h2><form className="inl" key={profile.name ?? ''} onSubmit={rename}><NameField value={profile.name} /><button className="btn line" disabled={busy}>Save name</button></form><p className="soft small">Only used to greet you here. It is never sent to an AI model or a connected assistant.</p></section>
-        <section><h2>Delivery</h2><p>{profile.address ? profile.address + ', ' : ''}{profile.city}</p><button className="link" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Change city or add an address'}</button></section>
-        <section><h2>Genie</h2>{'speechSynthesis' in window && <><label className="tog"><input type="checkbox" checked={aloud} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voices. One marked online is spoken by its maker’s service, which then gets the text.</span></label><VoiceChoice language="en" /><VoiceChoice language="hi" /></>}<Link className="link" to="/genie">See conversations</Link></section>
-        <Remembered />
-        <section><h2>Connected assistants</h2><p className="soft">{keys?.keys.length ? keys.keys.map(k => k.label).join(', ') : 'Order through another AI assistant, with the same limits.'}</p><Link className="link" to="/connect">{keys?.keys.length ? 'Manage access' : 'Connect an assistant'}</Link></section>
-        <section><h2>Account</h2><button className="btn line" onClick={async () => {
-          try { await api('auth/logout', {}); } catch (e) { if (!(e instanceof ApiError && e.status === 401)) return ui.warn('We could not sign you out. Try again.'); }
-          become(null);
-          void go('/welcome', { replace: true });
-        }}>{guest ? 'End guest visit' : 'Sign out'}</button></section></div></div></>;
+      <Remembered />
+      <section className="half"><h2>Genie’s voice</h2>{'speechSynthesis' in window ? <><label className="tog"><input type="checkbox" checked={aloud} onChange={e => setSpeak(e.target.checked)} /><span><b>Read replies aloud</b>Uses your browser’s voices. One marked online is spoken by its maker’s service, which then gets the text.</span></label><VoiceChoice language="en" /><VoiceChoice language="hi" /></> : <p className="soft">This browser cannot read aloud.</p>}<Link className="link" to="/genie">See conversations</Link></section>
+      <section className="half"><h2>Connected assistants</h2><p className="soft">{keys?.keys.length ? keys.keys.map(k => k.label).join(', ') : 'Order through another AI assistant, with the same limits.'}</p><Link className="link" to="/connect">{keys?.keys.length ? 'Manage access' : 'Connect an assistant'}</Link></section>
+      <section className="half"><h2>For developers and judges</h2><label className="tog"><input type="checkbox" checked={inside} onChange={e => showInside(e.target.checked)} /><span><b>Show technical details</b>Adds the AI model’s name, the MCP tools with their exact arguments, and times to “What Genie did”. It changes nothing Genie does.</span></label></section></div></>;
 }
 
 /** What Genie learned, in numbers the person can check against their orders, with the switch and the way to clear it. */
@@ -146,7 +149,7 @@ function Remembered() {
   const known = [...data.cuisines.map(c => [c.name, of(c.orders)]), ...(data.spice ? [[data.spice.level === 'spicy' ? 'Spicy food' : 'Mild food', of(data.spice.orders)]] : []), ...data.dishes.map(d => [d.name, of(d.orders)])];
   const clear = () => ui.show(<Dialog title="Clear what Genie learned?" onClose={ui.close}><p>Orders placed until now will no longer count for suggestions. They stay in your order history. This cannot be undone.</p>
     <div className="two"><button className="btn deep" onClick={() => { ui.close(); void act(() => api<Memory>('memory', undefined, 'DELETE'), 'Cleared. Genie starts learning again from your next orders.'); }}>Clear it</button><button className="btn line" onClick={ui.close}>Keep it</button></div></Dialog>);
-  return <section aria-labelledby="rem"><h2 id="rem">What Genie remembers</h2>
+  return <section className="half" aria-labelledby="rem"><h2 id="rem">What Genie remembers</h2>
     <label className="tog"><input type="checkbox" checked={want ?? data.enabled} disabled={busy} onChange={e => { const enabled = e.target.checked; setWant(enabled); void act(() => api<Memory>('memory', { enabled }, 'PATCH'), enabled ? 'Genie uses your delivered orders again.' : 'Off. Your past orders no longer count for suggestions.'); }} /><span><b>Learn from my delivered orders</b>Moves food you often order up in Genie’s suggestions. What you ask for and your food limits always come first.</span></label>
     {data.enabled && (known.length ? <ul className="lims">{known.map(([name, count]) => <li key={name}><b>{name}</b><span>{count}</span></li>)}</ul> : <p className="soft">Nothing yet. It takes two delivered orders with something in common.</p>)}
     {(!data.enabled || data.orders > 0) && <button className="link" disabled={busy} onClick={clear}>Clear what it learned</button>}
@@ -200,9 +203,10 @@ const STEPS: { title: string, text: string, words: string[] }[] = [
 export function Tour() {
   useTitle('Short tour');
   const ask = useAskAnd();
-  const { working } = useGenie();
+  const { working } = useGenie(), [inside, showInside] = useInside();
   return <><h1>Nivaala in five steps</h1><p className="lede">You are using the real product with your own cart. Only cooking and delivery are simulated, and nobody is charged.</p>
     <ol className="con">{STEPS.map(s => <li key={s.title}><h2>{s.title}</h2><p>{s.text}</p><div className="next">{s.words.map(w => <button key={w} disabled={working} onClick={() => ask(w)}>{w}</button>)}</div></li>)}</ol>
-    <section><h2>See how an answer was made</h2><p>Open “What Genie did” under any reply. It tells apart what an AI model read, which MCP tools were called, what code checked and what was calculated.</p>
+    <section><h2>See how an answer was made</h2><p>Open “What Genie did” under any reply. With technical details on, it also names the AI model and every MCP call with its exact arguments.</p>
+      <label className="tog"><input type="checkbox" checked={inside} onChange={e => showInside(e.target.checked)} /><span><b>Show technical details</b>Kept in this browser. You can switch it off here or in your profile.</span></label>
       <p>The same tools work from <Link className="link" to="/connect">another AI assistant</Link>. When the model has no answer, Genie says so and goes on by its own rules.</p></section></>;
 }

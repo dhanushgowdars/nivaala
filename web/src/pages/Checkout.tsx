@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { AddressFirst, Late, Receipt, Second, ToHome, useApproval } from '../approve.tsx';
+import { AddressFirst, Late, placeless, Receipt, Second, ToHome, useApproval } from '../approve.tsx';
 import { Checked } from '../checked.tsx';
 import { Lists, Stepper } from '../food.tsx';
 import { asDish, Conflicts, OrderDialog, OrderFrom } from '../order.tsx';
@@ -16,7 +16,7 @@ export function Checkout() {
   if (!cart.items.length) return <div className="mid"><h1>Your order is empty</h1><p>Add a dish first.</p><Link className="btn go" to="/explore">See dishes</Link></div>;
   if (!cart.valid) return <div className="mid"><h1>This order needs a change</h1><Checked cart={cart} limits={limits} /><Conflicts cart={cart} told /><p>Nothing has been placed.</p><button className="btn go" onClick={() => ui.show(<OrderDialog />)}>Fix the order</button></div>;
   // The server gives no preview until this is settled.
-  if (profile.address_names) return <AddressFirst profile={profile} />;
+  if (placeless(profile)) return <AddressFirst profile={profile} />;
   if (a.expired || a.error) return <Late a={a} />;
   if (!a.check) return <Loading what="Checking prices, kitchens and your limits" />;
   if (a.second) return <Second a={a} back={<Link className="btn line" to="/explore">Go back without ordering</Link>} />;

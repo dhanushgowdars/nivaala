@@ -84,6 +84,7 @@ export function problem(code: string, name = 'This dish') {
     case 'expired_confirmation': return 'This check has expired. Check the order again.';
     case 'invalid_confirmation': return 'A newer check replaced this one. Check the order again.';
     case 'empty_cart': return 'Your order is empty.';
+    case 'address_missing': return 'Add a delivery address first.';
     case 'address_city': return 'Your address names another city. Check it first.';
     case 'personal_budget': return 'Somebody in the group would pay more than their own limit.';
     default: return 'That did not work. Your order is unchanged.';
@@ -131,4 +132,4 @@ export function whyNot(why?: WhyNot) {
 }
 
 /** The same check the server makes, so the page asks before it sends. */
-export { otherCity } from '../../server/auth/place.ts';
+export { otherCity, usable } from '../../server/auth/place.ts';

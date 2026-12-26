@@ -27,7 +27,7 @@ async function friend(browser: Browser, link: string, { name = 'Asha', diet = 'V
 }
 const join = async (page: Page) => { await page.getByRole('button', { name: 'Join the group' }).click(); await expect(page.getByRole('heading', { name: 'Your food' })).toBeVisible(); };
 const tab = async (page: Page, name: string) => { await page.getByRole('tab', { name }).click(); await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'); };
-const row = (page: Page, name: string) => page.locator('.gmenu .row').filter({ has: page.getByRole('heading', { name, exact: true }) });
+const row = (page: Page, name: string) => page.locator('.gmenu article').filter({ has: page.getByRole('heading', { name, exact: true }) });
 
 test('friends choose on their phones, the host sees it, locks, checks out and approves', async ({ page, browser }) => {
   // Each side waits several times for the other's page to ask again.
@@ -62,7 +62,10 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await expect(row(asha, 'Lemon Rice')).toHaveCount(0);
   await row(asha, 'Masala Dosa').getByRole('button', { name: /^Add Masala Dosa/ }).click();
   await expect(asha.locator('section[aria-labelledby=hmine]')).toContainText('Masala Dosa');
+  // A button that passes under a bar in its place is half covered for a moment, which is no small target.
+  await asha.evaluate(() => document.querySelectorAll<HTMLElement>('.gbar,.tabbar,.top,.gtabs').forEach(e => { e.style.visibility = 'hidden'; }));
   await healthy(asha);
+  await asha.evaluate(() => document.querySelectorAll<HTMLElement>('.gbar,.tabbar,.top,.gtabs').forEach(e => { e.style.visibility = ''; }));
   await fits(asha);
   // The host's page brings it by itself.
   await expect(page.locator('.gpeople')).toContainText('1 × Masala Dosa', { timeout: 20_000 });

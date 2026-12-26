@@ -54,7 +54,7 @@ test('an order and its receipt are cards in the conversation, and the receipt sh
   const receipt = page.locator('.turn').last().getByRole('region', { name: 'Safety receipt' });
   await expect(receipt).toContainText('No dish lists peanut');
   await expect(receipt).toContainText('of ₹600');
-  for (const name of ['Diet', 'Declared allergens', 'Budget', 'Prices', 'Kitchen', 'Whose order', 'Approved']) await expect(receipt.getByRole('heading', { name, exact: true })).toBeVisible();
+  for (const name of ['Diet', 'Declared allergens', 'Budget', 'Prices', 'Kitchen', 'Whose order', 'Approval']) await expect(receipt.getByRole('heading', { name, exact: true })).toBeVisible();
   await expect(receipt).not.toContainText('Not written down');
   await healthy(page);
   await shot(page, 'receipt');

@@ -5,7 +5,7 @@ import type { useGrouping } from './group.ts';
 import { Sign } from './sign.tsx';
 import { Dialog, DietMark, Heat, Icon, Photo, Rating, useUi } from './ui.tsx';
 import { inr, plural } from './words.ts';
-import { Answers } from './workspace.tsx';
+import { Answers, readiness } from './workspace.tsx';
 
 // Planning a group order (8E.4B): what the host compares, what each person is offered, and who is done. The server works everything out by
 // fixed rules, and nothing here chooses food: every button sends a person's own answer.
@@ -89,7 +89,7 @@ export function Ready({ g, act, busy }: { g: Group, act: Act, busy: boolean }) {
 export const STATE = { ready: ['check', 'Done'], chosen: ['clock', 'Has chosen, not done yet'], proposed: ['clock', 'Has a suggestion to look at'], choosing: ['clock', 'Still choosing'] } as const;
 /** How far everybody is. The host approves at the end and does not have to say so here. */
 export function Progress({ g }: { g: Group }) {
-  const friends = g.people.filter(p => !p.host), done = friends.filter(p => p.state === 'ready').length;
+  const friends = g.people.filter(p => !p.host);
   if (!friends.length) return null;
-  return <div className="gprog"><p><b>{done === friends.length ? 'Everybody is done' : `${done} of ${plural(friends.length, 'friend is', 'friends are')} done`}</b></p><div className="segs" aria-hidden="true">{friends.map(p => <i key={p.id} className={p.state} />)}</div></div>;
+  return <div className="gprog"><p><b>{readiness(g).says}</b></p><div className="segs" aria-hidden="true">{friends.map(p => <i key={p.id} className={p.state} />)}</div></div>;
 }

@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, ApiError, offline, type Combination, type Diet, type MealPlan, type Plan } from '../api.ts';
+import { AmountField } from '../amount.tsx';
 import { Compared, PlanCard } from '../planview.tsx';
 import { Sure } from '../planning.tsx';
 import { useCart, useOrdering, useProfile } from '../state.tsx';
@@ -15,7 +16,7 @@ const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinne
 const CUISINE = ['North Indian', 'South Indian', 'Biryani', 'Chinese', 'Street Food', 'Seafood', 'Healthy'];
 const MODES = [['one', 'One kitchen', 'One order and one delivery'], ['several', 'Several kitchens', 'Each part from where it is good, as separate orders'], ['both', 'Compare both', 'See one kitchen and several next to each other']] as const;
 type Change = { say: string, from: number, kitchens: number, set: Partial<Record<'match' | 'mode', string> & { cuisines: string[], foods: string[], dessert: boolean, side: boolean, budget: number, minutes: null, heat: null }> };
-type Found = { limit: number, limited_by: 'asked' | 'saved' | 'order', checked: number, kept: { city: string, diet: Diet, allergens: string[] }, asked: { name: string, quantity: number }[], reason?: string, note?: string, also?: string, changes: Change[], options: Plan[] };
+type Found = { limit: number, limited_by: 'asked' | 'saved' | 'order', checked: number, kept: { city: string, diet: Diet, allergens: string[] }, asked: { name: string, quantity: number }[], reason?: string, note?: string, also?: string, weather?: { sky: string, city: string, condition: string }, changes: Change[], options: Plan[] };
 
 const items = (m: Combination) => m.items.map(i => ({ dish_id: i.id, quantity: i.quantity, expected_price: i.price }));
 function Choice({ of: p, n, found, people }: { of: Plan, n: number, found: Found, people: number }) {
@@ -32,7 +33,7 @@ function Choice({ of: p, n, found, people }: { of: Plan, n: number, found: Found
     } catch (e) { ui.warn(offline(e) ? 'We could not reach the server. Try again.' : (e as ApiError).body.error ?? 'This plan could not be opened. Look again.'); setMaking(false); }
   };
   const review = <><button className="btn go wide" disabled={making} onClick={() => void make()}>Review and order, {inr(p.total)}</button><p className="soft small">You check each kitchen and approve each order by itself. Your cart stays as it is.</p></>;
-  return <PlanCard of={p} name={`Option ${n}`} first={n === 1 && found.options.length > 1} limit={found.limit}>
+  return <PlanCard of={p} name={`Option ${n}`} why={p.why?.[0]} first={n === 1 && found.options.length > 1} limit={found.limit}>
     {several ? review : added && cart?.items.length ? <div className="two"><Link className="btn go" to="/checkout">Review and check out</Link><Link className="btn line" to={'/restaurant/' + one.restaurant_id}>Add more from {one.restaurant}</Link></div>
       : <><button className="btn go wide" disabled={busy || !cart} onClick={() => away ? ui.show(<Sure title="Your order is from another kitchen" yes="Replace my order" no="Keep it" onYes={() => void put('replace_with_meal')}><p>It holds food from {cart!.items[0]!.restaurant_name}. One order comes from one kitchen, so this meal would take its place.</p></Sure>) : void put('add_meal')}>Add to my order, {inr(p.total)}</button>
         <Link className="btn line wide" to={`/group/new?kitchen=${one.restaurant_id}&meal=${one.items.map(i => `${i.id}*${i.quantity}`).join(',')}`}>Order it with friends</Link></>}</PlanCard>;
@@ -71,9 +72,9 @@ export function PlannerPage() {
     {open ? <form className="form pform" onSubmit={submit} key={q.toString()}>
       <fieldset><legend>Which meal?</legend><div className="opts">{MEALS.map(([k, v]) => <label key={k}><input type="radio" name="meal" value={k} defaultChecked={body.meal === k} /><span>{v}</span></label>)}</div></fieldset>
       <div className="prow"><label className="fl">People<input name="people" type="number" inputMode="numeric" min="1" max="20" required defaultValue={people} /><small>One main dish each</small></label>
-        <label className="fl">Total budget<span className="rs"><span aria-hidden="true">₹</span><input name="budget" type="number" inputMode="decimal" min="1" step="0.01" max={profile.budget} required defaultValue={asked ? Math.min(body.budget, profile.budget) : Math.min(profile.budget, 300 * people)} /></span><small>For everybody. Your saved limit is {inr(profile.budget)}</small></label>
         <label className="fl">Delivered within<select name="minutes" defaultValue={q.get('minutes') ?? ''}><option value="">Any time</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></label>
         <label className="fl">Spice<select name="heat" defaultValue={q.get('heat') ?? ''}><option value="">Any</option><option value="mild">Mild</option><option value="hot">Spicy</option></select></label></div>
+      <AmountField label="Total budget for this meal" value={asked ? Math.min(body.budget, profile.budget) : Math.min(profile.budget, 300 * people)} max={profile.budget} tooMuch={`${inr(profile.budget)} is your saved maximum for one order. Change it in your profile if you want more.`}><p className="soft small">For everybody together, this time only. Your saved maximum for one order is {inr(profile.budget)} and stays as it is.</p></AmountField>
       <fieldset><legend>Where may it come from?</legend><div className="pmodes">{MODES.map(([k, name, what]) => <label key={k}><input type="radio" name="mode" value={k} defaultChecked={mode === k} /><span><b>{name}</b><small>{what}</small></span></label>)}</div></fieldset>
       <fieldset><legend>Cuisine of the main dishes <span className="soft">Up to two, or none for any</span></legend><div className="opts">{CUISINE.map(c => <label key={c}><input type="checkbox" name="cuisine" value={c} defaultChecked={body.cuisines.includes(c)} onChange={e => { const on = e.currentTarget.form!.querySelectorAll<HTMLInputElement>('[name=cuisine]:checked'); if (on.length > 2) e.currentTarget.checked = false; setTwo(on.length > 1); }} /><span>{c}</span></label>)}</div>
         {two && <div className="pmatch" role="radiogroup" aria-label="With two cuisines"><label><input type="radio" name="match" value="either" defaultChecked={body.match === 'either'} />Either one is fine</label><label><input type="radio" name="match" value="both" defaultChecked={body.match === 'both'} />I want main dishes of both</label></div>}</fieldset>
@@ -81,12 +82,14 @@ export function PlannerPage() {
         <fieldset><legend>Must also have</legend><div className="opts"><label><input type="checkbox" name="dessert" value="1" defaultChecked={body.dessert} /><span>Dessert</span></label><label><input type="checkbox" name="side" value="1" defaultChecked={body.side} /><span>Side or starter</span></label></div></fieldset></div>
       {kept}
       <div className="pgo"><button className="btn go" disabled={isFetching}><Icon name="search" size={20} />{isFetching ? 'Looking at every menu' : 'Find meals'}</button>{asked && !wrong && <button type="button" className="btn quiet" onClick={() => setEditing(false)}>Back to the plans</button>}</div></form> : <Brief q={q} body={body} onChange={() => setEditing(true)} />}
+    {(!asked || !isFetching) && <PlanList all={!asked} />}
     <section className="presults" ref={results} tabIndex={-1} aria-label="Plans" aria-busy={isFetching} hidden={editing}>
-      {!asked ? <PlanList all />
+      {!asked ? null
         : error ? wrong ? <p className="alert" role="alert"><b>Those details do not work.</b> Use letters for dishes, and an amount within your saved limit.</p> : <Failed retry={refetch} />
         : !data ? <Loading what="Looking at every open kitchen" />
         : <div className={isFetching ? 'old' : ''}>
           {whole.length > 0 ? <><div className="pfound" role="status"><h2>{whole.length === 1 ? 'One complete meal' : `${whole.length} complete meals`} for {people_(people)}</h2><p className="soft">Each has {listed(data.asked.map(a => a.name === 'main course from another kitchen' ? 'a second kitchen' : `${a.quantity} × ${a.name}`))}. Compared across {plural(data.checked, 'open kitchen', 'open kitchens')} in {data.kept.city}.</p></div>
+              {data.weather && <p className="pnote"><Icon name={data.weather.sky === 'rainy' ? 'rain' : data.weather.sky === 'hot' ? 'sun' : 'cloud'} size={19} />{data.weather.condition} in {data.weather.city} now, so meals that suit it come a little earlier. Nothing is left out because of it.</p>}
               {[data.note, data.also].filter(Boolean).map(t => <p className="pnote" key={t}><Icon name="info" size={19} />{t}</p>)}<Compared of={whole} name={i => `Option ${i + 1}`} />{cards(whole)}</>
             : <><div className="pnone" role="status"><h2>No meal has everything you asked for</h2><p>{data.reason?.replace(/^I could not find all of it: (.)/, (_, l: string) => l.toUpperCase())}</p><p className="soft">Nothing was changed for you. Your diet, allergens and budget count as before.</p>
                 {data.changes.length > 0 && <><h3>{data.changes.some(c => Object.keys(c.set).length > 1 && c.say.includes(', and ')) ? 'Change these and it works' : 'Change one thing and it works'}</h3><ul className="pchange">{data.changes.map(c => <li key={c.say}><button className="btn line" disabled={isFetching} onClick={() => change(c)}>{c.say}</button><span className="soft">Complete meals from {inr(c.from)}, {plural(c.kitchens, 'kitchen', 'kitchens')}</span></li>)}</ul></>}</div>

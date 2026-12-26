@@ -213,6 +213,17 @@ Going back after 0013: the code of Release 1 still writes valid orders, because 
 
 **Order for the release: 0009, 0010, 0011, 0012, 0013, 0014, then the code.** One run of the migrator applies all six in that order.
 
+## State of 9C
+
+- [x] No migration. The order above stays as it is.
+- [x] Server suite on the final code: 724 passed, none failed, none skipped. Chrome: 165 of 165 in three parts, and the 2 with the model down.
+- [x] Six cities: 16 features each, 96 of 96. [Matrix](FINAL_ACCEPTANCE_REGISTER.md#every-feature-in-every-city).
+- [x] Safety violations in the language evaluation: 0 in 1,680 conversations on the final rules, after one correction.
+- [ ] The owner's acceptance of 9C.
+- [ ] Pilot with the genuine model, at most 20 requests. **Needs approval.** It should include sentences like T-01.
+- [ ] **After the deployment:** people without a street in their profile are asked for one at their next order. Check once with a guest.
+- [ ] After the deployment: place one order and read `/api/orders/:id` at once (T-21, two clocks).
+
 ## Release verification (prepared in 9A, not run)
 
 After the feature freeze, once each, on the final commit. PowerShell, in the project folder. Database addresses are local and disposable. One browser run at a time.

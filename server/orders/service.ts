@@ -1,8 +1,9 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {and,count,desc,eq,inArray,sql} from 'drizzle-orm';
 import type {NodePgDatabase as DB} from 'drizzle-orm/node-postgres';
-import {approvals,carts,cartItems,groupOrders,mealPlanParts,mealPlans,orderLimits,orders,orderItems,sourceApprovals} from '../db/schema.js';
+import {approvals,carts,cartItems,groupOrders,mealPlanParts,mealPlans,orderLimits,orders,orderItems,sourceApprovals,users} from '../db/schema.js';
 import {openQuestion} from '../auth/service.js';
+import {usable} from '../auth/place.js';
 import type {assess} from '../commerce/cart.js';
 import {describe,unplaced} from '../commerce/refusals.js';
 import {estimate} from '../commerce/search.js';
@@ -28,10 +29,11 @@ async function clock(tx:DB) {
 const milestones = ['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED'];
 /** Seconds after which an order that was not cancelled has arrived. */
 export const deliveredAfter = 90;
+// An order that exists was placed, also when the clock that reads it is behind the database's that wrote it.
 export function timeline(placed:Date,observed:Date,cancelled:Date|null) {
   const history = [0,15,35,60,deliveredAfter].map((s,i)=>({
     status:milestones[i]!,at:new Date(+placed+s*1000)
-  })).filter(event=>event.at<=(cancelled??observed));
+  })).filter((event,i)=>!i||event.at<=(cancelled??observed));
   if(cancelled) history.push({status:'CANCELLED',at:cancelled});
   return {history,status:history.at(-1)!.status,can_cancel:!cancelled && history.length<3};
 }
@@ -61,7 +63,9 @@ async function reconcile(tx:DB,userId:string,id:string,cancel=false) {
   return {order};
 }
 
-export function orderService(db:DB,userId:string) {
+/** site: the order comes from Nivaala's own pages, their API or Genie. Those need a street address. An assistant connected by MCP and an
+    evaluation user have a contract without one, so for them the city is enough. */
+export function orderService(db:DB,userId:string,{site=false}:{site?:boolean}={}) {
   /** The one way to an order, for the personal cart, a group and a kitchen of a plan. Each has its own open question, so none ends another. */
   function checkout(reference?:string,source:Source={kind:'cart'}) {
     const conflict = (code:string,reason?:string)=>unplaced(code,reference!==undefined,reason);
@@ -96,6 +100,10 @@ export function orderService(db:DB,userId:string) {
       }
       // Saving asks already. This stops addresses saved before that rule, and every client that skips the website.
       if(openQuestion(profile)) return conflict('address_city');
+      if(site && !usable(profile.address)) {
+        const [who] = await tx.select({evaluation:users.evaluationUntil}).from(users).where(eq(users.id,userId));
+        if(!who?.evaluation) return conflict('address_missing');
+      }
       const selected = [...products.values()];
       const {restaurant:r} = selected[0]!;
       const eta = estimate(r,Math.max(...selected.map(p=>p.dish.prep_minutes)),{

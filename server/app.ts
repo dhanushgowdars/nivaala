@@ -30,7 +30,7 @@ app.use('/api', catalogueRoutes(database?.db));
 app.use('/api/cart', cartRoutes(database?.db));
 app.use('/api/orders',orderRoutes(database?.db));
 app.use('/api/groups', groupRoutes(database?.db));
-app.use('/api/plans', planRoutes(database?.db));
+app.use('/api/plans', planRoutes(database?.db, { weather }));
 app.use('/api/chat', chatRoutes(database?.db, { weather }));
 app.use('/mcp', mcpRoutes(database?.db));
 app.use(site());

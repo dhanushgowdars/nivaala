@@ -15,11 +15,11 @@ test('O-01 to O-04: every order opens again, on its way, delivered or cancelled,
   await page.getByRole('link', { name: /Track order/ }).click();
   await expect(page).toHaveURL(new RegExp(running));
   const items = (await call(page, 'orders/' + running)).body.order.items as { name: string, quantity: number }[];
-  for (const i of items) await expect(page.locator('.what')).toContainText(`${i.quantity} × ${i.name}`);
+  for (const i of items) await expect(page.locator('.olines li').filter({ hasText: i.name })).toContainText(`${i.quantity} × ₹`);
   await expect(page.locator('.what')).toContainText('each');
   // The receipt is open, with every check it holds.
   const receipt = page.locator('.receipt');
-  for (const name of ['Diet', 'Declared allergens', 'Budget', 'Prices', 'Kitchen', 'Whose order', 'Approved']) await expect(receipt.getByRole('heading', { name, exact: true })).toBeVisible();
+  for (const name of ['Diet', 'Declared allergens', 'Budget', 'Prices', 'Kitchen', 'Whose order', 'Approval']) await expect(receipt.getByRole('heading', { name, exact: true })).toBeVisible();
   await expect(receipt).toContainText('Your own order, placed by you');
   await healthy(page);
   await shot(page, 'order');

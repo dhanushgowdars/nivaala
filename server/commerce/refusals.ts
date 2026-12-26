@@ -86,6 +86,7 @@ const checkout: Record<string, string> = {
   already_ordered: 'This kitchen of the plan was ordered already.', plan_closed: 'This kitchen is not part of the plan any more.',
   empty_cart: 'The cart is empty. Add a dish first.',
   address_city: 'The saved address names another city than the delivery city. The user has to correct or confirm it on the Nivaala website. Do not guess it and do not order.',
+  address_missing: 'There is no delivery address yet. The user has to add one on the Nivaala website. Do not guess it and do not order.',
   invalid_confirmation: `This is not the latest confirmation reference for this user. ${again}`,
   expired_confirmation: `The confirmation reference is older than five minutes. ${again}`,
   changed_cart: `The cart changed after this preview, so the approval no longer counts. ${again}`,

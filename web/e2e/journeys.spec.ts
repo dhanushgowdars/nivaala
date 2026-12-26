@@ -37,6 +37,10 @@ test('from a spoken-style request to a tracked order, approved in the conversati
   await expect(page.locator('.limits')).toHaveCount(0);
   // What Genie did is the server's own record of its tool calls.
   await page.getByText(/What Genie did/).click();
+  // Names of models and raw arguments are for those who ask for them, and the choice is kept.
+  await expect(page.locator('.trace .parts')).toContainText('Read with the help of an AI model.');
+  await expect(page.locator('.trace code')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show technical details' }).click();
   await expect(page.locator('.trace code').filter({ hasText: 'search_restaurants' }).first()).toContainText('"min_spice":3');
   await expect(page.locator('.trace .parts')).toContainText(/helped to read your message, \d+ request/);
   await lead.getByRole('button', { name: /^Add/ }).click();

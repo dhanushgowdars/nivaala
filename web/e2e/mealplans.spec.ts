@@ -28,11 +28,12 @@ test('M-01, M-02, M-07: a plan from Genie is reviewed, changed and ordered kitch
   expect((await call(page, 'orders')).body.total).toBe(0);
   await page.getByRole('button', { name: /^Place order for/ }).click();
   await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
-  await expect(page.locator('.oplan')).toContainText('Kitchen 1 of 2 in one meal');
+  await expect(page.locator('.pnow')).toContainText('1 of 2 kitchens ordered');
+  await expect(page.locator('.pnow').getByRole('link', { name: /^Continue to / })).toBeVisible();
   expect(await cart(page)).toEqual(before);
   // Found again after a reload, from the list of orders.
   await page.goto('/orders');
-  await page.getByRole('region', { name: 'Meals from several kitchens' }).getByRole('link').click();
+  await page.getByRole('region', { name: 'Meals from several kitchens' }).getByRole('link').first().click();
   await expect(page.locator('.lede')).toContainText('1 of 2 kitchens ordered');
   await expect(parts.first()).toContainText('Ordered');
   await expect(parts.first().getByRole('link', { name: /Track order|View order/ })).toBeVisible();

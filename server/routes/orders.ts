@@ -42,7 +42,7 @@ export function orderRoutes(db?:NodePgDatabase) {
       if(!req.is('application/json')) return fail(415,'media_type','Expected JSON');
       if(action!=='place' && !empty.safeParse(req.body).success) return invalid();
     }
-    const service = orderService(db,user.id);
+    const service = orderService(db,user.id,{site:true});
     let result;
     if(action==='preview') result=await service.preview_order();
     else if(action==='place') {

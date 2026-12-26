@@ -16,10 +16,10 @@ export function Sky() {
   return <p className="sky"><Icon name={icon(now)} size={18} /><span><b>{now.condition}, {Math.round(now.temperature)} °C</b> in {now.city}. <Source of={now} /></span></p>;
 }
 /** The weather of the delivery city on Home. When it is not known the card says so and shows no number. */
-export function WeatherCard({ onAsk, busy }: { onAsk: () => void, busy: boolean }) {
+export function WeatherCard({ onAsk, busy }: { onAsk: (sky: Weather['sky']) => void, busy: boolean }) {
   const { report: now, city, asked } = useSkyNow();
   if (!asked) return <section className="wcard wait1" aria-hidden="true" />;
   if (!now) return <section className="wcard none2" aria-label="Weather"><span className="wic"><Icon name="cloud" size={30} /></span><div><h2>No weather for {city} right now</h2><p>The weather service has no fresh report. Suggestions follow the time of day.</p></div></section>;
   return <section className={'wcard ' + now.sky} aria-label="Weather"><span className="wic"><Icon name={icon(now)} size={34} /></span><p className="wtemp"><b>{Math.round(now.temperature)} °C</b></p>
-    <div><h2>{now.condition} in {now.city}</h2><p>{does[now.sky]}</p><Source of={now} /></div>{now.sky !== 'neutral' && <button className="btn line" disabled={busy} onClick={onAsk}>Food for this weather</button>}</section>;
+    <div><h2>{now.condition} in {now.city}</h2><p>{does[now.sky]}</p><Source of={now} /></div><button className="btn go" disabled={busy} onClick={() => onAsk(now.sky)}>{now.sky === 'neutral' ? 'Suggest something now' : 'Food for this weather'}</button></section>;
 }

@@ -186,6 +186,8 @@ export async function checkoutTests(t,db,request,base){
     }finally{await fresh.close()}
   });
   await t.test('competing previews and edits serialize against placement',async()=>{
+    // A move earlier in this file left no street, and an order from the site needs one.
+    await web.call('profile',{city:'Pune',address:'Private'});
     for(const edit of [add,clear,{diet:'jain'}]){
       await web.edit(clear);
       await web.edit(add);

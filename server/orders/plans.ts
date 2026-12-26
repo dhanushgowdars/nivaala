@@ -90,7 +90,7 @@ export function planService(db: Tx, userId: string) {
       dish_limit: `${bad} costs more than your limit for one dish.`, quantity_limit: `One order holds at most ${most} of a dish.`,
       budget_exceeded: `The whole plan would cost ₹${rupees(sums.total)}, and it may cost ₹${rupees(sums.limit)}.` } as Record<string, string>)[code] ?? 'This does not fit.', { total: rupees(sums.total), limit: rupees(sums.limit) });
   }
-  const service = orderService(db, userId);
+  const service = orderService(db, userId, { site: true });
   return {
     async create({ people, budget, parts }: z.output<typeof input.create>) {
       return db.transaction(async tx => {

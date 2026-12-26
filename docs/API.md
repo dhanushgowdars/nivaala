@@ -32,6 +32,8 @@ If the person says the address is right, send the same body with `address_confir
 
 Errors use an error string with 400 invalid input, 401 invalid credentials or session, 403 missing mutation header, 409 duplicate email or address_city, 413 oversized body, 415 unsupported media, 429 throttled or 503 unconfigured database.
 
+**An order from the site needs a street (9C).** `POST /api/orders/preview`, `POST /api/orders`, and those of groups and plans answer 409 `address_missing` in a browser session while the profile has no usable address. A city name, a postcode or a few letters are none. Evaluation tokens and personal access keys are not asked for one.
+
 ### Guests, limits and access keys (P7)
 
 | Route | Body and result |
@@ -271,6 +273,8 @@ Example GET /api/dishes?city=Bengaluru&diet=veg&allergens=peanut&max_price=300&m
 Text matching for `query` and `dish` first looks for the literal substring among open restaurants in scope. If any row contains it, only literal matches count. Otherwise every remaining word must appear as a whole word in the dish name (or its cuisine, for `query`), in any order. Plurals, a short list of filler words such as food and dish, and spellings such as biriyani and shrimp are normalized. The words veg, vegetarian and jain narrow results by declared dish fields. Any other unmatched word gives no match, so "no peanuts" or "non veg biryani" never returns the opposite. Use the dedicated filters for exclusions, spice, price and time. Exclusions use the literal and word forms together.
 
 Pages contain status (matches or no_match), total before paging, items and alternatives. Each item contains restaurant, dish and evidence with compatible diets, exclusions, remaining INR, match flags and ETA breakdown. Null flags mean no preference. Declared allergens provide no cross-contact guarantee. With no exact matches, an alternative may exceed one explicit price or ETA limit. Its conflict and actionable=false require a new search before selection. Stored caps remain binding.
+
+`GET /api/restaurants` also returns `kinds` (9C): for each kind of food the number of open kitchens with a dish the person can eat, and `Light` for lighter dishes. `GET /api/groups` gives `created_at` and `total` for each group. `POST /api/plans/find` gives `weather` and names it in `why` when it moved a meal.
 
 ### Dishes by name (P7)
 

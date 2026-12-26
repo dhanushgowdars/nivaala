@@ -96,8 +96,8 @@ export function groupRoutes(db?: NodePgDatabase) {
   act('lock', input.lock, (s, id, data) => s.lock(id, data));
   act('unlock', input.nothing, (s, id) => s.unlock(id));
   // The host's approval. It goes through the checkout of every order, from the group itself, and no cart is read or changed by it.
-  router.post('/:id/preview', (req, res, next) => body(input.nothing, () => orderService(db!, res.locals.user.id).preview_of({ kind: 'group', id: String(req.params.id) }))(req, res, next));
-  router.post('/:id/order', (req, res, next) => body(input.placement, data => orderService(db!, res.locals.user.id).place_of({ kind: 'group', id: String(req.params.id) }, data.confirmation_id))(req, res, next));
+  router.post('/:id/preview', (req, res, next) => body(input.nothing, () => orderService(db!, res.locals.user.id, { site: true }).preview_of({ kind: 'group', id: String(req.params.id) }))(req, res, next));
+  router.post('/:id/order', (req, res, next) => body(input.placement, data => orderService(db!, res.locals.user.id, { site: true }).place_of({ kind: 'group', id: String(req.params.id) }, data.confirmation_id))(req, res, next));
   act('cancel', input.nothing, (s, id) => s.cancel(id));
   return router;
 }

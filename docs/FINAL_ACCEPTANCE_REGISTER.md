@@ -122,6 +122,61 @@ On `b6e34e6`. Origin: prompt 9B.2. Everything is checked with the official catal
 | P-13 | The voice controls are at the end of an answer | S2 | Beside its heading. Out of sight while it reads, the same small controls stand above the message box | local | `web/e2e/voice.spec.ts`. Real voices by hand |
 | P-14 | A receipt is closed, and that of a group shows only a budget and prices | S1 | Open. The code had checked every person's diet, allergens and limit and did not write that down. New group orders record that it was held, never for whom or what. Every new order also records whose it is | local | `tests/groups.test.mjs`, `tests/mealplans.test.mjs`, `tests/smart.test.mjs`, `web/e2e/orders.spec.ts`. Older receipts say "Not written down in this older record" |
 
+## Part 1c: the owner's third review (Phase 9C)
+
+On `217a618`. Origin: prompt 9C. Checked with the official catalogue in six cities with no AI provider, and with a scripted stand-in. **No genuine model was called**, so nothing here says how one performs. No migration, eight MCP tools as before, nothing deployed.
+
+| ID | Finding | Sev | Cause | Correction | Status | Evidence, remaining |
+|---|---|---|---|---|---|---|
+| T-01 | "Sweet dish under ₹300" gives Butter Chicken, "Bhai kuch theeka order kar" is searched as a dish | S1 | Two causes. The review site's scripted stand-in sends the whole sentence as a dish. The application then trusted any proposed dish and filled the gap with popular food of any kind, which a real model would have met too | A sentence is read into foods, wishes, limits and refusals, with words taken from the menus. A model's proposal is checked against that | local | `tests/interpret.test.mjs`, [language evaluation](EVALUATION.md#reading-requests-without-a-model-9c). Unusual images ("a hug in a bowl") are still mostly asked about or missed |
+| T-02 | Gulab Jamun offered in place of biryani | S1 | Ranking came before relevance | Alternatives come from the same kind of food. Without one Genie says so and asks | local | Same. Unrelated answers fell from 118 to 15 of 462 on the held-out part |
+| T-03 | "Cheaper", "milder", "faster" look at the wrong dish, old wishes stay with a new subject | S2 | The reference was the first of the last search | The reference is the dish that is named, chosen or shown. A new subject drops the wishes of the old one | local | `tests/six-cities.test.mjs`, evaluation. Two wordings of 34 still miss in validation |
+| T-04 | An amount in words was not a limit: "two fifty tops" | S1 | Found by the held-out part, 7 dishes above the amount in 3 cities | Prices said without "hundred" are read, times are not taken for prices | local | `tests/hinglish-order.test.mjs`. 0 safety violations after it |
+| T-05 | Budget arrows move by ₹0.01, saved maximum and meal budget look the same | S2 | A number field with paise | Typed, or moved by ₹10 and ₹100, counted in paise. Stops at the saved maximum and says so. Each amount says what it is | local | `web/e2e/corrections.spec.ts` |
+| T-06 | After the first kitchen the way to the next is hidden | S2 | One line of text | What is ordered, what waits, the sums and "Continue to …" beside the order, in Orders and in the planner | local | `web/e2e/mealplans.spec.ts`, six cities |
+| T-07 | Orders are placed without a street | S1 | Nothing asked for one | The server refuses a site order without a usable address: own cart, Genie, group, plan. The page asks first. Usable means more than a city name. **Whether the address exists is not checked** | local | `tests/release.test.mjs`, `web/e2e/corrections.spec.ts`. Evaluation users and connected assistants send no street, as the contract has it |
+| T-08 | Order details leave a large empty column | S3 | Layout | Two columns, thumbnails, stacked on a phone | local | `web/e2e/corrections.spec.ts`, seen at 1440 and 390 px |
+| T-09 | Profile is uneven | S3 | Layout | A grid, all settings kept, plus "Show technical details" | local | Seen at 1440 px, axe at ten widths |
+| T-10 | The greeting is small | S3 | Style | Larger, the name in colour | local | Seen |
+| T-11 | The weather leads to nothing | S2 | Only a line | A button on Home in every weather, reasons in Genie and the planner | local | Six cities, with made-up weather. Real weather: 8E.3 |
+| T-12 | "Healthy" shows no kitchen | S2 | True for Bengaluru and Pune: no menu there has such a dish. Elsewhere the filter looked at the kitchen's label | Filters count kitchens by dishes the person can eat. Where there are none that is said, and lighter dishes are offered | local | `tests/six-cities.test.mjs` counts them against the dataset |
+| T-13 | Group history is a plain list | S3 | Layout | Numbered rows, newest first, active and earlier apart | local | `web/e2e/corrections.spec.ts` |
+| T-14 | The menu of a group is one long column | S3 | Layout | Two columns beside the summary, one on a phone | local | Seen |
+| T-15 | The wheel stands still over the chat | S2 | `overscroll-behavior: contain` also held the wheel when there was nothing to scroll | Removed. The message box is part of the panel and in view | local | `web/e2e/corrections.spec.ts` turns the wheel |
+| T-16 | "Everybody is ready" although the host chose nothing | S1 | Only friends were counted | Friends and host are told apart everywhere | local | `web/e2e/corrections.spec.ts`, six cities |
+| T-17 | Own and shared limit look the same | S2 | One text | "Left for you" and "Left in the group", and the reason on a blocked dish | local | Both limits refuse by themselves in six cities |
+| T-18 | The ₹970 receipt seems approved twice | S2 | The record holds **one** approval. "Approved" stood as the heading and again in the sentence | "Approval: given once", or twice with both times. No stored record was changed | local | Read in the owner's database, `web/e2e/corrections.spec.ts`, 1 and 2 approvals in six cities |
+| T-19 | A second footer, content cut under the bar | none | Not a defect: a picture of a whole page repeats what is fixed to the window in the middle | No change of code | local | `web/e2e/corrections.spec.ts`: one footer, no title under the bar |
+| T-20 | Customers see the model's name and raw arguments | S3 | Made for judges | Off until somebody turns it on. An outage is always said | local | `web/e2e/journeys.spec.ts`, `web/e2e/outage.spec.ts` |
+| T-21 | A placed order could answer 500 | S1 | Found on the way: when the database's clock is ahead of the server's, a new order had no history yet | It was placed, whatever the clock says | local | `tests/orders.test.mjs`. In production since P4. The order itself was right |
+
+### Every feature in every city
+
+`tests/six-cities.test.mjs`, on the official catalogue, no provider. What is right is read from the dataset by code that does not use the application. **\*** marks a city whose menus lack something the feature was asked for, and where Genie has to say so.
+
+| Feature | Bengaluru | Mumbai | Hyderabad | Delhi | Chennai | Pune |
+|---|---|---|---|---|---|---|
+| Genie without a model, English | pass * | pass * | pass * | pass * | pass * | pass * |
+| Genie without a model, Hinglish | pass * | pass * | pass * | pass * | pass * | pass * |
+| Budget, diet, allergens, spice and time in words | pass | pass | pass | pass | pass | pass |
+| Several turns: follow-ups, corrections, a new subject | pass | pass | pass * | pass | pass | pass |
+| Impossible requests and trade-offs | pass | pass | pass | pass | pass | pass |
+| Search, categories and sizes | pass * | pass * | pass * | pass * | pass * | pass * |
+| Food filters of the group page | pass * | pass | pass | pass | pass | pass * |
+| Meal Planner, one kitchen | pass | pass | pass | pass | pass | pass |
+| Several kitchens: checkout, continuation, limits | pass | pass | pass | pass | pass | pass |
+| Personal order: address, approval, tracking, cancellation, receipt | pass | pass | pass | pass | pass | pass |
+| Genie order: address, preview, approval | pass | pass | pass | pass | pass | pass |
+| Repeat, Surprise me and memory | pass | pass | pass | pass | pass | pass |
+| Weather in Genie and the planner | pass | pass | pass | pass | pass | pass |
+| Group: join, own and shared limits, readiness, chat, approval, receipt | pass | pass | pass | pass | pass | pass |
+| Group planning | pass | pass | pass | pass | pass | pass |
+| Moving to another city | pass | pass | pass | pass | pass | pass |
+
+**Limits of the catalogue, not defects.** Bengaluru and Pune sell no biryani, seafood, healthy bowl or thali. Mumbai, Hyderabad and Chennai sell no dessert. Hyderabad has no Chinese kitchen. Delhi has no biryani and no dosa. Chennai's North Indian kitchen is closed.
+
+**Not verified in each city:** page layouts (one city, all ten widths), group chat in the browser (one city), voice, a genuine model, Firefox, WebKit and real phones. Several kitchens with a model's own wording. Real weather was not asked for again.
+
 ## Part 2: everything before 9B
 
 Reconciled on 26 December. The evidence is in the linked rows and is not copied. "live" is Release 1 of 25 December (`5afe9b9`) and says nothing about the newer code.

@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { api, type City, type Limits, type Profile } from './api.ts';
 import { useCart, useLimits, useProfile, useRefresh } from './state.tsx';
+import { AmountField } from './amount.tsx';
 import { Dialog, Icon, Loading, useUi } from './ui.tsx';
-import { allergen, ALLERGENS, capital, CITIES, DIETS, inr, otherCity, upTo } from './words.ts';
+import { allergen, ALLERGENS, capital, CITIES, DIETS, inr, otherCity, upTo, usable } from './words.ts';
 
 /* Always in words, always with where they came from. The saved budget is shown with the order, not on every page. */
 export function LimitsLine({ taste: all = [], onDrop, busy }: { taste?: { text: string, drop?: string, under?: number }[], onDrop?: (words: string) => void, busy?: boolean }) {
@@ -77,7 +78,9 @@ export function PlaceDialog() {
   const ui = useUi();
   return <Dialog title="Where should we deliver?" onClose={ui.close}>{profile ? <PlaceForm profile={profile} /> : <Loading />}</Dialog>;
 }
-function PlaceForm({ profile }: { profile: Profile }) {
+/** Says what is missing while somebody types. Nothing is looked up. */
+export const askStreet = (el: HTMLInputElement) => el.setCustomValidity(!el.value.trim() || usable(el.value) ? '' : 'Write the house or building and the street or area, not only the city.');
+export function PlaceForm({ profile, needed }: { profile: Profile, /** An order waits for the address. */ needed?: boolean }) {
   const cart = useCart();
   const ui = useUi();
   const refresh = useRefresh();
@@ -101,19 +104,17 @@ function PlaceForm({ profile }: { profile: Profile }) {
   };
   return <form className="form" onSubmit={e => { e.preventDefault(); if (named) return setAsked(true); void save(); }}>
     <label className="fl">City<select name="city" value={city} onChange={e => move(e.target.value as City)}>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>
-    <label className="fl">Address{moved && ' (optional)'}<input name="address" required={!moved} maxLength={500} autoComplete="street-address" placeholder={moved ? `Your address in ${city}` : undefined} value={address} onChange={e => setAddress(e.target.value)} /></label>
+    <label className="fl">Address{moved && !needed && ' (optional)'}<input name="address" required={needed || !moved} maxLength={500} ref={el => { if (el) askStreet(el); }} autoComplete="street-address" placeholder={moved ? `Your address in ${city}` : 'House, street and area'} value={address} onChange={e => setAddress(e.target.value)} /></label>
     {settled && profile.address_kept && <div className="alert"><b>This address mentions {profile.address_kept.name}.</b><p>You confirmed that it is in {city}. {profile.address_kept.served ? '' : `Nivaala does not deliver in ${profile.address_kept.name}. `}If that is wrong, change the address{profile.address_kept.served ? ' or the city' : ''}. Nivaala cannot look an address up.</p></div>}
     {found && <Mismatch found={found} city={city} onSwitch={() => setCity(found.name as City)} onKeep={() => { void save(true); }} />}
     {moved && !!cart?.items.length && <p className="alert">Your order is from a kitchen in {profile.city}, which cannot deliver to {city}. It stays in your order until you change it.</p>}
-    <p className="soft">Nivaala delivers in {CITIES.slice(0, -1).join(', ')} and {CITIES.at(-1)}. Times are measured from the city centre.</p><button className="btn go wide" disabled={busy}>Deliver here</button></form>;
+    <p className="soft">Nivaala delivers in {CITIES.slice(0, -1).join(', ')} and {CITIES.at(-1)}. Times are measured from the city centre. Nivaala cannot look an address up, so check it yourself.</p><button className="btn go wide" disabled={busy}>Deliver here</button></form>;
 }
 
 /** The ceiling a new person starts with. It is the same amount the server uses when an evaluator leaves the budget out. */
 export const START = 500;
-/** Typed, not stepped: a number field turned 500 into 500.01 on one arrow key or one turn of the mouse wheel. */
-const Amount = ({ value }: { value: number }) => <label className="fl">Most for one order<span className="rs"><span aria-hidden="true">₹</span><input name="budget" type="text" inputMode="decimal" autoComplete="off" required
-  pattern="\s*[0-9]{2,5}(\.[0-9]{1,2})?\s*" title="An amount in rupees from 50 to 20000" defaultValue={value} onInvalid={e => e.currentTarget.closest('details')?.setAttribute('open', '')} onInput={e => {
-    const n = Number(e.currentTarget.value); e.currentTarget.setCustomValidity(!Number.isFinite(n) || n < 50 || n > 20000 ? 'Enter an amount from ₹50 to ₹20,000.' : ''); }} /></span></label>;
+/** The saved maximum. It is moved in steps of ₹10 and ₹100 or typed: a number field turned 500 into 500.01 on one arrow key. */
+const Amount = ({ value }: { value: number }) => <AmountField label="Most for one order" value={value} min={50} max={20000} />;
 /** Diet and allergens are asked. The order limit starts at a stated amount and can be changed here or later. */
 export function LimitFields({ from, start }: { from?: Pick<Limits['saved'], 'diet' | 'allergens' | 'budget'>, start?: boolean }) {
   const amount = from?.budget ?? START;
@@ -121,6 +122,6 @@ export function LimitFields({ from, start }: { from?: Pick<Limits['saved'], 'die
     <fieldset><legend>Leave out anything that lists</legend><div className="opts">{Object.keys(ALLERGENS).map(k => <label key={k}><input type="checkbox" name="allergens" value={k} defaultChecked={from?.allergens.includes(k)} /><span>{capital(allergen(k))}</span></label>)}</div>
       <p className="soft small">These seven are all that kitchens list. Nivaala has no data on any other allergen.</p></fieldset>
     {start ? <details className="cap"><summary><span><b>Order limit: {inr(amount)}</b>{from ? 'Kept from your visit.' : 'Our starting amount.'} No order can go above it. You can change it now or in your profile.</span><i>Change</i></summary><Amount value={amount} /></details>
-      : <div><Amount value={amount} /><p className="soft small">A firm ceiling for every order. In a conversation you can ask for less for one order, never for more.</p></div>}</>;
+      : <div><Amount value={amount} /><p className="soft small">Your saved maximum. It holds for every order, also through Genie. What one meal may cost is a separate amount that you say when you ask or plan, and it can only be lower.</p></div>}</>;
 }
 export const readLimits = (form: FormData) => ({ diet: form.get('diet') as Limits['saved']['diet'], allergens: form.getAll('allergens') as string[], budget: Number(form.get('budget')) });

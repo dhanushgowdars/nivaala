@@ -6,9 +6,10 @@ import { planMeals, planQuery } from '../genie/planner.js';
 import { input, planService } from '../orders/plans.js';
 import { pace } from '../middleware/pace.js';
 import { identity } from './catalogue.js';
+import type { WeatherService } from '../weather.js';
 
 /** Meal plans of several kitchens, for their owner. The same people may use it as may order by REST, and it is no MCP tool. */
-export function planRoutes(db?: NodePgDatabase) {
+export function planRoutes(db?: NodePgDatabase, { weather }: { weather?: WeatherService } = {}) {
   const router = express.Router(), calls = pace(120);
   const fail = (res: Response, status: number, code: string, error: string) => { res.status(status).json({ code, error }); };
   router.use(async (req, res, next) => {
@@ -41,7 +42,7 @@ export function planRoutes(db?: NodePgDatabase) {
   router.post('/find', async (req, res) => {
     const data = planQuery.safeParse(req.body);
     if (!data.success) return fail(res, 400, 'invalid_input', 'Invalid input');
-    res.json(await planMeals(db!, res.locals.user.id, data.data));
+    res.json(await planMeals(db!, res.locals.user.id, data.data, weather));
   });
   post('/', input.create, (s, data) => s.create(data), 201);
   post('/:id/budget', input.budget, (s, data, id) => s.budget(id, data));

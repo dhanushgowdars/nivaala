@@ -16,6 +16,7 @@ test('a question about something else is turned down, and the order waits exactl
     await ask(page, question);
     const turn = page.locator('.turn').last();
     await expect(turn).toContainText(/only help with food and orders|sirf khane aur orders/);
+    if (await turn.locator('.trace').count()) { await turn.locator('.trace summary').click(); const more = turn.getByRole('button', { name: 'Show technical details' }); if (await more.count()) await more.click(); }
     await expect(turn.locator('.trace code').filter({ hasNotText: 'view_cart' })).toHaveCount(0);
     await expect(place).toHaveCount(1);
   }

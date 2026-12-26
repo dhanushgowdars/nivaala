@@ -4,13 +4,15 @@ import { useNavigate } from 'react-router';
 import { api, ApiError, offline, type Limits, type Order, type Preview, type Profile } from './api.ts';
 import { Checked, Trip } from './checked.tsx';
 import { Lists } from './food.tsx';
-import { Mismatch, PlaceDialog, PlaceNote } from './limits.tsx';
+import { Mismatch, PlaceDialog, PlaceForm, PlaceNote } from './limits.tsx';
 import { Bill, OrderFrom } from './order.tsx';
 import { useLimits, useProfile, useRefresh } from './state.tsx';
 import { Icon, Loading, Photo, Roll, useTitle, useUi } from './ui.tsx';
-import { inr, problem } from './words.ts';
+import { inr, problem, usable } from './words.ts';
 import { Countdown } from './pages/Genie.tsx';
 
+/** What stands between this person and an order: no street address, or one that names another city. The server asks for the same. */
+export const placeless = (p: Profile) => !!p.address_names || !usable(p.address);
 /** One preview and the yes to it. The cart, a group and every kitchen of a plan ask in this same way and never share an answer.
  * `watch`: what the person sees. When it changes a new check is asked for, so an old one can never be approved from the page. */
 export function useApproval({ preview, place, watch, ready, reread }: { preview: string, place: string, watch: unknown, ready: boolean, reread: string[] }) {
@@ -19,7 +21,7 @@ export function useApproval({ preview, place, watch, ready, reread }: { preview:
   const [second, setSecond] = useState<Preview>(), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [expired, setExpired] = useState(false);
   const key = JSON.stringify([preview, watch, limits, profile]);
   const { data: first, error, refetch, isFetching } = useQuery({ queryKey: ['preview', key], queryFn: () => api<Preview>(preview, {}),
-    enabled: ready && !!limits && !!profile && !profile.address_names, staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false });
+    enabled: ready && !!limits && !!profile && !placeless(profile), staleTime: Infinity, gcTime: 0, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false });
   useEffect(() => { setSecond(undefined); setExpired(false); }, [key]);
   const again = async () => { setSecond(undefined); setExpired(false); setNote(''); await refresh(...reread, 'limits', 'profile'); await refetch(); };
   const approve = async () => {
@@ -42,6 +44,7 @@ type Approval = ReturnType<typeof useApproval>;
 
 export function AddressFirst({ profile }: { profile: Profile }) {
   const ui = useUi(), refresh = useRefresh();
+  if (!profile.address_names) return <div className="mid addr"><h1>Where should this order go?</h1><p>Every order needs a street address in {profile.city}. You add it once and can change it at any time. Nothing has been placed.</p><PlaceForm profile={profile} needed /></div>;
   return <div className="mid"><h1>Check your address first</h1><Mismatch found={profile.address_names!} city={profile.city} onChange={() => ui.show(<PlaceDialog />)}
     onKeep={() => { void api('profile', { address_confirmed: true }, 'PATCH').then(() => refresh('profile'), () => ui.warn('That was not saved. Try again.')); }} /><p>Nothing has been placed.</p></div>;
 }
@@ -66,7 +69,7 @@ export function ToHome({ preview: p, profile }: { preview: Preview['preview'], p
 export function Review({ a, title, lede, back, checked, budget, why, limits, children, receipt }: { a: Approval, title: string, lede: string, back: ReactNode, checked: string, budget: string, why?: string, limits?: Limits, children?: ReactNode, receipt?: ReactNode }) {
   useTitle(a.second ? 'Second approval' : title);
   if (!a.limits || !a.profile) return <Loading what="Reading the order" />;
-  if (a.profile.address_names) return <AddressFirst profile={a.profile} />;
+  if (placeless(a.profile)) return <AddressFirst profile={a.profile} />;
   if (a.expired || a.error) return <>{back}<Late a={a} /></>;
   if (!a.check) return <Loading what="Checking prices, the kitchen and the limits" />;
   if (a.second) return <Second a={a} why={why} back={back} />;

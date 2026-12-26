@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api, ApiError, getMenu, offline, type MealPlan, type PlanPart } from '../api.ts';
 import { Review, useApproval } from '../approve.tsx';
+import { AmountField } from '../amount.tsx';
 import { Lists, Minutes } from '../food.tsx';
 import { Sign } from '../sign.tsx';
 import { useOrder } from '../live.ts';
@@ -53,8 +54,8 @@ function More({ plan, part, act, busy }: { plan: MealPlan, part: PlanPart } & Do
 function Limit({ plan }: { plan: MealPlan }) {
   const ui = useUi(), { act, busy } = usePlanning(plan.id);
   return <Dialog title="Limit for the whole plan" onClose={ui.close}><form className="form" onSubmit={async e => { e.preventDefault(); if (await act('budget', { expected_version: plan.version, budget: Number(new FormData(e.currentTarget).get('budget')) }, 'The limit is changed.')) ui.close(); }}>
-    <label className="fl"><span>Most for all kitchens together</span><span className="rs"><span aria-hidden="true">₹</span><input name="budget" type="number" inputMode="decimal" step="0.01" min="1" max={plan.saved_budget} required defaultValue={plan.budget} /></span></label>
-    <p className="soft small">Your saved limit for one order, {inr(plan.saved_budget)}, holds for the whole plan. Splitting a meal over kitchens does not raise it. <Link className="link" to="/profile" onClick={ui.close}>Change it in your profile</Link></p><button className="btn go wide" disabled={busy}>Save</button></form></Dialog>;
+    <AmountField label="Most for all kitchens together" value={plan.budget} max={plan.saved_budget} tooMuch={`${inr(plan.saved_budget)} is your saved maximum for one order.`} />
+    <p className="soft small">Your saved maximum for one order, {inr(plan.saved_budget)}, holds for the whole plan. Splitting a meal over kitchens does not raise it. <Link className="link" to="/profile" onClick={ui.close}>Change it in your profile</Link></p><button className="btn go wide" disabled={busy}>Save</button></form></Dialog>;
 }
 /** How far an order of the plan is. It follows the same live steps as everywhere else. */
 function Follow({ id }: { id: string }) {
@@ -82,6 +83,7 @@ export function PlanPage() {
   if (error && !plan) return <Failed retry={refetch} />;
   if (!plan) return <Loading what="Reading the plan" />;
   const of = (s: PlanPart['status']) => plan.parts.filter(p => p.status === s).length, placed = of('placed'), left = of('pending') + of('failed') + of('approving'), used = Math.min(100, plan.total / Math.max(plan.limit, .01) * 100);
+  const next = plan.closed ? undefined : plan.parts.find(p => ['pending', 'failed', 'approving'].includes(p.status));
   return <><Link className="link back" to="/orders"><Icon name="left" size={18} /> All orders</Link><header className="phead"><h1>A meal from {plural(plan.parts.length, 'kitchen', 'kitchens')}</h1><p className="lede">{!left ? placed ? `Everything you wanted is ordered, from ${plural(placed, 'kitchen', 'kitchens')}.` : 'Nothing of this plan is waiting to be ordered.' : placed ? `${placed} of ${placed + left} kitchens ordered. The rest waits for you and is not ordered by itself.` : 'Each kitchen is a separate order and delivery. Review and approve them one at a time.'}</p></header>
     <div className="gcols pcols"><div className="pparts">{plan.parts.map((p, i) => <Part key={p.id} plan={plan} part={p} n={i + 1} act={act} busy={busy} />)}</div>
       <aside className="gside" aria-label="The whole plan"><section className="rcpt"><h2>The whole plan</h2><p className="soft">For {plural(plan.people, 'person', 'people')}, delivered in {plan.city}</p>
@@ -91,6 +93,7 @@ export function PlanPage() {
         <div className="budget"><p><span>Limit for the plan: {inr(plan.limit)}</span><b>{plan.remaining < 0 ? `${inr(-plan.remaining)} over` : `${inr(plan.remaining)} left`}</b></p><div className="track" role="img" aria-label={`${inr(plan.total)} used, up to ${inr(plan.limit)} allowed`}><i style={{ width: used + '%' }} className={plan.remaining < 0 ? 'over' : ''} /></div>{left > 0 && !plan.closed && <button className="link" onClick={() => ui.show(<Limit plan={plan} />)}>Change the limit</button>}</div>
         {plan.limit < plan.budget && <p className="soft small">Your saved limit is lower than this plan’s {inr(plan.budget)}, so {inr(plan.limit)} counts.</p>}
         {left > 0 && plan.additional_approval_required && <p className="soft small">The whole plan is above ₹2,000, so each remaining order asks you twice.</p>}
+        {placed > 0 && next && !next.conflicts.length && <Link className="btn go wide" to={`/plans/${plan.id}/${next.id}`}>Continue to {next.restaurant.name}</Link>}
         <p className="soft small">Your own cart is separate and stays as it is. Orders are simulated.</p>
         {left > 0 && <button className="link" disabled={busy} onClick={() => void act(plan.closed ? 'reopen' : 'close', {}, plan.closed ? 'The plan is open again.' : 'Put away. Nothing more is ordered from it.')}>{plan.closed ? 'Take this plan up again' : 'Put this plan away'}</button>}</section></aside></div></>;
 }

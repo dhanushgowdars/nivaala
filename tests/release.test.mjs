@@ -111,8 +111,18 @@ test('address, token endpoint and cleanup over HTTP', { skip: !url }, async t =>
   await t.test('checkout refuses an unconfirmed one on every path, also when it is older than this rule', async () => {
     const cookie = await visit(), { id } = (await call('api/auth/me', undefined, { cookie })).body;
     await call('api/cart/items', { dish_id: 'D7001', quantity: 1 }, { cookie });
+    // Without a street there is nowhere to deliver to. A city name or a scrap of text is none.
+    for (const address of [null, 'Pune', 'x', '411004', 'Pune, India']) {
+      if (address) assert.equal((await call('api/profile', { address }, { cookie, method: 'PATCH' })).status, 200);
+      const none = await call('api/orders/preview', {}, { cookie });
+      assert.deepEqual([none.status, none.body.code, none.body.confirmation_id], [409, 'address_missing', undefined], String(address));
+    }
+    assert.equal((await call('api/profile', { address: '4 MG Road' }, { cookie, method: 'PATCH' })).status, 200);
     const preview = (await call('api/orders/preview', {}, { cookie })).body;
     assert.equal(preview.code, 'preview');
+    // Taking it away again ends the approval that was given for it.
+    await sql('update profiles set address=null where user_id=$1', [id]);
+    assert.equal((await call('api/orders', { confirmation_id: preview.confirmation_id }, { cookie })).body.code, 'address_missing');
     await sql('update profiles set address=$2 where user_id=$1', [id, '4 Street, Delhi']);
     assert.deepEqual(await place(cookie), ['Pune', '4 Street, Delhi', 'Delhi']);
     const again = await call('api/orders/preview', {}, { cookie }), placed = await call('api/orders', { confirmation_id: preview.confirmation_id }, { cookie });
@@ -121,6 +131,12 @@ test('address, token endpoint and cleanup over HTTP', { skip: !url }, async t =>
     const { token } = await accounts(db).delegate(id);
     const mcp = await call('mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'preview_order', arguments: {} } }, { authorization: 'Bearer ' + token, accept: 'application/json, text/event-stream' });
     assert.match(JSON.stringify(mcp.body), /address_city/);
+    // The contract with assistants from outside has no street in it. Genie works for somebody on the site and needs one.
+    const outside = (await call('api/keys', { label: 'Outside' }, { cookie })).body.token, ask = key => call('mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'preview_order', arguments: {} } }, { authorization: 'Bearer ' + key, accept: 'application/json, text/event-stream' });
+    await sql('update profiles set address=null where user_id=$1', [id]);
+    if (outside) assert.match(JSON.stringify((await ask(outside)).body), /confirmation_id/);
+    assert.match(JSON.stringify((await ask(token)).body), /address_missing/);
+    await sql('update profiles set address=$2 where user_id=$1', [id, '4 Street, Delhi']);
     assert.equal((await call('api/profile', { address_confirmed: true }, { authorization: 'Bearer ' + token, method: 'PATCH' })).status, 401, 'a key cannot say yes for the person');
     assert.equal((await call('api/profile', { budget: 4000 }, { cookie, method: 'PATCH' })).status, 200, 'other changes are not blocked');
     assert.equal((await sql('select count(*)::int n from orders'))[0].n, 0);

@@ -2,6 +2,9 @@
 
 ## 26 December 2026
 
+- **9C, the owner's third review**, on `p8e1-intelligence`, not deployed, no model called, no migration, eight MCP tools as before. Requests are read with words from the menus, with or without a provider, and alternatives are of the same kind. The site orders only with a street address. New amounts, order details, profile, group pages and chat. 16 features tested in six cities.
+- 9C, corrected on the way: "two fifty tops" was no limit, and a just placed order could answer 500 when two clocks differed.
+- 9C, tests changed on purpose: guests get an address before they order, a receipt says "Approval", technical details have to be switched on, and unrelated food is no longer expected where nothing related exists.
 - **9B.2, the owner's second review**, on `p8e1-intelligence`, not deployed, no model called, no migration, eight MCP tools as before. The meal planner counts a main dish for each person, names exactly what is missing and offers changes to press. A group begins with its food. Genie's answers have one layout of headings and cards, also those from another city, with the voice controls beside them. Receipts are open, and those of new group orders say what was held for everybody.
 - 9B.2, tests changed on purpose: the planner's fields and answer, "Status PLACED" and "I counted one main", the kitchen list of a new group, and the closed receipt.
 - **9B, the owner's review**, on `p8e1-intelligence`, not deployed, no model called, eight MCP tools as before. A meal from several kitchens can be ordered on one page, each kitchen with its own approval. A group is ordered without the host's cart and has a chat. New: meal planner, group orders page, six-part navigation, weather card, reading controls, details of every order. Migrations 0013 and 0014, **not** on Neon. Each finding: [register](FINAL_ACCEPTANCE_REGISTER.md).

@@ -332,6 +332,7 @@ function menus(items: Item[]) {
   return out;
 }
 
+const KINDS = ['Biryani','North Indian','South Indian','Chinese','Street Food','Seafood','Healthy','Desserts'];
 export function catalogue(db: NodePgDatabase, profile?: Profile, limits?: OrderLimits) {
   async function details(id: string) {
     const [row] = await db.select(place).from(restaurants).where(and(eq(restaurants.id,id),
@@ -357,7 +358,12 @@ export function catalogue(db: NodePgDatabase, profile?: Profile, limits?: OrderL
     async kitchens(asked: Filters) {
       const given = limitSearch(asked,limits), open = await reader(profile?.city ?? given.city)(true), q = heat(open,given);
       const found = recommend(open,q,profile,true);
-      return found.total ? { ...found, menus: menus(eligible(open,q,profile).items) } : search(asked,true);
+      // How many kitchens have a dish of each kind that this person can have, whatever the kitchen calls itself.
+      const all = eligible(open,{ ...q, category: undefined, suits: [], restaurant: undefined, dish: undefined, query: undefined, cuisine: undefined },profile).items, kinds: Record<string,number> = {};
+      const count = (name: string, fits: (i: Item) => boolean) => { kinds[name] = new Set(all.filter(fits).map(i => i.restaurant.id)).size; };
+      for (const c of KINDS) count(c, i => kindOf(i.dish.name,i.restaurant.cuisine).categories.some(x => sameWords(x.toLowerCase(),c.toLowerCase())));
+      count('Light', i => kindOf(i.dish.name,i.restaurant.cuisine).suits.includes('light'));
+      return { ...(found.total ? { ...found, menus: menus(eligible(open,q,profile).items) } : await search(asked,true)), kinds };
     },
     /** One entry per food name, because the same names appear in every size and kitchen. */
     async foods(asked: Filters) {

@@ -167,13 +167,14 @@ test.describe('the way back', () => {
 });
 
 test('an address that names another city is asked about, and a move takes no old street along', async ({ page }) => {
-  await visit(page);
+  await visit(page, { address: null });
   await call(page, 'cart/items', { dish_id: 'D9001', quantity: 1 });
   // The server refuses it by itself, and keeps it only when the person says that it is right.
   const address = '4 Sample Street, Mysuru', refused = await call(page, 'profile', { address }, 'PATCH');
   expect([refused.status, refused.body.code, refused.body.names]).toEqual([409, 'address_city', 'Mysuru']);
   await page.goto('/checkout');
-  await page.getByRole('button', { name: 'Add an address' }).click();
+  await expect(page.getByRole('button', { name: /^Place order/ })).toHaveCount(0);
+  await page.locator('.loc').click();
   const box = page.getByRole('dialog', { name: 'Where should we deliver?' });
   await box.getByLabel('Address').fill(address);
   await box.getByRole('button', { name: 'Deliver here' }).click();

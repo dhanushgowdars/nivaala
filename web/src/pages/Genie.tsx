@@ -6,7 +6,9 @@ import { api, type Conversation, type Dish, type Reply, type Tradeoff } from '..
 import { Features } from '../features.tsx';
 import { LONGEST, useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Under, Versus, Why } from '../food.tsx';
-import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
+import { LimitsDialog, LimitsLine, PlaceDialog, PlaceNote } from '../limits.tsx';
+import { placeless } from '../approve.tsx';
+import { useInside } from '../inside.ts';
 import { useOrder } from '../live.ts';
 import { current, ended, grouped, headline, moved, opening, prose, similar, withoutCart, type Asked } from '../logic.ts';
 import { Bill, Budget, OrderDialog, useWaiting } from '../order.tsx';
@@ -50,26 +52,26 @@ const toolIcons: Record<string, IconName> = { search_restaurants: 'search', get_
 function said(args: Record<string, unknown> = {}) {
   const a = args as { query?: string, dish?: string, cuisine?: string, diet?: string, allergens?: string[], min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number, suits?: string[], category?: string, exclude_families?: string[] };
   return [a.query && `“${a.query}”`, a.dish && `“${a.dish}”`, a.category, ...(a.suits ?? []).map(s => SUITS[s]?.toLowerCase() ?? (s === 'meal' ? 'a meal' : s === 'savoury' ? 'nothing sweet' : s)), a.cuisine, a.diet, a.min_spice !== undefined && `spice ${a.min_spice} or more`, a.max_spice !== undefined && `spice ${a.max_spice} or less`,
-    a.max_price !== undefined && upTo(a.max_price).toLowerCase(), a.max_eta_minutes !== undefined && `within ${a.max_eta_minutes} minutes`, a.min_rating !== undefined && `kitchen rated ${a.min_rating} or more`, !!a.exclude_families?.length && `no ${a.exclude_families.join(', ')}`,
+    a.max_price !== undefined && upTo(a.max_price).toLowerCase(), a.max_eta_minutes !== undefined && `within ${a.max_eta_minutes} minutes`, a.min_rating !== undefined && `kitchen rated ${a.min_rating} or more`, !!a.exclude_families?.length && (a.exclude_families.length > 6 ? 'only food of that kind' : `no ${a.exclude_families.join(', ')}`),
     !!a.allergens?.length && `no ${listed(a.allergens)}`].filter(Boolean).join(', ');
 }
 /** Who did what for this reply. Every line is a count or a flag the server recorded, and a line is missing when it did not happen. */
-function Parts({ of: { trace = [], usage, meals } }: { of: Reply }) {
+function Parts({ of: { trace = [], usage, meals }, inside }: { of: Reply, inside: boolean }) {
   const made = trace.filter(t => t.ok), limited = made.some(t => ['search_restaurants', 'get_menu', 'add_to_cart', 'preview_order', 'place_order'].includes(t.tool)), ranked = [made.some(t => t.weather) && 'the weather', made.some(t => t.timed) && 'the time of day', made.some(t => t.remembered) && 'your past orders'].filter(Boolean);
-  return <dl className="parts">{usage && <><dt>AI model</dt><dd>{!usage.model_calls ? 'Not used. Nivaala’s own rules read your message.' : usage.unaided ? 'Asked, but it gave no usable answer, so Nivaala’s own rules read your message.' : `${usage.model?.split('/').at(-1) ?? 'A language model'} helped to read your message, ${plural(usage.model_calls, 'request')}.`}</dd></>}
-    {trace.length > 0 && <><dt>MCP tools</dt><dd>{plural(trace.length, 'call')}, each with its arguments below.</dd></>}
+  return <dl className="parts">{usage && !inside && <><dt>Your words</dt><dd>{!usage.model_calls ? 'Read by Nivaala’s own rules.' : usage.unaided ? 'The AI model gave no usable answer, so Nivaala’s own rules read them.' : 'Read with the help of an AI model.'}</dd></>}{usage && inside && <><dt>AI model</dt><dd>{!usage.model_calls ? 'Not used. Nivaala’s own rules read your message.' : usage.unaided ? 'Asked, but it gave no usable answer, so Nivaala’s own rules read your message.' : `${usage.model?.split('/').at(-1) ?? 'A language model'} helped to read your message, ${plural(usage.model_calls, 'request')}.`}</dd></>}
+    {inside && trace.length > 0 && <><dt>MCP tools</dt><dd>{plural(trace.length, 'call')}, each with its arguments below.</dd></>}
     {limited && <><dt>Checked by code</dt><dd>Diet, allergens and spending limit, on the server in every search and order step.</dd></>}
     {!!usage?.combined && !!meals?.length && <><dt>Calculated</dt><dd>Meals put together from {plural(usage.combined, 'dish', 'dishes')} by price, time and what goes together.</dd></>}
     {ranked.length > 0 && <><dt>Also looked at</dt><dd>What suits {ranked.join(' and ')}, within the same limits.</dd></>}</dl>;
 }
 /** The real tool calls of this reply, as the server recorded them. */
 function Trace({ of }: { of: Reply }) {
-  const { trace } = of;
+  const { trace } = of, [inside, show] = useInside();
   if (!trace?.length) return null;
-  return <details className="trace"><summary>What Genie did, {plural(trace.length, 'step')}</summary><Parts of={of} /><ol>{trace.map((t, i) => <li key={i} className={t.ok ? '' : 'no'}><Icon name={t.ok ? toolIcons[t.tool] ?? 'check' : 'x'} size={18} />
-    <div><b>{t.compared ? 'Compared what a limit costs' : t.remembered ? 'Looked for what you often order' : t.timed ? 'Looked for what suits the time of day' : t.weather ? 'Looked for what suits the weather' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}<code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code></div>
-    <small>{t.ok ? 'done' : outcomes[t.code ?? ''] ?? 'refused'}, {t.ms} ms</small></li>)}</ol>
-    <p className="soft small">These are the server’s records. An AI model may read your words, but prices, limits and orders come from Nivaala.</p></details>;
+  return <details className="trace"><summary>What Genie did, {plural(trace.length, 'step')}</summary><Parts of={of} inside={inside} /><ol>{trace.map((t, i) => <li key={i} className={t.ok ? '' : 'no'}><Icon name={t.ok ? toolIcons[t.tool] ?? 'check' : 'x'} size={18} />
+    <div><b>{t.compared ? 'Compared what a limit costs' : t.remembered ? 'Looked for what you often order' : t.timed ? 'Looked for what suits the time of day' : t.weather ? 'Looked for what suits the weather' : toolNames[t.tool] ?? t.tool}</b>{said(t.args) && <span>{said(t.args)}</span>}{inside && <code>{t.tool} {t.args && Object.keys(t.args).length ? JSON.stringify(t.args) : ''}</code>}</div>
+    <small>{t.ok ? 'done' : outcomes[t.code ?? ''] ?? 'refused'}{inside && `, ${t.ms} ms`}</small></li>)}</ol>
+    <p className="soft small">These are the server’s records. An AI model may read your words, but prices, limits and orders come from Nivaala. <button className="link" onClick={() => show(!inside)}>{inside ? 'Hide technical details' : 'Show technical details'}</button></p></details>;
 }
 /** What the last search looked for beyond the limits. Read from the search itself, not from the message. */
 const askedFor = (r?: Reply) => r?.trace?.findLast(t => ['search_restaurants', 'get_menu'].includes(t.tool) && t.ok && !t.compared && !t.remembered && !t.timed && !t.weather)?.args as Asked | undefined;
@@ -154,8 +156,10 @@ function Recover({ reply: r }: { reply: Reply }) {
   const { ask, working } = useGenie();
   const cart = useCart();
   const ui = useUi();
-  const failed = r.trace?.findLast(t => t.tool === 'add_to_cart' && !t.ok)?.code;
+  const failed = r.trace?.findLast(t => t.tool === 'add_to_cart' && !t.ok)?.code, { data: profile } = useProfile();
   const say = (name: string, words: string) => <button disabled={working} onClick={() => ask(words)}>{name}</button>;
+  // The server gave no preview without an address. Once there is one, the same request can be sent again.
+  if (r.trace?.some(t => t.code === 'address_missing' || t.code === 'address_city')) return <div className="next">{profile && !placeless(profile) ? !!cart?.items.length && say('Order it now', 'order it') : <button className="lead" onClick={() => ui.show(<PlaceDialog />)}>{profile?.address ? 'Check the address' : 'Add your address'}</button>}</div>;
   if (r.asks === 'scope') return <div className="next">{say('For each dish', 'for one dish')}{say('For the whole order', 'for the whole order')}</div>;
   if (r.asks === 'replace') return <div className="next">{say('Yes, start a new order', 'yes')}{say('Keep my order', 'no')}{cart?.items[0] && <Link to={'/restaurant/' + cart.items[0].restaurant_id}>See {cart.items[0].restaurant_name}</Link>}</div>;
   if (r.kind !== 'refusal' || !failed && (r.options?.length || !cart?.items.length)) return null;

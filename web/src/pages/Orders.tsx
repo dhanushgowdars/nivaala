@@ -13,7 +13,7 @@ import { Shares } from '../shares.tsx';
 import { useGroups, useOrders, useRefresh } from '../state.tsx';
 import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi, type IconName } from '../ui.tsx';
 import { day, inr, plural } from '../words.ts';
-import { PlanList } from '../planlist.tsx';
+import { PlanList, PlanProgress } from '../planlist.tsx';
 import { useAskAnd } from './Genie.tsx';
 
 const steps: [Status, string, IconName][] = [['PLACED', 'Placed', 'list'], ['ACCEPTED', 'Accepted', 'store'], ['PREPARING', 'Cooking', 'pot'], ['OUT_FOR_DELIVERY', 'On the way', 'scooter'], ['DELIVERED', 'Delivered', 'home']];
@@ -63,20 +63,22 @@ export function Track() {
   if (!o) return <Skeleton of="rows" n={3} what="Reading your order" />;
   const now = at(o), done = o.status === 'DELIVERED';
   return <><Link className="link back" to="/orders"><Icon name="left" size={18} /> All orders</Link>
-    <div className={'tr' + (celebrate ? ' cel' : '')}><div className={'stage' + (o.status === 'CANCELLED' ? ' off' : '')}><Scene of={scenes[o.status]} /></div><div>{celebrate && now === 0 && <Tick />}<h1>{titles[o.status]}</h1><p className="sr" role="status">{titles[o.status]}</p>{next[o.status] && <p className="lede">{next[o.status]}</p>}
+    <div className={'tr' + (celebrate ? ' cel' : '')}><div className={'stage' + (o.status === 'CANCELLED' ? ' off' : '')}><Scene of={scenes[o.status]} /></div><div className="trh">{celebrate && now === 0 && <Tick />}<h1>{titles[o.status]}</h1><p className="sr" role="status">{titles[o.status]}</p>{next[o.status] && <p className="lede">{next[o.status]}</p>}
       {o.status === 'CANCELLED' ? <><div className="alert"><b>This order was cancelled.</b><p>Nothing will be delivered.</p></div><ol className="past" aria-label="What happened">{o.history.map(h => <li key={h.status}>{named[h.status]}, {day(h.at).toLowerCase()} at {clock(h.at)}</li>)}</ol></> : <><ol className="steps" style={{ '--at': Math.max(now, 0) / (steps.length - 1) } as React.CSSProperties}>{steps.map(([s, name, icon], i) => {
         const when = o.history.find(h => h.status === s)?.at;
         return <li key={s} className={i < now || done ? 'done' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><span><Icon name={icon} size={20} /></span><b>{name}</b>
           <small>{when && new Date(when).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</small></li>;
       })}</ol>{o.can_cancel ? <p className="canc"><Cancel order={o} /><span className="soft">Possible until cooking starts.</span></p> : !done && <p className="soft">Cooking has started, so this order can no longer be cancelled.</p>}
 </>}
-      <Simulated>{o.status === 'CANCELLED' ? 'No kitchen was cooking and nothing was on its way.' : `The times above are when each step played, about 90 seconds in all. A real trip was estimated at ${o.eta.minutes} minutes.`}</Simulated>
-      <dl className="facts2"><div><dt>Order number</dt><dd>{o.order_id.slice(0, 8)}</dd></div><div><dt>Placed</dt><dd>{day(o.placed_at)}, {clock(o.placed_at)}</dd></div><div><dt>Delivering to</dt><dd>{o.destination.city}</dd></div><div><dt>Delivery estimate when ordered</dt><dd>{o.eta.minutes} min: {o.eta.prep_minutes} to cook, {o.eta.travel_minutes} to travel</dd></div>{o.cancelled_at && <div><dt>Cancelled</dt><dd>{clock(o.cancelled_at)}</dd></div>}</dl>
-      <section className="what"><div className="ofrom"><Sign id={o.restaurant.id} name={o.restaurant.name} size={52} /><div><h2><Link to={'/restaurant/' + o.restaurant.id}>{o.restaurant.name}</Link></h2><p className="soft small">What you ordered</p></div></div><Bill items={o.items} /><p className="sum"><span>Total</span><b>{inr(o.total)}</b></p></section>
-      <SafetyReceipt id={o.order_id} />
+      <Simulated>{o.status === 'CANCELLED' ? 'No kitchen was cooking and nothing was on its way.' : `The times above are when each step played, about 90 seconds in all. A real trip was estimated at ${o.eta.minutes} minutes.`}</Simulated></div></div>
+    <div className="tcols"><div className="tmain">
+      <section className="what"><div className="ofrom"><Sign id={o.restaurant.id} name={o.restaurant.name} size={52} /><div><h2><Link to={'/restaurant/' + o.restaurant.id}>{o.restaurant.name}</Link></h2><p className="soft small">{plural(o.items.reduce((n, l) => n + l.quantity, 0), 'item')} ordered</p></div></div>
+        <ul className="olines">{o.items.map(l => <li key={l.dish_id}><Photo name={l.name} sizes="64px" /><div><b>{l.name}</b><span className="soft">{l.quantity} × {inr(l.unit_price)} each</span></div><b>{inr(l.line_total)}</b></li>)}</ul><p className="sum"><span>Total</span><b>{inr(o.total)}</b></p></section>
       {o.group && <Shares id={o.group.id} people={o.group.people} />}
-      {o.plan && <p className="oplan"><Icon name="store" size={18} />Kitchen {o.plan.position} of {o.plan.kitchens} in one meal. <Link className="link" to={'/plans/' + o.plan.id}>Open the whole plan</Link></p>}
-      <div className="two">{repeatable(o) && <button className="btn line" onClick={() => again(o)}><Icon name="repeat" size={18} />Order again</button>}{!done && o.status !== 'CANCELLED' && <button className="btn line" onClick={() => ask('Where is my order?')}>Ask Genie about it</button>}</div></div></div></>;
+      <SafetyReceipt id={o.order_id} /></div>
+      <aside className="tside" aria-label="About this order">{o.plan && <PlanProgress id={o.plan.id} order={o.order_id} />}
+      <dl className="facts2"><div><dt>Order number</dt><dd>{o.order_id.slice(0, 8)}</dd></div><div><dt>Placed</dt><dd>{day(o.placed_at)}, {clock(o.placed_at)}</dd></div><div><dt>Delivering to</dt><dd>{o.destination.city}</dd></div><div><dt>Delivery estimate when ordered</dt><dd>{o.eta.minutes} min: {o.eta.prep_minutes} to cook, {o.eta.travel_minutes} to travel</dd></div>{o.cancelled_at && <div><dt>Cancelled</dt><dd>{clock(o.cancelled_at)}</dd></div>}</dl>
+      <div className="tdo">{repeatable(o) && <button className="btn line wide" onClick={() => again(o)}><Icon name="repeat" size={18} />Order again</button>}{!done && o.status !== 'CANCELLED' && <button className="btn line wide" onClick={() => ask('Where is my order?')}>Ask Genie about it</button>}<Link className="btn line wide" to={'/restaurant/' + o.restaurant.id}>See the menu</Link></div></aside></div></>;
 }
 
 /** Groups that still need somebody, and those a friend ordered. An order this person hosted is in the list of orders itself. */

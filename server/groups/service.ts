@@ -252,10 +252,12 @@ export function groupService(db: Tx, userId: string) {
     },
     async list() {
       const rows = await db.select({ id: groupOrders.id, title: groupOrders.title, status: groupOrders.status, restaurant: { id: restaurants.id, name: restaurants.name }, host: sql<boolean>`${groupOrders.hostId} = ${userId}`,
-        people: sql<number>`(select count(*)::int from group_people x where x.group_id = ${groupOrders.id} and x.removed is null)`, updated_at: groupOrders.updatedAt })
+        people: sql<number>`(select count(*)::int from group_people x where x.group_id = ${groupOrders.id} and x.removed is null)`, updated_at: groupOrders.updatedAt, created_at: groupOrders.createdAt,
+        /** What was ordered cost, or what is chosen costs today. */
+        total: sql<number>`coalesce((select o.total_paise from orders o where o.group_id = ${groupOrders.id} order by o.placed desc limit 1), (select sum(d.price_paise * i.quantity) from group_items i join group_people x on x.id = i.person_id join dishes d on d.id = i.dish_id where x.group_id = ${groupOrders.id}), 0)::int / 100.0` })
         .from(groupPeople).innerJoin(groupOrders, eq(groupOrders.id, groupPeople.groupId)).innerJoin(restaurants, eq(restaurants.id, groupOrders.restaurantId))
-        .where(and(eq(groupPeople.userId, userId), isNull(groupPeople.removed))).orderBy(desc(groupOrders.updatedAt)).limit(20);
-      return { groups: rows };
+        .where(and(eq(groupPeople.userId, userId), isNull(groupPeople.removed))).orderBy(desc(groupOrders.updatedAt)).limit(50);
+      return { groups: rows.map(r => ({ ...r, total: Number(r.total) })) };
     },
     /** The newest group that is still going on, in numbers and without a name. For Genie, which says how far it is and sends the person to its page. */
     async glance() {

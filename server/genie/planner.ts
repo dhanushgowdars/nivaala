@@ -11,6 +11,8 @@ import { matching, memoryService, points as habit, signals } from './memory.js';
 import { arrange, compare, findings, menusOf, needs, standing, without, type CityDish, type Finding, type Plan, type PlanAsk } from './plan.js';
 import { needSaid, replies, rupees } from './replies.js';
 import type { Dish } from './types.js';
+import { skyPoints, suitsSky, type Marked } from './sky.js';
+import type { WeatherService } from '../weather.js';
 
 // The Meal Planner page (9B). A form in place of a sentence: it fills in what Genie would have read from words and hands it to the same
 // meal builder and the same comparison of kitchens. Nothing is worked out twice, no model is asked, and nothing is added or ordered.
@@ -92,7 +94,8 @@ function changes(city: CityDish[], q: PlanQuery, bounds: Bounds, most: number): 
 }
 const timeless = (city: CityDish[]): CityDish[] => city.map(c => c.by.includes('late') ? { ...c, by: c.by.filter(b => b !== 'late') } : c);
 
-export async function planMeals(db: NodePgDatabase, userId: string, q: PlanQuery) {
+/** weather: moves meals that suit it a little up, as it does in Genie's lists. Without a report nothing changes. */
+export async function planMeals(db: NodePgDatabase, userId: string, q: PlanQuery, weather?: WeatherService) {
   const saved = await accounts(db).read(userId), held = await readLimits(db, userId), say = replies('en');
   // An amount for the order in the cart is about that order. A plan of several kitchens is no cart.
   const own = [saved.budget, ...(q.mode === 'one' && held.cap !== undefined ? [held.cap / 100] : [])], limit = Math.min(q.budget, ...own);
@@ -101,12 +104,13 @@ export async function planMeals(db: NodePgDatabase, userId: string, q: PlanQuery
   let use: ReturnType<typeof signals>;
   // Taste only orders what fits. Without it there is still a plan.
   try { const learned = await memoryService(db, userId).read(); use = signals(learned, { ...query, ...(q.heat ? { max_spice: 5 } : {}) }, ''); } catch (error) { report('memory_unavailable', error); }
-  const bounds: Bounds = { limit, ...(q.minutes ? { minutes: q.minutes } : {}), ...(use ? { liked: (d: Dish) => habit(matching(d, use)) } : {}) };
+  const report_ = await weather?.read(saved.city), sky = report_ && report_.sky !== 'neutral' ? report_.sky as Marked : undefined, suits = (d: Dish) => !!sky && suitsSky(d, sky);
+  const bounds: Bounds = { limit, ...(sky ? { sky: { fits: suits, points: skyPoints({ asked: false }) } } : {}), ...(q.minutes ? { minutes: q.minutes } : {}), ...(use ? { liked: (d: Dish) => habit(matching(d, use)) } : {}) };
   const { complete, partial, lacking, split } = solve(city, q, bounds), best = complete[0], list = needs(asked(q)), named = (name: string) => needSaid(name, list.find(n => n.name === name)?.kind);
   const show = (p: Plan) => {
     const mains = p.parts.flatMap(m => m.items).filter(isMain).reduce((n, i) => n + i.quantity, 0);
     return { ...p, ...standing(p, complete), left: +(limit - p.total).toFixed(2), covers: p.covers.map(named), missing: p.missing.map(named), /** Main dishes, one for each person. */ mains,
-      why: [] as string[], parts: p.parts.map(m => ({ ...m, limit, left: +(limit - p.total).toFixed(2), why: [] as string[] })) };
+      why: sky && p.parts.some(m => m.items.some(suits)) ? [`${[...new Set(p.parts.flatMap(m => m.items).filter(suits).map(i => i.name))].slice(0, 2).join(' and ')} ${p.parts.flatMap(m => m.items).filter(suits).length > 1 ? 'suit' : 'suits'} ${{ rainy: 'the rain', cool: 'the cool weather', hot: 'the heat' }[sky]}`] : [] as string[], parts: p.parts.map(m => ({ ...m, limit, left: +(limit - p.total).toFixed(2), why: [] as string[] })) };
   };
   // Either cuisine will do. When one of them cannot be had, that is said and not left to be noticed.
   const absent = best && q.match === 'either' && q.cuisines.length > 1 ? q.cuisines.map(c => c.toLowerCase()).filter(c => !complete.some(p => p.parts.some(m => m.items.some(i => isMain(i) && isOf(i.name, i.cuisine, c)))))
@@ -115,6 +119,6 @@ export async function planMeals(db: NodePgDatabase, userId: string, q: PlanQuery
   const reason = complete.length ? undefined : split ? `Every part of this can be had in ${saved.city}, but no single kitchen has ${together(split)} within ${rupees(limit)}${q.minutes ? ` and ${q.minutes} minutes` : ''}.` : lacking.length ? say.plan.lacking(lacking, saved.city, limit) : say.plan.none;
   // A higher total is offered only up to the limits this person set themselves.
   const change = complete.length ? [] : changes(city, q, bounds, Math.min(...own));
-  return { limit, limited_by: limit === q.budget ? 'asked' as const : limit === saved.budget ? 'saved' as const : 'order' as const, checked: menus.length, kept: { city: saved.city, diet: saved.diet, allergens: saved.allergens },
+  return { limit, limited_by: limit === q.budget ? 'asked' as const : limit === saved.budget ? 'saved' as const : 'order' as const, ...(sky && complete.some(p => p.parts.some(m => m.items.some(suits))) ? { weather: { sky, city: saved.city, condition: report_!.condition } } : {}), checked: menus.length, kept: { city: saved.city, diet: saved.diet, allergens: saved.allergens },
     asked: list.map(n => ({ name: needSaid(n.name, n.kind), quantity: n.quantity })), ...(reason ? { reason } : {}), ...(absent.length ? { also: say.plan.lacking(absent, saved.city, limit).replace(/^[^:]+: (.)/, (_, l: string) => l.toUpperCase()) } : {}), ...(complete.length && split ? { note: `No single kitchen in ${saved.city} has all of this within your limits, so every complete plan uses several.` } : {}), changes: change, options: (complete.length ? complete : partial.slice(0, 2)).map(show) };
 }

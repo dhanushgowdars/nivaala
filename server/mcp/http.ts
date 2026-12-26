@@ -49,12 +49,13 @@ export function mcpRoutes(db?: NodePgDatabase, env: NodeJS.ProcessEnv = process.
     const user = await accounts(db).bearer(header);
     if (!user) return deny();
     res.locals.owner = user.id;
+    res.locals.genie = !!user.genie;
     next();
   });
   router.post('/', express.json({ limit: '64kb', strict: false }), async (req, res) => {
     if (!db) return fail(res, 503, 'Service unavailable');
     if (!req.is('application/json')) return fail(res, 415, 'Expected application/json');
-    const server = commerceServer(db, res.locals.owner, res.locals.requestId);
+    const server = commerceServer(db, res.locals.owner, res.locals.requestId, res.locals.genie);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined, enableJsonResponse: true
     });

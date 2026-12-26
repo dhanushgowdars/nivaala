@@ -2,7 +2,7 @@
 
 New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what must not be touched.
 
-## Current checkpoint · 25 December 2026 IST
+## Current checkpoint · 26 December 2026 IST
 
 **Release 1 is live since 25 December: `5afe9b9`, tag `release-1`, checked in production.** P7 was built on branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
 
@@ -55,6 +55,7 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] 8F Smart repeat, safety receipt and surprise, accepted at `ab952c6` with its documented limits. 367 server tests in 28 affected files and 12 Chrome tests passed, typecheck and build passed. Migration 0012 is new and not on Neon. No request to the model, nothing deployed. The full suites are left for the final check.
 - [x] 8E.4B Group planning, accepted at `a46b083` with its documented limits. 553 server tests passed, none skipped, and all 142 in Chrome (140 in two parallel parts and the two outage tests after them). Typecheck and build passed. Migration 0011 was rehearsed on a local database at 0010 that held a group, and changed no row. No request to the model, nothing on Neon, nothing deployed. Not run: Firefox, WebKit, the real model, real phones. Every requirement and what is not finished: [roadmap](docs/ROADMAP.md#group-planning-8e4b).
 - [x] **9B.2 Second review of the owner, waiting for acceptance.** Planner, start of a group, layout of Genie's answers, voice controls, receipts. All 57 server test files and the Chrome specs passed, in parts, the two outage specs only after CI had failed on them and the tests were corrected. No migration, no request to the model, nothing deployed. [Findings](docs/FINAL_ACCEPTANCE_REGISTER.md#part-1b-the-owners-second-review-phase-9b2).
+- [x] **9C Third review of the owner, waiting for acceptance.** Requests read with words from the menus, relevant alternatives, an address before every order, corrected pages, six cities. 724 server tests and 167 Chrome tests passed, none skipped. Held-out requests without a provider: 281 → 405 of 486 at the first run. No migration, no request to the model, nothing deployed. [Findings](docs/FINAL_ACCEPTANCE_REGISTER.md#part-1c-the-owners-third-review-phase-9c).
 - [ ] Real phone and microphone.
 - [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).
 

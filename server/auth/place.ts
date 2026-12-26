@@ -1,6 +1,13 @@
 /* Used by the server and by the page, so it imports nothing. An address is free text, and Nivaala cannot look it up. This only
  * notices that the text itself names another city. It does not show that an address exists or where it is. */
 const NAMES: Record<string, string[]> = { Bengaluru: ['bengaluru', 'bangalore'], Mumbai: ['mumbai', 'bombay'], Delhi: ['delhi'], Hyderabad: ['hyderabad', 'secunderabad'], Chennai: ['chennai', 'madras'], Pune: ['pune', 'poona'] };
+/** Whether somebody could be found by this text: a name of a street, house or area, and not only the name of a city. It is never looked up, so
+ * this says that something was given and not that it exists. */
+export function usable(address: string | null | undefined) {
+  const cities = new Set([...Object.values(NAMES).flat(), 'india', 'city', 'new']);
+  const words = (address ?? '').normalize('NFKC').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(w => w && !cities.has(w)), rest = words.join('');
+  return rest.length >= 5 && /\p{L}{2}/u.test(rest);
+}
 /** Large cities Nivaala does not deliver in. The list is not complete, so silence proves nothing. */
 const ELSEWHERE: Record<string, string[]> = { Mysuru: ['mysuru', 'mysore'], Mangaluru: ['mangaluru', 'mangalore'], Kolkata: ['kolkata', 'calcutta'], Ahmedabad: ['ahmedabad'], Jaipur: ['jaipur'], Kochi: ['kochi', 'cochin'], Lucknow: ['lucknow'],
   Surat: ['surat'], Nagpur: ['nagpur'], Nashik: ['nashik'], Indore: ['indore'], Bhopal: ['bhopal'], Coimbatore: ['coimbatore'], Madurai: ['madurai'], Visakhapatnam: ['visakhapatnam', 'vizag'], Vijayawada: ['vijayawada'],

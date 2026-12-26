@@ -89,8 +89,9 @@ function tool<I extends z.ZodType>(
   };
 }
 
-export function commerceServer(db: NodePgDatabase, owner: string, id?: string) {
-  const orders = orderService(db, owner);
+/** site: Genie asks for somebody who is on the site, where an order needs a street address. */
+export function commerceServer(db: NodePgDatabase, owner: string, id?: string, site = false) {
+  const orders = orderService(db, owner, { site });
   const discover = async () => catalogue(db, await accounts(db).read(owner), await limitService(db, owner).read());
   const tools = [
     tool('search_restaurants', 'Find open restaurants with their best matching dish. Stored city, diet, allergens and budget always apply. Alternatives break a stated limit and cannot be ordered without a new search. When nothing matches, explanation says why and suggestions lists dishes that keep every limit.',

@@ -88,11 +88,14 @@ export function accounts(db: NodePgDatabase) {
     },
 
     session: (token?: string) => resolve(sessions, token),
-    async bearer(authorization?: string) {
+    /** genie: the short token this server gave itself to work for somebody who is on the site. */
+    async bearer(authorization?: string): Promise<{ id: string, email: string | null, genie?: true } | undefined> {
       const token = /^Bearer ([\w-]{43})$/i.exec(authorization ?? '')?.[1];
-      return await resolve(evaluationTokens, token)
+      const own = await resolve(evaluationTokens, token);
+      if (own) { const [who] = await db.select({ evaluation: users.evaluationUntil }).from(users).where(eq(users.id, own.id)); return who?.evaluation ? own : { ...own, genie: true }; }
+      return (
         // The same three columns are read from either table. Only the table's name and extra columns differ.
-        ?? await resolve(accessTokens as unknown as typeof sessions, token);
+        await resolve(accessTokens as unknown as typeof sessions, token));
     },
     /** An isolated visitor: a real owner with a profile and a session, but no email or password. */
     async guest({ budget, ...data }: z.infer<typeof guestProfile>) {
