@@ -1,3 +1,4 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { repeatable, SafetyReceipt, useAgain } from '../again.tsx';
@@ -21,6 +22,7 @@ const Tick = () => <svg className="tick" width="60" height="67" viewBox="0 0 34 
 const clock = (at: string) => new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const titles: Record<Status, string> = { PLACED: 'Your order is placed', ACCEPTED: 'The kitchen has your order', PREPARING: 'Being cooked now', OUT_FOR_DELIVERY: 'On the way to you', DELIVERED: 'Delivered', CANCELLED: 'Order cancelled' };
 const scenes: Record<Status, Stage> = { PLACED: 'paper', ACCEPTED: 'accept', PREPARING: 'cook', OUT_FOR_DELIVERY: 'ride', DELIVERED: 'home', CANCELLED: 'paper' };
+const named: Record<Status, string> = { PLACED: 'Placed', ACCEPTED: 'Accepted by the kitchen', PREPARING: 'Cooking started', OUT_FOR_DELIVERY: 'Left the kitchen', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
 const next: Partial<Record<Status, string>> = { PLACED: 'Waiting for the kitchen to accept it.', ACCEPTED: 'Cooking starts next.', PREPARING: 'It leaves the kitchen when it is ready.', OUT_FOR_DELIVERY: 'Your door is the next stop.', DELIVERED: 'Every step of the simulation is done.' };
 const at = (o: Order) => steps.findIndex(([s]) => s === o.status);
 
@@ -62,16 +64,16 @@ export function Track() {
   const now = at(o), done = o.status === 'DELIVERED';
   return <><Link className="link back" to="/orders"><Icon name="left" size={18} /> All orders</Link>
     <div className={'tr' + (celebrate ? ' cel' : '')}><div className={'stage' + (o.status === 'CANCELLED' ? ' off' : '')}><Scene of={scenes[o.status]} /></div><div>{celebrate && now === 0 && <Tick />}<h1>{titles[o.status]}</h1><p className="sr" role="status">{titles[o.status]}</p>{next[o.status] && <p className="lede">{next[o.status]}</p>}
-      {o.status === 'CANCELLED' ? <div className="alert"><b>This order was cancelled.</b><p>Nothing will be delivered.</p></div> : <><ol className="steps" style={{ '--at': Math.max(now, 0) / (steps.length - 1) } as React.CSSProperties}>{steps.map(([s, name, icon], i) => {
+      {o.status === 'CANCELLED' ? <><div className="alert"><b>This order was cancelled.</b><p>Nothing will be delivered.</p></div><ol className="past" aria-label="What happened">{o.history.map(h => <li key={h.status}>{named[h.status]}, {day(h.at).toLowerCase()} at {clock(h.at)}</li>)}</ol></> : <><ol className="steps" style={{ '--at': Math.max(now, 0) / (steps.length - 1) } as React.CSSProperties}>{steps.map(([s, name, icon], i) => {
         const when = o.history.find(h => h.status === s)?.at;
         return <li key={s} className={i < now || done ? 'done' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><span><Icon name={icon} size={20} /></span><b>{name}</b>
           <small>{when && new Date(when).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</small></li>;
       })}</ol>{o.can_cancel ? <p className="canc"><Cancel order={o} /><span className="soft">Possible until cooking starts.</span></p> : !done && <p className="soft">Cooking has started, so this order can no longer be cancelled.</p>}
 </>}
       <Simulated>{o.status === 'CANCELLED' ? 'No kitchen was cooking and nothing was on its way.' : `The times above are when each step played, about 90 seconds in all. A real trip was estimated at ${o.eta.minutes} minutes.`}</Simulated>
-      <dl className="facts2"><div><dt>Placed</dt><dd>{day(o.placed_at)}, {clock(o.placed_at)}</dd></div><div><dt>Delivering to</dt><dd>{o.destination.city}</dd></div><div><dt>Delivery estimate when ordered</dt><dd>{o.eta.minutes} min: {o.eta.prep_minutes} to cook, {o.eta.travel_minutes} to travel</dd></div>{o.cancelled_at && <div><dt>Cancelled</dt><dd>{clock(o.cancelled_at)}</dd></div>}</dl>
+      <dl className="facts2"><div><dt>Order number</dt><dd>{o.order_id.slice(0, 8)}</dd></div><div><dt>Placed</dt><dd>{day(o.placed_at)}, {clock(o.placed_at)}</dd></div><div><dt>Delivering to</dt><dd>{o.destination.city}</dd></div><div><dt>Delivery estimate when ordered</dt><dd>{o.eta.minutes} min: {o.eta.prep_minutes} to cook, {o.eta.travel_minutes} to travel</dd></div>{o.cancelled_at && <div><dt>Cancelled</dt><dd>{clock(o.cancelled_at)}</dd></div>}</dl>
       <section className="what"><div className="ofrom"><Sign id={o.restaurant.id} name={o.restaurant.name} size={52} /><div><h2><Link to={'/restaurant/' + o.restaurant.id}>{o.restaurant.name}</Link></h2><p className="soft small">What you ordered</p></div></div><Bill items={o.items} /><p className="sum"><span>Total</span><b>{inr(o.total)}</b></p></section>
-      {o.status !== 'CANCELLED' && <SafetyReceipt id={o.order_id} />}
+      <SafetyReceipt id={o.order_id} />
       {o.group && <Shares id={o.group.id} people={o.group.people} />}
       {o.plan && <p className="oplan"><Icon name="store" size={18} />Kitchen {o.plan.position} of {o.plan.kitchens} in one meal. <Link className="link" to={'/plans/' + o.plan.id}>Open the whole plan</Link></p>}
       <div className="two">{repeatable(o) && <button className="btn line" onClick={() => again(o)}><Icon name="repeat" size={18} />Order again</button>}{!done && o.status !== 'CANCELLED' && <button className="btn line" onClick={() => ask('Where is my order?')}>Ask Genie about it</button>}</div></div></div></>;
@@ -86,16 +88,20 @@ function Groups() {
 export function Orders() {
   useTitle('Your orders');
   const { data, error, refetch } = useOrders();
+  const older = useInfiniteQuery({ queryKey: ['older orders'], enabled: false, initialPageParam: 50, queryFn: ({ pageParam }) => api<{ orders: Order[], next_offset: number | null }>('orders?limit=50&offset=' + pageParam), getNextPageParam: p => p.next_offset ?? undefined });
   const again = useAgain();
   if (error) return <Failed retry={refetch} />;
   if (!data) return <Skeleton of="rows" n={4} what="Reading your orders" />;
-  const open = data.orders.filter(o => !ended(o.status)), past = data.orders.filter(o => ended(o.status));
+  // The newest fifty are read again after every change. Older ones do not change any more, and come when asked for.
+  const orders = [...data.orders, ...(older.data?.pages.flatMap(p => p.orders) ?? []).filter(o => !data.orders.some(x => x.order_id === o.order_id))];
+  const open = orders.filter(o => !ended(o.status)), past = orders.filter(o => ended(o.status));
   if (!data.orders.length) return <div className="mid start"><Art of="receipt" /><h1>No orders yet</h1><p>Orders you place appear here, with live tracking and one tap to order again.</p><div className="two"><Link className="btn go" to="/genie">Ask Genie for food</Link><Link className="btn line" to="/explore">Browse dishes</Link></div><PlanList /><Groups /></div>;
   return <><h1>Your orders</h1><p className="soft">Orders and deliveries are simulated. Tracking plays in about 90 seconds, whatever the delivery estimate was.</p><PlanList /><Groups />{open.length > 0 && <h2 className="oh">On the way</h2>}{open.map(o => <OpenOrder key={o.order_id} id={o.order_id} />)}
     {past.length > 0 && <h2 className="oh">Earlier</h2>}<div className="hist">{past.map(o => <article key={o.order_id}><Photo name={o.items[0]!.name} sizes="84px" /><div><h2><Link to={'/orders/' + o.order_id}>{o.items.map(l => `${l.quantity} × ${l.name}`).join(', ')}</Link></h2>
-      <By id={o.restaurant.id} name={o.restaurant.name}><span className="soft">{o.destination.city}, {day(o.placed_at).toLowerCase()}</span></By><p className={o.status === 'DELIVERED' ? 'yes' : 'no'}><Icon name={o.status === 'DELIVERED' ? 'check' : 'x'} size={16} />{o.status === 'DELIVERED' ? 'Delivered' : 'Cancelled'}</p></div><b>{inr(o.total)}</b>{repeatable(o) && <button className="btn line" onClick={() => again(o)}>Order again</button>}</article>)}</div></>;
+      <By id={o.restaurant.id} name={o.restaurant.name}><span className="soft">{o.destination.city}, {day(o.placed_at).toLowerCase()}{o.group && `, group of ${o.group.people}`}{o.plan && `, kitchen ${o.plan.position} of ${o.plan.kitchens} in one meal`}</span></By><p className={o.status === 'DELIVERED' ? 'yes' : 'no'}><Icon name={o.status === 'DELIVERED' ? 'check' : 'x'} size={16} />{o.status === 'DELIVERED' ? 'Delivered' : 'Cancelled'}</p></div><b>{inr(o.total)}</b><div className="hdo"><Link className="btn line" to={'/orders/' + o.order_id}>View details<span className="sr"> of the order from {o.restaurant.name}, {day(o.placed_at)}</span></Link>{repeatable(o) && <button className="btn line" onClick={() => again(o)}>Order again</button>}</div></article>)}</div>
+    {(older.data ? older.hasNextPage : data.total > data.orders.length) && <button className="btn line" disabled={older.isFetching} onClick={() => void older.fetchNextPage()}>Show older orders</button>}</>;
 }
 function OpenOrder({ id }: { id: string }) {
   const { data: o } = useOrder(id);
-  return o ? <Link className="act" to={'/orders/' + id}><Scene of={scenes[o.status]} /><div><h2>{titles[o.status]}</h2><p className="by"><Sign id={o.restaurant.id} name={o.restaurant.name} size={32} />{o.restaurant.name}, {inr(o.total)}</p><Bar order={o} /></div></Link> : null;
+  return o ? <Link className="act" to={'/orders/' + id}><Scene of={scenes[o.status]} /><div><h2>{titles[o.status]}</h2><p className="by"><Sign id={o.restaurant.id} name={o.restaurant.name} size={32} />{o.restaurant.name}, {inr(o.total)}</p><Bar order={o} /><span className="go2">Track order<Icon name="right" size={18} /></span></div></Link> : null;
 }

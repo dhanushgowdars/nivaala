@@ -6,16 +6,20 @@ const set = (page: Page, city: string, weather: object = {}) => page.request.pos
 const move = async (page: Page, city: string) => { await call(page, 'profile', { city }, 'PATCH'); await page.goto('/'); };
 const shot = (page: Page, name: string) => process.env.SKY_SHOTS ? page.screenshot({ path: `${process.env.SKY_SHOTS}/${name}.png`, fullPage: true }) : undefined;
 
-test('one line on Home and in Genie names the weather, its source, licence and time, on every width', async ({ page }) => {
+test('V-02, V-03: a card on Home and a line in Genie tell the weather with its source, and the credits have the licence, on every width', async ({ page }) => {
   await visit(page);
-  await expect(page.locator('.sky')).toHaveCount(0);
+  // Not known is said, and no number is made up.
+  await expect(page.locator('.wcard')).toContainText('No weather for Pune right now');
+  await expect(page.locator('.wcard')).not.toContainText('°C');
   await set(page, 'Chennai', { code: 63, temperature: 27.6, condition: 'Rain' });
   await move(page, 'Chennai');
-  const line = page.locator('.sky');
-  await expect(line).toContainText('Rain, 28 °C in Chennai.');
-  await expect(line).toContainText(/Weather data by Open-Meteo\.com, CC BY 4\.0, rounded\. As of \d/);
+  const line = page.locator('.wcard');
+  await expect(line).toContainText('28 °C');
+  await expect(line).toContainText('Rain in Chennai');
+  await expect(line).toContainText('Hot and fried food comes a little higher');
+  await expect(line).toContainText(/As of \d/);
   await expect(line.getByRole('link', { name: 'Open-Meteo.com' })).toHaveAttribute('href', 'https://open-meteo.com/');
-  await expect(line.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/');
+  await expect(line.getByRole('link', { name: 'Credits' })).toHaveAttribute('href', '/credits.html#weather');
   await healthy(page);
   await shot(page, 'sky-home');
   await page.setViewportSize({ width: 360, height: 740 });
@@ -23,28 +27,34 @@ test('one line on Home and in Genie names the weather, its source, licence and t
   await fits(page);
   await shot(page, 'sky-home-phone');
   await page.goto('/genie');
-  await expect(line).toBeVisible();
+  await expect(page.locator('.sky')).toContainText('Rain, 28 °C in Chennai.');
+  await expect(page.locator('.sky').getByRole('link', { name: 'Open-Meteo.com' })).toBeVisible();
   await fits(page);
   await healthy(page);
   await shot(page, 'sky-genie-phone');
+  await page.goto('/credits.html#weather');
+  await expect(page.getByRole('main')).toContainText('CC BY 4.0');
+  await expect(page.getByRole('main')).toContainText('rounded to whole degrees');
+  await healthy(page);
 });
 
-test('a report that moved nothing in a city is not carried to another, and unknown weather leaves no trace', async ({ page }) => {
+test('a report that moved nothing in a city is not carried to another, and unknown weather is said to be unknown', async ({ page }) => {
   await visit(page);
   await set(page, 'Delhi', { code: 0, temperature: 39, condition: 'Clear sky' });
   await move(page, 'Delhi');
-  await expect(page.locator('.sky')).toContainText('Clear sky, 39 °C in Delhi.');
+  await expect(page.locator('.wcard')).toContainText('Clear sky in Delhi');
   await move(page, 'Hyderabad');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('taste like?');
   await expect(page.getByRole('heading', { name: 'Find something good' })).toBeVisible();
-  await expect(page.locator('.sky')).toHaveCount(0);
+  await expect(page.locator('.wcard')).toContainText('No weather for Hyderabad right now');
+  await expect(page.locator('.wcard')).not.toContainText(/39|Delhi/);
 });
 
 test('the site works when the weather cannot be read', async ({ page }) => {
   await page.route('**/api/weather', route => route.abort());
   await visit(page);
   await expect(page.locator('.disc .grid')).toBeVisible();
-  await expect(page.locator('.sky')).toHaveCount(0);
+  await expect(page.locator('.wcard')).toContainText('Suggestions follow the time of day');
 });
 
 test('Genie explains what the weather did, with the source for a report and without one for the person’s own word', async ({ page }) => {
@@ -74,7 +84,7 @@ test('the first list on Home follows the weather, says what moved, and nothing w
     source: { name: 'Open-Meteo', url: 'https://open-meteo.com/', licence: 'CC BY 4.0', licence_url: 'https://creativecommons.org/licenses/by/4.0/' } };
   await page.reload();
   await expect(note).toContainText(/ (?:is|are) higher because it is raining\./);
-  await expect(page.locator('.sky')).toContainText('Weather data by Open-Meteo.com');
+  await expect(page.locator('.wcard')).toContainText('Open-Meteo.com');
   const wet = await names(), said = (await note.textContent())!, moved = wet.filter(name => said.includes(name));
   expect(moved.length).toBeGreaterThan(0);
   for (const name of moved) expect(calm.includes(name) ? wet.indexOf(name) < calm.indexOf(name) : true, name).toBe(true);

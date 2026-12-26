@@ -2,6 +2,7 @@ import express, { type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
+import { groupChat, message, since } from '../groups/chat.js';
 import * as input from '../groups/input.js';
 import { groupService, invited } from '../groups/service.js';
 import { orderService } from '../orders/service.js';
@@ -47,7 +48,7 @@ export function groupRoutes(db?: NodePgDatabase) {
     if (wait) slow(res, wait); else next();
   });
   const service = (res: Response) => groupService(db!, res.locals.user.id);
-  const status: Record<string, number> = { not_found: 404, invitation_invalid: 404, host_only: 403, account_needed: 403 };
+  const status: Record<string, number> = { not_found: 404, invitation_invalid: 404, host_only: 403, account_needed: 403, rate_limited: 429, invalid_input: 400 };
   const send = (res: Response, result: object, good = 200) => { res.status('error' in result ? status[(result as unknown as { code: string }).code] ?? 409 : good).json(result); };
 
   router.get('/', async (_req, res) => { res.json(await service(res).list()); });
@@ -68,6 +69,13 @@ export function groupRoutes(db?: NodePgDatabase) {
     if ('group' in found && !found.group) res.sendStatus(204); else send(res, found);
   });
   router.get('/:id/menu', async (req, res) => { send(res, await service(res).menu(req.params.id)); });
+  // Between the people of the group. Nothing else in Nivaala reads these.
+  router.get('/:id/messages', async (req, res) => {
+    const data = since.safeParse(req.query);
+    if (!data.success) return bad(res);
+    send(res, await groupChat(db!, res.locals.user.id).list(req.params.id, data.data.after));
+  });
+  router.post('/:id/messages', (req, res, next) => body(message, data => groupChat(db!, res.locals.user.id).say(String(req.params.id), data), 201)(req, res, next));
   type Service = ReturnType<typeof groupService>;
   const act = <T extends z.ZodType>(path: string, schema: T, run: (service: Service, id: string, data: z.output<T>) => Promise<object>) =>
     router.post(`/:id/${path}`, (req, res, next) => body(schema, data => run(service(res), String(req.params.id), data))(req, res, next));

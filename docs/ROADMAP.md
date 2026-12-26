@@ -182,6 +182,7 @@ Each finding of the owner's review, with its state and evidence, is in the [fina
 | A. Recommendations, choosing what was shown, limits of a repeat, reading place in Genie | TESTED | `tests/owner-review.test.mjs` (the owner's words, six cities), `web/e2e/owner.spec.ts`. No migration, no MCP tool |
 | B. Ordering from several kitchens, a group's own checkout and limit | TESTED | `tests/mealplans.test.mjs`, `tests/groups.test.mjs`, `web/e2e/mealplans.spec.ts`, `web/e2e/groups.spec.ts`. Migration 0013, additive except that `unique(user_id, version)` of orders now holds for cart orders only. A group that waits in a cart is taken out of it and stays locked. No MCP tool |
 | C. Navigation, meal planner, group orders page, cards for every feature, sections of a group | TESTED | `tests/planner.test.mjs` (six cities), `web/e2e/workspace.spec.ts`, `web/e2e/groups.spec.ts` (three browsers). No migration, no MCP tool, no model |
+| D. Group chat, order history and receipts, reading aloud, weather on Home, addresses that name another city, plans without repeats | TESTED | `tests/groupchat.test.mjs`, `web/e2e/orders.spec.ts`, `web/e2e/groups.spec.ts`, `web/e2e/voice.spec.ts`, `web/e2e/weather.spec.ts`. Migration 0014, one new table. No MCP tool. Real voices and microphones are not measured |
 
 ## Integration and quality (9A)
 

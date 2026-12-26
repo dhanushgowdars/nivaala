@@ -14,6 +14,6 @@ export function Features({ ask, working, small }: { ask: (words: string) => void
     last ? { icon: 'repeat', name: 'Smart repeat', text: `${last.items[0]!.name} from ${last.restaurant.name}, at today’s prices`, act: () => again(last) } : { icon: 'repeat', name: 'Smart repeat', text: 'After your first delivery, order it again in one step', to: '/orders' },
     { icon: 'star', name: 'Surprise me', text: 'Something new to you, within your limits', act: () => ask('Surprise me') },
     { icon: 'compare', name: 'Cheaper or faster', text: 'The same dish at different kitchens, compared', to: '/#same' }];
-  return <nav className={'ways' + (small ? ' few' : '')} aria-label="What you can do"><ul>{(small ? ways.slice(0, 5) : ways).map(w => { const body = <><span className="wi"><Icon name={w.icon} size={24} /></span><span><b>{w.name}</b><small>{w.text}</small></span></>;
+  return <nav className={'feats' + (small ? ' few' : '')} aria-label="What you can do"><ul>{(small ? ways.slice(0, 5) : ways).map(w => { const body = <><span className="wi"><Icon name={w.icon} size={24} /></span><span><b>{w.name}</b><small>{w.text}</small></span></>;
     return <li key={w.name}>{w.to ? <Link to={w.to}>{body}</Link> : <button disabled={working} onClick={w.act}>{body}</button>}</li>; })}</ul></nav>;
 }

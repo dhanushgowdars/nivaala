@@ -92,4 +92,4 @@ export function SwapDialog({ line }: { line: Line }) {
       <p className="facts"><b>{inr(d.price)}</b><Minutes of={d.minutes} /><Heat level={d.spice} /></p></div><button className="btn line" disabled={busy} onClick={() => swap(line.dish_id, d)}>Replace</button></article></div>)}</>
     : <><p>No closer match fits this order right now.</p><Link className="btn line" to={`/restaurant/${line.restaurant_id}`} onClick={ui.close}>See the kitchen’s menu</Link></>}</Dialog>;
 }
-export const Bill = ({ items }: { items: Line[] }) => <ul className="bl">{items.map(l => <li key={l.dish_id}><span>{l.quantity} × {l.name}</span><b>{inr(l.line_total)}</b></li>)}</ul>;
+export const Bill = ({ items }: { items: Line[] }) => <ul className="bl">{items.map(l => <li key={l.dish_id}><span>{l.quantity} × {l.name}{l.quantity > 1 && <small>{inr(l.unit_price)} each</small>}</span><b>{inr(l.line_total)}</b></li>)}</ul>;

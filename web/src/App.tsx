@@ -8,6 +8,7 @@ import { Composer, Conversations, GeniePage, Thread } from './pages/Genie.tsx';
 import { Home } from './pages/Home.tsx';
 import { PlaceDialog } from './limits.tsx';
 import { OrderDialog, OrderPanel } from './order.tsx';
+import { hush } from './speech.ts';
 import { Trail } from './trail.tsx';
 import { client, left, useCart, useProfile, useUser } from './state.tsx';
 import { Failed, GenieMark, Icon, Loading, Logo, Roll, UiProvider, useMarker, useUi } from './ui.tsx';
@@ -49,6 +50,9 @@ function Shell() {
   const calm = useCalm();
   const opener = useRef<HTMLElement | null>(null), side = useRef<HTMLElement>(null);
   const name = pathname.split('/')[1] || 'home';
+  // A voice belongs to the page it was started on.
+  useEffect(() => hush, [pathname]);
+  const elsewhere = profile?.address_names ?? profile?.address_kept;
   const here = (to: string, also: readonly string[]) => to === '/' + (name === 'home' ? '' : name) || also.includes(name);
   /** Every page that ends in the button that orders. */
   const approving = /^\/(?:group\/[^/]+\/checkout|plans\/[^/]+\/[^/]+)$/.test(pathname);
@@ -64,7 +68,7 @@ function Shell() {
   useEffect(() => { document.body.classList.toggle('has-order', count > 0); return () => document.body.classList.remove('has-order'); }, [count]);
   return <div data-route={approving ? 'checkout' : name}><a className="skip" href="#main">Skip to content</a>
     <header className="top"><div className="in"><Link className="brand" to="/" aria-label="Nivaala, home"><Logo /><span>nivaala</span></Link>
-      <button className="loc" onClick={() => ui.show(<PlaceDialog />)}><Icon name="pin" size={20} /><span><b>{profile?.city}</b><small>{profile?.address ?? 'Add address'}</small></span><Icon name="down" size={16} /></button>
+      <button className="loc" onClick={() => ui.show(<PlaceDialog />)}><Icon name="pin" size={20} /><span><b>{profile?.city}</b><small className={elsewhere ? 'warn' : ''}>{elsewhere ? `Names ${elsewhere.name}: ${profile?.address}` : profile?.address ?? 'Add address'}</small></span><Icon name="down" size={16} /></button>
       <Find />
       <nav aria-label="Main" ref={nav}>{pages.map(([to, label, , , also]) => <Link key={to} to={to} aria-current={here(to, also) ? 'page' : undefined}>{label}</Link>)}</nav>
       <button className="ob" onClick={showOrder} aria-expanded={browse ? rail === 'order' : undefined} aria-label={`Your order, ${plural(count, 'dish', 'dishes')}`}><Icon name="bag" />{count > 0 && <b key={count}>{count}</b>}</button>
@@ -81,7 +85,7 @@ function Shell() {
 const Footer = () => <footer><div className="in"><div><Link className="brand" to="/"><Logo /><span>nivaala</span></Link><p>Say what you want, see why it fits, and approve every order yourself.</p></div>
   <div><h2>Eat</h2><Link to="/explore">All dishes</Link><Link to="/explore?show=kitchens">Kitchens</Link><Link to="/planner">Meal planner</Link><Link to="/groups">Group orders</Link><Link to="/orders">Your orders</Link></div>
   <div><h2>Genie</h2><Link to="/genie">Start a conversation</Link><Link to="/connect">Use another AI assistant</Link><Link to="/tour">Short tour</Link></div>
-  <div><h2>You</h2><Link to="/profile">Profile and food limits</Link><a href="/credits.html">Photo credits</a></div>
+  <div><h2>You</h2><Link to="/profile">Profile and food limits</Link><a href="/credits.html">Credits: photos, weather, fonts</a></div>
   <p className="fine">Photos show the dish, not the exact plate from each kitchen. Kitchen signs are drawn by Nivaala and are not their logos. Allergens are as listed by the kitchen. Nivaala cannot check for traces. Orders and deliveries are simulated.</p></div></footer>;
 
 /** Pages need an owner, so that limits, cart and orders are always someone's. A guest visit takes one short form. */

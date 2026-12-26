@@ -51,48 +51,67 @@ export function pieces(text: string, size = 180, most = 1500) {
   return out;
 }
 
-let latest = 0, aloud = false, ears = false;
+let latest = 0, ears = false;
+/** done: it ended by itself and can be heard again. failed: the browser said nothing at all. */
+type Reading = { state: 'idle' | 'playing' | 'paused' | 'done' | 'failed' };
+let reading: Reading = { state: 'idle' };
+/** What is or was read, and the piece it is at. */
+let held: { text: string, given: 'en' | 'hi', name?: string | null, at: number } | undefined;
 const tellers = new Set<() => void>();
-const voice = (on: boolean) => { if (aloud !== on) { aloud = on; for (const tell of tellers) tell(); } };
-/** Whether a reply is being read out now. */
-export const useSpeaking = () => useSyncExternalStore(tell => { tellers.add(tell); return () => tellers.delete(tell); }, () => aloud);
-export const hush = () => { latest++; synth()?.cancel(); voice(false); };
+const tell = (state: Reading['state']) => { if (reading.state !== state) { reading = { state }; for (const t of tellers) t(); } };
+/** Whether a reply is being read out, waits, or has ended. */
+export const useReading = () => useSyncExternalStore(t => { tellers.add(t); return () => tellers.delete(t); }, () => reading);
+const quiet = () => { latest++; synth()?.cancel(); };
+export const hush = () => { quiet(); held = undefined; tell('idle'); };
+/** The pause of the browser itself does nothing on some phones and never comes back on others. So the voice is stopped, and goes on at the start of the piece it was in. */
+export const pause = () => { if (reading.state === 'playing') { quiet(); tell('paused'); } };
+export const resume = () => { if (held && reading.state === 'paused') void from(held.at); };
+export const again = () => { if (held) void from(0); };
 /** While the microphone listens nothing is read out, or Genie would hear itself. */
 export const listening = (on: boolean) => { ears = on; if (on) hush(); };
 export async function speak(text: string, given: 'en' | 'hi', name?: string | null) {
-  const s = synth();
-  if (!s) return;
+  if (!synth()) return;
   hush();
-  if (ears) return;
+  held = { text, given, name, at: 0 };
+  await from(0);
+}
+async function from(start: number) {
+  const s = synth(), now = held;
+  if (!s || !now) return;
+  quiet();
+  if (ears) return tell('idle');
+  const { text, given, name } = now;
   // Words in the Hindi script need a voice that knows it, whatever the reply was marked as.
   const language = /\p{Script=Devanagari}/u.test(text) ? 'hi' : given;
   const mine = latest, all = await ready(), chosen = pick(all, language, name === undefined ? savedVoice(language) : name), parts = pieces(text);
   if (mine !== latest || !parts.length) return;
-  voice(true);
+  tell('playing');
+  let heardAny = false;
   // An error ends it as well, for example when a browser refuses to speak before the first press.
-  const over = () => { if (mine === latest) voice(false); };
+  const over = (failed = false) => { if (mine === latest) tell(failed && !heardAny ? 'failed' : 'done'); };
   // A voice of an online service, or one that was removed, may fail. The rest is then read once by a voice of this device.
-  const say = (from: number, by?: SpeechSynthesisVoice, spare = true) => parts.slice(from).forEach((part, i, rest) => {
+  const say = (first: number, by?: SpeechSynthesisVoice, spare = true) => parts.slice(first).forEach((part, i, rest) => {
     const words = new SpeechSynthesisUtterance(part);
     words.lang = by?.lang ?? (language === 'hi' ? 'hi-IN' : 'en-IN');
     if (by) words.voice = by;
     words.rate = .98;
-    if (i === rest.length - 1) words.onend = over;
+    words.onstart = () => { if (mine === latest) { heardAny = true; now.at = first + i; } };
+    words.onend = () => { if (mine !== latest) return; heardAny = true; now.at = first + i + 1; if (i === rest.length - 1) over(); };
     words.onerror = e => {
       if (mine !== latest) return;
-      if (!spare || !by || !/^(?:network|voice-unavailable|language-unavailable|synthesis-failed|synthesis-unavailable)$/.test(e.error)) return over();
+      if (!spare || !by || !/^(?:network|voice-unavailable|language-unavailable|synthesis-failed|synthesis-unavailable)$/.test(e.error)) return over(!/^(?:interrupted|canceled)$/.test(e.error));
       spare = false;
       // The pieces behind it are taken back first. Their own errors come with a used-up spare and an old number, so they end nothing.
-      for (const w of queue) w.onerror = w.onend = null;
+      for (const w of queue) w.onerror = w.onend = w.onstart = null;
       s.cancel();
       queue.length = 0;
-      say(from + i, pick(all.filter(v => v !== by && v.localService !== false), language), false);
+      say(first + i, pick(all.filter(v => v !== by && v.localService !== false), language), false);
     };
     queue.push(words);
     s.speak(words);
   });
   const queue: SpeechSynthesisUtterance[] = [];
-  say(0, chosen);
+  say(Math.min(start, parts.length - 1), chosen);
 }
 
 type Results = ArrayLike<ArrayLike<{ transcript: string, confidence?: number }> & { isFinal: boolean }>;

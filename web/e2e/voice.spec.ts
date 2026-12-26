@@ -148,7 +148,7 @@ test('reading aloud can be stopped, and gives way to the microphone and to the n
   await speech(page);
   await visit(page);
   await page.goto('/genie');
-  await page.getByRole('button', { name: 'Read aloud' }).click();
+  await page.getByRole('button', { name: 'Read replies aloud' }).click();
   const stop = page.locator('main').getByRole('button', { name: 'Stop reading aloud' }), said = () => page.evaluate(() => window.said.length), last = () => page.evaluate(() => window.said.at(-1)!.text);
   await ask(page, 'masala dosa');
   await expect(stop).toBeVisible();
@@ -179,8 +179,47 @@ test('reading aloud can be stopped, and gives way to the microphone and to the n
   await box(page).getByRole('button', { name: 'Send to Genie' }).click();
   await expect.poll(said).toBeGreaterThan(before);
   expect(await last()).not.toBe('');
-  await page.getByRole('button', { name: 'Read aloud', exact: true }).click();
+  await page.getByRole('button', { name: 'Read replies aloud', exact: true }).click();
   await expect(stop).toHaveCount(0);
+});
+
+test('V-01: a reply can be paused, resumed, heard again and heard later, never twice at once, and ends with the page', async ({ page }) => {
+  await speech(page);
+  await visit(page);
+  // Not read by itself. One press reads this reply.
+  await ask(page, 'masala dosa');
+  const bar = page.getByRole('group', { name: 'Reading aloud' }), said = () => page.evaluate(() => window.said.map(s => s.text)), press = (name: string) => bar.getByRole('button', { name }).click();
+  await expect(bar).toHaveCount(0);
+  expect(await said()).toEqual([]);
+  await page.getByRole('button', { name: 'Listen' }).last().click();
+  await expect(bar.getByRole('status')).toHaveText('Reading aloud');
+  const all = await said();
+  expect(all.length).toBeGreaterThan(1);
+  // Paused in the second piece, it goes on with that piece.
+  await page.evaluate(() => window.said[0]!.done());
+  const quiet = await page.evaluate(() => window.quiet);
+  await press('Pause');
+  await expect(bar.getByRole('status')).toHaveText('Paused');
+  expect(await page.evaluate(() => window.quiet)).toBeGreaterThan(quiet);
+  await healthy(page);
+  await press('Resume');
+  expect((await said()).slice(all.length)).toEqual(all.slice(1));
+  await press('Start again');
+  expect((await said()).slice(-all.length)).toEqual(all);
+  await page.evaluate(() => window.said.at(-1)!.done());
+  await expect(bar.getByRole('status')).toHaveText('Read to the end');
+  await press('Read again');
+  await expect(bar.getByRole('status')).toHaveText('Reading aloud');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await fits(page);
+  // Another page is no place for this voice.
+  const before = await page.evaluate(() => window.quiet);
+  await page.getByRole('navigation', { name: 'Main, mobile' }).getByRole('link', { name: 'Explore' }).click();
+  await expect(bar).toHaveCount(0);
+  expect(await page.evaluate(() => window.quiet)).toBeGreaterThan(before);
+  await page.goBack();
+  await expect(page.locator('.turn').last()).toBeVisible();
+  await expect(bar).toHaveCount(0);
 });
 
 test('without speech in the browser there is no button that does nothing', async ({ page }) => {
@@ -188,7 +227,7 @@ test('without speech in the browser there is no button that does nothing', async
   await visit(page);
   await ask(page, 'masala dosa');
   await expect(page.locator('.lead')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Speak instead|Read aloud|Stop reading/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Speak instead|Read replies aloud|Listen|Stop reading/ })).toHaveCount(0);
 });
 
 test('speaking fits a small phone, also on its side', async ({ page }) => {

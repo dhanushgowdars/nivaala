@@ -323,8 +323,53 @@ test('G-01, G-02, G-07, G-08: three people in three browsers see who chose what,
   await expect(page.getByRole('tab', { name: 'Genie’s plans' })).toHaveAttribute('aria-selected', 'true');
   await asha.locator('.gbar button').click();
   await expect(asha.getByRole('heading', { name: 'The whole order' })).toBeVisible();
+  // The host's own dish arrives first, so that no amount is rolling while colours are measured.
+  await expect(asha.locator('.gside')).toContainText('₹440', { timeout: 20_000 });
   await healthy(asha);
   await fits(asha);
   await shot(asha, 'group-phone');
   for (const p of [asha, ravi]) await p.context().close();
+});
+
+test('G-09: host and guest write to each other, unread messages are counted, text stays text, and whoever is removed is out', async ({ page, browser }) => {
+  test.slow();
+  await host(page);
+  const { link } = await start(page), asha = await friend(browser, link);
+  await join(asha);
+  await tab(page, 'Chat');
+  await expect(page.getByText('No messages yet.')).toBeVisible();
+  await page.getByLabel('Message to the group').fill('Order by one o’clock?');
+  await page.getByLabel('Message to the group').press('Enter');
+  await expect(page.getByRole('log')).toContainText('Order by one o’clock?');
+  await expect(asha.getByRole('tab', { name: 'Chat 1 new' })).toBeVisible({ timeout: 20_000 });
+  await asha.getByRole('tab', { name: /^Chat/ }).click();
+  await expect(asha.getByRole('log')).toContainText('Host');
+  await expect(asha.getByRole('tab', { name: 'Chat', exact: true })).toBeVisible();
+  const nasty = '<img src=x onerror="document.title=1"> <b>bold</b> javascript:alert(1)';
+  await asha.getByLabel('Message to the group').fill(nasty);
+  await asha.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByRole('log')).toContainText(nasty, { timeout: 20_000 });
+  expect(await page.locator('.gchat img, .gtext b, .gtext a').count()).toBe(0);
+  await expect(page.locator('.gchat li').last()).toContainText('Asha');
+  // A lost connection keeps the words, and sending again writes them once.
+  await asha.route('**/messages', r => r.abort());
+  await asha.getByLabel('Message to the group').fill('No onions please');
+  await asha.getByRole('button', { name: 'Send' }).click();
+  await expect(asha.getByRole('alert')).toContainText('Not sent');
+  await asha.unroute('**/messages');
+  await asha.getByRole('button', { name: 'Send' }).click();
+  await expect(asha.getByRole('log').getByText('No onions please')).toHaveCount(1);
+  await asha.getByLabel('Message to the group').fill('x'.repeat(501));
+  await expect(asha.getByRole('alert')).toContainText('Too long by 1');
+  await expect(asha.getByRole('button', { name: 'Send' })).toBeDisabled();
+  await healthy(page);
+  await healthy(asha);
+  await fits(asha);
+  await shot(page, 'chat');
+  await shot(asha, 'chat-phone');
+  await tab(page, 'People');
+  await page.getByRole('button', { name: 'Remove Asha' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(asha.getByRole('log')).toHaveCount(0, { timeout: 20_000 });
+  await asha.context().close();
 });

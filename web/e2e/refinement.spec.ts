@@ -112,7 +112,7 @@ test('trade-offs between versions are the real differences', async ({ page }) =>
   await page.goto('/dish/masala-dosa?d=D9002');
   const trade = page.locator('.trade');
   await expect(trade).toContainText('₹75 less');
-  await expect(trade).toContainText(/Standard from Dosa Point\s*₹95/);
+  await expect(trade).toContainText(/Regular listing from Dosa Point\s*₹95/);
   await expect(page.getByText(/Portion sizes are not listed/)).toBeVisible();
   await expect(page.locator('.kv li').filter({ hasText: 'Lowest price' })).toContainText('₹95');
 });

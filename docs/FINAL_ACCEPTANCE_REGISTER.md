@@ -23,7 +23,7 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 | R-07 | Dinner for two gives two identical mains in every offer | S2 | A pair of mains is built but loses to the same dish twice | local | One offer has two different mains. `tests/owner-review.test.mjs` |
 | R-08 | Mains, light meals, breakfast, snacks, street food, starters, sides, desserts and drinks are told apart, everywhere alike | S2 | One table exists (`taxonomy.ts`), and not every surface uses it | local | Starters and plain rice are no meal by themselves. Every surface reads `taxonomy.ts`. `tests/owner-review.test.mjs` |
 | R-09 | Surprise me, then "cheaper", gives nothing | S2 | Seen: it looks below the cheapest dish shown, and there is none | local | The cheapest is named and stays on screen. `tests/owner-review.test.mjs` |
-| R-10 | Components can be replaced and counted, cheaper and faster compared, serving sizes never invented | S2 | | open | |
+| R-10 | Components can be replaced and counted, cheaper and faster compared, serving sizes never invented | S2 | | local | Meals are replaced, removed, scaled and compared by code (8E); a kitchen of a plan is edited on its page (9B-B). `tests/meals.test.mjs`, `plan.spec.ts`, `mealplans.spec.ts`. Menus list no portions, and Genie says so |
 
 ### Several kitchens as orders (3)
 
@@ -51,8 +51,8 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 | C-07 | Smart Repeat is easy to find on Home, in Genie and at past orders | S2 | | local | A card on Home and in Genie names the last delivered order; Repeat stays at each past order. `web/src/features.tsx`, `web/e2e/smart.spec.ts` |
 | C-08 | Typing moves the conversation | S2 | | local | The browser scrolled for the padding under the box. `web/e2e/owner.spec.ts` |
 | C-09 | New replies are followed only near the end, with a way to jump to the latest, and the place is kept on return | S2 | | local | Latest message button, and the place is kept. `tests/owner-review.test.mjs` |
-| C-10 | Wording: no raw marks, no repeats, "Together" only for several orders, claims with their scope | S3 | | open | |
-| C-11 | Plans side by side on a desktop and stacked on a phone, kitchens told apart | S3 | | open | |
+| C-10 | Wording: no raw marks, no repeats, "Together" only for several orders, claims with their scope | S3 | | local | Cause of the repeats: the plan was written out above its own cards. Cards now replace it, amounts are named Item total, Order total, Kitchen subtotal or Combined total. `web/e2e/orders.spec.ts` |
+| C-11 | Plans side by side on a desktop and stacked on a phone, kitchens told apart | S3 | | local | Two kitchens beside each other from desktop width, one column on a phone. Positions measured in `web/e2e/orders.spec.ts` |
 
 ### Finding features (8)
 
@@ -75,21 +75,21 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 | G-06 | "Use this plan" seems to do nothing | S2 | | local | With food in front of everybody a plan had nobody to suggest anything to, and said nothing. Now it says so and offers no button. `web/e2e/groups.spec.ts` |
 | G-07 | Suggestions are easy to see, and their states are told | S2 | | local | Own suggestion on top of every section, and who still has to answer. `web/e2e/groups.spec.ts` |
 | G-08 | Three people in three separate browsers | S2 | | local | Three separate browser contexts. `web/e2e/groups.spec.ts` |
-| G-09 | Group chat for members and guests, safe and rate limited | S3 | | open | |
+| G-09 | Group chat for members and guests, safe and rate limited | S3 | | local | Migration 0014, `server/groups/chat.ts`: members and guests only, 500 characters, 12 a minute, the newest 200 kept, plain text. Never sent to a model. `tests/groupchat.test.mjs` 11, `groups.spec.ts` with two browsers |
 
 ### Orders, receipts, voice, look (12, 13)
 
 | ID | Finding | Sev | Cause | Status | Evidence, remaining |
 |---|---|---|---|---|---|
-| O-01 | Past orders cannot be opened again easily | S2 | | open | |
-| O-02 | Details of every order: versions, prices, kitchen, city, history, group shares, orders of the same plan | S2 | | open | |
-| O-03 | Empty "Safety receipt" heading on a new group order | S2 | | open | |
-| O-04 | Versions are shown alike everywhere, and none is invented | S3 | | open | |
-| V-01 | Read aloud: play, pause, resume, stop, replay, mute, with the state shown | S3 | | open | |
-| V-02 | Weather on Home: clear, attractive, honest when it is missing | S3 | | open | |
-| V-03 | Provider and licence text in a credits area | S3 | | open | |
-| V-04 | Picture for Thali, spacing, empty columns, labels | S3 | | open | |
-| V-05 | A Mysuru address with Mumbai as the city | S1 | | open | |
+| O-01 | Past orders cannot be opened again easily | S2 | | local | Track order and View details on every order, cancelled too; orders beyond fifty on request. `web/e2e/orders.spec.ts` |
+| O-02 | Details of every order: versions, prices, kitchen, city, history, group shares, orders of the same plan | S2 | | local | Unit price, history of a cancelled order, number, city, group size and place in a plan. `web/e2e/orders.spec.ts` |
+| O-03 | Empty "Safety receipt" heading on a new group order | S2 | | local | Cause: a closed `<details>` with nothing but its title. The title now has its result under it, cancelled and older orders included. `web/e2e/orders.spec.ts` |
+| O-04 | Versions are shown alike everywhere, and none is invented | S3 | | local | The word "Standard" was invented by the page. A dish without a version in its name is a "Regular listing". `refinement.spec.ts` |
+| V-01 | Read aloud: play, pause, resume, stop, replay, mute, with the state shown | S3 | | local | Pause, resume, start again, stop, and Listen under each reply. Ends with the page and before the microphone. `voice.spec.ts` with a stand-in for the voices; how a real device sounds is for the owner to hear |
+| V-02 | Weather on Home: clear, attractive, honest when it is missing | S3 | | local | Card on Home with temperature, condition, city, effect and a question for Genie; says so when there is no report. `weather.spec.ts` |
+| V-03 | Provider and licence text in a credits area | S3 | | local | Licence and changes in `/credits.html#weather`. The link to the provider stays beside its data, because the provider asks for it. `weather.spec.ts` |
+| V-04 | Picture for Thali, spacing, empty columns, labels | S3 | | local | Thali has a drawing and a colour. Plan and order cards respaced. `web/e2e/orders.spec.ts` |
+| V-05 | A Mysuru address with Mumbai as the city | S1 | | local | Cause: the address was once confirmed as being in Mumbai, and nothing showed that afterwards. The header, the place form and checkout keep saying it, with a way to change it. No address is looked up. `web/e2e/orders.spec.ts` |
 
 ### Pilot and release (14, 16)
 

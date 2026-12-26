@@ -68,6 +68,7 @@ export function PlaceNote() {
   const { data: profile } = useProfile();
   const ui = useUi();
   const found = profile?.address_names;
+  if (profile?.address_kept) return <p className="soft small">Your address mentions {profile.address_kept.name}. You said it is in {profile.city}, and this order goes there. <button className="link" onClick={() => ui.show(<PlaceDialog />)}>Change it</button></p>;
   return profile && found ? <p className="soft small">Your address mentions {found.name}, but this order is for {profile.city}. <button className="link" onClick={() => ui.show(<PlaceDialog />)}>Check the address</button></p> : null;
 }
 
@@ -101,6 +102,7 @@ function PlaceForm({ profile }: { profile: Profile }) {
   return <form className="form" onSubmit={e => { e.preventDefault(); if (named) return setAsked(true); void save(); }}>
     <label className="fl">City<select name="city" value={city} onChange={e => move(e.target.value as City)}>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>
     <label className="fl">Address{moved && ' (optional)'}<input name="address" required={!moved} maxLength={500} autoComplete="street-address" placeholder={moved ? `Your address in ${city}` : undefined} value={address} onChange={e => setAddress(e.target.value)} /></label>
+    {settled && profile.address_kept && <div className="alert"><b>This address mentions {profile.address_kept.name}.</b><p>You confirmed that it is in {city}. {profile.address_kept.served ? '' : `Nivaala does not deliver in ${profile.address_kept.name}. `}If that is wrong, change the address{profile.address_kept.served ? ' or the city' : ''}. Nivaala cannot look an address up.</p></div>}
     {found && <Mismatch found={found} city={city} onSwitch={() => setCity(found.name as City)} onKeep={() => { void save(true); }} />}
     {moved && !!cart?.items.length && <p className="alert">Your order is from a kitchen in {profile.city}, which cannot deliver to {city}. It stays in your order until you change it.</p>}
     <p className="soft">Nivaala delivers in {CITIES.slice(0, -1).join(', ')} and {CITIES.at(-1)}. Times are measured from the city centre.</p><button className="btn go wide" disabled={busy}>Deliver here</button></form>;

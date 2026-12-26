@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { api, ApiError, offline, type Limits, type Order, type Preview, type Profile } from './api.ts';
 import { Checked, Trip } from './checked.tsx';
 import { Lists } from './food.tsx';
-import { Mismatch, PlaceDialog } from './limits.tsx';
+import { Mismatch, PlaceDialog, PlaceNote } from './limits.tsx';
 import { Bill, OrderFrom } from './order.tsx';
 import { useLimits, useProfile, useRefresh } from './state.tsx';
 import { Icon, Loading, Photo, Roll, useTitle, useUi } from './ui.tsx';
@@ -59,7 +59,7 @@ export function Receipt({ a, checked, children }: { a: Approval, checked: string
 }
 export function ToHome({ preview: p, profile }: { preview: Preview['preview'], profile: Profile }) {
   const ui = useUi();
-  return <Trip eta={p.eta} place={<><b>{profile.address ?? p.destination.city}</b><span>{profile.address ? p.destination.city : 'No street address yet'}</span></>}><button className="btn line" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Add an address'}</button></Trip>;
+  return <Trip eta={p.eta} place={<><b>{profile.address ?? p.destination.city}</b><span>{profile.address ? p.destination.city : 'No street address yet'}</span></>}><button className="btn line" onClick={() => ui.show(<PlaceDialog />)}>{profile.address ? 'Change address' : 'Add an address'}</button>{profile.address_kept && <PlaceNote />}</Trip>;
 }
 
 /** The review of a group or of one kitchen of a plan. The food is fixed here and the personal cart plays no part. */

@@ -159,7 +159,7 @@ export function grouped<T extends { label: string, done: boolean, ok?: boolean, 
   }
   return out;
 }
-export const label = (d: Pick<Dish, 'name'>) => version(d.name) ?? 'Standard';
+export const label = (d: Pick<Dish, 'name'>) => version(d.name) ?? 'Regular listing';
 
 export const ended = (s?: Status) => s === 'DELIVERED' || s === 'CANCELLED';
 /** An order only moves forward. Of two copies the one with more steps counts, so a slow answer never takes a step back, and a repeated one changes nothing. */

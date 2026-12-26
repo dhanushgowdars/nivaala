@@ -4,7 +4,7 @@ export type City = 'Bengaluru' | 'Mumbai' | 'Delhi' | 'Hyderabad' | 'Chennai' | 
 export type User = { id: string, email: string | null };
 export type Profile = { /** What the site calls the person. Absent until they give one. */ name?: string, city: City, address: string | null, latitude: number, longitude: number, diet: Diet, allergens: string[], budget: number,
   /** Another city that the saved address names, until the person says that the address is right. */
-  address_names?: { name: string, served: boolean } };
+  address_names?: { name: string, served: boolean }, /** The same, after the person said the address is right. */ address_kept?: { name: string, served: boolean } };
 export type OrderLimits = { allergens: string[], diet?: Diet, max_total?: number, max_dish_price?: number };
 export type Limits = { saved: Pick<Profile, 'city' | 'diet' | 'allergens' | 'budget'>, order: OrderLimits };
 

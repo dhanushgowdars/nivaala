@@ -46,13 +46,16 @@ const mine = <T,>(key: string, path: string) => function useMine() {
 };
 export const useProfile = mine<Profile>('profile', 'profile');
 /** The weather where the food goes, or nothing. No page waits for it, a failure looks like unknown weather, and a report is dropped when its time is over. */
-export function useWeather() {
+/** known: false once the provider was asked and had nothing that is still true. Nothing is made up in its place. */
+export function useSkyNow() {
   const city = useProfile().data?.city;
   const { data } = useQuery({ queryKey: ['weather', city], enabled: !!city, staleTime: 4 * 60_000, refetchInterval: 5 * 60_000, retry: false,
     queryFn: () => api<{ city: string, weather: Weather | null }>('weather').catch(() => ({ city: city!, weather: null })) });
   const now = data?.weather;
-  return now && now.city === city && Date.parse(now.valid_until) > Date.now() ? now : undefined;
+  const report = now && now.city === city && Date.parse(now.valid_until) > Date.now() ? now : undefined;
+  return { report, city, asked: !!data };
 }
+export const useWeather = () => useSkyNow().report;
 export const useLimits = mine<Limits>('limits', 'limits');
 export const useOrders = mine<{ orders: Order[], total: number }>('orders', 'orders?limit=50');
 export const useMemory = mine<Memory>('memory', 'memory');

@@ -5,7 +5,7 @@ import type { Receipt } from '../orders/receipt.js';
 import type { GroupPlan, Proposal } from '../groups/party.js';
 import { boolean, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { check, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, check, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid, uniqueIndex } from 'drizzle-orm/pg-core';
 
 export const diet = pgEnum('diet', ['veg', 'jain', 'eggetarian', 'nonveg']);
 export const city = pgEnum('city', ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune']);
@@ -180,6 +180,20 @@ export const groupItems = pgTable('group_items', {
   primaryKey({ columns: [t.personId, t.dishId, t.shared] }), index().on(t.dishId),
   check('group_quantity', sql`${t.quantity} between 1 and 99`)
 ]);
+
+/** What members of a group wrote to each other (9B). Plain text. Only the newest are kept (server/groups/chat.ts), and all go with the group. */
+export const groupMessages = pgTable('group_messages', {
+  id: uuid().primaryKey(),
+  /** The order they arrived in. */
+  seq: bigint({ mode: 'number' }).generatedAlwaysAsIdentity().notNull().unique(),
+  groupId: uuid('group_id').notNull().references(() => groupOrders.id, { onDelete: 'cascade' }),
+  /** Nobody after the person left. The name they had then stays with what they wrote. */
+  personId: uuid('person_id').references(() => groupPeople.id, { onDelete: 'set null' }),
+  name: text().notNull(),
+  host: boolean().notNull(),
+  text: text().notNull(),
+  created: timestamp({ withTimezone: true }).defaultNow().notNull()
+}, t => [index().on(t.groupId, t.seq), index().on(t.personId, t.created), check('group_message_text', sql`length(${t.text}) between 1 and 1000`)]);
 
 export const carts = pgTable('carts', {
   userId: owner().primaryKey(),

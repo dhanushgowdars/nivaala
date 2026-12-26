@@ -20,7 +20,7 @@ import { Dialog, DietMark, GenieMark, Heat, Icon, Loading, Photo, Rating, Roll, 
 import { allergen, cityHour, day, DIETS, dishLink, foodName, inr, listed, plural, SUITS, upTo } from '../words.ts';
 import { OrderStrip } from './Orders.tsx';
 import { MealCard } from '../meal.tsx';
-import { hush, useSpeaking } from '../speech.ts';
+import { Listen, Player } from '../player.tsx';
 import { canListen, VoiceDialog } from '../voice.tsx';
 import { forgetTalk, leftTalk } from '../trail.tsx';
 
@@ -30,7 +30,7 @@ export function Composer({ big, placeholder = 'Ask Genie for food', onSent }: { 
   const [text, setText] = useState('');
   const box = useRef<HTMLTextAreaElement>(null), long = useId();
   const over = text.trim().length - LONGEST;
-  const speaking = useSpeaking(), waiting = useWaiting();
+  const waiting = useWaiting();
   const type = (words: string) => { setText(words); box.current?.focus(); };
   const send = (words: string, unsure = false) => { if (!words.trim() || words.trim().length > LONGEST || working) return box.current?.focus(); ask(words, unsure); setText(''); onSent?.(); };
   // Grows with the message. Browsers with field-sizing do this in CSS.
@@ -38,7 +38,6 @@ export function Composer({ big, placeholder = 'Ask Genie for food', onSent }: { 
   return <form className={'composer' + (big ? ' big' : '')} onSubmit={e => { e.preventDefault(); send(text); }}>
     <textarea ref={box} rows={1} aria-label="Message to Genie" aria-invalid={over > 0} aria-describedby={over > 0 ? long : undefined} autoComplete="off" enterKeyHint="send" placeholder={placeholder} value={text} onChange={e => setText(e.target.value)}
       onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
-    {speaking && <button type="button" className="mic" aria-label="Stop reading aloud" title="Stop reading aloud" onClick={hush}><Icon name="mute" /></button>}
     {canListen && <button type="button" className="mic" aria-label="Speak instead" title="Speak instead" onClick={() => ui.show(<VoiceDialog waiting={waiting} onSend={(words, unsure) => working ? type(words) : send(words, unsure)} onEdit={words => type(words || text)} />)}><Icon name="mic" /></button>}
     <button className="send" aria-label="Send" title="Send" disabled={working || !text.trim() || over > 0}><Icon name="send" /></button>{over > 0 && <p className="long" id={long} role="status">Too long by {plural(over, 'character')}. Genie reads up to {LONGEST} at once.</p>}</form>;
 }
@@ -106,7 +105,7 @@ function Approval({ reply }: { reply: Reply }) {
   if (!current || !left) return <div className="alert"><b>{left ? 'Your order changed, so this check no longer counts.' : 'This check has expired.'}</b><p>Nothing was ordered.</p>
     {!!cart?.items.length && <button className="btn line" disabled={working} onClick={() => ask('order it')}>Check the order again</button>}</div>;
   return <section className="bill" aria-label="Order to approve">{stage === 2 ? <h3>One more yes</h3> : cart?.items[0] && <header><Sign id={cart.items[0].restaurant_id} name={cart.items[0].restaurant_name} size={48} /><h3>{cart.items[0].restaurant_name}</h3></header>}
-    {stage === 2 && <p>This order is above ₹2,000, so it needs a second approval.</p>}{cart?.items.length ? <Bill items={cart.items} /> : null}<p className="sum"><span>Total</span><b>{inr(total)}</b></p>
+    {stage === 2 && <p>This order is above ₹2,000, so it needs a second approval.</p>}{cart?.items.length ? <Bill items={cart.items} /> : null}<p className="sum"><span>Order total</span><b>{inr(total)}</b></p>
     <button className={'btn wide ' + (stage === 2 ? 'deep' : 'go')} disabled={working} onClick={() => ask('yes')}>{stage === 2 ? 'Yes, place' : 'Place'} order for {inr(total)}</button>
     <button className="btn quiet wide" disabled={working} onClick={() => ask('not now')}>Not yet</button><Countdown until={expires_at} /><PlaceNote /></section>;
 }
@@ -141,18 +140,20 @@ function Meals({ of, last, asks, hi, says }: { of: Combination[], last: boolean,
     {open && <div className="next">{button('', 'Another combination', hi ? 'koi aur combination dikhao' : 'another combination')}{button('', 'Cheaper', 'cheaper')}{button('', 'Faster', 'faster')}</div>}</>;
 }
 
+/** What is missing stands above already. */
+const why = (p: NonNullable<Reply['plans']>['options'][number]) => p.missing.length ? p.why.filter(w => !/^without | ke bina$|in place of| ki jagah /.test(w)) : p.why;
 const planNames = { recommended: 'Recommended', one: 'From one kitchen', cheaper: 'Cheaper', faster: 'Faster', other: 'Different food', partial: 'Only part of it', alternative: 'Closest alternative' };
 /** One kitchen compared with several. Each kitchen is added by itself, and so it is ordered by itself. */
 function Plans({ of, last, hi }: { of: NonNullable<Reply['plans']>, last: boolean, hi: boolean }) {
   const { ask, working } = useGenie();
   return <div className="plans">{of.options.map((p, i) => <section key={i} className="plan" aria-label={`Plan ${i + 1}`}>
-    <header><h3>{planNames[p.kind]}</h3><p className="soft">{p.parts.length === 1 ? 'One kitchen, one order' : `${p.parts.length} kitchens, ${p.parts.length} separate orders and deliveries`}</p></header>
+    <header><h3>Plan {i + 1}. {planNames[p.kind]}</h3><p className="soft">{p.parts.length === 1 ? 'One kitchen, one order' : `${p.parts.length} kitchens, ${p.parts.length} separate orders and deliveries`}</p></header>
     <p className="sum"><span>{p.parts.length > 1 ? 'Combined total' : 'Order total'}</span><b>{inr(p.total)}</b></p><p className="soft small">{inr(p.left)} left of {inr(Math.ceil(of.limit))}{of.spent > 0 && `, after ${inr(of.spent)} already ordered`}{p.missing.length > 0 && `. Without ${listed(p.missing)}`}{!!p.instead?.length && `, with ${listed(p.instead)} in its place`}</p>
-    {p.why.length > 0 && <p className="soft small why"><b>Why:</b> {p.why.join('; ')}.</p>}
-    <div className="meals">{p.parts.map((m, x) => <MealCard key={m.restaurant_id} of={m} label={`Plan ${i + 1}, ${m.restaurant}`} lead={p.parts.length > 1 ? `${x + 1}. ` : undefined} left={`About ${m.minutes} min for this delivery, an estimate`}>
+    {why(p).length > 0 && <p className="soft small why"><b>Why:</b> {why(p).join('; ')}.</p>}
+    <div className="meals">{p.parts.map((m, x) => <MealCard key={m.restaurant_id} of={m} sum={p.parts.length > 1 ? 'Kitchen subtotal' : undefined} label={`Plan ${i + 1}, ${m.restaurant}`} lead={p.parts.length > 1 ? `${x + 1}. ` : undefined} left={`About ${m.minutes} min for this delivery, an estimate`}>
       {m.ordered ? <p className="yes"><Icon name="check" size={16} />Ordered</p> : last && <button className="btn line wide" disabled={working} onClick={() => ask(hi ? `kitchen ${x + 1} of plan ${i + 1} add kar do` : `Add kitchen ${x + 1} of plan ${i + 1}`)}>Add from {m.restaurant}, {inr(m.total)}</button>}</MealCard>)}</div>
     {last && p.parts.length > 1 && !p.parts.some(m => m.ordered) && <button className="btn go wide" disabled={working} onClick={() => ask(hi ? `plan ${i + 1} order karo` : `Order plan ${i + 1}`)}>Order plan {i + 1} from {p.parts.length} kitchens, {inr(p.total)}</button>}</section>)}
-    <p className="soft small">A plan is not an order. Each kitchen is checked again, added only when you say so, and ordered only after you approve it.{of.until && ` Genie counts the kitchens together until ${new Date(of.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} (${day(of.until)}).`}</p></div>;
+    <p className="soft small">Each kitchen is checked again before anything is added, and ordered only after you approve it.{of.until && ` Genie counts the kitchens together until ${new Date(of.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} (${day(of.until)}).`}</p></div>;
 }
 
 /** A refused change always comes with ways forward. The cart is as it was until one is chosen. */
@@ -211,9 +212,10 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
   const list = [memory, daytime, weather, surprise].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, r.plans ? turn.text.replace(r.plans.text, '').trim() : turn.text);
   const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/m, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : summary ? withoutCart(turn.text) : current(turn.text, r.order, now);
-  const [lead, after] = last && r.tradeoff ? around(text) : r.meals ? aroundMeals(memoryless([weather?.says, r.plans?.text].reduce<string>((all, said) => said ? all.replace(said, '').trim() : all, text), r)) : [text, ''];
-  return <>{lead && <Rich>{lead}</Rich>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && !r.meals && <Rich>{after}</Rich>}{r.meals && <Meals of={r.meals} last={last} asks={r.asks} hi={r.language === 'hi'} says={after} />}
-    {r.plans && <Plans of={r.plans} last={last} hi={r.language === 'hi'} />}
+  const [lead, after] = last && r.tradeoff ? around(text) : r.meals ? aroundMeals(memoryless([weather?.says, r.plans?.text].reduce<string>((all, said) => said ? all.replace(said, '').trim() : all, text), r))
+    : r.plans && turn.text.includes(r.plans.text) ? turn.text.split(r.plans.text).map(part => weather ? part.replace(weather.says, '').trim() : part.trim()) as [string, string] : [text, ''];
+  return <>{lead && <Rich>{lead}</Rich>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && !r.meals && !r.plans && <Rich>{after}</Rich>}{r.meals && <Meals of={r.meals} last={last} asks={r.asks} hi={r.language === 'hi'} says={after} />}
+    {r.plans && <Plans of={r.plans} last={last} hi={r.language === 'hi'} />}{r.plans && !r.meals && after && <Rich>{after}</Rich>}
     {r.meals && r.memory && <p className="soft small say">{r.memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {daytime && <p className="soft small say">{daytime.says}</p>}
@@ -242,6 +244,7 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
     {summary && offer([['Order it', 'order it'], ['Make it two', 'make it two'], ['Something else', 'show me something else']])}
     {last && <Recover reply={r} />}
     {last && r.kind === 'unavailable' && <div className="next"><Link to="/explore">Browse dishes</Link><Link to="/orders">See my orders</Link></div>}
+    <Listen text={turn.text} language={r.language === 'hi' ? 'hi' : 'en'} />
     <Trace of={r} /></>;
 }
 
@@ -357,7 +360,7 @@ export function GeniePage() {
   const count = cart?.items.reduce((n, l) => n + l.quantity, 0) ?? 0;
   return <><div className="gh"><h1>{turns.length > 0 && <GenieMark size={34} />}Genie</h1>
     <button className="tool only-s" onClick={() => ui.show(<Dialog title="Conversations" side onClose={ui.close}><Conversations onOpen={ui.close} /></Dialog>)}><Icon name="history" size={20} /><span>Conversations</span></button>
-    {'speechSynthesis' in window && <button className="tool" aria-pressed={speak} onClick={() => setSpeak(!speak)}><Icon name={speak ? 'sound' : 'mute'} size={20} /><span>Read aloud</span></button>}</div>
-    {turns.length > 0 && <LimitsLine taste={tastes(turns)} onDrop={ask} busy={working} />}<Thread /><div className="cbar"><Latest />{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
+    {'speechSynthesis' in window && <button className="tool" aria-pressed={speak} onClick={() => setSpeak(!speak)}><Icon name={speak ? 'sound' : 'mute'} size={20} /><span>Read replies aloud</span></button>}</div>
+    {turns.length > 0 && <LimitsLine taste={tastes(turns)} onDrop={ask} busy={working} />}<Thread /><div className="cbar"><Latest /><Player />{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
 }
 export const useAskAnd = () => { const { ask } = useGenie(); const go = useNavigate(); return (words: string) => { ask(words); void go('/genie'); }; };

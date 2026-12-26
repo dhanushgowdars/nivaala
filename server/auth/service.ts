@@ -29,7 +29,9 @@ export function openQuestion({ city, address, addressConfirmed }: Pick<typeof pr
 
 function present({ userId, revision, budgetPaise, addressConfirmed, name, ...rest }: typeof profiles.$inferSelect) {
   const names = openQuestion({ ...rest, addressConfirmed });
-  return { ...(name ? { name } : {}), ...rest, budget: budgetPaise / 100, ...(names ? { address_names: names } : {}) };
+  return { ...(name ? { name } : {}), ...rest, budget: budgetPaise / 100, ...(names ? { address_names: names } : {}),
+    // They said that this address is in the delivery city. That is taken at their word and stays visible, because nothing here can look an address up.
+    ...(!names && otherCity(rest.address, rest.city) ? { address_kept: otherCity(rest.address, rest.city) } : {}) };
 }
 
 async function issue(db: NodePgDatabase, table: typeof sessions, userId: string, ttl = lifetime) {

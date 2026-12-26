@@ -59,10 +59,11 @@ function RepeatDialog({ id }: { id: string }) {
 const when = (at: string) => `${day(at)}, ${new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 const source = { saved: 'your saved setting', order: 'set for that order', group: 'the group’s budget', plan: 'what the rest of the plan left' };
 export function SafetyReceipt({ id }: { id: string }) {
-  const { data } = useQuery({ queryKey: ['receipt', id], queryFn: () => api<{ receipt: Receipt | null }>(`orders/${id}/receipt`) });
-  if (!data) return null;
+  const { data, error, refetch } = useQuery({ queryKey: ['receipt', id], queryFn: () => api<{ receipt: Receipt | null }>(`orders/${id}/receipt`) });
+  if (!data) return error ? <p className="soft small">The safety receipt cannot be read now. <button className="link" onClick={() => void refetch()}>Try again</button></p> : null;
   const r = data.receipt;
-  return <details className="receipt"><summary>Safety receipt</summary>{!r ? <p className="soft">No checks were recorded for this order. It was placed before receipts were kept.</p> : <>
+  // Closed, it says what it holds. A heading by itself looked like an empty one.
+  return <details className="receipt"><summary><span><b>Safety receipt</b><small>{r ? `Checked before ordering: ${[r.diet && 'diet', r.allergens && 'allergens', 'budget', `${r.prices.length} ${r.prices.length === 1 ? 'price' : 'prices'}`].filter(Boolean).join(', ')}` : 'Not recorded for this order'}</small></span></summary>{!r ? <p className="soft">No checks were recorded for this order. It was placed before receipts were kept.</p> : <>
     <dl className="facts2"><div><dt>Checked</dt><dd>{when(r.checked_at)}</dd></div><div><dt>Kitchen</dt><dd>{r.kitchen.name}, open and delivering in {r.kitchen.city}</dd></div>
       {r.diet && <div><dt>Diet</dt><dd>{r.diet.applied === 'nonveg' ? 'No restriction' : `${r.diet.applied}, ${source[r.diet.from]}`}</dd></div>}
       {r.allergens && <div><dt>Allergies avoided</dt><dd>{r.allergens.length ? r.allergens.map(a => `${a.name} (${source[a.from]})`).join(', ') : 'None set'}</dd></div>}
