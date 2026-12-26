@@ -391,3 +391,7 @@ Both routes take the sign-in of the other order routes, answer only for the call
 `GET /api/orders/:id/repeat` returns `{plan:{order_id,placed_at,restaurant,items,budget,beside,cart_version,cart_from?}}`. Each item has `dish_id,name,quantity,was,price?,in_cart`, `problems` (`gone`, `closed`, `city`, `diet`, `allergen`, `dish_limit`) and sometimes `replacement {dish_id,name,price,restaurant_id,restaurant}`. 404 for a group order, an unknown order and another person's. The cart is then changed with `POST /api/cart/items`, operation `add_meal` or `replace_with_meal`, with the expected prices and version.
 
 `GET /api/orders/:id/receipt` returns `{order_id,placed_at,cancelled_at,restaurant,receipt}`. `receipt` is null for an order placed before receipts were kept. Otherwise: `checked_at,kitchen,diet?,allergens?,budget{total,limit,from,each?},prices,listed_allergens,nothing_listed,approvals,group?`. A group order has no `diet`, `allergens` or `each`. No other order response changed.
+
+## Compared plans in chat (8G)
+
+A reply of `POST /api/chat` may carry `plans:{text,limit,spent,options}`. Each option has `kind` (`recommended`, `one`, `cheaper`, `faster`), `total`, `left`, `minutes`, `covers`, `missing`, `why` and `parts`, one for a kitchen, in the shape of an offered meal. `text` is the part of `reply` that says the same. No route and no MCP tool was added.

@@ -342,6 +342,12 @@ The reply names the reason: no answer, busy, the limit of the day, or this perso
 
 **Surprise** (`server/genie/surprise.ts`). Candidates come from the same searches as every list, so no limit is loosened. Food and families already ordered or just shown rank lower, then kitchen cuisine, meal of the day, weather and rating. A reason is given only for a signal that counted. When nothing new fits, the reply says so.
 
+### Multi-kitchen planning (8G)
+
+`server/genie/plan.ts`, pure, no model. A request is split into needs: a main course or the named foods or cuisines, and a dessert. Each kitchen offers its best, cheapest and fastest way to meet each need, the main course through the meal builder's `combine`. All combinations under the one limit and within three kitchens are compared: more of the request first, then fewer kitchens, then the points of the food. Several kitchens are recommended only when they cover what one cannot.
+
+A plan is kept in the conversation and changes nothing. "Add kitchen 1" looks every unordered part up again (price, availability, restrictions, the combined sum with what was ordered since) and then adds that one kitchen as an ordinary meal, with the same questions before a cart is replaced. Each order has its own checkout and approval. There is no combined checkout, and the combined budget is held by Genie, not by checkout.
+
 ### Preference memory (8C)
 
 `server/genie/memory.ts` reads the person's newest 20 delivered orders each time it is needed: not cancelled, 90 seconds old, placed after the last reset. What it learns is never stored, so it cannot disagree with the orders or outlive them. `preference_memory` holds one row per user with the two decisions of that person, `enabled` and `since`. No row means on.

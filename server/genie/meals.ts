@@ -33,6 +33,15 @@ const occasion = /\b(?:family|parivaar|friends?|dost\w*|party|office|team|guests
 const cuisines = ['south indian', 'north indian', 'chinese', 'healthy', 'seafood'];
 export const mildly = (message: string) => / (?:(?:not|less|isnt|dont|no|kam|zyada|bahut|without) (?:too |very |so |that |want |zyada )*(?:spicy|teekh\w*|tikh\w*)(?: (?:nahi|nahin|mat|na))?|mild|(?:spicy|teekh\w*|tikh\w*) (?:nahi|nahin|mat|na|kam)) /.test(spaced(message)) && !/ (?:zyada|bahut) (?:spicy|teekh\w*|tikh\w*) (?!nahi|nahin|mat|na)/.test(spaced(message));
 
+export const cuisinesSaid = (message: string) => cuisines.filter(c => spaced(message).includes(` ${c} `));
+export const sweetSaid = (message: string) => / (?:no|without|skip|bina) (?:any |a )?(?:desserts?|sweets?|meeth[aei]) | (?:desserts?|sweets?|meeth[aei]) (?:nahi|nahin|mat) /.test(spaced(message)) ? 'no' as const
+  : / (?:desserts?|sweet dish|meeth[aei]|mithai) /.test(spaced(message)) ? 'yes' as const : undefined;
+/** The foods a message names beside each other, at most three. */
+export function foodsSaid(message: string): string[] {
+  const bare = message.toLowerCase().replace(/\S+ log\w*(?: (?:ke|k) (?:liye|liy))?/g, ' ').replace(occasion, ' ');
+  const foods = bare.split(/\s(?:and|aur|with|plus|ke saath)\s|[&+]/).map(part => namedFood(part.replace(/\s+/g, ' ').trim())).filter(f => f && !onlyKind(f) && !mildlyOnly(f));
+  return [...new Set(foods)].slice(0, 3);
+}
 /** What kind of whole meal a message asks for, or nothing when it is about single dishes. */
 export function mealAsked(message: string): MealAsk | undefined {
   // "Butter Chicken (Combo)" is the name of one dish.
@@ -41,14 +50,12 @@ export function mealAsked(message: string): MealAsk | undefined {
   if (/^ (?:is|are|was|does|did|has|kya (?:ye|yeh|wo|woh)) | (?:no|not|dont|without|cancel|remove) (?:\w+ ){0,2}(?:combos?|combinations?) /.test(text)) return;
   const count = people(message) ?? 1, craving = wants(message);
   const said = mealSaid(message), time = said === 'lunch' || said === 'dinner' || said === 'breakfast' ? said : undefined;
-  const sweet = / (?:no|without|skip|bina) (?:any |a )?(?:desserts?|sweets?|meeth[aei]) | (?:desserts?|sweets?|meeth[aei]) (?:nahi|nahin|mat) /.test(text) ? 'no' as const : / (?:desserts?|sweet dish|meeth[aei]|mithai) /.test(text) ? 'yes' as const : undefined;
+  const sweet = sweetSaid(message);
   const complete = built.test(text), filling = craving?.[0] === 'filling' && !!time;
   const party = count > 1 && !craving?.includes('snacks') && (craving?.includes('dessert') ? / (?:meals?|lunch|dinner|breakfast) / : group).test(text);
   if (!complete && !filling && !party) return;
   const cuisine = cuisines.find(c => text.includes(` ${c} `));
-  const bare = message.toLowerCase().replace(/\S+ log\w*(?: (?:ke|k) (?:liye|liy))?/g, ' ').replace(occasion, ' ');
-  const foods = bare.split(/\s(?:and|aur|with|plus|ke saath)\s|[&+]/).map(part => namedFood(part.replace(/\s+/g, ' ').trim())).filter(f => f && !onlyKind(f) && !mildlyOnly(f));
-  const named = foods.length ? [...new Set(foods)].slice(0, 3) : undefined;
+  const foods = foodsSaid(message), named = foods.length ? foods : undefined;
   // "Biryani for two" is about one dish, and so is a filling one that was named.
   if (named && !complete) return;
   const side = / (?:no|without|bina) (?:any |a )?(?:sides?|starters?) | (?:only|just|sirf) (?:the |a )?main /.test(text) ? 'no' as const : / (?:sides?|starters?) /.test(text) ? 'yes' as const : undefined;

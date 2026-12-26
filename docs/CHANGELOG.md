@@ -2,6 +2,7 @@
 
 ## 26 December 2026
 
+- **8G, multi-kitchen planning**, on `p8e1-intelligence`, not deployed, no model called, no migration. Genie compares a meal from one kitchen with several, as a plan only. Each kitchen is added, checked out and approved by itself, under one budget.
 - **8F, repeat, safety receipt and surprise**, on `p8e1-intelligence`, not deployed, no model called. Migration 0012, additive, **not** on Neon. "Order again" shows today's prices and limits before anything is added. Every new order keeps a record of what was checked. "Surprise me" finds food not ordered before and says why. Eight MCP tools as before.
 
 ## 25 December 2026

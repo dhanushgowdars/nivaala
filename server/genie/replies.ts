@@ -10,6 +10,7 @@ import type { Learned, Memory, Why } from './memory.js';
 import type { Dish } from './types.js';
 import type { Receipt } from '../orders/receipt.js';
 import { sum, type Adding, type Problem, type RepeatLine, type RepeatPlan } from '../orders/repeat.js';
+import type { Plan } from './plan.js';
 import type { Evidence } from './surprise.js';
 
 // Every reply that code writes, in the user's language. Prices, times, items and status come from tool results only.
@@ -306,6 +307,39 @@ export function replies(lang: Language) {
       mains: (names_: string[]) => t(`New to you in these meals: ${spoken(names_.map(short), and)}.`, `In meals mein aapke liye naya: ${spoken(names_.map(short), and)}.`),
       ask: t('Say “another surprise”, “cheaper” or “faster”. Nothing is added unless you say so.', '“Ek aur surprise”, “cheaper” ya “faster” bolo. Aapke bole bina kuch add nahi hoga.'),
       none: t('I found nothing different that keeps your limits. Nothing changed.', 'Aapki limits mein kuch alag nahi mila. Kuch nahi badla.')
+    },
+
+    plan: {
+      name: (kind: Plan['kind'], kitchens: number) => ({ recommended: t('Recommended', 'Meri salah'), one: t('From one kitchen', 'Ek hi kitchen se'), cheaper: t('Cheaper', 'Sasta'), faster: t('Faster', 'Jaldi') })[kind] +
+        `: ${kitchens === 1 ? t('1 kitchen, 1 order', '1 kitchen, 1 order') : t(`${kitchens} kitchens, ${kitchens} separate orders`, `${kitchens} kitchens, ${kitchens} alag order`)}`,
+      /** Only what the numbers and the menus that were read can show. */
+      why(p: Plan, best: Plan): string[] {
+        const list = (of: string[]) => spoken(of.map(short), and), more = p.covers.filter(c => !best.covers.includes(c));
+        return [
+          ...(p.kind === 'recommended' && p.parts.length === 1 && !p.missing.length ? [t('one kitchen has all of it, so there is one order and one delivery', 'ek hi kitchen mein sab hai, to ek order aur ek delivery')] : []),
+          ...(p.kind === 'recommended' && p.parts.length > 1 ? [t(`no single kitchen I checked had ${list(p.covers)} together within your limits`, `jo kitchen maine dekhe unmein kisi ek ke paas aapki limits mein ${list(p.covers)} saath nahi mila`), t('each order needs its own approval and arrives on its own', 'har order ka alag approval aur alag delivery')] : []),
+          ...(p.kind === 'cheaper' ? [t(`${rupees(+(best.total - p.total).toFixed(2))} less`, `${rupees(+(best.total - p.total).toFixed(2))} kam`)] : []),
+          ...(p.kind === 'faster' ? [t(`the last delivery about ${best.minutes - p.minutes} minutes sooner`, `aakhri delivery lagbhag ${best.minutes - p.minutes} minute pehle`)] : []),
+          ...(p.missing.length ? [t(`without ${list(p.missing)}`, `${list(p.missing)} ke bina`)] : []), ...(more.length && p.kind !== 'recommended' ? [] : [])];
+      },
+      part: (n: number, of: number, kitchen: string, items: string, total: number, minutes: number, ordered: boolean) =>
+        `${of > 1 ? t(`Kitchen ${n}, `, `Kitchen ${n}, `) : ''}${short(kitchen)}: ${items}. ${rupees(total)}, ${t(`about ${minutes} min`, `lagbhag ${minutes} min`)}${ordered ? t(', already ordered', ', order ho chuka') : ''}`,
+      total: (total: number, limit: number, spent: number) => t(`Together ${rupees(total)}, ${rupees(+(limit - total - spent).toFixed(2))} left of ${rupees(limit)}${spent ? `, after ${rupees(spent)} already ordered` : ''}.`,
+        `Sab milakar ${rupees(total)}, ${rupees(limit)} mein se ${rupees(+(limit - total - spent).toFixed(2))} bachega${spent ? `, ${rupees(spent)} ke order ke baad` : ''}.`),
+      lead: t('I compared one kitchen with several. This is a plan and not an order.', 'Maine ek kitchen aur kai kitchens ko compare kiya. Yeh sirf plan hai, order nahi.'),
+      ask: (several: boolean) => several ? t('Nothing is added yet. Say “add kitchen 1” to start. Each kitchen is checked again, goes in the cart only on your word, and is ordered only after you approve it. Times are estimates for each kitchen, not promises.',
+        'Abhi kuch add nahi hua. Shuru karne ke liye “add kitchen 1” bolo. Har kitchen dobara check hoga, aapke kehne par hi cart mein jayega, aur approval ke baad hi order hoga. Time sirf andaza hai.')
+        : t('Nothing is added yet. Say “add kitchen 1” to put it in your cart. Times are estimates, not promises.', 'Abhi kuch add nahi hua. Cart mein daalne ke liye “add kitchen 1” bolo. Time sirf andaza hai.'),
+      none: t('No kitchen I checked has any of that within your diet, allergens and limits. I added nothing.', 'Jo kitchen maine dekhe unmein aapki diet, allergens aur limits mein yeh nahi mila. Maine kuch add nahi kiya.'),
+      added: (n: number, of: number) => n < of ? t(`That is kitchen ${n} of ${of}. Check out and approve it, then say “next kitchen”.`, `Yeh ${of} mein se kitchen ${n} hai. Ise check out karke approve karo, phir “next kitchen” bolo.`)
+        : t(`That is kitchen ${n} of ${of}.`, `Yeh ${of} mein se kitchen ${n} hai.`),
+      over_: t('That plan is over, because prices and kitchens may have changed. Ask again and I will compare afresh.', 'Woh plan khatam ho gaya. Dobara maango, main naya compare karunga.'),
+      done: (spent: number) => t(`Every kitchen of the plan has been ordered, ${rupees(spent)} in all.`, `Plan ke saare kitchens order ho chuke, kul ${rupees(spent)}.`),
+      stale: (names_: string[]) => t(`${spoken(names_.map(short), and)} can no longer be had as planned, so I added nothing. Ask again and I will compare afresh.`, `${spoken(names_.map(short), and)} ab plan jaisa nahi mil sakta, isliye kuch add nahi kiya. Dobara maango.`),
+      price: (moved: { name: string, was: number, now: number }[]) => t(`A price changed: ${moved.map(m => `${short(m.name)} is now ${rupees(m.now)}, was ${rupees(m.was)}`).join('; ')}. I added nothing. Say it again to add at this price.`,
+        `Daam badla: ${moved.map(m => `${short(m.name)} ab ${rupees(m.now)}, pehle ${rupees(m.was)}`).join('; ')}. Kuch add nahi kiya. Is daam par chahiye to dobara bolo.`),
+      over: (total: number, spent: number, limit: number) => t(`The rest of the plan costs ${rupees(total)}${spent ? ` and ${rupees(spent)} is already ordered` : ''}, over ${rupees(limit)}. I added nothing.`, `Baaki plan ${rupees(total)} ka hai${spent ? ` aur ${rupees(spent)} ka order ho chuka` : ''}, ${rupees(limit)} se zyada. Kuch add nahi kiya.`),
+      which: (of: number) => t(`This plan has ${of} ${of === 1 ? 'kitchen' : 'kitchens'}. Which one?`, `Is plan mein ${of} kitchen hain. Kaunsa?`)
     },
 
     meal: {

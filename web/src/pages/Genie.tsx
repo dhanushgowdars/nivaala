@@ -139,6 +139,19 @@ function Meals({ of, last, asks, hi, says }: { of: Combination[], last: boolean,
     {open && <div className="next">{button('', 'Another combination', hi ? 'koi aur combination dikhao' : 'another combination')}{button('', 'Cheaper', 'cheaper')}{button('', 'Faster', 'faster')}</div>}</>;
 }
 
+const planNames = { recommended: 'Recommended', one: 'From one kitchen', cheaper: 'Cheaper', faster: 'Faster' };
+/** One kitchen compared with several. Each kitchen is added by itself, and so it is ordered by itself. */
+function Plans({ of, last, hi }: { of: NonNullable<Reply['plans']>, last: boolean, hi: boolean }) {
+  const { ask, working } = useGenie();
+  return <div className="plans">{of.options.map((p, i) => <section key={i} className="plan" aria-label={`Plan ${i + 1}`}>
+    <header><h3>{planNames[p.kind]}</h3><p className="soft">{p.parts.length === 1 ? 'One kitchen, one order' : `${p.parts.length} kitchens, ${p.parts.length} separate orders and deliveries`}</p></header>
+    <p className="sum"><span>Together</span><b>{inr(p.total)}</b></p><p className="soft small">{inr(p.left)} left of {inr(Math.ceil(of.limit))}{of.spent > 0 && `, after ${inr(of.spent)} already ordered`}{p.missing.length > 0 && `. Without ${p.missing.join(' and ')}`}</p>
+    {p.why.length > 0 && <p className="soft small why"><b>Why:</b> {p.why.join('; ')}.</p>}
+    <div className="meals">{p.parts.map((m, x) => <MealCard key={m.restaurant_id} of={m} label={`Plan ${i + 1}, ${m.restaurant}`} lead={p.parts.length > 1 ? `${x + 1}. ` : undefined} left={`About ${m.minutes} min for this delivery, an estimate`}>
+      {m.ordered ? <p className="yes"><Icon name="check" size={16} />Ordered</p> : last && <button className="btn line wide" disabled={working} onClick={() => ask(hi ? `kitchen ${x + 1} of plan ${i + 1} add kar do` : `Add kitchen ${x + 1} of plan ${i + 1}`)}>Add from {m.restaurant}, {inr(m.total)}</button>}</MealCard>)}</div></section>)}
+    <p className="soft small">A plan is not an order. Each kitchen is checked again, added only when you say so, and ordered only after you approve it.</p></div>;
+}
+
 /** A refused change always comes with ways forward. The cart is as it was until one is chosen. */
 function Recover({ reply: r }: { reply: Reply }) {
   const { ask, working } = useGenie();
@@ -192,11 +205,12 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
   // Why past orders counted stands right above the list it is about, never out of sight below it.
   const memory = first && r.memory, daytime = first && r.daytime, weather = (first || r.meals) && r.weather;
   const surprise = first && r.surprise;
-  const list = [memory, daytime, weather, surprise].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, turn.text);
+  const list = [memory, daytime, weather, surprise].reduce((all, why) => why ? all.replace(why.says, '').trim() : all, r.plans ? turn.text.replace(r.plans.text, '').trim() : turn.text);
   const text = first ? prose(list).replace(/^(?:Here is what I found:|Yeh mila:)/m, () => opening(r.options!, r.language === 'hi'))
     : last && r.awaiting_approval ? turn.text.split('\n').filter(line => !/^\s*(?:\d+ × |Total\b|Order preview$|This order is above|Yeh order ₹2,000|Nothing is ordered yet|Abhi kuch order)/.test(line)).join('\n').trim() : summary ? withoutCart(turn.text) : current(turn.text, r.order, now);
-  const [lead, after] = last && r.tradeoff ? around(text) : r.meals ? aroundMeals(memoryless(weather ? text.replace(weather.says, '').trim() : text, r)) : [text, ''];
+  const [lead, after] = last && r.tradeoff ? around(text) : r.meals ? aroundMeals(memoryless([weather?.says, r.plans?.text].reduce<string>((all, said) => said ? all.replace(said, '').trim() : all, text), r)) : [text, ''];
   return <>{lead && <Rich>{lead}</Rich>}{last && r.tradeoff && <Chooser of={r.tradeoff} />}{after && !r.meals && <Rich>{after}</Rich>}{r.meals && <Meals of={r.meals} last={last} asks={r.asks} hi={r.language === 'hi'} says={after} />}
+    {r.plans && <Plans of={r.plans} last={last} hi={r.language === 'hi'} />}
     {r.meals && r.memory && <p className="soft small say">{r.memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {memory && <p className="soft small say">{memory.says} <Link to="/profile">See what Genie remembers</Link></p>}
     {daytime && <p className="soft small say">{daytime.says}</p>}

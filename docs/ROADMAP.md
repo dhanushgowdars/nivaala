@@ -76,7 +76,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | X-02 | Smart repeat of a previous meal (8F.1) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts. [8F](#advanced-intelligence-8f) | English and Hinglish, own orders only, never a group order, checked again today, differences said, a replacement only when asked, nothing added without a yes | Done |
 | X-03 | Safety receipt that lasts (8F.2) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts. Migration 0012, not on Neon | Records the checks and approvals of each order at checkout. Older orders say that there is no record | Done |
 | X-04 | Surprise me (8F.3) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts | New food within every limit, reasons from real signals, cheaper and faster, nothing added | Done |
-| X-05 | Smart multi-kitchen meal planning | Stretch, **the next milestone** | Compares real plans from one and from several kitchens, with separate times and orders, marked as planning only. One cart, one kitchen, as now | 30–60 min |
+| X-05 | Smart multi-kitchen meal planning (8G) | **Built and TESTED on this computer, waiting for review**: plan.test.mjs, plan-cities.test.mjs, plan.spec.ts. [8G](#multi-kitchen-planning-8g) | One kitchen compared with several, planning only, separate times and orders. One cart, one kitchen, as before. The last planned feature | Done |
 | X-06 | A cart for each kitchen | Deferred | Needs the developer's explicit approval and a design for budget, consent, tracking and failures | 2–4 h or more |
 | X-07 | One checkout for several kitchens | Deferred | Needs explicit approval. Must solve partial failure, approval and each kitchen's lifecycle | 4–8 h or more |
 
@@ -157,6 +157,21 @@ Built on `a46b083`. TESTED on this computer: scripted model that is given no ste
 | Receipt written inside the checkout transaction, with price, budget, diet, allergens, kitchen, approvals and the second one above ₹2,000 | TESTED | Only for orders placed with 0012. Not offered over MCP. A record in the database, not signed |
 | Group receipt says nothing of what one person set | TESTED | |
 | Surprise: new dishes or a meal, other, cheaper, faster, reasons from orders, time, weather and rating, nothing added | TESTED | Rules with weights set by hand, not measured with people. Recent suggestions count within one conversation. With preference memory off, orders are not read for it |
+
+## Multi-kitchen planning (8G)
+
+Built on `ab952c6`. TESTED on this computer: scripted model that is given no step, Chrome, the official catalogue in all six cities, no request to a real model, nothing on Neon, nothing deployed. No migration, no ninth tool, no change to a published field.
+
+| Requirement | State | Limits |
+|---|---|---|
+| A dessert with a meal, foods or cuisines that need different kitchens, "from two restaurants", English and Hinglish | TESTED | Read by rules. Other wording goes to the model, which cannot plan |
+| One kitchen compared with several, one kitchen kept when it covers as much | TESTED | Each kitchen offers its best, cheapest and fastest, so the comparison is not exhaustive. At most 3 kitchens, 4 parts of a meal, 12 menus |
+| Cheaper (₹30 or a tenth less), faster (10 minutes) and one-kitchen alternatives | TESTED | |
+| Itemized prices, per-kitchen sums, total, what is left, a time for each delivery, reasons | TESTED | Totals are dish prices, as the simulated checkout charges. Times are estimates |
+| Diet, allergens, city, availability, budget on every part | TESTED | The preferences of the signed-in person. Diets of different eaters are not planned apart, group ordering stays one kitchen |
+| Nothing added by comparing, each kitchen looked up again and added on its own, no silent replacement | TESTED | |
+| One budget for all kitchens, orders placed since counted | TESTED | Held by Genie while the plan lasts (60 minutes, one conversation). Checkout itself limits each order, not the sum |
+| Preference memory counts and is named when it changes the recommendation | Built | No test of its own. Weather is not counted in plans |
 
 ## Audit corrections (8E.3A)
 
@@ -493,7 +508,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Smart repeat of a previous meal | Optional, X-02 | TESTED | tests/smart.test.mjs, smart.spec.ts, [8F](#advanced-intelligence-8f) | Review |
 | Safety receipt | Optional, X-03 | TESTED | The same. Migration 0012 on Neon at release | Review |
 | Surprise me | Optional, X-04 | TESTED | The same | Review |
-| Multi-kitchen meal planning | Stretch, X-05 | PROPOSED, stretch | | Decision |
+| Multi-kitchen meal planning | Stretch, X-05 | TESTED | tests/plan*.test.mjs, plan.spec.ts, [8G](#multi-kitchen-planning-8g) | Review |
 | A cart for each kitchen | Future, X-06 | DEFERRED | | Explicit approval |
 | Checkout across kitchens | Future, X-07 | DEFERRED | | Explicit approval |
 

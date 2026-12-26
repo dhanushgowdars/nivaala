@@ -5,6 +5,7 @@ import type { Marked, Said } from './sky.js';
 import type { Suit } from '../commerce/taxonomy.js';
 import type { Meal } from './daytime.js';
 import type { Meal as Combination, Offer } from './meals.js';
+import type { Plan, PlanAsk } from './plan.js';
 import type { OpenTradeoff, Tradeoff } from './tradeoffs.js';
 
 export type Diet = 'veg' | 'jain' | 'eggetarian' | 'nonveg';
@@ -80,6 +81,8 @@ export type ConversationState = {
   people?: number,
   /** The meals offered last. They are looked up again before anything is added. See meals.ts. */
   meals?: Offer,
+  /** The plans compared last (8G). known: the orders that were there before, so later ones count against limit. chosen: the plan whose food was added. */
+  plans?: { list: Plan[], ask: PlanAsk, limit: number, known: string[], chosen?: number, until: string },
   /** The earlier order offered last. seen: how it looked then, so a yes counts for what was shown. told: that adding would replace the cart. */
   repeat?: { order_id: string, dishes: string[], usual: boolean, replacements: boolean, seen: string, told: boolean, until: string },
   /** The list on screen was a surprise, so "another" and "cheaper" ask for a surprise again. */
@@ -138,6 +141,9 @@ export type TurnResult = {
   asks?: string,
   /** Whole meals from one kitchen each. limit is what the order may cost, left what remains of it with everything else in the cart. */
   meals?: (Combination & { limit: number, left: number, why: string[] })[],
+  /** Meals compared across kitchens. text is the part of the reply that says the same as these, so a page that draws them can leave it out.
+      spent: what orders of this plan have cost already. */
+  plans?: { text: string, limit: number, spent: number, options: (Omit<Plan, 'parts'> & { left: number, why: string[], parts: (Combination & { limit: number, left: number, why: string[], ordered?: boolean })[] })[] },
   /** The limits exclude each other. What each way out costs, and what never changes. */
   tradeoff?: Tradeoff,
   /** outside: the message was not about food, so nothing was done. mixed: only its food part was handled. */

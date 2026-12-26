@@ -57,6 +57,8 @@ export type Change = { limit: 'price' | 'time' | 'rating' | 'spice', kind: 'orde
 export type Tradeoff = { subject: string, choices: { id: string, say: string, dish: Dish, changes: Change[] }[], fixed: { diet?: Diet, allergens: string[], budget: number } };
 /** Several dishes of one kitchen that make a meal. left is what remains of limit with everything else in the cart. */
 export type Combination = { restaurant_id: string, restaurant: string, cuisine: string, rating?: number, items: (Dish & { quantity: number, role: string })[], total: number, minutes: number, limit: number, left: number, why: string[] };
+/** Meals compared across kitchens. Nothing in it is in the cart. */
+export type Plan = { kind: 'recommended' | 'one' | 'cheaper' | 'faster', total: number, left: number, minutes: number, missing: string[], why: string[], parts: (Combination & { ordered?: boolean })[] };
 export type Reply = {
   reply: string, kind: 'options' | 'question' | 'refusal' | 'cart' | 'preview' | 'order' | 'cancelled' | 'unavailable' | 'answer', asks?: string, language: 'en' | 'hi',
   /** Past orders counted in this list. `says` is the sentence of the reply that explains how. */
@@ -71,6 +73,8 @@ export type Reply = {
   looking?: { max_price: number, max_total?: number, max_dish_price?: number },
   /** A change refused because of money. */
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
+  /** `text` says in words what the cards show. */
+  plans?: { text: string, limit: number, spent: number, options: Plan[] },
   /** An earlier order offered again, what was chosen of it and what a yes would add. */
   repeat?: RepeatPlan & { chosen: string[], add: { dish_id: string }[] },
   receipt?: { order_id: string },

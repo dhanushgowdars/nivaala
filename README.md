@@ -46,6 +46,7 @@ Connect a client with that token: [settings for each client](#connect-your-own-c
 | Group ordering: friends join by link and choose within their own limits, the host approves (8E.4) | Built |
 | Group planning: kitchens compared for everybody, a suggestion for each person, readiness (8E.4B) | Built |
 | Smart repeat, safety receipt, surprise me (8F) | Built |
+| One kitchen compared with several, as a plan (8G) | Built |
 
 **When the AI model does not answer,** ordering, cart, tracking and cancelling go on. Plain requests for food are then read by rules, and the reply says so.
 

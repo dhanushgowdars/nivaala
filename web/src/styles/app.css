@@ -879,6 +879,10 @@ p.small:is(.rb>*,.db>*,.rcpt *){margin-top:10px;text-align:center}
 .facts2 dd{margin:0;font-weight:600}
 .oh{margin-top:28px}
 .quick{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.plans{display:grid;gap:18px;margin-top:14px}
+.plan{border-top:2px solid var(--pea);padding-top:12px}
+.plan header h3{margin:0;color:var(--pea)}
+.plan header p{margin:2px 0 0}
 .again-list{list-style:none;padding:0;margin:14px 0}
 .again-list li{padding:10px 0;border-bottom:1px solid #0000001a}
 .again-list label,.again-list li>p:first-child{display:flex;gap:12px;align-items:center;min-height:44px;margin:0}

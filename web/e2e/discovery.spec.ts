@@ -264,7 +264,7 @@ test('one estimate everywhere, and the simulation is never called a delivery tim
   await healthy(page);
   await page.getByRole('button', { name: /^Place order/ }).click();
   await expect(page.locator('.simu')).toContainText(`about 90 seconds in all. A real trip was estimated at ${minutes} minutes.`);
-  await expect(page.locator('.facts2')).toContainText(`${minutes} min: ${cook} to cook, ${ride} to travel`);
+  await expect(page.locator('.facts2').first()).toContainText(`${minutes} min: ${cook} to cook, ${ride} to travel`);
   await page.getByRole('button', { name: 'Cancel this order' }).click();
   await expect(page.locator('.simu')).toContainText('Orders are simulated.');
 });
