@@ -196,6 +196,24 @@ Each finding of the owner's review, with its state and evidence, is in the [fina
 
 Findings P-01 to P-14 are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1b-the-owners-second-review-phase-9b2). No migration, no MCP tool, no model, nothing deployed.
 
+### Third review (9C)
+
+| Part | State | Evidence |
+|---|---|---|
+| Requests read into parts, with words from the menus, the same with and without a provider | TESTED | `tests/interpret.test.mjs`, `scripts/evaluation/language/`: held-out 281 → 408 of 486 without a provider |
+| Relevant alternatives only, references, no old wishes with a new subject | TESTED | Same, `tests/tradeoffs.test.mjs`, `tests/conversation.test.mjs` |
+| An address before every order from the site | TESTED | `tests/release.test.mjs`, `web/e2e/corrections.spec.ts` |
+| Budgets, meal plans to finish, order details, profile, groups, chat, receipts, weather | TESTED | `web/e2e/corrections.spec.ts`, `web/e2e/mealplans.spec.ts`, `web/e2e/groups.spec.ts` |
+| 16 features in six cities | TESTED | `tests/six-cities.test.mjs`, [matrix](FINAL_ACCEPTANCE_REGISTER.md#every-feature-in-every-city) |
+
+Open from 9C:
+
+- [ ] The same evaluation with the genuine model, after the pilot and with approval.
+- [ ] The broader evaluation proposed before, with requests written by people who do not know the code. The present held-out part has the same author as the rules.
+- [ ] Images and dislikes in unusual words: 18 of 48 and 22 of 36 held-out answers right.
+
+Findings T-01 to T-21 are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1c-the-owners-third-review-phase-9c).
+
 ## Integration and quality (9A)
 
 On `ae1561d`. TESTED on this computer with a scripted model: `tests/intent.test.mjs`. No request to a real model, nothing on Neon, nothing deployed. No migration, no MCP tool.

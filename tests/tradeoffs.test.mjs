@@ -12,7 +12,7 @@ const source = {
   dishes: [food('D6001', 'R601', 'Veg Biryani', 260, { prep_minutes: 20 }), food('D6002', 'R602', 'Veg Biryani', 180, { prep_minutes: 48 }), food('D6003', 'R603', 'Veg Biryani', 190, { prep_minutes: 25 }),
     // Fits every limit but lists dairy, so it may never be the way out for someone who avoids it.
     food('D6004', 'R604', 'Veg Biryani', 150, { prep_minutes: 12, allergens: ['dairy'] }), food('D6005', 'R604', 'Chicken Biryani', 160, { prep_minutes: 12, veg_type: 'nonveg' }),
-    food('D6006', 'R605', 'Masala Chai', 40, { prep_minutes: 5 }), food('D6007', 'R606', 'Shahi Paneer', 480, { prep_minutes: 40, spice_level: 2 }), food('D6008', 'R605', 'Vada Pav', 60, { prep_minutes: 6, spice_level: 3 })]
+    food('D6006', 'R605', 'Lemon Rice', 40, { prep_minutes: 5 }), food('D6007', 'R606', 'Shahi Paneer', 480, { prep_minutes: 40, spice_level: 2 }), food('D6008', 'R605', 'Vada Pav', 60, { prep_minutes: 6, spice_level: 3 })]
 };
 const avoid = { diet: 'veg', allergens: ['dairy'] };
 const wants = 'veg biryani under 200 within 30 minutes, rated above 4';
@@ -175,7 +175,7 @@ test('Genie shows what each limit costs and moves one only when it is chosen', {
 
   await t.test('a cart keeps every line, whatever is chosen', async () => {
     const user = await stage.person(avoid);
-    await user.say('masala chai please', find({ dish: 'masala chai' }));
+    await user.say('lemon rice please', find({ dish: 'lemon rice' }));
     const had = (await user.say('add the first one')).cart;
     const shown = await user.say(wants, asks);
     assert.equal(shown.cart.version, had.version);

@@ -49,10 +49,12 @@ test('without a model', { skip: !url }, async t => {
     const best = await other.say('which of these is fastest?');
     assert.equal(best.options[0].id, 'D8004', best.reply);
   });
-  await t.test('food no menu has is refused by name with real alternatives', async () => {
+  await t.test('food no menu has is refused by name, and nothing unrelated takes its place', async () => {
     const body = await (await stage.person()).say('do you have pizza');
     assert.match(body.reply, /could not find “pizza” on any menu in Pune/);
-    assert.ok(body.options.length);
+    // A pizza is like nothing here (9C). A paratha is like a roti.
+    assert.equal(body.options, undefined);
+    assert.match(body.reply, /Would you like .* instead\?/);
   });
   await t.test('what is not understood is said, with what still works, and nothing is guessed', async () => {
     for (const message of ['is that a good idea?', 'explain that again please']) {

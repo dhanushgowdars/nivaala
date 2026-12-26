@@ -67,7 +67,7 @@ test('recommendations on the whole catalogue', { skip: !url || !here }, async t 
       assert.ok(kinds(next).every(f => !shown.has(f)), `${city}: ${names(first)} then ${names(next)}`);
       assert.ok(next.options.every(d => d.price < 250.01 && d.veg_type === 'veg' && !d.allergens.includes('peanut')));
       const third = await user.say('kuch aur dikhao');
-      const seen = [...first.options, ...next.options].map(d => d.id);
+      const seen = [...first.options ?? [], ...next.options].map(d => d.id);
       assert.ok((third.options ?? []).every(d => !seen.includes(d.id)), 'never a dish that was shown');
     }
   });

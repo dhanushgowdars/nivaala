@@ -56,9 +56,27 @@ const phrases: [string, RegExp][] = [
   ['previous', / (?:(?:go back to |back to )?(?:the )?(?:previous|pichh?l[aei]\w*|one before|earlier)|go back|wapas) /],
   ['more', new RegExp(` (?:(?<n>${number}) (?:more|aur|extra|zyada)(?: (?:of|plates?|portions?))*|add another(?: (?:one|plate|portion))?|another (?:plate|portion)|ek aur) `)],
   ['similar', / (?:(?:something|anything|more|others?|dish\w*) (?:similar|like (?:this|that|it))|similar(?: (?:dish\w*|options?|ones?|food))?|(?:is|us|iss)(?:ke|ki) jais[aei]|ais[aei] hi) /],
-  ['different', / (?:aur kuch(?: (?:hai|dikha\w*))?|something else|anything else|something different|(?:a )?different(?: (?:dish\w*|food|one))?|kuch (?:aur|alag|naya)|koi (?:aur|dusr\w+|doosr\w+)|not (?:this|that)(?: one)?|(?:ye|yeh|wo)(?: wal[aei])? nahi(?: chahiye)?) /],
+  ['different', / (?:aur kuch(?: (?:hai|dikha\w*))?|something else|anything else|something different|(?:a )?different(?: (?:dish\w*|food|one))?|(?:some |any )?other (?:foods?|cuisines?|kinds?|types?)(?: of food)?|(?:alag|dusr[aei]|doosr[aei]) (?:khana|cheez\w*)|kuch (?:aur|alag|naya)|koi (?:aur|dusr\w+|doosr\w+)|not (?:this|that)(?: one)?|(?:ye|yeh|wo)(?: wal[aei])? nahi(?: chahiye)?) /],
   ['another', / (?:(?:dusr|doosr)[aei] (?:dikha\w*|batao)|another(?: options?)?|aur (?:options?|dishes)|show(?: me)? more(?: options?| dishes| choices)?|(?:more|other) (?:options?|dishes|choices)|aur dikha\w*|next(?: one)?) /]
 ];
+
+const ways: [Extract<Change, 'cheaper' | 'milder' | 'spicier' | 'faster' | 'similar'>, RegExp][] = [
+  ['milder', new RegExp(` (?:less ${hot}|milder|kam ${hot}|${hot} kam|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) ${hot}(?! (?:chahiye|do|de|dikha\\w*|khana)))(?= )`)],
+  ['spicier', new RegExp(` (?:more ${hot}|spicier|hotter|zyada ${hot}(?= (?:chahiye|do|de|dikha))|not ${hot} enough)(?= )`)],
+  ['cheaper', / (?:cheaper|less (?:expensive|costly|pricey)|(?:aur |thod[aei] )?sast[aei]|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) (?:expensive|costly|pricey|steep|mehe?ng[aei]|mahang[aei]|much money)|out of my budget)(?= )/],
+  ['faster', / (?:faster|quicker|sooner|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) (?:slow|long|late|der|time)|takes? too long|jaldi wal[aei])(?= )/],
+  ['similar', / (?:(?:more |something |anything )?(?:like|similar to)|jais[aei])(?= )/]
+];
+const places: Record<string, number> = { first: 1, '1st': 1, pehla: 1, pehle: 1, pehli: 1, second: 2, '2nd': 2, doosra: 2, doosre: 2, doosri: 2, dusra: 2, dusre: 2, dusri: 2, third: 3, '3rd': 3, teesra: 3, teesre: 3, teesri: 3, fourth: 4, '4th': 4, fifth: 5, '5th': 5, last: -1, aakhri: -1, akhri: -1 };
+/** A comparison with what is on the list, or a complaint about it. place: the listed one it names. whole: nothing else was said, so it is about the list. */
+export function comparison(message: string) {
+  const text = ` ${clean(message)} `, found = ways.filter(([, w]) => w.test(text));
+  if (found.length !== 1) return;
+  const [change, pattern] = found[0]!, rest = text.replace(pattern, ' ').trim().split(' ').filter(Boolean);
+  const at = rest.findIndex(w => Object.hasOwn(places, w)), place = at < 0 ? undefined : places[rest[at]!];
+  const left = rest.filter((w, i) => i !== at && !filler.has(w) && !vague.has(w) && !small.has(w) && !pronoun.test(w) && !verbs.some(([, v]) => v.test(w)) && !/^(?:than|more|any|much|way|bit|these|those|all|ones?|item|options?|takes?|all|se|hai|hain|which|that)$/.test(w));
+  return { change, ...(place === undefined ? {} : { place }), whole: !left.length };
+}
 
 const verbs: [string, RegExp][] = [
   ['remove', /^(?:remove|delete|hata\w*|nikal\w*|drop)$/],
@@ -176,7 +194,7 @@ export function read(message: string): Reading {
 
 // Small words and small talk that no menu means: "sasta sa", "I am in a hurry", "which would you pick and why".
 const small = new Set(`sa si which pick why kyun kyu kyon how who its it is are was were has had been be that so too very little bit really bahut ekdum zara cheez cheezein type
-  khani khati khata mila milega milegi milta chalega chalegi ho hona hoon main mai hum raha rahi rahe man mann dil dono teeno jagah upar neeche garma garam thanda thandi chatpata masaledar mehnga mehenga mehnge mahanga na aa aaye jaye
+  khani khati khata mila milega milegi milta chalega chalegi ho hona hoon hain main mai hum raha rahi rahe man mann dil dono teeno jagah upar neeche garma garam thanda thandi chatpata masaledar mehnga mehenga mehnge mahanga na aa aaye jaye
   kitna kitne kitni aadhe adhe aadha adha ghante ghanta minute minutes min hour hours paise paisa rupaye rupees
   jaisa jaisi jaise hurry rush quickly soon asap turant jaldi raining rain rainy barish weather gets here above filling`.split(/\s+/));
 /** Words about the conversation or about a ranking. No dish on the menus is called that, which a test checks against the dataset. */
@@ -255,8 +273,12 @@ const unit = '(?:plates?|portions?|pieces?|servings?|dish\\w*|items?|min\\w*|hou
 /** How many people the food is for: "for two", "4 logo ke liye". Undefined when it does not say, or says one. */
 export function people(message: string) {
   const text = ' ' + clean(message) + ' ';
-  const said = new RegExp(` for (${number})(?! ${unit} ) | (${number}) (?:people|persons?|log|logo|logon) `).exec(text);
-  const n = said ? value(said[1] ?? said[2]!) : undefined;
+  const said = new RegExp(` (?:for|feed(?:ing)?|serves?|(?:family|party|group|table) (?:of|for)|hum|we are|(?:split |shared? )?between) (${number})(?! ${unit} ) | (${number}) (?:people|persons?|pax|log|logo|logon|bande|bando|jan[eo]|friends|guests|adults|of us) `).exec(text);
+  // "Me and two friends" are three.
+  const beside = new RegExp(` (?:me|i|myself|main|mai) (?:and|aur|with|plus) (?:my |mere )?(${number}) `).exec(text);
+  const pair = / (?:me|i|main|mai) (?:and|aur|plus) (?:my |meri |mera |mere )?(parents|\w+) /.exec(text)?.[1] ?? / (?:my|meri|mera|mere) (\w+) (?:and|aur|plus) (?:me|i|main|mai) /.exec(text)?.[1];
+  const together = pair && (/^(?:parents|mummy papa)$/.test(pair) ? 3 : /^(?:wife|husband|partner|friend|girlfriend|boyfriend|fiancee?|brother|sister|bro|sis|mom|mum|dad|mother|father|roommate|flatmate|colleague|son|daughter|biwi|pati|patni|dost|bhai|behen|didi|maa|mummy|papa|beta|beti|date)$/.test(pair) ? 2 : undefined);
+  const n = beside ? value(beside[1]!)! + 1 : said ? value(said[1] ?? said[2]!) : together;
   return n && n > 1 && n <= 20 ? n : undefined;
 }
 

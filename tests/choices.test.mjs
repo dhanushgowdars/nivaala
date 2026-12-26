@@ -11,12 +11,12 @@ const food = (id, restaurant_id, name, price, extra = {}) => ({ id, restaurant_i
 const source = {
   restaurants: [place('R851', 'Masala Cafe'), place('R852', 'Dosa Cafe', { cuisine: 'Street Food' }), place('R853', 'Slow Pot')],
   dishes: [food('D8501', 'R851', 'Veg Biryani', 184, { prep_minutes: 20 }), food('D8502', 'R851', 'Mutton Biryani', 160, { veg_type: 'nonveg' }), food('D8503', 'R851', 'Paneer Biryani', 170, { allergens: ['dairy'] }),
-    food('D8504', 'R852', 'Vada Pav', 114), food('D8505', 'R852', 'Bhel Puri', 120), food('D8506', 'R853', 'Veg Biryani', 140, { prep_minutes: 70 })]
+    food('D8504', 'R852', 'Lemon Rice', 114), food('D8505', 'R852', 'Bhel Puri', 120), food('D8506', 'R853', 'Veg Biryani', 140, { prep_minutes: 70 })]
 };
 const asks = find({ dish: 'veg biryani', max_price: 150, max_eta_minutes: 40 });
 const both = 'veg biryani under 150 within 40 minutes';
 /** What the model did in R1c: its own question after the yes, then the first dish of its list. */
-const itsOwn = { text: 'Which of these would you like to add to your cart?\n\n1. Vada Pav – ₹114\n2. Bhel Puri – ₹120' };
+const itsOwn = { text: 'Which of these would you like to add to your cart?\n\n1. Lemon Rice – ₹114\n2. Bhel Puri – ₹120' };
 const grabs = use('add_to_cart', { dish_id: 'D8504', operation: 'add', quantity: 1 });
 const avoid = { allergens: ['dairy'] };
 
@@ -106,7 +106,7 @@ test('an open choice between limits', { skip: !url }, async t => {
   });
 
   await t.test('new food, a no or a new limit ends the choice, and its letter then does nothing', async () => {
-    for (const [message, ...script] of [['no'], ['show me vada pav', find({ dish: 'vada pav' })], ['under 130 please', find({ dish: 'veg biryani', max_price: 130, max_eta_minutes: 40 })]]) {
+    for (const [message, ...script] of [['no'], ['show me lemon rice', find({ dish: 'lemon rice' })], ['under 130 please', find({ dish: 'veg biryani', max_price: 130, max_eta_minutes: 40 })]]) {
       const { user } = await start();
       const between = await user.free(message, ...script);
       const a = await user.free('A', grabs);
@@ -155,7 +155,7 @@ test('an open choice between limits', { skip: !url }, async t => {
 
   await t.test('a cart of another kitchen keeps its lines through the yes and the choice', async () => {
     const user = await stage.person(avoid);
-    await user.say('show me vada pav', find({ dish: 'vada pav' }));
+    await user.say('show me lemon rice', find({ dish: 'lemon rice' }));
     await user.say('add the first one');
     const shown = await user.say(both, asks);
     const lines = async () => (await user.cart()).items.map(i => [i.dish_id, i.quantity]);
@@ -177,11 +177,11 @@ test('an open choice between limits', { skip: !url }, async t => {
   await t.test('while a choice is open the model adds nothing the person did not ask for', async () => {
     for (const message of ['hmm which is better?', 'maybe the biryani', 'A or maybe B?']) {
       const { user } = await start();
-      await user.free(message, grabs, { text: 'I added Vada Pav.' });
+      await user.free(message, grabs, { text: 'I added Lemon Rice.' });
       await nothing(user, message);
     }
     const { user } = await start();
-    await user.free('add the vada pav', grabs);
+    await user.free('add the lemon rice', grabs);
     assert.deepEqual((await user.cart()).items.map(i => i.dish_id), ['D8504'], 'their own wish still works');
   });
 });

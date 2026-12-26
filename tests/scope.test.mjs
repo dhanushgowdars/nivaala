@@ -239,7 +239,7 @@ test('Genie stays with food', { skip: !url }, async t => {
     const after = await user.say('option a');
     assert.deepEqual(after.options.map(d => d.restaurant), ['Slow Upma', 'Fast Upma']);
     assert.doesNotMatch(after.reply, /fastest first/);
-    const none = await (await stage.person()).say('Fish curry, max 60', find({ dish: 'fish curry', max_price: 60 }), find({ dish: 'curry', max_price: 60 }));
+    const none = await (await stage.person()).free('Fish curry, max 60', find({ dish: 'fish curry', max_price: 60 }), find({ dish: 'curry', max_price: 60 }));
     assert.match(none.reply, /^I could not find “fish curry” on any menu/);
     assert.equal(none.tradeoff, undefined);
   });

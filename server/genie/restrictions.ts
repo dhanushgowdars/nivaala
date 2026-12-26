@@ -2,6 +2,7 @@ import { avoided, carries, latin, type Avoided } from './allergies.js';
 import { stricter } from '../commerce/limits.js';
 import { compatible } from '../commerce/search.js';
 import { replies, type Replies } from './replies.js';
+import { revised } from './interpret.js';
 import { limitScope, perDish } from './understand.js';
 import { plain, respell } from './spelling.js';
 import type { Diet, Restrictions } from './types.js';
@@ -23,7 +24,7 @@ function statedDiet(text: string): Diet | undefined {
 /** Every amount the text gives as a limit, and what it covers. Words straight after an amount decide for that amount alone. */
 function statedAmounts(text: string) {
   const money = text.replace(/\b\d+\s*(ghant[aei]|hours?|min|mins|minutes?|minat|km|kms|star|stars|people|log|persons?)\b/g, ' ');
-  const currency = 'rup(?:ees?|aye|ay|aiye|ey?|iy[ae]|y[ae])';
+  const currency = 'bucks?|rup(?:ees?|aye|ay|aiye|ey?|iy[ae]|y[ae])';
   const amount = `(?:₹|rs\\.?|inr)?\\s*((?:\\d{1,3}(?:,\\d{2,3})+|\\d{2,7})(?:\\.\\d{1,2})?)(?:\\s*(?:/-|rs\\.?|${currency}|inr))?`;
   const limits = new Map<number, { paise: number, scope?: 'dish' | 'order' }>();
   let rest = money;
@@ -49,8 +50,14 @@ function statedAmounts(text: string) {
   read('(?:^|[,.;!]|\\b(?:but|lekin|par|magar|and|aur)\\b)\\s*(?:bas|sirf|only|just)\\s+(?=(?:₹|rs\\.?|inr)?\\s*\\d{3}|(?:₹|rs)|\\d+\\s*(?:rs|rup))' + amount + '\\s*(?:(?:hi )?(?:hain?|bacha hai|bache hain?)|left)\\b(?!\\s*(?:kya|\\?))', false);
   // "250 me kya milega". Two digits before "me" may as well be minutes.
   read('(?<![\\d.,])(?=(?:₹|rs\\.?|inr)?\\s*\\d{3}|(?:₹|rs)|\\d+\\s*(?:rs|rup))' + amount + '\\s*(?:mein|me)\\b(?!\\s+nahi)', false);
-  read('\\b(?:up ?to|within|max(?:imum)?|at most|not more than|no more than|budget(?: is| of| hai)?)\\s+' + amount, false);
-  read(amount + '\\s*(?:tak|ke (?:andar|under|bhitar)|max|(?:ka )?budget)\\b', false);
+  read('\\b(?:up ?to|within|max(?:imum)?|at most|not more than|no more than|not over|not above|spend(?:ing)?(?: only| just)?|afford(?: only| just)?|stay (?:under|below|within)|budget(?: is| of| hai)?)\\s+' + amount, false);
+  read(amount + '\\s*(?:tak|ke (?:andar|under|bhitar)|max(?:imum)?|tops|at (?:the )?most|or (?:less|under|below)|and (?:under|below)|between (?:us|the)|(?:ka )?budget)\\b', false);
+  read('(?:<|≤)\\s*=?\\s*' + amount, false);
+  // Three digits or a currency make a number an amount here. "I have 450", "dosa for 150", and an amount that is a clause of its own.
+  const money_ = '(?=(?:₹|rs\\.?|inr)?\\s*\\d{3}|(?:₹|rs)|\\d+\\s*(?:rs|rup|bucks))';
+  read('\\b(?:i|we|ive|weve|ill)(?: only| just)?(?: have| got|)(?: got)?(?: only| just)?\\s+(?<=(?:have|got|ive|weve)(?: only| just)?\\s+)' + money_ + amount, false);
+  read('(?<!\\b(?:paid|costs?|was|is|priced|charged?|sold)\\b[^,.;!?]*)\\bfor\\s+' + money_ + amount + '(?!\\s*(?:people|persons?|log|of|min))', false);
+  if (/[a-z]{3}/.test(money.replace(new RegExp(amount, 'g'), ' '))) read('(?:^|(?<!\\d),|,(?=\\s)|[;!?]|\\.(?=\\s))\\s*' + money_ + amount + '\\s*(?=$|[,;!?]|\\.(?!\\d))', false);
   // "Dosa, 300 a plate" is a limit too. "It costs 300 a plate" and "above 300 a plate" are not.
   if (!/^\s*(?:is|are|was|does|do|why|how|kya)\b/.test(money))
     read('(?<!\\b(?:above|over|than|least|min|minimum|costs?|is|was|are|at|from|starting|exceeds?|its|priced|paid|pay)\\s*(?:₹|rs\\.?|inr)?\\s*)(?<![\\d.,])' + amount + '(?=\\s*' + perDish + '(?!\\s*(?:se (?:zyada|jyada|upar)|or more|and (?:above|up)|plus)))', false, true);
@@ -82,7 +89,8 @@ export const lasting = (message: string) => limitScope(message) === 'order' || /
 export function stated(message: string, held: string[] = []): Partial<Restrictions> & Pick<Avoided, 'broad' | 'leave'> {
   // "No, egg fried rice" answers a question. It is no limit.
   const text = plain(latin(message)).replace(/^\s*(no|nahi|nahin)\s*[,.!]/, ' ');
-  const { cap, each, unclear } = statedAmounts(text);
+  // "Under 200, sorry, I mean under 300" says 300.
+  const last = statedAmounts(revised(text).now), { cap, each, unclear } = last.cap !== undefined || last.each !== undefined ? last : statedAmounts(text);
   // "300 each" limits a dish. Without such words the amount limits the basket until the user says otherwise.
   return { ...avoided(message, held), diet: statedDiet(text),
     cap, ...(each !== undefined ? { each } : {}), ...(cap !== undefined && unclear ? { unclear } : {}) };

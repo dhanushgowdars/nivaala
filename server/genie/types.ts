@@ -66,6 +66,8 @@ export type ConversationState = {
   city?: string,
   /** What the person is hungry for, until they name something else. See craving.ts. */
   craving?: Suit[],
+  /** The foods the last wish could mean, so a new wish can be told from a closer look at the old one. */
+  topic?: string[],
   /** Kinds of food already shown in this conversation, oldest first. */
   families?: string[],
   orders?: string[], language?: 'en' | 'hi', asked?: Asked,

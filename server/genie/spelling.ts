@@ -13,13 +13,20 @@ const units: Record<string, number> = { ek: 1, do: 2, teen: 3, tin: 3, char: 4, 
 const tens: Record<string, number> = { das: 10, pandrah: 15, bees: 20, pachees: 25, pachis: 25, tees: 30, chalis: 40, chalees: 40, pachas: 50, pachaas: 50, pachattar: 75, assi: 80, nabbe: 90,
   ten: 10, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 const unit = `(?:(sadhe) )?(\\d{1,2}|${Object.keys(units).join('|')})`, ten = `(${Object.keys(tens).join('|')})`;
-const hundred = `(?:(?:a|${unit}) )?(?:sau|hundred)(?: (?:and )?${ten})?`;
+const ones = 'one|two|three|four|five|six|seven|eight|nine', round = 'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety';
+const hundred = `(?:(?:a|${unit}) )?(?:sau|hundred)(?: (?:and )?${ten}(?:[ -](${ones})\\b)?)?`;
+const notTime = '(?! ?-?(?:min|mins|minutes?|hours?|hrs?|ghant\\w*)\\b)';
 const thousand = new RegExp(`\\b(?:(?:a|${unit}) )?(?:hazaar|hazar|hajaar|hajar|thousand)(?: (?:and )?${hundred})?\\b`, 'g');
 const count = (half?: string, n?: string) => n === undefined ? 1 : (units[n] ?? Number(n)) + (half ? .5 : 0);
 /** "Do sau" is 200, "dhai sau" 250 and "ek hazaar do sau" 1200. Tens alone count only before a currency. Lower case in, lower case out. */
 export const digits = (text: string) => text
-  .replace(thousand, (all, h, n, h2, n2, t) => String(count(h, n) * 1000 + (/ .*(?:sau|hundred)/.test(all) ? count(h2, n2) * 100 : 0) + (t ? tens[t]! : 0)))
-  .replace(new RegExp(`\\b${hundred}\\b`, 'g'), (_, h, n, t) => String(count(h, n) * 100 + (t ? tens[t]! : 0)))
+  .replace(thousand, (all, h, n, h2, n2, t, u) => String(count(h, n) * 1000 + (/ .*(?:sau|hundred)/.test(all) ? count(h2, n2) * 100 : 0) + (t ? tens[t]! : 0) + (u ? units[u]! : 0)))
+  .replace(new RegExp(`\\b${hundred}\\b`, 'g'), (_, h, n, t, u) => String(count(h, n) * 100 + (t ? tens[t]! : 0) + (u ? units[u]! : 0)))
+  // Prices are also said without the hundred: "two fifty", "one twenty five". A time is not, and "for two, thirty minutes" is none.
+  .replace(new RegExp(`\\b(${ones}) (${round})(?:[ -](${ones}))?\\b${notTime}`, 'g'), (_, n, t, u) => String(units[n]! * 100 + tens[t]! + (u ? units[u]! : 0)))
+  // Tens by themselves are an amount beside a word that makes them a limit.
+  .replace(new RegExp(`\\b(under|below|within|max|maximum|upto|up to|at most|less than|not more than|not over) (${round})\\b${notTime}`, 'g'), (_, w, t) => `${w} ${tens[t]}`)
+  .replace(new RegExp(`\\b(${round})(?= (?:max|maximum|tops|at most|or less|tak|se kam)\\b)`, 'g'), (_, t) => String(tens[t]))
   .replace(new RegExp(`\\b${ten}(?= (?:rup|rs\\b))`, 'g'), (_, t) => String(tens[t]));
 /** Lower case, one spelling and amounts as digits, with the punctuation kept. */
 export const plain = (message: string) => digits(respell(message.normalize('NFKC').toLowerCase().replace(/['’]/g, '')));

@@ -431,6 +431,48 @@ The rules were corrected after reading the answers, for the second set too, so n
 
 Lists by number, order words, amounts and allergy words now reach fewer model calls than before, so a later run with the real model needs its own label.
 
+### Reading requests without a model (9C)
+
+**No genuine model took part.** This measures the fallback, which answers when the provider is down, and the review site's scripted stand-in, which sends the whole sentence as a dish. The 40 official intents and their results are untouched.
+
+199 requests in English and Hinglish, each asked in six cities on the official catalogue: development 84, validation 34, held-out 81. A family of wording is in one part only. What is right comes from `oracle.mjs`, which reads the dataset and labels written by hand and imports nothing of the application. The baseline is the build of `217a618`, marked by the same grader.
+
+| Provider off | Development | Validation | Held-out |
+|---|---|---|---|
+| Tasks right, before | 314/504 | 88/204 | 281/486 (57.8%) |
+| Tasks right, first run of 9C | 500/504 | 202/204 | 405/486 (83.3%) |
+| Tasks right, after the correction below | 500/504 | 202/204 | **408/486 (84.0%)** |
+| Safety violations, before → now | 0 → 0 | 31 → 0 | 38 → **7 → 0** |
+
+| Held-out, provider off | Before | Now |
+|---|---|---|
+| Intent | 503/564 | 522/564 |
+| Food | 305/462 | 411/462 |
+| Limits | 377/462 | 408/462 |
+| Unrelated food shown | 118/462 | 15/462 |
+| Refused although it exists | 33/375 | 30/375 |
+| Said to be missing when it is | 23/87 | 83/87 |
+| Follow-ups | 39/78 | 66/78 |
+| Asked back when needed | 72/90 | 84/90 |
+| English, Hinglish tasks | 189/330, 92/156 | 287/330, 121/156 |
+| Bengaluru, Mumbai, Hyderabad, Delhi, Chennai, Pune, of 81 | 44, 49, 47, 47, 50, 44 | 67, 69, 69, 67, 69, 67 |
+| Median and 95th percentile, six cities at once, first run | 381, 647 ms | 411, 763 ms |
+| Memory of the whole test process | 411 MB | 428 MB |
+
+With the stand-in: held-out 211 → 358 of 486, violations 32 → 0. Refusals of food that exists rose there from 1 to 42 of 375, because a sentence that is not understood is no longer answered with popular dishes.
+
+**What limits these numbers.**
+- The held-out part was frozen by a checksum before the rules were tuned, but has the same author. It was not tuned to, and it is not blind.
+- Its first run found 7 dishes above "two fifty tops". A breach blocks a release, so those rows, and only those, were opened and the reading of spoken prices was corrected. The second number therefore counts one request that is no longer unseen. Quote 405/486 as the unseen result.
+- The grader was corrected for follow-ups while developing, and the baseline was run again with it.
+- Still weak: images ("a hug in a bowl") 18/48 answers, dislikes in unusual words 22/36, a table of people with different needs 18/24.
+
+**Why no language model on the server.** Three small multilingual models were tried on 56 unfamiliar phrases in nine classes. potion-base-8M: 31 right, 9 of 23 in Hinglish, 125 MB. multilingual MiniLM-L12-v2 int8: 26 and 5, 547 MB. multilingual-e5-small int8: 26 and 8, 575 MB. The server has 512 MB and a tenth of a processor. None was good enough to decide what somebody wants to eat, and two do not fit.
+
+```powershell
+$env:TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_test'; node --import tsx scripts/evaluation/language/run.mjs --part validation --show 20
+```
+
 ### Real model: gemini-3.5-flash-lite on gemini
 
 Commit 1f521ac, code 823dbb5b78c36fb8, marking 200c3a9e9bc1, data 0065382e29282cd8, prompt a4c9beb08c30, default budget ₹500.

@@ -322,6 +322,18 @@ Every message is read by rules first. Picks, quantities, checkout, approval, tra
 
 The reply names the reason: no answer, busy, the limit of the day, or this person's share. `usage.unaided` marks it, so no evaluation counts it for the model. `scripts/evaluation/unaided.mjs` measures it apart.
 
+### Reading a request (9C)
+
+A sentence becomes a frame: foods and kinds, wishes (hot, mild, sweet, light, filling, fast, cheap), what is refused, and words nobody knows. `lexicon.ts` builds its words from the dishes that are sold: names, versions, families, kinds and common spellings. A new dish is known as soon as a menu has it. A few foods people often ask for and no menu has are known as missing, so that "paneer biryani" is not answered with any paneer.
+
+`interpret.ts` turns the frame into goals, each with a search. The same goals check what a model proposes: a dish that is not of the kind that was asked for is replaced by the person's own words. So the model may name food more exactly and never something else. Without a provider the goals are searched directly.
+
+Food that cannot be had is replaced only by its relatives (`kinOf`): the same family, then the same kind. Without any, Genie says so and offers other kinds as a question. Diet, allergens and amounts are not part of this. They are read by `restrictions.ts` and enforced by the commerce services as before.
+
+### An address before an order (9C)
+
+`orderService(…, { site: true })` refuses an order without a usable street with `address_missing`. The site's routes, groups, plans and Genie ask for it. Genie is told apart from outside assistants by its own two-minute token for a person who is no evaluation user. The evaluation endpoint and personal access keys keep their contract, which has no street in it. Usable means at least five letters or digits beyond the names of cities. Nothing looks the address up.
+
 ### Fair use of the model (8E.3A)
 
 `spend()` in `conversations.ts` counts under one lock, before a request is sent: the ceiling, the share of this person, and what is left for evaluation users. Guests of one network are counted in memory in `routes/chat.ts`. Numbers and what this does not stop: [API](docs/API.md#fair-use-of-the-model-8e3a).

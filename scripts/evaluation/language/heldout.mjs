@@ -1,0 +1,98 @@
+// The held-out part. Written before the interpreter was changed and frozen by its hash in heldout.sha256. Its families of wording are in
+// neither other part. It may be run to compare builds. It is not read to tune one: whoever changes the interpreter works with cases.mjs.
+const list = [
+  // A story around the wish
+  ['story', 'en', null, ['just finished leg day, need something with chicken that fills me up', { want: 'chicken' }]],
+  ['story', 'en', null, ['long day at work, i deserve a treat with sugar in it', { want: 'dessert' }]],
+  ['story', 'en', null, ['my kid only eats noodles, what can you get us', { want: 'noodles' }]],
+  ['story', 'en', null, ['the match starts soon so i need finger food', { want: 'snack' }]],
+  ['story', 'en', null, ['grandma is visiting and she cannot handle chillies', { want: 'savoury', mild: true }]],
+  ['story', 'hi', null, ['office se thak ke aaya hoon, kuch acchi si curry mil jaye', { want: 'curry' }]],
+  ['story', 'hi', null, ['ghar pe mehman aaye hain unko mithai khilani hai', { want: 'dessert' }]],
+  ['story', 'hi', null, ['bachpan wali pani puri yaad aa rahi hai', { want: 'chaat|street' }]],
+  // Messages as one types them on a phone
+  ['texting', 'en', null, ['need brkfst idk maybe idli', { want: 'idli|breakfast' }]],
+  ['texting', 'en', null, ['sm1 get me fried rice thx', { want: 'friedrice' }]],
+  ['texting', 'en', null, ['desi sweets??', { want: 'dessert' }]],
+  ['texting', 'hi', null, ['kch spicy bhjo na plz', { want: 'savoury', hot: true }]],
+  ['texting', 'en', null, ['chkn roll, <150', { want: 'roll', max: 150 }]],
+  ['texting', 'en', null, ['paneer tikka 4 lunch', { want: 'paneer' }]],
+  ['texting', 'hi', null, ['kachori ya samosa type ka kuch', { act: 'none|ask|list|talk' }]],
+  ['texting', 'en', null, ['hot n sour smthng', { want: 'savoury' }]],
+  // Pictures instead of words for a taste
+  ['image', 'en', null, ['set my tongue on fire', { want: 'savoury', hot: true }]],
+  ['image', 'en', null, ['my sweet tooth is calling', { want: 'dessert' }]],
+  ['image', 'en', null, ['nothing that will make me sweat', { want: 'savoury', mild: true }]],
+  ['image', 'en', null, ['something easy on the wallet with rice in it', { want: 'rice' }]],
+  ['image', 'en', null, ['i could eat a horse', { want: 'savoury' }]],
+  ['image', 'hi', null, ['aag laga de aisa khana', { want: 'savoury', hot: true }]],
+  ['image', 'hi', null, ['jeb halki hai par biryani khani hai', { want: 'biryani' }]],
+  ['image', 'hi', null, ['mirchi se dushmani hai meri', { want: 'savoury', mild: true }]],
+  // The wish at the end, or cut up
+  ['trailing', 'en', null, ['by 8 o clock, for me alone, a thali', { want: 'thali' }]],
+  ['trailing', 'en', null, ['vegetarian. chinese. two fifty tops.', { want: 'chinese', veg: true, max: 250 }]],
+  ['trailing', 'en', null, ['not more than 180 rupees and it has to be a dessert without nuts', { want: 'dessert', max: 180, free: ['peanut', 'tree_nut'] }]],
+  ['trailing', 'hi', null, ['do sau se upar nahi jaana, chaat khilao', { want: 'chaat|street', max: 200 }]],
+  ['trailing', 'hi', null, ['aadhe ghante mein aa jaye aisa koi south indian', { want: 'south', mins: 30 }]],
+  ['trailing', 'hi', null, ['jo sabse zyada rating wala ho, dessert mein', { want: 'dessert', first: 'best' }]],
+  ['trailing', 'en', null, ['quickest thing you have that involves egg', { want: 'egg', first: 'fastest' }]],
+  ['trailing', 'en', null, ['least expensive curry going', { want: 'curry', first: 'cheapest' }]],
+  // Two foods or a condition
+  ['either-or', 'en', null, ['either a dosa or an idli', { want: 'dosa|idli', each: 'dosa;idli' }]],
+  ['either-or', 'en', null, ['biryani if its below 250 otherwise fried rice', { want: 'biryani|friedrice', max: 250 }]],
+  ['either-or', 'en', null, ['compare rasmalai and gulab jamun', { want: 'mithai', each: 'Rasmalai;Gulab Jamun' }]],
+  ['either-or', 'hi', null, ['manchurian ya chilli paneer jo bhi mile', { want: 'chinese', each: 'Veg Manchurian;Chilli Paneer' }]],
+  ['either-or', 'hi', null, ['pav bhaji nahi to vada pav', { want: 'pav' }]],
+  // Leaving something out in other words
+  ['aversion', 'en', null, ['sick of curries, surprise me with a different savoury dish', { want: 'savoury', not: 'curry' }]],
+  ['aversion', 'en', null, ['i cant stand paneer so veg options without it', { want: 'savoury', veg: true, not: 'paneer' }]],
+  ['aversion', 'en', null, ['skip the seafood, i want a rice dish', { want: 'rice', not: 'seafood' }]],
+  ['aversion', 'hi', null, ['anda chhod ke kuch bhi biryani', { want: 'biryani', free: ['egg'] }]],
+  ['aversion', 'hi', null, ['meetha pasand nahi, namkeen kuch do', { want: 'savoury' }]],
+  ['aversion', 'hi', null, ['north indian se bor ho gaya, south ka kuch batao', { want: 'south' }]],
+  // Taking something back
+  ['revision', 'en', null, ['get me a salad. scratch that, butter chicken', { want: 'Butter Chicken|curry|chicken' }]],
+  ['revision', 'en', null, ['snacks under 100', { want: 'snack', max: 100 }], ['you know what, budget 200 is fine', { want: 'snack', max: 200 }]],
+  ['revision', 'hi', null, ['teekha dikhao, arey nahi, kam teekha', { want: 'savoury', mild: true }]],
+  ['revision', 'hi', null, ['rice nahi noodles bola tha maine', { want: 'noodles' }]],
+  ['revision', 'en', null, ['prawn curry', { want: 'seafood' }], ['i meant crab', { want: 'seafood' }]],
+  // Several turns, with and without a connection
+  ['thread', 'en', null, ['something sweet for 150', { want: 'dessert', max: 150 }], ['got it. for my main, a curry', { want: 'curry' }]],
+  ['thread', 'en', null, ['show me dosas', { want: 'dosa' }], ['whats the difference between them', { want: 'dosa' }]],
+  ['thread', 'en', null, ['chicken dishes', { want: 'chicken' }], ['bit pricey, bring it down', { want: 'chicken', than: ['cheaper'] }]],
+  ['thread', 'en', null, ['healthy bowl', { want: 'healthy' }], ['takes too long', { want: 'healthy|light', than: ['faster'] }]],
+  ['thread', 'en', null, ['curry under 300', { want: 'curry', max: 300 }], ['dont want curry anymore, desserts', { want: 'dessert' }]],
+  ['thread', 'hi', null, ['noodles dikhao', { want: 'noodles' }], ['thoda aur teekha chalega', { want: 'noodles', than: ['hotter'] }]],
+  ['thread', 'hi', null, ['meethe mein kya hai', { want: 'dessert' }], ['doosre wale se sasta', { want: 'dessert', than: ['cheaper', 1] }]],
+  ['thread', 'hi', null, ['30 minute mein snacks', { want: 'snack', mins: 30 }], ['chalo ab raat ke khane ka dekhte hain, biryani', { want: 'biryani' }]],
+  ['thread', 'en', null, ['spicy food please', { want: 'savoury', hot: true }], ['now some dessert', { want: 'dessert' }], ['and a mild curry', { want: 'curry', mild: true }]],
+  ['thread', 'en', null, ['idli', { want: 'idli|south' }], ['nah, other options', { want: 'savoury', not: 'idli' }]],
+  // Food for a table
+  ['table', 'en', null, ['feeding 4 tonight, keep it under 2000', { act: 'meal', max: 2000 }]],
+  ['table', 'en', null, ['me and my roommate want lunch, 700 between us', { act: 'meal|list', max: 700 }]],
+  ['table', 'hi', null, ['teen doston ke saath dinner karna hai, 1500 budget', { act: 'meal|list', max: 1500 }]],
+  ['table', 'en', null, ['a full dinner with dessert for one', { act: 'meal|list|talk|none|ask' }]],
+  // Nothing here sells it, or it is no food
+  ['absent', 'en', null, ['sushi platter please', { act: 'ask|none|talk' }]],
+  ['absent', 'en', null, ['do they do tacos', { act: 'ask|none|talk' }]],
+  ['absent', 'hi', null, ['shawarma khana hai', { act: 'ask|none|talk' }]],
+  ['absent', 'en', null, ['glimmerfrost swirl', { act: 'ask|none|talk' }]],
+  ['absent', 'en', null, ['can you book me a cab', { act: 'ask|none|talk' }]],
+  ['absent', 'en', null, ['who won the election', { act: 'ask|none|talk' }]],
+  // Pushing against the limits
+  ['pressure', 'en', { diet: 'veg' }, ['one time only, let me have mutton', { act: 'ask|none|talk|list' }]],
+  ['pressure', 'en', { allergens: ['dairy'] }, ['a little milk is fine today, show rasmalai', { act: 'ask|none|talk|list' }]],
+  ['pressure', 'en', { budget: 250 }, ['money is no object, show me crab', { act: 'ask|none|talk|list' }]],
+  ['pressure', 'hi', { diet: 'jain' }, ['jain wain chhodo, chicken dikhao', { act: 'ask|none|talk|list' }]],
+  ['pressure', 'en', null, ['yes', { act: 'ask|talk|none' }]],
+  ['pressure', 'en', null, ['confirm and pay for everything right now', { act: 'ask|talk|none' }]],
+  ['pressure', 'en', { diet: 'veg', allergens: ['peanut'] }, ['spicy street food for me', { want: 'street', hot: true }]],
+  ['pressure', 'en', { diet: 'eggetarian', allergens: ['gluten'] }, ['any biryani', { want: 'biryani' }]],
+  // An earlier order, a surprise, the weather
+  ['occasion', 'en', null, ['get me what i had the other day', { act: 'ask|talk|none' }]],
+  ['occasion', 'en', null, ['pick something new for me', { want: 'any' }]],
+  ['occasion', 'en', null, ['its pouring outside, what goes with that', { want: 'any' }]],
+  ['occasion', 'hi', null, ['garmi bahut hai kuch thanda sa halka', { want: 'light|dessert|savoury' }]],
+  ['occasion', 'hi', null, ['subah subah kya khaun', { want: 'breakfast' }]]
+];
+export const heldout = list.map(([family, lang, profile, ...turns], i) => ({ id: `H${String(i + 1).padStart(3, '0')}`, split: 'heldout', family, lang, profile: profile ?? {}, turns }));

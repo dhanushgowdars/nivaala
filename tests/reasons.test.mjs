@@ -79,7 +79,7 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
     assert.doesNotMatch(swapped.reply, /\bsafe\b|egg-free/i);
     // An alternative is offered, never added in place of the dish that was asked for.
     const eager = await stage.person({ allergens: ['egg'] });
-    const kept = await eager.say('order egg fried rice', find({ dish: 'fried rice' }), body => use('add_to_cart', { dish_id: JSON.parse(body.messages.at(-1).content).dishes[0].id }));
+    const kept = await eager.free('order egg fried rice', find({ dish: 'fried rice' }), body => use('add_to_cart', { dish_id: JSON.parse(body.messages.at(-1).content).dishes[0].id }));
     assert.deepEqual([(await eager.cart()).items, names(kept)], [[], ['Schezwan Fried Rice']]);
     assert.match(kept.reply, /can't offer “egg fried rice”/);
     const diet = await stage.person({ diet: 'veg' });
@@ -100,11 +100,13 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
     const refused = await user.say('egg curry please', { text: 'Sorry, egg curry contains egg, which is an allergy in your profile, so I can’t add it to your order.' });
     assert.equal(refused.kind, 'refusal');
     assert.match(refused.reply, /could not find “egg curry” on any menu in Pune/);
-    assert.ok(refused.options.length > 0 && refused.options.every(d => !d.allergens.includes('egg')));
+    // Nothing here is like an egg curry, so nothing else is put in its place (9C). They are asked what else they want.
+    assert.equal(refused.options, undefined);
+    assert.match(refused.reply, /did not pick something unrelated\. Would you like .* instead\?/);
     assert.deepEqual((await user.cart()).items, []);
     const strict = await stage.person({ allergens: ['soy', 'dairy'], budget: 50 });
-    const nothing = await strict.say('show me noodles', find({ dish: 'noodles' }), { text: 'No noodles.' });
-    assert.match(nothing.reply, /Nothing else .*fits/);
+    const nothing = await strict.free('show me noodles', find({ dish: 'noodles' }), { text: 'No noodles.' });
+    assert.match(nothing.reply, /Nothing (?:else|like it) .*fits/);
     assert.equal(nothing.options, undefined);
     // Real differences in price and time.
     const near = await stage.person();

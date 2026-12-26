@@ -48,7 +48,7 @@ export type Relation = 'different' | 'similar';
 export function relation(message: string): Relation | undefined {
   const text = ` ${clean(message)} `;
   if (/ (?:similar|same kind|same type|(?:something|anything|more|others?|ones?|dish\w*) like (?:this|that|it|these)|like (?:this|that) one|(?:is|us|iss|in|un)(?:ke|ki|ka)? (?:jais[aei]|tarah)|ais[aei] hi) /.test(text)) return 'similar';
-  if (/ (?:(?:something|anything|somewhat|what) else|(?:something|anything) (?:different|new|other)|different (?:dish\w*|food|things?|options?|cuisine|kind|type)|(?:kuch|koi) (?:aur|alag|naya|dusr[aei]|doosr[aei])|aur kuch|(?:alag|dusr[aei]|doosr[aei]) (?:dish|khana|cheez\w*)|not (?:this|that|these)|(?:ye|yeh|woh?) (?:sab )?(?:nahi|nahin)) /.test(text) || /^ (?:different|alag) $/.test(text)) return 'different';
+  if (/ (?:(?:something|anything|somewhat|what) else|(?:something|anything) (?:different|new|other)|different (?:dish\w*|food|things?|options?|cuisine|kind|type)|other (?:foods?|cuisines?|kinds?|types?)|(?:kuch|koi) (?:aur|alag|naya|dusr[aei]|doosr[aei])|aur kuch|(?:alag|dusr[aei]|doosr[aei]) (?:dish|khana|cheez\w*)|not (?:this|that|these)|(?:ye|yeh|woh?) (?:sab )?(?:nahi|nahin)) /.test(text) || /^ (?:different|alag) $/.test(text)) return 'different';
   return undefined;
 }
 
