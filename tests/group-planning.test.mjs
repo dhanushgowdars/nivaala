@@ -194,7 +194,9 @@ test('planning a group order', { skip: !url }, async t => {
     assert.deepEqual(await see(host), before);
     assert.deepEqual([out.checked, out.fitting, out.problem], [3, 1, undefined], 'closed kitchens and other cities are not in it');
     assert.ok(out.plans.every(p => p.kitchen.id === 'R902' && !p.here && p.offered === 3 && p.minutes > 0));
-    assert.ok(!/Asha|Ravi|jain|dairy|230|777|budget/i.test(text), text);
+    // The key of a plan is a random-looking hash, in which any three digits can stand.
+    const said = JSON.stringify(out, (k, v) => k === 'key' ? undefined : v);
+    assert.ok(!/Asha|Ravi|jain|dairy|230|777|budget/i.test(said), said);
     assert.ok(!before.people.some(p => text.includes(p.id)));
     assert.equal(out.plans[0].mine.items.reduce((n, i) => n + i.price * i.quantity, 0), out.plans[0].mine.total, 'only what the host would be offered');
     assert.match(out.plans[0].why[0], /^The only one of 3 open kitchens/);
