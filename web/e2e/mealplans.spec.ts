@@ -1,8 +1,6 @@
-import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ask, call, fits, healthy, visit } from './helpers.ts';
+import { ask, call, fits, healthy, shot, visit } from './helpers.ts';
 
-const shot = async (page: Page, name: string) => { if (!process.env.SHOTS) return; mkdirSync(process.env.SHOTS, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }); };
 const cart = async (page: Page) => (await call(page, 'cart')).body.cart;
 
 test('M-01, M-02, M-07: a plan from Genie is reviewed, changed and ordered kitchen by kitchen, and the cart stays as it is', async ({ page }) => {

@@ -1,15 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { lastTime, useAgain } from '../again.tsx';
 import { getFood, getFoods, getKitchens, type Food, type Search } from '../api.ts';
 import { wall, Window } from '../art.tsx';
+import { Features } from '../features.tsx';
 import { useGenie } from '../genie.tsx';
 import { FoodCard, Minutes, perKitchen, Stepper, Versus } from '../food.tsx';
 import { LimitsLine } from '../limits.tsx';
 import { Sky } from '../sky.tsx';
 import { By, Shopfront } from '../sign.tsx';
-import { useFoods, useLimits, useMemory, useOrders, useProfile, useRemembered, useWeather } from '../state.tsx';
+import { useFoods, useLimits, useMemory, useProfile, useRemembered, useWeather } from '../state.tsx';
 import { Failed, GenieMark, Icon, Loading, Photo, Rating, reveal, Skeleton, useMarker, useTitle, type IconName } from '../ui.tsx';
 import { useAddress, useSameIdeas } from '../trail.tsx';
 import { CUISINES, dishLink, foodName, forNow, inr, isKind, meal, plural, slug } from '../words.ts';
@@ -83,7 +83,7 @@ function SameDish() {
   if (!chosen) return null;
   const rows = perKitchen(versions.data?.items ?? [], 4);
   const choose = (f: Food) => setPicked(f === row[0] ? '' : f.slug);
-  return <section aria-labelledby="hs" className="same"><div className="in"><div className="sh"><h2 id="hs">Same dish, different kitchens</h2></div>
+  return <section aria-labelledby="hs" className="same" id="same"><div className="in"><div className="sh"><h2 id="hs">Same dish, different kitchens</h2></div>
     <div className="pick" role="tablist" aria-label="Dish to compare" ref={tabs} onKeyDown={along(row, chosen, choose, tabs)}>{row.map(f => <button key={f.slug} role="tab" id={'c-' + f.slug} aria-controls="versus" aria-selected={f === chosen} tabIndex={f === chosen ? 0 : -1} onClick={e => { choose(f); reveal(e.currentTarget); }}><Photo name={f.name} sizes="56px" />{f.name}</button>)}</div>
     <div role="tabpanel" id="versus" aria-labelledby={'c-' + chosen.slug} aria-busy={!ready} className={ready ? '' : 'old'}>{rows.length ? <div className="swapin" key={versions.data!.slug}><Versus dishes={rows} same /></div> : <Loading what="Comparing kitchens" />}</div>
     <div className="after"><p className="soft small">The lowest-priced version at each kitchen. Portion sizes are not listed, so they may differ.</p>
@@ -99,8 +99,6 @@ export function Home() {
   const { data: limits } = useLimits();
   const places = useQuery({ queryKey: ['food', 'kitchens', {}], queryFn: () => getKitchens({}) });
   const usual = useUsual();
-  const again = useAgain();
-  const last = lastTime(useOrders().data?.orders);
   const ideas = useSameIdeas(useStarters(3).list);
   const kitchens = places.data?.kitchens ?? [];
   // Dishes are counted by what they are, not by the kitchen that makes them. The page behind each link lists the same ones.
@@ -117,7 +115,7 @@ export function Home() {
     <div className="sug" aria-label="Ideas to ask Genie" role="group">{ideas.map(s => <button key={s.text} disabled={working} onClick={() => ask(s.text)}><Icon name={s.icon} size={17} />{s.text}</button>)}</div><Sky /></div>
     <nav className="street" aria-labelledby="hc"><h2 id="hc" className="sr">What {profile?.city ?? 'your city'} is cooking</h2><ul>{CUISINES.map(c => { const none = !!foods && !some(c); return <li key={c} className={none ? 'off' : ''}><Link to={'/explore?cuisine=' + encodeURIComponent(c)}><Window cuisine={c} closed={none} /><b>{c}</b><small>{!foods ? '\u00a0' : none ? strict ? 'Nothing fits now' : 'None right now' : plural(some(c), 'dish', 'dishes')}</small></Link></li>; })}</ul></nav></section>
     <div className="in"><LimitsLine />
-      <div className="quick">{last && <button className="btn line" onClick={() => again(last)}><Icon name="repeat" size={18} />Repeat last order</button>}<button className="btn line" disabled={working} onClick={() => ask('Surprise me')}><Icon name="star" size={18} />Surprise me</button></div>
+      <Features ask={ask} working={working} />
       {usual?.dish && <section className="usual" aria-labelledby="hu"><Link to={dishLink(usual.dish)} tabIndex={-1} aria-hidden="true"><Photo name={usual.name} sizes="148px" /></Link><div><h2 id="hu">Your usual</h2><p className="big">{usual.dish.name}</p>
         <By id={usual.dish.restaurant_id} name={usual.dish.restaurant}><span className="soft">Delivered {usual.times} times</span></By></div><p className="up"><b>{inr(usual.dish.price)}</b><Minutes of={usual.dish.minutes} /></p><Stepper dish={usual.dish} /></section>}</div>
     <Discover /><SameDish />

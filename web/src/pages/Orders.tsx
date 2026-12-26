@@ -9,9 +9,10 @@ import { ended } from '../logic.ts';
 import { Bill } from '../order.tsx';
 import { By, Sign } from '../sign.tsx';
 import { Shares } from '../shares.tsx';
-import { useGroups, useOrders, usePlans, useRefresh } from '../state.tsx';
+import { useGroups, useOrders, useRefresh } from '../state.tsx';
 import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi, type IconName } from '../ui.tsx';
 import { day, inr, plural } from '../words.ts';
+import { PlanList } from '../planlist.tsx';
 import { useAskAnd } from './Genie.tsx';
 
 const steps: [Status, string, IconName][] = [['PLACED', 'Placed', 'list'], ['ACCEPTED', 'Accepted', 'store'], ['PREPARING', 'Cooking', 'pot'], ['OUT_FOR_DELIVERY', 'On the way', 'scooter'], ['DELIVERED', 'Delivered', 'home']];
@@ -81,12 +82,6 @@ function Groups() {
   const all = (useGroups().data?.groups ?? []).filter(g => g.status !== 'cancelled' && !(g.host && g.status === 'ordered')), said = { open: 'Choosing food', locked: 'Locked, not ordered yet', ordered: 'Ordered by the host', cancelled: 'Cancelled' };
   return <section className="glist" aria-labelledby="hgroups"><div className="sh"><h2 id="hgroups" className="oh">Group orders</h2><Link className="link" to="/group/new">Start a group order</Link></div>
     {all.length ? <ul>{all.map(g => <li key={g.id}><Link to={'/group/' + g.id}><Sign id={g.restaurant.id} name={g.restaurant.name} size={44} /><span><b>{g.title ?? g.restaurant.name}</b><span className="soft">{plural(g.people, 'person', 'people')}, {said[g.status].toLowerCase()}</span></span></Link></li>)}</ul> : <p className="soft">Friends choose their own food from one kitchen, and one person approves the order.</p>}</section>;
-}
-/** Meals from several kitchens that still wait for something. Their finished orders are in the list below. */
-export function PlanList({ all }: { all?: boolean }) {
-  const { data } = usePlans(), waits = (s: string) => s === 'pending' || s === 'failed' || s === 'approving', list = (data?.plans ?? []).filter(p => all || !p.closed && p.parts.some(x => waits(x.status)));
-  return list.length > 0 && <section className="glist" aria-labelledby="hplans"><h2 id="hplans" className="oh">Meals from several kitchens</h2>
-    <ul>{list.map(p => { const kept = p.parts.filter(x => x.status !== 'skipped'), done = kept.filter(x => x.status === 'placed').length; return <li key={p.id}><Link to={'/plans/' + p.id}><Sign id={p.parts[0]!.restaurant.id} name={p.parts[0]!.restaurant.name} size={44} /><span><b>{p.parts.map(x => x.restaurant.name).join(' and ')}</b><span className="soft">{p.closed ? 'Put away' : `${done} of ${kept.length} ordered`}, {inr(p.total)} together</span></span></Link></li>; })}</ul></section>;
 }
 export function Orders() {
   useTitle('Your orders');

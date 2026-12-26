@@ -6,12 +6,13 @@ import { Lists, Minutes } from '../food.tsx';
 import { address, invite, keep, made, useGroup, useGrouping, useGroupMenu } from '../group.ts';
 import { LimitFields, readLimits } from '../limits.tsx';
 import { MealCard } from '../meal.tsx';
+import { Face, FinalReview, Roster } from '../workspace.tsx';
 import { Planner, Progress, Ready, STATE, Suggested, Sure } from '../planning.tsx';
 import { Review, useApproval } from '../approve.tsx';
 import { Shares } from '../shares.tsx';
 import { Sign } from '../sign.tsx';
 import { become, useProfile, useRefresh, useUser } from '../state.tsx';
-import { Dialog, DietMark, Failed, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi } from '../ui.tsx';
+import { Dialog, DietMark, Failed, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi, type IconName } from '../ui.tsx';
 import { allergen, ALLERGENS, capital, DIETS, inr, listed, plural, together } from '../words.ts';
 import { Welcome } from './Account.tsx';
 
@@ -191,49 +192,57 @@ export function GroupCheckout() {
 
 /** Everything about one group. What the others chose arrives by itself. */
 export function GroupPage() {
-  const { id = '' } = useParams(), go = useNavigate(), ui = useUi(), refresh = useRefresh();
+  const { id = '' } = useParams(), go = useNavigate(), ui = useUi(), refresh = useRefresh(), [q, setQ] = useSearchParams();
   const { data: g, error, refetch } = useGroup(id), { data: menu } = useGroupMenu(g), { act, busy } = useGrouping(id);
   useTitle(g?.title ?? 'Group order');
   // Ordered here or in another tab.
   const was = useRef(g?.status);
   useEffect(() => { if (was.current && g && was.current !== g.status) void refresh('orders', 'groups'); was.current = g?.status; }, [g, refresh]);
-  if (error instanceof ApiError && error.status < 500 && error.status !== 429) return <div className="mid"><h1>Group not found</h1><p>You may have left it, or the link belongs to another account. A host sends you an invitation link to join.</p><Link className="btn line" to="/orders">See your orders</Link></div>;
+  if (error instanceof ApiError && error.status < 500 && error.status !== 429) return <div className="mid"><h1>Group not found</h1><p>You may have left it, or the link belongs to another account. A host sends you an invitation link to join.</p><Link className="btn line" to="/groups">See your groups</Link></div>;
   if (error && !g) return <Failed retry={refetch} />;
   if (!g) return <Loading what="Reading the group" />;
   const me = g.people.find(p => p.id === g.me)!, open = g.status === 'open', checking = open || g.status === 'locked', waiting = g.people.filter(p => !p.items.length && p.state !== 'ready').length;
-  const leave = () => ui.show(<Sure title="Leave this group?" yes="Leave" onYes={async () => { if (await act('leave')) { void refresh('groups'); ui.say('You left the group.'); void go('/orders', { replace: true }); } }}><p>Your food is taken out of the order. The others keep theirs.</p></Sure>);
+  const leave = () => ui.show(<Sure title="Leave this group?" yes="Leave" onYes={async () => { if (await act('leave')) { void refresh('groups'); ui.say('You left the group.'); void go('/groups', { replace: true }); } }}><p>Your food is taken out of the order. The others keep theirs.</p></Sure>);
   const cancel = () => ui.show(<Sure title="Cancel this group?" yes="Cancel the group" no="Keep it" onYes={() => void act('cancel', {}, 'The group is cancelled. Nothing was ordered.')}><p>Nobody can add food any more and nothing is ordered. This cannot be undone.</p></Sure>);
   const friends = g.people.filter(p => !p.host), undone = friends.filter(p => p.state !== 'ready');
   const lock = (waited: boolean) => void act('lock', { expected_version: g.version, ...(waited ? { everyone_ready: true } : {}) }, 'Locked. Check it and go on.');
   const finish = () => !undone.length ? lock(friends.length > 0) : ui.show(<Sure title={`${plural(undone.length, 'friend is', 'friends are')} not done yet`} yes="Lock without waiting" no="Wait for them" onYes={() => lock(false)}><ul className="gwait">{undone.map(p => <li key={p.id}><b>{p.name}</b> <span className="soft">{STATE[p.state!][1]}</span></li>)}</ul><p>If you lock now, they cannot add or change food until you reopen the group.</p></Sure>);
   const status = { open: g.host ? 'Everybody is choosing' : 'Choose your food', locked: g.host ? 'Locked. Nothing is ordered yet' : 'The host has locked the group and checks the order', ordered: 'Ordered', cancelled: 'Cancelled. Nothing was ordered' }[g.status];
-  const used = Math.min(100, g.total / Math.max(g.limit, .01) * 100);
-  return <><header className="ghead"><Sign id={g.restaurant.id} name={g.restaurant.name} size={64} /><div><h1>{g.title ?? 'Group order'}</h1><p className="lede">{g.restaurant.name}, {g.city}</p><p className={'gst ' + g.status} role="status"><Icon name={open ? 'clock' : g.status === 'cancelled' ? 'x' : 'check'} size={18} />{status}</p></div></header>
+  const used = Math.min(100, g.total / Math.max(g.limit, .01) * 100), suggested = open && (!!g.mine.proposal || !!g.suggested);
+  const tabs = [['people', 'People', 'people'], ...(open ? [['menu', 'My food and menu', 'pot']] : [['menu', 'My food', 'pot']]), ...(g.host && open ? [['plans', 'Genie’s plans', 'star']] : []), ['review', 'Final review', 'list']] as [string, string, IconName][];
+  const chosen = q.get('tab'), tab: string = tabs.some(([k]) => k === chosen) ? chosen! : !g.host && open ? 'menu' : g.status === 'open' ? 'people' : 'review';
+  const go_ = (to: string) => { const next = new URLSearchParams(q); next.set('tab', to); setQ(next, { replace: true, preventScrollReset: true }); };
+  const removes = g.host && open ? (p: Group['people'][number]) => !p.host && <button className="link" disabled={busy} onClick={() => ui.show(<Sure title={`Remove ${p.name}?`} yes="Remove" onYes={() => void act('remove', { person: p.id }, `${p.name} is no longer in the group.`)}><p>Their food is taken out and they cannot come back.{g.invitation && ' The invitation link is replaced, because they know the old one.'}</p></Sure>)}>Remove<span className="sr"> {p.name}</span></button> : undefined;
+  const next = g.status === 'cancelled' || g.status === 'ordered' ? '' : g.host ? !open ? 'Check out when you are happy with it, or reopen it for changes.' : g.people.length < 2 ? 'Send the invitation link, or choose your own food first.' : undone.length ? `${plural(undone.length, 'friend is', 'friends are')} still choosing. You can lock when they are done.` : !g.total ? 'Nobody has food yet.' : 'Everybody is done. Look at the final review and lock it.'
+    : !open ? 'Nothing to do. The host approves the order.' : g.mine.ready ? 'You are done. You can still change your food until the host locks.' : me.items.length ? 'Say that you are done, so the host knows.' : 'Choose your food from the menu.';
+  return <><header className="ghead"><Sign id={g.restaurant.id} name={g.restaurant.name} size={64} /><div><h1>{g.title ?? 'Group order'}</h1><p className="lede">{g.restaurant.name}, {g.city}. {plural(g.people.length, 'person', 'people')}</p><p className={'gst ' + g.status} role="status"><Icon name={open ? 'clock' : g.status === 'cancelled' ? 'x' : 'check'} size={18} />{status}</p>{next && <p className="gnext"><b>Next:</b> {next}</p>}</div></header>
     {g.status === 'ordered' && <div className="gdone"><b>{g.order?.status === 'CANCELLED' ? 'The order was cancelled.' : 'The host approved this order.'}</b> <span>Orders are simulated. No kitchen cooks and no one delivers.</span>{g.order?.order_id && <Link className="btn line" to={'/orders/' + g.order.order_id}>Follow the order</Link>}</div>}
     <div className="gcols"><div className="gmain">
-      {g.host && open && <Invitation g={g} act={act} busy={busy} />}
-      {g.host && open && g.people.length > 1 && <Planner g={g} act={act} busy={busy} />}
-      <section aria-labelledby="hmine"><div className="sh"><h2 id="hmine">Your food</h2>{open && <button className="link" onClick={() => ui.show(<MyLimits g={g} />)}>My limits and wishes</button>}</div>
+      {suggested && <div className="gwaits">{g.mine.proposal && <Suggested g={g} of={g.mine.proposal} act={act} busy={busy} />}{g.suggested && <Suggested g={g} of={g.suggested} act={act} busy={busy} everyone />}</div>}
+      <div className="gtabs" role="tablist" aria-label="Parts of this group" onKeyDown={e => { const at = tabs.findIndex(([k]) => k === tab), to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); const key = tabs[(to + tabs.length) % tabs.length]![0]; go_(key); document.getElementById('gt-' + key)?.focus({ preventScroll: true }); }}>{tabs.map(([k, name, icon]) => <button key={k} role="tab" id={'gt-' + k} ref={el => { const bar = el?.parentElement; if (el && bar && k === tab) bar.scrollLeft = el.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2; }} aria-selected={k === tab} aria-controls="gpanel" tabIndex={k === tab ? 0 : -1} onClick={() => go_(k)}><Icon name={icon} size={18} />{name}</button>)}</div>
+      <div id="gpanel" role="tabpanel" aria-labelledby={'gt-' + tab} className="gmain">
+      {tab === 'people' && <>{g.host && open && <Invitation g={g} act={act} busy={busy} />}<Roster g={g} remove={removes} /></>}
+      {tab === 'plans' && (g.people.length > 1 ? <Planner g={g} act={act} busy={busy} /> : <section className="gplan"><h2>Genie’s plan for the group</h2><p>A plan needs somebody to plan for. Invite a friend first, and Genie can suggest a meal to each of you.</p><button className="btn line" onClick={() => go_('people')}>Invite friends</button></section>)}
+      {tab === 'review' && <FinalReview g={g} open={go_} />}
+      {tab === 'menu' && <><section aria-labelledby="hmine"><div className="sh"><h2 id="hmine">Your food</h2>{open && <button className="link" onClick={() => ui.show(<MyLimits g={g} />)}>My limits and wishes</button>}</div>
         {g.moved && open && !g.mine.ready && !me.items.length && <p className="gmoved"><Icon name="store" size={18} />The host moved the group from {g.moved} to {g.restaurant.name}.</p>}
-        {g.mine.proposal && <Suggested g={g} of={g.mine.proposal} act={act} busy={busy} />}
         {me.items.length ? <ul className="lines">{me.items.map(l => <Line key={l.dish_id} of={l} bad={g.mine.conflicts[l.dish_id]}>{open && <Count line={l} act={act} busy={busy} />}</Line>)}</ul> : !g.mine.proposal && <p className="soft">{open ? 'Nothing yet. Choose from the ideas or the menu below.' : 'You chose nothing for yourself.'}</p>}
         <p className="sum"><span>Your part{me.shared > 0 && `, ${inr(me.shared)} of it shared`}</span><b><Roll>{inr(me.total)}</Roll></b></p>{checking && <p className={g.mine.over ? 'no' : 'soft small'}>{g.mine.over ? `${inr(-g.mine.remaining)} over your own limit of ${inr(g.mine.budget)}. Choose less, or ask the host to share less.` : `${inr(g.mine.remaining)} left of your own ${inr(g.mine.budget)}. Only you see this.`}</p>}
         {!g.host && open && <Ready g={g} act={act} busy={busy} />}</section>
-      {(g.shared.length > 0 || g.suggested || open && g.people.length > 1) && <section aria-labelledby="hshared"><h2 id="hshared">For everyone</h2>{g.shared.length ? <ul className="lines">{g.shared.map(l => <Line key={l.dish_id} of={l} bad={l.conflicts}>{open && g.host && <Count line={l} shared act={act} busy={busy} />}</Line>)}</ul> : <p className="soft">{g.host ? 'Nothing shared yet. Only you add food for everyone.' : 'Nothing shared yet. The host adds food for everyone.'}</p>}
-        {g.suggested && <Suggested g={g} of={g.suggested} act={act} busy={busy} everyone />}
+      {(g.shared.length > 0 || open && g.people.length > 1) && <section aria-labelledby="hshared"><h2 id="hshared">For everyone</h2>{g.shared.length ? <ul className="lines">{g.shared.map(l => <Line key={l.dish_id} of={l} bad={l.conflicts}>{open && g.host && <Count line={l} shared act={act} busy={busy} />}</Line>)}</ul> : <p className="soft">{g.host ? 'Nothing shared yet. Only you add food for everyone.' : 'Nothing shared yet. The host adds food for everyone.'}</p>}
         <p className="soft small">Split evenly between {plural(g.people.length, 'person', 'people')}.{checking && g.table && (g.table.diet !== 'nonveg' || g.table.allergens.length > 0) && ` It has to be ${[g.table.diet !== 'nonveg' && DIETS[g.table.diet].toLowerCase(), g.table.allergens.length > 0 && `without ${listed(g.table.allergens)}`].filter(Boolean).join(' and ')}.`}</p></section>}
-      {open && (menu ? <Menu g={g} menu={menu} act={act} busy={busy} /> : <Loading what="Reading the menu" />)}</div>
-      <aside className="gside" aria-label="The whole group"><section className="rcpt"><h2>{plural(g.people.length, 'person', 'people')}</h2>
-        {open && <Progress g={g} />}<ul className="gpeople">{g.people.map(p => <li key={p.id}><div><b>{p.name}{p.id === g.me && ' (you)'}</b>{p.host && p.name !== 'Host' && <em className="best">Host</em>}<b className="lp"><Roll>{inr(p.total)}</Roll></b></div>
-          <p className="soft small">{p.items.length ? p.items.map(l => `${l.quantity} × ${l.name}`).join(', ') : open ? 'No food yet' : 'Nothing chosen'}{p.shared > 0 && `. ${inr(p.shared)} shared`}</p>{checking && p.state && !p.host && <p className={'gstate ' + p.state}><Icon name={STATE[p.state][0]} size={15} />{p.state === 'ready' && !p.items.length ? 'Done, wants nothing' : STATE[p.state][1]}</p>}{p.attention && <p className="no"><Icon name="alert" size={16} />Something here has to change</p>}
-          {g.host && open && !p.host && <button className="link" disabled={busy} onClick={() => ui.show(<Sure title={`Remove ${p.name}?`} yes="Remove" onYes={() => void act('remove', { person: p.id }, `${p.name} is no longer in the group.`)}><p>Their food is taken out and they cannot come back.{g.invitation && ' The invitation link is replaced, because they know the old one.'}</p></Sure>)}>Remove<span className="sr"> {p.name}</span></button>}</li>)}</ul>
-        <p className="sum"><span>Total</span><b><Roll>{inr(g.total)}</Roll></b></p>
+      {open && (menu ? <Menu g={g} menu={menu} act={act} busy={busy} /> : <Loading what="Reading the menu" />)}</>}</div></div>
+      <aside className="gside" aria-label="The whole group"><section className="rcpt"><h2>Group total</h2>
+        {open && <Progress g={g} />}<ul className="gmini">{g.people.map(p => <li key={p.id}><Face of={p} /><span>{p.name}{p.id === g.me && ' (you)'}</span>{p.state === 'ready' && <Icon name="check" size={16} />}<b>{inr(p.total)}</b></li>)}</ul>
+        <p className="sum"><span>Order total</span><b><Roll>{inr(g.total)}</Roll></b></p>
         {checking && <div className="budget"><p><span>Limit for the group: {inr(g.limit)}</span><b>{g.remaining < 0 ? `${inr(-g.remaining)} over` : `${inr(g.remaining)} left`}</b></p><div className="track" role="img" aria-label={`${inr(g.total)} used, up to ${inr(g.limit)} allowed`}><i style={{ width: used + '%' }} className={g.remaining < 0 ? 'over' : ''} /></div>{g.host && open && <button className="link" onClick={() => ui.show(<GroupBudget g={g} />)}>Change the limit</button>}</div>}
+        {g.host && checking && <p className="soft small">For everybody together. It is not your own limit, and nobody sees the limit of another person.</p>}
         {checking && !g.valid && <div className="alert"><b>This cannot be ordered yet.</b>{g.conflicts.map(c => <p key={c}>{together(c)}</p>)}</div>}
         {g.host && open && <><button className="btn go wide" disabled={busy || !g.valid || !g.total} onClick={finish}>Lock and review</button><p className="soft small">{waiting > 0 && `${plural(waiting, 'person has', 'people have')} no food of their own yet. `}After this nobody can change their food until you reopen the group.</p></>}
         {g.host && g.status === 'locked' && <>{g.valid ? <Link className="btn go wide" to={`/group/${g.id}/checkout`}>Check out, {inr(g.total)}</Link> : <button className="btn go wide" disabled>Check out, {inr(g.total)}</button>}<button className="btn line wide" disabled={busy} onClick={() => void act('unlock', {}, 'Open again. Everybody can change their food.')}>Reopen for changes</button>
           <p className="soft small">Nothing is placed until you approve it at checkout. Your own cart is separate and stays as it is.{g.additional_approval_required && ' Above ₹2,000 you are asked twice.'}</p></>}
         {!g.host && checking && <p className="soft small">Only the host locks and approves the order.</p>}
         <p className="soft small">Nivaala collects no money. Settle the parts among yourselves.</p>
-        {g.host && checking && <button className="link" disabled={busy} onClick={cancel}>Cancel the group</button>}{!g.host && open && <button className="link" disabled={busy} onClick={leave}>Leave the group</button>}</section></aside></div></>;
+        {g.host && checking && <button className="link" disabled={busy} onClick={cancel}>Cancel the group</button>}{!g.host && open && <button className="link" disabled={busy} onClick={leave}>Leave the group</button>}</section></aside></div>
+    {checking && tab !== 'review' && <div className="gbar"><button onClick={() => { go_('review'); scrollTo(0, 0); }}><span><b><Roll>{inr(g.total)}</Roll></b> of {inr(g.limit)}{me.total > 0 && `, yours ${inr(me.total)}`}</span><span>Final review</span></button></div>}</>;
 }

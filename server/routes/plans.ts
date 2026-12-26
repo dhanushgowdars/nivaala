@@ -2,6 +2,7 @@ import express, { type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
+import { planMeals, planQuery } from '../genie/planner.js';
 import { input, planService } from '../orders/plans.js';
 import { pace } from '../middleware/pace.js';
 import { identity } from './catalogue.js';
@@ -37,6 +38,11 @@ export function planRoutes(db?: NodePgDatabase) {
   };
   router.get('/', async (_req, res) => { send(res, await service(res).list()); });
   router.get('/:id', async (req, res) => { send(res, await service(res).view(req.params.id)); });
+  router.post('/find', async (req, res) => {
+    const data = planQuery.safeParse(req.body);
+    if (!data.success) return fail(res, 400, 'invalid_input', 'Invalid input');
+    res.json(await planMeals(db!, res.locals.user.id, data.data));
+  });
   post('/', input.create, (s, data) => s.create(data), 201);
   post('/:id/budget', input.budget, (s, data, id) => s.budget(id, data));
   post('/:id/close', input.nothing, (s, _, id) => s.close(id, true));

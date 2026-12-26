@@ -3,6 +3,9 @@ import { tones } from './tones.ts';
 import { slug } from './words.ts';
 
 const paths = {
+  people: <><circle cx="9" cy="8.500" r="3.500" /><path d="M2.500 19.500c.8-3.400 3.300-5 6.500-5s5.700 1.600 6.500 5M15.500 5.300a3.500 3.500 0 0 1 0 6.400M18 15c1.900.7 3.100 2.200 3.500 4.500" /></>,
+  plan: <><rect x="4" y="5" width="16" height="15" rx="2.500" /><path d="M4 9.500h16M8.500 3v4M15.500 3v4M8 14.500l2.500 2.500 5-5" /></>, compare: <path d="M8 4v16M8 20l-3.500-3.500M8 20l3.500-3.500M16 20V4M16 4l-3.500 3.500M16 4l3.500 3.500" />,
+  play: <path d="M8 5.500v13l10.500-6.500L8 5.500Z" />, pause: <path d="M8.500 5.500v13M15.500 5.500v13" />, stop: <rect x="6.500" y="6.500" width="11" height="11" rx="1.500" />,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></>,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></>,
   send: <path d="M12 19V5M6 11l6-6 6 6" />, plus: <path d="M12 5v14M5 12h14" />, minus: <path d="M5 12h14" />,

@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
@@ -40,3 +41,5 @@ export async function fits(page: Page) {
   const { wide, view } = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, view: document.documentElement.clientWidth }));
   expect(wide, page.url()).toBeLessThanOrEqual(view);
 }
+/** Pictures for a person to look at, only when SHOTS names a folder. */
+export const shot = async (page: Page, name: string) => { if (!process.env.SHOTS) return; mkdirSync(process.env.SHOTS, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }); };

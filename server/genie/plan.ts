@@ -49,7 +49,9 @@ export function needs(ask: PlanAsk): Need[] {
   const each = (of: unknown[]) => Math.max(1, Math.ceil(n / of.length));
   const main: Need[] = foods.length ? foods.map(name => ({ kind: 'food', name, quantity: each(foods) }))
     : cuisines.length ? cuisines.map(name => ({ kind: 'cuisine', name, quantity: each(cuisines) })) : [{ kind: 'main', name: 'main course', quantity: n }];
-  return [...main, ...(ask.sweet === 'yes' ? [{ kind: 'sweet' as const, name: 'dessert', quantity: n }] : [])];
+  return [...main, ...(ask.sweet === 'yes' ? [{ kind: 'sweet' as const, name: 'dessert', quantity: n }] : []),
+    // Asked for by itself on the planner's page. In a sentence a side belongs to the main course of its kitchen.
+    ...(ask.side === 'yes' && ask.apart && main.length < 3 ? [{ kind: 'side' as const, name: 'side dish', quantity: Math.max(1, Math.ceil(n / 2)) }] : [])];
 }
 
 /** Whether a dish is what this need is about. A main course is put together by combine, so here only its main dish counts. */

@@ -1069,7 +1069,7 @@ body{padding-bottom:62px}
 .cols,.cols.open,.p-genie,.p-genie.open{grid-template-columns:minmax(0,1fr);padding:0 32px}
 .rail,.left,.askg{display:none}
 .p-genie main{min-height:calc(100dvh - 139px);padding:20px 0 0}
-.tabbar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:14;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:14;padding-bottom:env(safe-area-inset-bottom)}
 .tabbar a{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;min-height:62px;font-size:14px;font-weight:600;text-decoration:none;color:var(--soft)}
 .tabbar a::after{bottom:auto;top:-1px;left:22%;right:22%}
 .tabbar [aria-current]{color:var(--rani)}
@@ -1410,6 +1410,110 @@ footer{padding:40px 0 32px}}
 .gbring .small{margin-top:10px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pair select{width:100%}
+/* The ways into every feature, on Home and in Genie */
+.ways ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.ways a,.ways button{display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;width:100%;height:100%;padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:14px;text-decoration:none;text-align:left;transition:box-shadow var(--hover) var(--out),border-color var(--hover) var(--out)}
+.ways a:hover,.ways button:hover:not(:disabled){border-color:var(--pea);box-shadow:var(--lift)}
+.wi{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:var(--mint);color:var(--pea)}
+.ways b,.ways small{display:block;overflow-wrap:anywhere}
+.ways b{font-size:17px}
+.ways small{font-size:14px;color:var(--soft);line-height:1.35;margin-top:2px}
+.ways.few ul{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;max-width:680px}
+.ways.few small{display:none}
+.ways.few a,.ways.few button{display:flex;gap:8px;min-height:44px;padding:6px 14px 6px 8px;border-radius:12px}
+.ways.few .wi{width:32px;height:32px;border-radius:8px}
+.ways.few .wi svg{width:19px;height:19px}
+.ways.few b{font-size:15px}
+.hello .ways{text-align:left}
+/* The meal planner */
+.pcolumns{display:grid;grid-template-columns:380px minmax(0,1fr);gap:36px;align-items:start}
+.pform{position:sticky;top:96px;background:#fff;border-radius:18px;box-shadow:var(--lift);padding:22px;gap:18px;margin:0;max-height:calc(100dvh - 112px);overflow-y:auto}
+.pform .seg{width:100%}
+.pform .seg::before{display:none}
+.pform .seg [aria-pressed=true]{background:#fff;box-shadow:var(--lift)}
+.pform .seg button{flex:1;padding:0 8px}
+.pform .pair{width:100%}
+.pform .opts span{padding:8px 13px;font-size:15px}
+.pform>.btn.go{position:sticky;bottom:0;z-index:2}
+.pform>.btn.go:not(:disabled){box-shadow:0 22px 0 22px #fff}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;align-items:start;margin-top:20px}
+.pgrid .pchoice{margin:0;padding:18px 16px}
+.pgrid .pchoice>.two{display:grid;gap:10px}
+.presults .meal .sum:not(:last-child){margin-top:auto}
+.pempty{text-align:center;padding:30px 20px}
+.pempty .glist{max-width:520px;margin:28px auto 0}
+.pchoice{background:var(--mist);border-radius:18px;padding:22px;margin-top:20px}
+.pchoice.less{box-shadow:inset 0 0 0 1.500px var(--ledge)}
+.pchoice>header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.pchoice h3{font:600 26px/1.15 var(--serif);margin-top:6px;overflow-wrap:anywhere}
+.pchoice .meal h3{font-size:21px;margin:0}
+.pchoice>.btn,.pchoice>.two{margin-top:16px}
+.ptotal{text-align:right;flex:none}
+.ptotal b{display:block;font:700 30px/1.1 var(--serif)}
+.ptable{overflow-x:auto;margin-top:16px;background:#fff;border-radius:14px;box-shadow:var(--lift)}
+.ptable table{width:100%;border-collapse:collapse;font-size:15px}
+.ptable th,.ptable td{text-align:left;padding:12px 16px;border-top:1px solid var(--line);vertical-align:top}
+.ptable thead th{border-top:0;color:var(--soft);font-weight:600}
+.ptable em{display:block;font-style:normal;font-size:14px;color:#075f2d;font-weight:600}
+.pk{display:flex;gap:7px;align-items:center}
+.pk+.pk{margin-top:6px}
+/* All group orders */
+.gways{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.gways section{background:#fff;border-radius:18px;box-shadow:var(--lift);padding:24px}
+.gways .btn{margin-top:14px}
+.gways .fl{max-width:none;margin-top:10px}
+.gtag{margin-left:auto;text-align:right;font-weight:600;color:var(--pea);flex:none}
+.gtag.cancelled{color:var(--soft)}
+.gtag small{display:block;font-weight:400;color:var(--soft)}
+.ghow ol{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.ghow{margin-top:34px}
+.ghow li{background:var(--mist);border-radius:14px;padding:18px}
+.ghow li>span{color:var(--rani)}
+.ghow b{display:block;margin:6px 0 4px}
+/* The parts of one group */
+.gnext{margin-top:6px}
+.gtabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1.500px solid var(--line);position:sticky;top:76px;background:var(--ivory);z-index:5}
+.gtabs button{display:flex;gap:7px;align-items:center;min-height:50px;padding:0 16px;font-weight:650;color:var(--soft);white-space:nowrap;border-bottom:3px solid transparent}
+.gtabs [aria-selected=true]{color:var(--pea);border-color:var(--rani)}
+.gmain>.gtabs+.gmain{margin-top:-14px}
+.gwaits{display:grid;gap:14px}
+.gwaits .gprop{margin:0;border:2px solid var(--rani);background:#fff}
+.face{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:50%;background:var(--mint);color:var(--pea);font-weight:700}
+.face.h{background:var(--pea);color:#fff}
+.groster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px;margin-top:14px;align-items:start}
+.gpeople.groster li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.groster header{display:flex;gap:12px;align-items:flex-start}
+.groster header>div{flex:1;min-width:0}
+.groster header .best{margin-left:8px}
+.gbill{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+.gbill th{text-align:left;font-weight:500;overflow-wrap:anywhere}
+.gbill th,.gbill td{padding:7px 0;border-top:1px solid var(--line);vertical-align:top}
+.gbill td{text-align:right;white-space:nowrap;padding-left:12px;font-variant-numeric:tabular-nums}
+.gbill td:last-child{font-weight:650}
+.gbill small{display:block}
+.gsheets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px;margin-top:16px;align-items:start}
+.gsheets.one{grid-template-columns:minmax(0,1fr)}
+.gsheets>section{background:#fff;border-radius:14px;box-shadow:var(--lift);padding:16px 18px}
+.gsheets header{display:flex;gap:10px;align-items:center}
+.gsheets header h3{flex:1;font:600 21px/1.2 var(--serif);overflow-wrap:anywhere}
+.gchecks{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-wrap:wrap;gap:8px 20px}
+.gchecks li{display:flex;gap:7px;align-items:center;color:var(--soft)}
+.gchecks .ok{color:#075f2d;font-weight:600}
+.gmini{list-style:none;padding:0;margin:8px 0}
+.gmini li{display:flex;gap:10px;align-items:center;padding:6px 0}
+.gmini .face{width:28px;height:28px;font-size:14px}
+.gmini span+span,.gmini li>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.gmini b{margin-left:auto}
+.gmini .ic{color:#075f2d}
+.ganswers{background:#fff;border-radius:14px;padding:16px 18px;margin-top:14px}
+.ganswers ul{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+.ganswers li{display:flex;gap:10px;align-items:center}
+.ganswers .face{width:30px;height:30px;font-size:14px}
+.ganswers .gstate{margin-left:auto;text-align:right}
+.gsame{display:flex;gap:6px;align-items:center;margin-top:14px}
+.gbar{display:none}
+@media(max-width:1020px){.gtabs{top:0}.gbar{display:block;position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:12}.gbar button{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:52px;align-items:center;padding:0 18px;border-radius:12px;background:var(--pea);color:#fff;font-weight:600}}
+@media(min-width:1021px) and (max-width:1180px){.gbar{display:none}}
 /* A meal from several kitchens */
 .p-group main,.p-groups main,.p-plans main,.p-planner main{max-width:1400px}
 .ppart header .mins{vertical-align:bottom}
@@ -1438,8 +1542,8 @@ footer{padding:40px 0 32px}}
 .gabove{display:flex;gap:10px;align-items:flex-start;background:var(--mist);border-radius:12px;padding:12px 14px;margin-top:10px}
 .gabove input{width:22px;height:22px;flex:none;margin:2px 0 0}
 .co .lines.fixed li{grid-template-columns:92px minmax(0,1fr) auto}
-@media(max-width:1020px){.gcols{grid-template-columns:minmax(0,1fr);gap:32px}.gside .rcpt{position:static}}
-@media(max-width:600px){.pparts{grid-template-columns:minmax(0,1fr)}.co .lines.fixed li{grid-template-columns:76px minmax(0,1fr) auto}.gplan{padding:18px 14px}.gfirst{padding:16px 14px}.gnums{grid-template-columns:1fr 1fr}.gnums div:first-child{grid-column:1/-1}.galts>li{grid-template-columns:44px minmax(0,1fr);padding:16px 14px}.galts dl,.galts .gdo{grid-column:1/-1}.ghead{gap:14px;align-items:flex-start}.ghead .sg{width:48px;height:48px}.gdone .btn{margin-left:0}.ginv{padding:18px}.glist .sh{flex-wrap:wrap;gap:0 16px}}
+@media(max-width:1020px){.pcolumns{grid-template-columns:minmax(0,1fr)}.pform{position:static;max-height:none}.presults{scroll-margin-top:90px}.ghow ol{grid-template-columns:1fr 1fr}.ways ul{grid-template-columns:repeat(2,minmax(0,1fr))}.gcols{grid-template-columns:minmax(0,1fr);gap:32px}.gside .rcpt{position:static}}
+@media(max-width:600px){.gways,.ghow ol{grid-template-columns:minmax(0,1fr)}.ways ul,.ways.few ul{gap:8px}.ways a,.ways button{grid-template-columns:36px minmax(0,1fr);gap:9px;padding:12px 10px}.wi{width:36px;height:36px;border-radius:10px}.ways small{display:none}.ways b{font-size:15px}.pchoice{padding:16px 12px}.pchoice>header{flex-wrap:wrap}.ptotal{text-align:left}.ptable th,.ptable td{padding:10px}.tabbar a{font-size:12.500px;gap:1px}.gtag{font-size:14px}.pparts{grid-template-columns:minmax(0,1fr)}.co .lines.fixed li{grid-template-columns:76px minmax(0,1fr) auto}.gplan{padding:18px 14px}.gfirst{padding:16px 14px}.gnums{grid-template-columns:1fr 1fr}.gnums div:first-child{grid-column:1/-1}.galts>li{grid-template-columns:44px minmax(0,1fr);padding:16px 14px}.galts dl,.galts .gdo{grid-column:1/-1}.ghead{gap:14px;align-items:flex-start}.ghead .sg{width:48px;height:48px}.gdone .btn{margin-left:0}.ginv{padding:18px}.glist .sh{flex-wrap:wrap;gap:0 16px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 .kf,.qa,.card,.kit,.card .ph img,.street .kw,.trade a{transform:none!important}}
 /* The amounts behind a refused change. */

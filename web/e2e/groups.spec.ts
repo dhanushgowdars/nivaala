@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { ask, call, fits, healthy, visit } from './helpers.ts';
+import { ask, call, fits, healthy, shot, visit } from './helpers.ts';
 
 // Every person has a browser of their own. Nothing here asks the model for anything.
 let made = 0;
@@ -26,9 +26,12 @@ async function friend(browser: Browser, link: string, { name = 'Asha', diet = 'V
   return page;
 }
 const join = async (page: Page) => { await page.getByRole('button', { name: 'Join the group' }).click(); await expect(page.getByRole('heading', { name: 'Your food' })).toBeVisible(); };
+const tab = async (page: Page, name: string) => { await page.getByRole('tab', { name }).click(); await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'); };
 const row = (page: Page, name: string) => page.locator('.gmenu .row').filter({ has: page.getByRole('heading', { name, exact: true }) });
 
 test('friends choose on their phones, the host sees it, locks, checks out and approves', async ({ page, browser }) => {
+  // Each side waits several times for the other's page to ask again.
+  test.slow();
   await host(page);
   await page.goto('/orders');
   await page.getByRole('link', { name: 'Start a group order' }).click();
@@ -50,6 +53,7 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   // The host's page brings it by itself.
   await expect(page.locator('.gpeople')).toContainText('1 × Masala Dosa', { timeout: 20_000 });
   await expect(page.locator('.gpeople')).toContainText('Asha');
+  await tab(page, 'My food and menu');
   await expect(row(page, 'Lemon Rice').getByRole('button', { name: /^Add for everyone/ })).toHaveCount(0);
   await row(page, 'Idli Sambar').getByRole('button', { name: /^Add for everyone/ }).click();
   await expect(page.locator('section[aria-labelledby=hshared]')).toContainText('Idli Sambar');
@@ -62,9 +66,9 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await healthy(page);
   await early.getByRole('button', { name: 'Wait for them' }).click();
   await asha.getByRole('button', { name: 'I am done, ₹165' }).click();
-  await expect(asha.getByText('You are done.')).toBeVisible();
+  await expect(asha.getByText('You are done.', { exact: true })).toBeVisible();
   await healthy(asha);
-  await expect(page.getByText('Everybody is done')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Everybody is done', { exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Lock and review' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(asha.getByText('The host has locked the group')).toBeVisible({ timeout: 20_000 });
@@ -108,16 +112,19 @@ test('G-05: the host’s own cart is never touched, and a large group order need
 });
 
 test('a withdrawn link leads nowhere, and Genie’s ideas can be added for everyone', async ({ page, browser }) => {
+  test.slow();
   await host(page);
   const { link } = await start(page);
   const asha = await friend(browser, link, { avoid: [] });
   await join(asha);
   await expect(page.locator('.gpeople')).toContainText('Asha', { timeout: 20_000 });
+  await tab(page, 'My food and menu');
   const ideas = page.getByRole('region', { name: 'For everyone to share', exact: true });
   await expect(ideas).toBeVisible();
   await ideas.getByRole('button', { name: /^Add for everyone/ }).first().click();
   await expect(page.locator('section[aria-labelledby=hshared] .lines li').first()).toBeVisible();
   await healthy(page);
+  await tab(page, 'People');
   await page.getByRole('button', { name: 'Withdraw it' }).click();
   await expect(page.getByText('No link works at the moment.')).toBeVisible();
   const late = await (await browser.newContext()).newPage();
@@ -134,7 +141,7 @@ test('a withdrawn link leads nowhere, and Genie’s ideas can be added for every
   await fits(asha);
   await asha.getByRole('button', { name: 'Leave the group' }).click();
   await asha.getByRole('button', { name: 'Leave', exact: true }).click();
-  await expect(asha.getByRole('heading', { name: 'Orders' }).or(asha.getByRole('heading', { name: 'No orders yet' })).first()).toBeVisible();
+  await expect(asha.getByRole('heading', { name: 'Order with friends' })).toBeVisible();
   await expect(page.locator('.gpeople')).not.toContainText('Asha', { timeout: 20_000 });
   await asha.context().close();
   await late.context().close();
@@ -167,6 +174,7 @@ test('Genie, meals and kitchens lead to a group order, and a guest is asked for 
   await page.getByRole('button', { name: 'Start the group' }).click();
   const brought = page.getByRole('region', { name: 'The meal you brought along' });
   await expect(brought).toContainText(dish);
+  await tab(page, 'My food and menu');
   await expect(page.locator('section[aria-labelledby=hmine] .sum')).toContainText('₹0');
   await brought.getByRole('button', { name: /^Take this meal/ }).click();
   await expect(brought).toHaveCount(0);
@@ -174,6 +182,7 @@ test('Genie, meals and kitchens lead to a group order, and a guest is asked for 
   await ask(page, 'how is my group order');
   await expect(page.locator('.turn').last()).toContainText('1 of 1 person has food in it');
   await page.locator('.turn').last().getByRole('link', { name: 'Open the group' }).click();
+  await tab(page, 'My food and menu');
   await expect(page.locator('section[aria-labelledby=hmine] .lines')).toContainText(dish);
 });
 
@@ -191,6 +200,7 @@ for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a pho
   await join(ravi);
   await expect(page.locator('.gpeople li')).toHaveCount(3, { timeout: 20_000 });
   const plan = page.getByRole('region', { name: 'Genie’s plan for the group' });
+  await tab(page, 'Genie’s plans');
   await plan.getByRole('button', { name: 'Work out a plan' }).click();
   await expect(plan.locator('.gfirst')).toContainText('Udupi Corner');
   await expect(plan.locator('.gfirst')).toContainText('Total for 3 people');
@@ -198,7 +208,10 @@ for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a pho
   await plan.locator('.galts').getByRole('button', { name: /^Why and what/ }).first().click();
   await healthy(page);
   await fits(page);
-  await plan.locator('.gfirst').getByRole('button', { name: /^Send this plan/ }).click();
+  await plan.locator('.gfirst').getByRole('button', { name: /^Suggest this to/ }).click();
+  // G-07: the page says what happened, and to how many.
+  await expect(plan.getByText('Suggestions are out')).toBeVisible();
+  await expect(plan.locator('.ganswers li').filter({ hasText: 'Asha' })).toContainText('Waiting for an answer');
   // Nothing is in the order yet. Each person answers for themselves.
   const mine = asha.getByRole('region', { name: 'Suggested for you' });
   await expect(mine).toBeVisible({ timeout: 20_000 });
@@ -220,13 +233,13 @@ for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a pho
   // Another kitchen gives up food that was chosen. The host has to say so, and the people read what happened.
   await plan.getByRole('button', { name: /^Work (?:out a plan|it out again)/ }).click();
   const other = plan.locator('.galts li, .gfirst').filter({ hasText: 'Dosa Point' });
-  await other.getByRole('button', { name: /^(?:Send|Use) this plan/ }).click();
+  await other.getByRole('button', { name: /^(?:Suggest this to|Move to)/ }).click();
   const sure = page.getByRole('dialog', { name: 'Go to Dosa Point?' });
   await expect(sure).toContainText('2 people have already chosen food here');
   await healthy(page);
   await sure.getByRole('button', { name: 'Stay here' }).click();
   await expect(page.locator('.ghead')).toContainText('Udupi Corner');
-  await other.getByRole('button', { name: /^(?:Send|Use) this plan/ }).click();
+  await other.getByRole('button', { name: /^(?:Suggest this to|Move to)/ }).click();
   await sure.getByRole('button', { name: 'Change the kitchen' }).click();
   await expect(page.locator('.ghead')).toContainText('Dosa Point');
   await expect(ravi.getByText('Your earlier food was taken out.')).toBeVisible({ timeout: 20_000 });
@@ -234,6 +247,7 @@ for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a pho
   await healthy(ravi);
   await fits(ravi);
   // Whoever is removed knew the link, so there is another one.
+  await tab(page, 'People');
   const old = await page.getByLabel('Invitation link').inputValue();
   await page.getByRole('button', { name: 'Remove Ravi' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
@@ -262,6 +276,7 @@ test('G-04: a group may cost more than the host’s saved limit only when the ho
 test('Genie neither shows nor approves the order of a locked group', async ({ page }) => {
   await host(page);
   const { id } = await start(page);
+  await tab(page, 'My food and menu');
   await row(page, 'Idli Sambar').getByRole('button', { name: /^Add Idli/ }).click();
   await page.getByRole('button', { name: 'Lock and review' }).click();
   await expect(page.getByRole('link', { name: /^Check out/ })).toBeVisible();
@@ -269,4 +284,47 @@ test('Genie neither shows nor approves the order of a locked group', async ({ pa
   await expect(page.locator('.turn').last().getByRole('button', { name: /^Place order/ })).toHaveCount(0);
   expect((await call(page, 'groups/' + id)).body.group.status).toBe('locked');
   expect((await call(page, 'orders')).body.total).toBe(0);
+});
+
+test('G-01, G-02, G-07, G-08: three people in three browsers see who chose what, and never the limits of another', async ({ page, browser }) => {
+  test.slow();
+  await host(page);
+  const { link, id } = await start(page), asha = await friend(browser, link), ravi = await (async () => { await join(asha); const p = await friend(browser, link, { name: 'Ravi', diet: 'Everything', avoid: ['Soy'] }); await join(p); return p; })();
+  await row(asha, 'Masala Dosa').getByRole('button', { name: /^Add Masala/ }).click();
+  await expect(asha.locator('section[aria-labelledby=hmine] .lines')).toContainText('Masala Dosa');
+  await row(asha, 'Masala Dosa').getByRole('button', { name: /^One more/ }).click();
+  await row(ravi, 'Lemon Rice').getByRole('button', { name: /^Add Lemon/ }).click();
+  await expect(page.locator('.groster')).toContainText('2 × Masala Dosa', { timeout: 20_000 });
+  await expect(page.locator('.groster')).toContainText('1 × Lemon Rice', { timeout: 20_000 });
+  await shot(page, 'group-people');
+  // Each sees the food and the part of everybody. What others avoid or may spend is in nobody else's page or answer.
+  await tab(ravi, 'People');
+  await expect(ravi.locator('.groster li').filter({ hasText: 'Asha' })).toContainText('₹240');
+  await expect(ravi.locator('.groster')).not.toContainText(/peanut|vegetarian|limit/i);
+  const seen = JSON.stringify((await call(ravi, 'groups/' + id)).body.group.people);
+  expect(seen).not.toMatch(/budget|allergen"?:\s*\["peanut|diet|proposal/i);
+  await asha.getByRole('button', { name: /^I am done/ }).click();
+  await expect(page.locator('.groster li').filter({ hasText: 'Asha' })).toContainText('Done', { timeout: 20_000 });
+  await tab(page, 'Final review');
+  await expect(page.getByRole('region', { name: 'Bill of Asha' })).toContainText('₹240');
+  await expect(page.locator('.gchecks')).toContainText('1 of 2 friends done');
+  await healthy(page);
+  await shot(page, 'group-review');
+  // Plans keep what was chosen. With food in front of everybody there is nothing to send, and no button pretends otherwise.
+  await tab(page, 'My food and menu');
+  await row(page, 'Idli Sambar').getByRole('button', { name: /^Add Idli/ }).click();
+  await tab(page, 'Genie’s plans');
+  await page.getByRole('button', { name: 'Work out a plan' }).click();
+  await expect(page.locator('.gfirst')).toContainText('nothing to suggest');
+  await expect(page.locator('.gfirst').getByRole('button', { name: /^(?:Suggest|Move)/ })).toHaveCount(0);
+  await shot(page, 'group-plan');
+  // The part of the page is in the address, so a reload comes back to it.
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Genie’s plans' })).toHaveAttribute('aria-selected', 'true');
+  await asha.locator('.gbar button').click();
+  await expect(asha.getByRole('heading', { name: 'The whole order' })).toBeVisible();
+  await healthy(asha);
+  await fits(asha);
+  await shot(asha, 'group-phone');
+  for (const p of [asha, ravi]) await p.context().close();
 });

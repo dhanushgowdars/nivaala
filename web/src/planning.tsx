@@ -5,6 +5,7 @@ import type { useGrouping } from './group.ts';
 import { Sign } from './sign.tsx';
 import { Dialog, DietMark, Heat, Icon, Photo, Rating, useUi } from './ui.tsx';
 import { inr, plural } from './words.ts';
+import { Answers } from './workspace.tsx';
 
 // Planning a group order (8E.4B): what the host compares, what each person is offered, and who is done. The server works everything out by
 // fixed rules, and nothing here chooses food: every button sends a person's own answer.
@@ -24,12 +25,21 @@ export function Planner({ g, act, busy }: { g: Group, act: Act, busy: boolean })
   const send = (p: GroupPlan, sure = false) => {
     const lost = !p.here && (p.given_up > 0 || g.shared.length > 0);
     if (lost && !sure) return ui.show(<Sure title={`Go to ${p.kitchen.name}?`} yes="Change the kitchen" no="Stay here" onYes={() => send(p, true)}><p>One order comes from one kitchen. {p.given_up > 0 && `${plural(p.given_up, 'person has', 'people have')} already chosen food here, and it is taken out. Each of them is told what was in it. `}{g.shared.length > 0 && 'The food for everyone is taken out too.'}</p></Sure>);
-    void act('plan', { expected_version: out!.of.version, plan: p.key, ...(sure ? { give_up_choices: true } : {}) }, 'Sent. Everybody can take their meal or choose something else.').then(done => { if (done) setOut(undefined); });
+    void act('plan', { expected_version: out!.of.version, plan: p.key, ...(sure ? { give_up_choices: true } : {}) }, undefined).then(done => {
+      if (!done?.group) return;
+      // What happened is read from the group's answer, and said also when it was little.
+      const now = done.group, out_ = now.people.filter(x => !x.host && x.state === 'proposed').length, mine = !!now.mine.proposal?.items.length, kept = now.people.filter(x => x.items.length).length;
+      ui.say([out_ && `${plural(out_, 'friend has', 'friends have')} a suggestion now.`, mine && 'Yours is at the top of this page.', kept && `${plural(kept, 'person keeps', 'people keep')} the food they chose.`, !p.here && `The kitchen is now ${p.kitchen.name}.`].filter(Boolean).join(' ') || 'Nothing changed.');
+      setOut(undefined);
+      document.querySelector('.gprop')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
   };
   const old = !!out && out.stamp !== g.stamp, first = out?.of.plans[0], rest = out?.of.plans.slice(1) ?? [], full = g.people.length;
-  const sendButton = (p: GroupPlan, kind: string) => <button className={kind} disabled={busy || old} onClick={() => send(p)}>{p.offered ? 'Send this plan' : 'Use this plan'}<span className="sr"> from {p.kitchen.name}, {KIND[p.kind].toLowerCase()}</span></button>;
+  // With food in front of everybody the plan has nobody to suggest anything to. A button that changes nothing is not offered.
+  const sendButton = (p: GroupPlan, kind: string) => !p.offered && p.here ? <p className="soft small gsame"><Icon name="check" size={16} />Everybody has food here already, so this plan has nothing to suggest.</p> : <button className={kind} disabled={busy || old} onClick={() => send(p)}>{p.offered ? `Suggest this to ${plural(p.offered, 'person', 'people')}` : `Move to ${p.kitchen.name}`}<span className="sr"> from {p.kitchen.name}, {KIND[p.kind].toLowerCase()}</span></button>;
   return <section className="gplan" aria-labelledby="hplan"><h2 id="hplan">Genie’s plan for the group</h2>
     <p className="soft">{out ? '' : 'Finds a kitchen that has a meal for everybody, and suggests one to each person within their own diet, allergens and limit. '}Worked out from today’s menus by fixed rules. No AI model is asked.</p>
+    <Answers g={g} />
     {first && <div className="gfirst" aria-label={`${KIND[first.kind]}: ${first.kitchen.name}`} role="group"><header><Sign id={first.kitchen.id} name={first.kitchen.name} size={52} /><div><em className="best">{KIND[first.kind]}</em><h3>{first.kitchen.name}</h3><p className="facts"><span>{first.kitchen.cuisine}</span><Rating of={first.kitchen.rating} what="Kitchen rated" />{first.here && <span>The kitchen you have now</span>}</p></div></header>
       <dl className="gnums"><div><dt>Total for {plural(full, 'person', 'people')}</dt><dd>{inr(first.total)}</dd></div><div><dt>Left in the group</dt><dd>{inr(+(g.limit - first.total).toFixed(2))}</dd></div><div><dt>Estimate</dt><dd>{first.minutes} min</dd></div></dl>
       <ul className="gwhy">{first.why.map(w => <li key={w}><Icon name={first.missing ? 'alert' : 'check'} size={17} />{w}</li>)}</ul>

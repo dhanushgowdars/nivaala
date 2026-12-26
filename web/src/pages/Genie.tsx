@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Link, useNavigate } from 'react-router';
 import { Scene } from '../art.tsx';
 import { api, type Combination, type Conversation, type Dish, type Reply, type Tradeoff } from '../api.ts';
+import { Features } from '../features.tsx';
 import { LONGEST, useGenie, type Turn } from '../genie.tsx';
 import { DishRow, Lists, Minutes, Stepper, Under, Versus, Why } from '../food.tsx';
 import { LimitsDialog, LimitsLine, PlaceNote } from '../limits.tsx';
@@ -281,7 +282,7 @@ function Elsewhere({ except }: { except: Map<string, string> }) {
 }
 export function Thread({ small }: { small?: boolean }) {
   const { data: user } = useUser();
-  const { turns, again, loading } = useGenie();
+  const { turns, again, loading, ask, working } = useGenie();
   const { city, name } = useProfile().data ?? {};
   const end = useRef<HTMLElement>(null);
   const newest = turns.at(-1);
@@ -316,7 +317,7 @@ export function Thread({ small }: { small?: boolean }) {
   if (loading) return <div className="thread"><Loading what="Opening the conversation" /></div>;
   if (!turns.length) return <div className={'thread first' + (small ? ' small' : '')}><div className="hello">{small ? <GenieMark size={40} /> : <Scene of="cook" />}<h2>{small ? 'What do you feel like' : 'Tell me what you feel like eating'}{name && `, ${name}`}{small && '?'}</h2>
     <p className="soft">In English or Hinglish. Taste, price, time and anything to avoid can all go in one message. Nothing is ordered until you say yes.</p>
-    <Starters count={small ? 3 : 4} /><Sky /></div>{also}</div>;
+    <Starters count={small ? 3 : 4} />{!small && <Features ask={ask} working={working} small />}<Sky /></div>{also}</div>;
   return <div className={'thread' + (small ? ' small' : '')}>{turns.map((t, i) => <section className="turn" key={t.id} ref={i === turns.length - 1 ? end : undefined} aria-label={'Message ' + (i + 1)}>
     <p className="me"><span className="sr">You said: </span>{t.message}</p>
     <div className="it"><GenieMark busy={t.status === 'working'} size={30} /><div><span className="sr">Genie: </span>{t.status === 'done' ? city && t.result?.city && t.result.city !== city && !t.result.order ? <Elsewhen turn={t} city={city} /> : <Under value={t.result?.looking}><Answer turn={t} tracks={!!t.result?.order && orders.get(t.result.order.order_id) === t.id} last={i === turns.length - 1} before={i < turns.length - 1} small={small} previous={turns.slice(0, i).findLast(x => x.result?.options?.length)?.result?.options?.[0]} /></Under> : t.status === 'failed'

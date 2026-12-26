@@ -48,7 +48,7 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 | C-04 | A plan keeps its own budget | S1 | Seen: ₹300 of a later search was applied to a plan made for ₹600, and "₹-156 left" was shown | local | An offer keeps its own amount. `tests/owner-review.test.mjs` |
 | C-05 | Smart Repeat refuses a ₹395 order because of "₹299.99" of an earlier search | S1 | Seen: `planned()` takes the search amount as a limit of the order | local | An amount for looking around is not a limit of the repeat. `tests/owner-review.test.mjs` |
 | C-06 | The reply says which limit is meant, in plain words, and offers food that fits | S2 | | local | Names the limit, offers a real cheaper dish and Review budget. `tests/owner-review.test.mjs` |
-| C-07 | Smart Repeat is easy to find on Home, in Genie and at past orders | S2 | | open | |
+| C-07 | Smart Repeat is easy to find on Home, in Genie and at past orders | S2 | | local | A card on Home and in Genie names the last delivered order; Repeat stays at each past order. `web/src/features.tsx`, `web/e2e/smart.spec.ts` |
 | C-08 | Typing moves the conversation | S2 | | local | The browser scrolled for the padding under the box. `web/e2e/owner.spec.ts` |
 | C-09 | New replies are followed only near the end, with a way to jump to the latest, and the place is kept on return | S2 | | local | Latest message button, and the place is kept. `tests/owner-review.test.mjs` |
 | C-10 | Wording: no raw marks, no repeats, "Together" only for several orders, claims with their scope | S3 | | open | |
@@ -58,23 +58,23 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 
 | ID | Finding | Sev | Status | Evidence, remaining |
 |---|---|---|---|---|
-| N-01 | Navigation: Home, Explore, Meal Planner, Group Orders, Genie, Orders | S2 | open | |
-| N-02 | Meal Planner page that works, for one and several kitchens | S2 | open | |
-| N-03 | Group Orders page: create, join, resume, reopen | S2 | open | |
-| N-04 | Home cards and Genie actions for the six features | S2 | open | |
+| N-01 | Navigation: Home, Explore, Meal Planner, Group Orders, Genie, Orders | S2 | local | Six entries on top and in the bar of a phone. `web/e2e/workspace.spec.ts` |
+| N-02 | Meal Planner page that works, for one and several kitchens | S2 | local | Page `/planner`, `POST /api/plans/find` on the planner of Genie. `tests/planner.test.mjs` (six cities, real catalogue), `web/e2e/workspace.spec.ts` |
+| N-03 | Group Orders page: create, join, resume, reopen | S2 | local | Page `/groups`. `web/e2e/workspace.spec.ts`, `web/e2e/groups.spec.ts` |
+| N-04 | Home cards and Genie actions for the six features | S2 | local | Six cards on Home, five in an empty conversation, each a working page or question. `web/e2e/workspace.spec.ts` |
 
 ### Groups (9, 10, 11)
 
 | ID | Finding | Sev | Cause | Status | Evidence, remaining |
 |---|---|---|---|---|---|
-| G-01 | The group page is sparse and confusing | S2 | | open | |
-| G-02 | Everybody's dishes, quantities, prices and shares are shown, private limits are not | S1 | | open | |
+| G-01 | The group page is sparse and confusing | S2 | | local | Sections People, My food and menu, Genie’s plans, Final review, the next step in words, and the total always in reach. `web/e2e/groups.spec.ts` |
+| G-02 | Everybody's dishes, quantities, prices and shares are shown, private limits are not | S1 | | local | A bill for each person. `web/e2e/groups.spec.ts` checks that no limit, diet or suggestion of another person is in the page or the answer |
 | G-03 | The host's own limit caps the whole group | S1 | `assess()` takes the smallest of the host's saved budget, the host's order limit and the group's budget | local | The group's own limit counts, not the host's amount for one of their orders. `tests/groups.test.mjs` |
 | G-04 | A group limit above the saved budget needs the host's explicit yes, for this group only | S1 | | local | `group_orders.authorized_paise`, set by the host on the site only. The profile stays as it is. `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
 | G-05 | Group checkout needs an empty personal cart | S1 | The group is copied into the host's cart | local | A locked group is ordered from itself, at `/group/:id/checkout`. `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
-| G-06 | "Use this plan" seems to do nothing | S2 | | open | |
-| G-07 | Suggestions are easy to see, and their states are told | S2 | | open | |
-| G-08 | Three people in three separate browsers | S2 | | open | |
+| G-06 | "Use this plan" seems to do nothing | S2 | | local | With food in front of everybody a plan had nobody to suggest anything to, and said nothing. Now it says so and offers no button. `web/e2e/groups.spec.ts` |
+| G-07 | Suggestions are easy to see, and their states are told | S2 | | local | Own suggestion on top of every section, and who still has to answer. `web/e2e/groups.spec.ts` |
+| G-08 | Three people in three separate browsers | S2 | | local | Three separate browser contexts. `web/e2e/groups.spec.ts` |
 | G-09 | Group chat for members and guests, safe and rate limited | S3 | | open | |
 
 ### Orders, receipts, voice, look (12, 13)
