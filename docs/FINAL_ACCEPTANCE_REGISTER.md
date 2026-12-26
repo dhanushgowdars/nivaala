@@ -95,8 +95,81 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 
 | ID | Item | Status | Evidence, remaining |
 |---|---|---|---|
-| P-01 | Runner with a hard limit of 20 attempts, repeats included | open | |
-| P-02 | `plan_food` cannot change a cart or approve | open | |
-| P-03 | Eight MCP tools, unchanged | open | |
-| P-04 | No request to Groq, nothing on Neon, no merge, no deployment | open | |
-| P-05 | Migrations 0009 to 0012 and the new ones listed for the release | open | |
+| P-01 | Runner with a hard limit of 20 attempts, repeats included | local | `targeted.mjs --plan p9b`. With every request failing it stopped at exactly 20. Rehearsed with a stand-in only, never with a real model |
+| P-02 | `plan_food` cannot change a cart or approve | local | Four kinds with invented fields leave cart, orders, approvals, plans and profile as they were. `tests/intent.test.mjs` |
+| P-03 | Eight MCP tools, unchanged | local | `server/mcp` is unchanged since `44224cb`. The names and schemas are checked in `tests/mcp.mjs` |
+| P-04 | No request to Groq, nothing on Neon, no merge, no deployment | local | Every model answer of 9B was scripted. Nothing on Neon, no merge, no deployment |
+| P-05 | Migrations 0009 to 0012 and the new ones listed for the release | local | [RELEASE](RELEASE.md#the-next-release-migrations-0009-to-0012): 0009 to 0014 with what each changes. Not on Neon and not tried on a copy of production |
+
+## Part 2: everything before 9B
+
+Reconciled on 26 December. The evidence is in the linked rows and is not copied. "live" is Release 1 of 25 December (`5afe9b9`) and says nothing about the newer code.
+
+### Required by the challenge
+
+| Item | Status | Evidence, remaining |
+|---|---|---|
+| M1 Accounts, profile, isolation, evaluation tokens | live, newer code local | `tests/accounts.test.mjs`, `tests/access.test.mjs` |
+| M2 Catalogue, cart, simulated orders and their stages | live, newer code local | `tests/cart.test.mjs`, `tests/orders.test.mjs`, `tests/tracking.test.mjs` |
+| M3 MCP with eight tools over Streamable HTTP, access for each person | live, newer code local | `tests/mcp.mjs`. Open: a client that is not ours, such as Claude Desktop (A-17) |
+| M4 Genie: questions, changes over several turns, explicit consent | live, model for the older build, newer code local | R1, R1b, R1d in [EVALUATION](EVALUATION.md). **Everything from 8E on has never met a real model** |
+| M5 Limits enforced in code for REST, MCP and Genie | live, newer code local | `tests/mcp.mjs`, `tests/limits.test.mjs`, `tests/hostile.test.mjs` |
+| M6 At least 25 intents end to end | model, older build | 33 of 40 at the first attempt, 34 after one repeat (P7.3). **To be run on the final build** |
+| G1 Streaming with visible actions, G2 memory, G3 tracking in the chat | live, newer code local | Text before the provider had finished was not seen from Groq |
+| Bonus: Hinglish, voice, time, weather, groups, repeat, receipt, several kitchens | Hinglish, voice and time live, the rest local | Voice never tried on a real phone |
+
+### Phases
+
+| Phase | Status | Remaining |
+|---|---|---|
+| P0 to P7.4A, 8A to 8D, Release 1 | live | The open rows of [Outstanding checks](ROADMAP.md#outstanding-checks) |
+| 8E.1 to 8E.4B, 8F, 8G, 9A | local | Real model, deployment |
+| 9B | local | The owner's acceptance, the pilot, deployment |
+| 9 independent testing, 10 final evaluation, 11 submission | open | [Remaining work](ROADMAP.md#remaining-work) |
+
+### Independent audit (A-01 to A-26)
+
+| Items | Status | Remaining |
+|---|---|---|
+| A-01 to A-06, A-10, A-11, A-12, A-14, A-16, A-19 to A-23 | local | Not deployed. A-06 is read again after the deployment |
+| A-18 | partial | `MCP_BROWSER_ORIGINS` exists, not checked with the Inspector itself |
+| A-07 Rotation of the database credential | open | The developer, in Neon and Render. Before the submission |
+| A-08 Migrations and deployment | open | Now 0009 to 0014 |
+| A-09 The 40 intents on the present build | open | Approval and quota |
+| A-13 Keep-alive | open | The developer: an outside service that asks `/health` |
+| A-15 Voice on a phone, A-17 another MCP client, A-25 the 15 scenarios and eight hostile kitchens | open | By hand, and step 9 |
+| A-24 Splitting `controller.ts`, A-26 OAuth | deferred | After the submission. Neither changes what a person can do today, except that hosted assistants cannot connect |
+
+### Earlier owner findings (O-01 to O-21 of 8E.1), findings N1 to N14
+
+These numbers are those of [ROADMAP](ROADMAP.md#owner-findings-from-production-8e1), not of Part 1.
+
+| Items | Status | Remaining |
+|---|---|---|
+| O-01 to O-18, O-20 | local | None has run with the real model. O-01, O-02, O-03 and O-05 came back in part in the owner's second test and are R-06 to R-09 above |
+| O-19 Voices | partial | How they sound on a device |
+| O-21 Shorter address | open | The developer's choice |
+| N1 to N14 | live | None |
+
+### Defects seen with the real model or in production, not yet confirmed as gone there
+
+| Item | Status | Remaining |
+|---|---|---|
+| A false "cheapest" (live, 25 December) | local | `tests/craving.test.mjs`. Pilot or final run |
+| A Hinglish search on the live site answered 429 | open | A run with quota |
+| The model adds a price, time or rating nobody gave (P7.3) | local | Final run |
+| "Order placed." from a model without an order (found in the rehearsal of 9B) | local | `tests/conversation.test.mjs`, `tests/intent.test.mjs` |
+
+### Accepted limits
+
+| Limit | Why |
+|---|---|
+| No city sells both biryani and a dessert | The official catalogue: biryani in Mumbai, Hyderabad and Chennai, desserts in Bengaluru, Delhi and Pune. Genie says so and offers a labelled alternative |
+| Intents 5 and 6 cannot be met | The dataset and the hard budget |
+| An address is compared with city names and never looked up | No geocoding. The page says so |
+| No portions, calories or tastes | Menus do not list them, so nothing is claimed |
+| Orders, delivery and payment are simulated | The challenge. Said on every page that shows them |
+| One approval for each kitchen, no single button for all | Each order needs its own yes, and one kitchen can fail alone |
+| The chat of a group asks for news every few seconds | No service that costs money. A message can take 4 to 15 seconds |
+| Spoken replies depend on the browser and its voices | A pause goes back to the beginning of the sentence |
+| 100 requests a day to the model, a free server that falls asleep | Free plans |

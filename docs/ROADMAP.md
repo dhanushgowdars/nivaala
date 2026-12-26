@@ -183,6 +183,7 @@ Each finding of the owner's review, with its state and evidence, is in the [fina
 | B. Ordering from several kitchens, a group's own checkout and limit | TESTED | `tests/mealplans.test.mjs`, `tests/groups.test.mjs`, `web/e2e/mealplans.spec.ts`, `web/e2e/groups.spec.ts`. Migration 0013, additive except that `unique(user_id, version)` of orders now holds for cart orders only. A group that waits in a cart is taken out of it and stays locked. No MCP tool |
 | C. Navigation, meal planner, group orders page, cards for every feature, sections of a group | TESTED | `tests/planner.test.mjs` (six cities), `web/e2e/workspace.spec.ts`, `web/e2e/groups.spec.ts` (three browsers). No migration, no MCP tool, no model |
 | D. Group chat, order history and receipts, reading aloud, weather on Home, addresses that name another city, plans without repeats | TESTED | `tests/groupchat.test.mjs`, `web/e2e/orders.spec.ts`, `web/e2e/groups.spec.ts`, `web/e2e/voice.spec.ts`, `web/e2e/weather.spec.ts`. Migration 0014, one new table. No MCP tool. Real voices and microphones are not measured |
+| E. Pilot runner with a hard limit of 20, reconciliation, documents | TESTED | [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run), rehearsed with a stand-in. `tests/intent.test.mjs`: `plan_food` changes nothing. [Release order](RELEASE.md#the-next-release-migrations-0009-to-0012) of migrations 0009 to 0014. No request to a real model |
 
 ## Integration and quality (9A)
 
@@ -385,6 +386,9 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Always-on hosting or keep-alive. An idle instance answered 502 or took 20 to 30 s | Developer's decision, may cost money | P10 |
 | Independent review of source and authenticated behaviour since P3 | A second reviewer | P10 |
 | Three of 12 smoke runs on `b6c2e71` failed while connecting, at the token or MCP initialization step. The next 193 requests to those endpoints and six more smoke runs passed. On 23 December 40 of 40 connections and two more smoke runs passed. Cause unknown, the script hid the error then and names it now | A repeat, or clean runs from another network | P10 |
+| Pilot of 9B with the real model, at most 20 requests | The owner's acceptance, then approval | P9 |
+| Pause, resume and voices on real devices, English and Hindi | A device | P10 |
+| Migrations 0009 to 0014 on a copy of production, then on Neon | Approval | P10 |
 | Safe demo logins for judges | P7 signup screens | P10 |
 | Answer text before the provider has finished. Not seen in P7.3D. Report buffering as it is and never weaken a check for it | A real run | P10 |
 | Whether an old credential was ever exposed in a log or in the history, without printing it | The release | REL-1 |

@@ -45,6 +45,8 @@ function statedAmounts(text: string) {
   read(amount + '\\s*(?:se|ke)\\s*(?:kam|neeche|niche)\\b(?!\\s+(?:nahi|na|mat)\\b(?!\\s+(?:hai|mil\\w*)\\b))', true);
   read(amount + '\\s*se\\s+(?:zyada|upar|adhik)\\s+(?:(?:ka|ki|ke|mein|me)\\s+)?(?:nahi|na|mat)\\b', false);
   read('\\b(?:zyada se zyada|mere paas(?: (?:sirf|bas|only))?)\\s+' + amount, false);
+  // "Bas 450 hai, hum dono ka pet bhar do", "we are hungry, only 450 left". "Dosa sirf 450 hai?" asks about a price.
+  read('(?:^|[,.;!]|\\b(?:but|lekin|par|magar|and|aur)\\b)\\s*(?:bas|sirf|only|just)\\s+(?=(?:₹|rs\\.?|inr)?\\s*\\d{3}|(?:₹|rs)|\\d+\\s*(?:rs|rup))' + amount + '\\s*(?:(?:hi )?(?:hain?|bacha hai|bache hain?)|left)\\b(?!\\s*(?:kya|\\?))', false);
   // "250 me kya milega". Two digits before "me" may as well be minutes.
   read('(?<![\\d.,])(?=(?:₹|rs\\.?|inr)?\\s*\\d{3}|(?:₹|rs)|\\d+\\s*(?:rs|rup))' + amount + '\\s*(?:mein|me)\\b(?!\\s+nahi)', false);
   read('\\b(?:up ?to|within|max(?:imum)?|at most|not more than|no more than|budget(?: is| of| hai)?)\\s+' + amount, false);

@@ -384,6 +384,29 @@ A refusal has `code` and `error`, sometimes `details` and the `group` as it is n
 
 Additions elsewhere, all optional: `cart.group` and `order.group` with `id` and `people`, on REST and MCP. A Genie reply has `group: true` when the person asks to order together or about their group, and `group_id` when one is going on. Cart edits other than `clear` answer `group_cart` while the cart holds a group. `group_changed` and `personal_budget` can appear in `conflicts`.
 
+### A group ordered from itself, and its messages (9B)
+
+| Route | Who | Body | Does |
+|---|---|---|---|
+| POST `/api/groups/:id/preview`, `/order` | Host | `{}`, `confirmation_id` | The preview and approval of every order, for a locked group. The host's own cart is neither read nor changed. Above ₹2,000 the first approval answers with a second `confirmation_id` |
+| GET `/api/groups/:id/messages?after=` | Member | | `messages` with `seq` above `after`: `id`, `seq`, `name`, `host`, `mine`, `text`, `at`. `open: false` once the group was cancelled |
+| POST `/api/groups/:id/messages` | Member | `id` (a new UUID, so a repeat writes nothing twice), `text` of 1 to 500 characters | 201. 429 `rate_limited` above 12 a minute, 409 `group_closed` |
+
+Everybody else, somebody who left and somebody who was removed get 404. The newest 200 messages of a group are kept. Text is plain, control and direction marks are taken out. No message is read by Genie, reaches a model or an MCP client, or changes food.
+
+## Meal plans of several kitchens (9B)
+
+For the session of the site only. Answers only for the person's own plans, 404 otherwise. No MCP tool.
+
+| Route | Body | Does |
+|---|---|---|
+| POST `/api/plans/find` | See `planQuery` in `server/genie/planner.ts`: people, budget, food, sides, dessert, time, one or several kitchens | The planner of Genie without words and without a model. Saves nothing |
+| GET `/api/plans`, `/api/plans/:id` | | The person's plans, or one with today's prices, problems, orders and what was spent |
+| POST `/api/plans` | `people`, `budget`, `parts` of two to four kitchens with `items` of `{dish_id, quantity, expected_price}` | 201. Changes no cart |
+| POST `/api/plans/:id/budget`, `/close`, `/reopen` | `expected_version` and `budget`, or `{}` | |
+| POST `/api/plans/:id/parts/:part/items`, `/skip` | `expected_version` and `items` or `skipped` | Changes one kitchen |
+| POST `/api/plans/:id/parts/:part/preview`, `/order` | `{}`, `confirmation_id` | One order. What the plan has ordered and still wants stays within its amount and the saved budget, and a plan above ₹2,000 needs the second approval at each kitchen |
+
 ## Repeat and safety receipt (8F)
 
 Both routes take the sign-in of the other order routes, answer only for the caller's own order, and are not MCP tools.
@@ -394,4 +417,4 @@ Both routes take the sign-in of the other order routes, answer only for the call
 
 ## Compared plans in chat (8G)
 
-A reply of `POST /api/chat` may carry `plans:{text,limit,spent,until,options}`. `until` is when Genie stops counting the kitchens together. Checkout limits each order by itself, before and after. Each option has `kind` (`recommended`, `one`, `cheaper`, `faster`), `total`, `left`, `minutes`, `covers`, `missing`, `why` and `parts`, one for a kitchen, in the shape of an offered meal. `text` is the part of `reply` that says the same. No route and no MCP tool was added.
+A reply of `POST /api/chat` may carry `plans:{text,limit,spent,until,options}`. `until` is when Genie stops counting the kitchens together. Checkout limits each order by itself, before and after. Each option has `kind` (`recommended`, `one`, `cheaper`, `faster`), `total`, `left`, `minutes`, `covers`, `missing`, `why` and `parts`, one for a kitchen, in the shape of an offered meal. `text` is the part of `reply` that says the same, and the page shows cards in its place. `plan_id` appears when Genie has saved a plan for review (9B).

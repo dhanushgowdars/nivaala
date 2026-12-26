@@ -1472,7 +1472,7 @@ footer{padding:40px 0 32px}}
 .ghow li>span{color:var(--rani)}
 .ghow b{display:block;margin:6px 0 4px}
 /* The weather on Home */
-.wcard{display:flex;gap:18px;align-items:center;margin:22px 0 4px;padding:18px 22px;border-radius:18px;background:var(--mint);min-height:104px}
+.wcard{display:flex;gap:18px;align-items:center;margin:22px 0 4px;padding:18px 22px;border-radius:18px;background:var(--mint);min-height:118px}
 .wcard h2{font:600 24px/1.15 var(--serif)}
 .wcard>div{flex:1;min-width:0}
 .wcard .btn{flex:none}

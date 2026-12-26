@@ -348,6 +348,18 @@ The reply names the reason: no answer, busy, the limit of the day, or this perso
 
 The delivery city's weather counts as for a meal of one kitchen, unless foods or cuisines were named, and past orders count as there. A plan is kept in the conversation for 60 minutes, is dropped when the person moves to another city, and changes nothing. Orders placed since that hold a dish of any compared plan count against the one limit, also when another plan is followed. "Add kitchen 1" looks every unordered part up again (price, availability, restrictions, the combined sum with what was ordered since) and then adds that one kitchen as an ordinary meal, with the same questions before a cart is replaced. Each order has its own checkout and approval. There is no combined checkout, and the combined budget is held by Genie, not by checkout.
 
+### Orders from a cart, a group or a plan (9B)
+
+One checkout serves three sources (`server/orders/source.ts`): the personal cart, a locked group and one kitchen of a meal plan. Each source says which food, whose limits and which total count. Everything after that is one code path: fresh prices, availability, diet, allergens, budget, preview, one or two approvals, one order, one receipt. A cart is only read and emptied for an order from the cart.
+
+A plan (`server/orders/plans.ts`, tables `meal_plans` and `meal_plan_parts`) belongs to one person and holds two to four kitchens. Each kitchen is its own order with its own yes. The money of the whole plan is checked every time, so splitting an order gets round neither the budget nor the second approval. `orders.plan_part_id` is unique, so no kitchen is ordered twice. One kitchen can fail while another is on its way, and the page says so.
+
+A group limit above the host's saved budget needs the host's own yes on the page and holds for that group alone (`group_orders.authorized_paise`). The saved budget is never changed by it.
+
+### Messages in a group (9B)
+
+`server/groups/chat.ts`. A page asks for new messages every 4 seconds while the chat is open and every 15 otherwise. Membership is read in the database on every request, and the sender is the membership and never a field of the request. The limit of 12 a minute is counted under a lock in the database, so it holds with several instances.
+
 ### Wording no rule knows (9A)
 
 The planners above read known wordings. Anything else goes to the model, which until 9A could only search single dishes. It is now also offered `plan_food` (`server/genie/intent.ts`): `kind` is `meal`, `surprise` or `repeat`, with a few facts about a meal. It is not an MCP tool and writes nothing. Code checks the arguments against the schema, keeps only foods the message names, reads the number of people and cuisines itself where it can, and then runs the same planner as for known words, so the answer is an offer that needs the person's own yes. An amount the person said limits the whole offer. A diet or an allergy the model passes can only make the search stricter and shows among the limits. A request for one dish is sent back to the search.
@@ -400,6 +412,7 @@ The browser turns speech into text (`web/src/voice.tsx`) and reads replies out (
 - When a part was not final, the browser gave a low confidence, or the recording broke off, the message carries `unsure: true`. The server then takes no yes from it: a waiting preview stays and asks again, another open question stays open, and "cancel my order" asks first. Words the person changed by hand count as typed.
 - The microphone closes after 30 seconds, when the page goes to the background and when the window closes. While it is open nothing is read out.
 - Only finished replies are read, never text that is still arriving.
+- A reply can be paused, resumed, started again and stopped, and any older reply can be read (9B). Pausing is done by Nivaala between sentences, because browsers disagree about their own pause: resuming begins the sentence again. Leaving the page ends it.
 
 ### Browser app (P7)
 

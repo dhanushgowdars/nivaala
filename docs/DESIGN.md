@@ -138,6 +138,12 @@ Left out on purpose: section fade-ins while scrolling, page transitions, paralla
 | 16 | Start a group order | `/group/new` | Orders, a kitchen, a meal by Genie, "order with friends" in the chat |
 | 17 | A group | `/group/:id` | Orders, after joining. For the host the plan first: one card with the best plan, the others as lines with their difference to it. Then own food with the own suggestion, food for everyone, the menu. The whole table and who is done beside it, below it on phones |
 | 18 | An invitation | `/join` | The host's link. Says before joining what everybody, only the host and nobody sees |
+| 19 | Meal planner | `/planner` | Navigation, a card on Home |
+| 20 | Group orders | `/groups` | Navigation, a card on Home |
+| 21 | A plan of several kitchens, and the check of one of them | `/plans/:id`, `/plans/:id/check/:part` | "Order plan" in Genie, the planner, Orders |
+| 22 | The host's check of a group | `/group/:id/check` | Final review |
+
+Navigation since 9B: Home, Explore, Meal Planner, Group Orders, Genie, Orders. A group has the sections People, My food and menu, Genie's plans, Final review and Chat. An amount says what it is of: Item total, Order total, Kitchen subtotal, Combined total. What cards show is not written above them again.
 
 ## Finding, returning and claims (P7.2C)
 

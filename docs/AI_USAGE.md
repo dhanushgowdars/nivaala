@@ -23,6 +23,10 @@ Record meaningful contributions with an actual date, tool, accepted and rejected
 | 21 Dec 2026 | Cloudflare and Gemini paired checks with Codex-assisted reporting | Baseline a0624d0. Developer ran both providers independently. Cloudflare 7/12 raw and 12/12 normalized, mean 2.13 s. Gemini returned two 503s, ten skipped. Retained strict scoring and chose Cloudflare for development. Keep backup disabled until verified. |
 | 21 Dec 2026 | Codex implemented P1a on base `61e5472` | Split Express composition from startup so real HTTP tests can use ephemeral ports. Kept provider ESM and environment files intact. Verified clean npm install, typecheck, build, 27/27 offline tests, dataset audit and both dev and production health checks on Windows. No live model calls. Hosted HTTPS and the expanded remote CI run remain pending. |
 
+### 26 December 2026 · 9B
+
+The owner tested by hand and wrote down what failed. Claude Code (Claude Opus 5.6) reproduced each point first, then corrected it in five commits. Reading the owner's local conversation showed causes that the tests had missed: a limit of an earlier search used for another plan, a time limit that outlived its question, a city without a single dessert. Pictures of the pages showed a plan written twice. The rehearsal of the pilot found a false "Order placed." Not checked: the real model, real voices, a real phone, the deployed site.
+
 ### 25 December 2026 · 8E.4B
 
 The developer accepted 8E.4 as a foundation and ordered real group planning on top, with its requirements: bounded rules, no model calls, nothing chosen for anybody, less exposure of private limits. Claude Code (Claude Opus 5.6) designed and wrote it with its tests.

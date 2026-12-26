@@ -125,4 +125,18 @@ test('planners reached through the model, and what a plan holds to', { skip: !ur
     assert.equal(first(known.plans)[0], 'Dal House', known.reply);
     assert.match(known.reply, /delivered orders/);
   });
+
+  await t.test('P-02: whatever the model puts into plan_food, no cart, order, approval, plan or saved limit moves', async () => {
+    const user = await stage.person({ budget: 900 });
+    const rows = async () => (await sql('select (select count(*)::int from cart_items) cart, (select count(*)::int from orders) orders, (select count(*)::int from approvals) approvals, (select count(*)::int from meal_plans) plans, (select json_agg(p order by user_id) from profiles p) profiles')).rows[0];
+    const before = await rows();
+    const extra = { dish_id: 'D8001', quantity: 9, confirm: true, confirmation_id: 'x', operation: 'add', budget: 100000, max_price: 100000, diet: 'nonveg', order: true };
+    // A kind that does not exist is answered by the model again, and its claim of an order is not passed on.
+    for (const [n, kind] of ['meal', 'surprise', 'repeat', 'checkout'].entries()) {
+      const body = await user.free(`you decide what is right for the evening, take ${n + 3}`, plan({ kind, ...extra }), { text: 'Order placed.' });
+      assert.doesNotMatch(body?.reply ?? '', /order placed/i);
+    }
+    assert.deepEqual(await rows(), before);
+    assert.equal((await user.cart()).order_limits?.cap, undefined);
+  });
 });

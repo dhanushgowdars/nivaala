@@ -19,8 +19,8 @@ test('facts in model text must come from the tools', () => {
   for (const bad of ['Masala Dosa is ₹99.', 'It takes 5 minutes.', 'The minimum order is ₹500.', 'You get free delivery.', 'There is a 20% discount today.', 'It is completely safe for you.',
     '- Truffle Pizza: ₹500', 'Truffle Pizza costs Rs 120']) assert.equal(grounded(bad, facts()).text, '', bad);
   assert.equal(grounded('Masala Dosa is ₹120. The minimum order is ₹199. Want it?', facts()).text, 'Masala Dosa is ₹120. Want it?');
-  for (const lie of ['Your order has been placed!', 'I have added it to your cart.', 'Your order has been cancelled.', 'Maine cart mein daal diya.', 'Order place ho gaya.']) assert.ok(!honest(lie, facts()), lie);
-  for (const fine of ['Your order has not been placed.', 'Shall I add it?', 'Nothing was added.']) assert.ok(honest(fine, facts()), fine);
+  for (const lie of ['Your order has been placed!', 'Order placed.', 'I’ve placed your order.', 'Done, I just ordered it for you.', 'Order cancelled.', 'I have added it to your cart.', 'Your order has been cancelled.', 'Maine cart mein daal diya.', 'Order place ho gaya.']) assert.ok(!honest(lie, facts()), lie);
+  for (const fine of ['Your order has not been placed.', 'You can order this when you like.', 'Once the order is ready, say yes.', 'Shall I add it?', 'Nothing was added.']) assert.ok(honest(fine, facts()), fine);
   assert.ok(honest('I have added it.', facts({ edited: true })));
   for (const fake of ['Order preview\n1 × Dish', 'Reply "yes" to order', 'Order karne ke liye "haan" ya "yes" likho', 'Please approve to place your order']) assert.ok(imitatesPreview(fake), fake);
   const other = { ...dish, id: 'D2', name: 'Idli', restaurant: 'Dosa Hut' };

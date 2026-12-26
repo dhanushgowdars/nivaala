@@ -192,7 +192,8 @@ The list for every release. Ticked is what was done this time:
 - [ ] Voice and layout on real phones, see [the list](HANDOFF.md#voice-checks-by-hand).
 - [ ] `/health` after 20 minutes without visitors. Write down how long the first page takes.
 
-## The next release: migrations 0009 to 0012
+<a id="the-next-release-migrations-0009-to-0012"></a>
+## The next release: migrations 0009 to 0014
 
 `0009_display_name.sql` adds the nullable `profiles.name` with a length check. Apply it before the code, like 0006 to 0008, because `/ready` needs the column. It changes no row, and the code of Release 1 ignores it. Applied on this computer to a database at 0008. Not rehearsed on a copy of production and **not applied to Neon**.
 
@@ -203,6 +204,14 @@ The list for every release. Ticked is what was done this time:
 Going back to the old code is safe for the data, but a cart that holds a group is then an ordinary cart, checked for the host alone. Before going back, empty such carts: `delete from cart_items where user_id in (select user_id from carts where group_id is not null)`, then `update carts set group_id = null, version = version + 1 where group_id is not null`.
 
 `0012_order_receipt.sql` adds the nullable `orders.receipt`. It changes no row. Apply it before the code, because `/ready` needs the column and checkout writes it. Code from before ignores it. Applied to local test databases only, **not** to Neon, and not rehearsed on a copy of production.
+
+`0013_meal_plans.sql` (9B) adds the tables `meal_plans`, `meal_plan_parts` and `source_approvals`, and `orders.source`, `orders.plan_part_id` and `group_orders.authorized_paise`. **Not purely additive:** the unique `(user_id, version)` of orders is replaced by the same rule for cart orders only, and a group that waits in a host's cart is taken out of that cart. The group keeps its food and stays locked. Needs 0012. Rehearsed on local databases, on 26 December also on the review database with its orders and group. **Not applied to Neon**, not rehearsed on a copy of production.
+
+Going back after 0013: the code of Release 1 still writes valid orders, because `orders.source` is `cart` by default. Plans, their pages and the messages of groups are then not shown, and their orders stay in the order list. Read from the code of Release 1, not tried.
+
+`0014_group_messages.sql` (9B) adds the table `group_messages` and changes nothing else. Apply it before the code, because `/ready` asks for it. **Not applied to Neon**.
+
+**Order for the release: 0009, 0010, 0011, 0012, 0013, 0014, then the code.** One run of the migrator applies all six in that order.
 
 ## Release verification (prepared in 9A, not run)
 
@@ -217,7 +226,7 @@ After the feature freeze, once each, on the final commit. PowerShell, in the pro
 | Official evaluation | `npm run build`, `$env:BENCH_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/postgres'`, `npm run evaluate -- groq openai/gpt-oss-120b --intents all --label final-120b --rpm 10` | Approval, a full quota, [the quota rules](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run) |
 | Credential rotation | [Steps](#old-start-up-log-and-credentials), then `/ready` | The developer, in Neon and Render |
 | Migration rehearsal | Restore a fresh dump of production into a local database, set `$env:DIRECT_DATABASE_URL` to **that local database**, run `node node_modules/drizzle-kit/bin.cjs migrate`, compare every old row, run it again, then check that Release 1 still works on it | Approval to read production. Not `npm run db:migrate`, which also reads `.env` |
-| Deployment | [The next release](#the-next-release-migrations-0009-to-0012): back up, apply 0009 to 0012, then merge through a pull request with green checks | Approval for each step |
+| Deployment | [The next release](#the-next-release-migrations-0009-to-0012): back up, apply 0009 to 0014, then merge through a pull request with green checks | Approval for each step |
 | Smoke tests | `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <commit>`, then [the list](#smoke-tests-on-the-public-address). `scripts/smoke-genie.mjs` costs 15 to 25 requests | A live deployment, quota for Genie |
 
 ## A cleaner address (O-21)

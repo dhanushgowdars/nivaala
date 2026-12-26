@@ -14,7 +14,7 @@ export const secured: RequestHandler = (_req, res, next) => {
 };
 
 /** The addresses of web/src/App.tsx by their first part. A test compares the two. */
-export const pages = /^\/(?:(?:welcome|explore|dish|restaurant|genie|checkout|orders|profile|connect|tour|group|join)(?:\/.*)?)?$/;
+export const pages = /^\/(?:(?:welcome|explore|dish|restaurant|genie|checkout|orders|profile|connect|tour|group|groups|planner|plans|join)(?:\/.*)?)?$/;
 
 /** The built site, with one page for every address the browser app owns. API, MCP and health paths never reach it. */
 export function site(folder = resolve('dist/web')) {

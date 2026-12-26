@@ -26,8 +26,8 @@ const denial = /\b(no|nothing|none|not|never|cannot|don't|doesn't|isn't|haven't|
 // Things Twiggy has no data for. Saying they are unknown is fine. Stating them is not.
 const unknown = /\b(minimum order|min order|delivery (?:fee|charges?)|free delivery|discounts?|coupons?|promo\w*|cashback|refund\w*|cash on delivery|\bcod\b|\bupi\b|loyalty|gst|taxes|calories|\bkcal\b)\b/i;
 const edit = /\b(added|removed|updated|swapped|replaced|changed (?:it|the|your)|cart mein (?:daal|add)|(?:add|daal|hata|update) (?:kar )?(?:diya|di|diye|gaya))\b/i;
-const placement = /\border\b[^.!?]{0,30}\b(?:is|has been|was|ho gaya|successfully|kar diya)\b[^.!?]{0,20}\b(?:placed|confirmed|place)\b|\border (?:place|confirm) (?:ho gaya|kar diya|ho chuka)/i;
-const cancellation = /\b(?:order|it)\b[^.!?]{0,30}\b(?:is|has been|was)\b[^.!?]{0,12}\bcancell?ed\b|\bcancel (?:ho gaya|kar diya)/i;
+const placement = /\border\b[^.!?]{0,30}\b(?:is|has been|was|ho gaya|successfully|kar diya)\b[^.!?]{0,20}\b(?:placed|confirmed|place)\b|\border (?:place|confirm) (?:ho gaya|kar diya|ho chuka)|\border (?:successfully )?(?:placed|confirmed)\b|\b(?:i|we)(?:['’]ve| have)?(?: just| already| now)? (?:placed|ordered|booked)\b/i;
+const cancellation = /\b(?:order|it)\b[^.!?]{0,30}\b(?:is|has been|was)\b[^.!?]{0,12}\bcancell?ed\b|\bcancel (?:ho gaya|kar diya)|\border cancell?ed\b/i;
 
 /** "Fits all your limits", "within your time limit". */
 const keeping = /\b(?:fits?|meets?|match(?:es)?|respects?|satisf(?:y|ies)|keeps?|within|under)\b[^.!?]*\b(?:your|the|all|aapk[aei])\b[^.!?]*\b(?:limits?|constraints?|criteria|requirements?|conditions?|requests?|deadline|time)\b/i;
