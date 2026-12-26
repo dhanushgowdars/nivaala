@@ -1,0 +1,102 @@
+# Final acceptance register
+
+One place for every requirement, defect, owner finding and accepted limit. [ROADMAP](ROADMAP.md) stays the feature tracker and holds the evidence of the earlier phases. This register says what is true of each item now.
+
+**Status words.** `open` · `partial` (part of it works, the rest is named) · `built` (code exists, not verified) · `local` (verified on this computer by a named test or a named look in the browser) · `model` (seen with the real model) · `live` (seen in production) · `deferred` (left out on purpose, with the reason). A later phase never closes an item by itself.
+
+**Severity.** S1 blocks the release (wrong order, wrong money, broken authorization, false statement) · S2 a main task fails or misleads · S3 awkward or hard to find.
+
+## Part 1: owner findings of 26 December 2026 (Phase 9B)
+
+Registered before the work began, on `44224cb`. Origin of all: the owner's manual test and prompt 9B. Causes marked "seen" were read from the owner's own local conversation.
+
+### Recommendations (prompt sections 2, 5)
+
+| ID | Finding | Sev | Cause | Status | Evidence, remaining |
+|---|---|---|---|---|---|
+| R-01 | "biryani and dessert from two different kitchens under ₹600" in Mumbai gives only biryani and no reason | S1 | Seen: no kitchen in Mumbai sells a dessert, and the reply never says so | open | |
+| R-02 | Several kitchens were asked for, one is recommended | S2 | `better()` in `plan.ts` prefers fewer kitchens even when several were asked for | open | |
+| R-03 | A feasible plan can be missed | S2 | Only four kitchens for a need are read, chosen by rating and not by price | open | |
+| R-04 | No complete plan: say which part fails, why, and offer something real | S2 | Only "without dessert" is said | open | |
+| R-05 | Verified in all six cities, English and Hinglish, on the real catalogue | S2 | | open | |
+| R-06 | "Lunch, 200 tak" in Mumbai gives Pani Puri | S1 | Seen: the 30 minutes of the message before were still applied, then the search was widened to snacks | open | |
+| R-07 | Dinner for two gives two identical mains in every offer | S2 | A pair of mains is built but loses to the same dish twice | open | |
+| R-08 | Mains, light meals, breakfast, snacks, street food, starters, sides, desserts and drinks are told apart, everywhere alike | S2 | One table exists (`taxonomy.ts`), and not every surface uses it | open | |
+| R-09 | Surprise me, then "cheaper", gives nothing | S2 | Seen: it looks below the cheapest dish shown, and there is none | open | |
+| R-10 | Components can be replaced and counted, cheaper and faster compared, serving sizes never invented | S2 | | open | |
+
+### Several kitchens as orders (3)
+
+| ID | Finding | Sev | Status | Evidence, remaining |
+|---|---|---|---|---|
+| M-01 | A plan of several kitchens can be chosen, edited, reviewed and ordered in one place | S1 | open | |
+| M-02 | The plan is kept for its owner through navigation, reload and attempts, and nobody else reads it | S1 | open | |
+| M-03 | Each order is checked again on the server and approved on its own | S1 | open | |
+| M-04 | Splitting never gets round the budget or the second approval above ₹2,000 | S1 | open | |
+| M-05 | No duplicate order, also from two tabs or a repeated request | S1 | open | |
+| M-06 | One order placed and one failed is said honestly, with a safe way on | S1 | open | |
+| M-07 | The personal cart is never touched by a plan | S1 | open | |
+| M-08 | All orders of a plan are tracked and reopened together, with what was really spent | S2 | open | |
+
+### Conversation (4, 6, 7)
+
+| ID | Finding | Sev | Cause | Status | Evidence, remaining |
+|---|---|---|---|---|---|
+| C-01 | "Order Chaat Darbar 92 combination of 456" makes new plans instead of taking the one shown | S1 | Seen: "combination" is read as a request for a meal, before the offer is looked at | open | |
+| C-02 | People, price of the plan and number in a kitchen's name are never taken for each other | S1 | | open | |
+| C-03 | An offer is found by number, place, kitchen, price or description, with small spelling differences and in Hinglish. Several matches are asked about | S2 | | open | |
+| C-04 | A plan keeps its own budget | S1 | Seen: ₹300 of a later search was applied to a plan made for ₹600, and "₹-156 left" was shown | open | |
+| C-05 | Smart Repeat refuses a ₹395 order because of "₹299.99" of an earlier search | S1 | Seen: `planned()` takes the search amount as a limit of the order | open | |
+| C-06 | The reply says which limit is meant, in plain words, and offers food that fits | S2 | | open | |
+| C-07 | Smart Repeat is easy to find on Home, in Genie and at past orders | S2 | | open | |
+| C-08 | Typing moves the conversation | S2 | | open | |
+| C-09 | New replies are followed only near the end, with a way to jump to the latest, and the place is kept on return | S2 | | open | |
+| C-10 | Wording: no raw marks, no repeats, "Together" only for several orders, claims with their scope | S3 | | open | |
+| C-11 | Plans side by side on a desktop and stacked on a phone, kitchens told apart | S3 | | open | |
+
+### Finding features (8)
+
+| ID | Finding | Sev | Status | Evidence, remaining |
+|---|---|---|---|---|
+| N-01 | Navigation: Home, Explore, Meal Planner, Group Orders, Genie, Orders | S2 | open | |
+| N-02 | Meal Planner page that works, for one and several kitchens | S2 | open | |
+| N-03 | Group Orders page: create, join, resume, reopen | S2 | open | |
+| N-04 | Home cards and Genie actions for the six features | S2 | open | |
+
+### Groups (9, 10, 11)
+
+| ID | Finding | Sev | Cause | Status | Evidence, remaining |
+|---|---|---|---|---|---|
+| G-01 | The group page is sparse and confusing | S2 | | open | |
+| G-02 | Everybody's dishes, quantities, prices and shares are shown, private limits are not | S1 | | open | |
+| G-03 | The host's own limit caps the whole group | S1 | `assess()` takes the smallest of the host's saved budget, the host's order limit and the group's budget | open | |
+| G-04 | A group limit above the saved budget needs the host's explicit yes, for this group only | S1 | | open | |
+| G-05 | Group checkout needs an empty personal cart | S1 | The group is copied into the host's cart | open | |
+| G-06 | "Use this plan" seems to do nothing | S2 | | open | |
+| G-07 | Suggestions are easy to see, and their states are told | S2 | | open | |
+| G-08 | Three people in three separate browsers | S2 | | open | |
+| G-09 | Group chat for members and guests, safe and rate limited | S3 | | open | |
+
+### Orders, receipts, voice, look (12, 13)
+
+| ID | Finding | Sev | Cause | Status | Evidence, remaining |
+|---|---|---|---|---|---|
+| O-01 | Past orders cannot be opened again easily | S2 | | open | |
+| O-02 | Details of every order: versions, prices, kitchen, city, history, group shares, orders of the same plan | S2 | | open | |
+| O-03 | Empty "Safety receipt" heading on a new group order | S2 | | open | |
+| O-04 | Versions are shown alike everywhere, and none is invented | S3 | | open | |
+| V-01 | Read aloud: play, pause, resume, stop, replay, mute, with the state shown | S3 | | open | |
+| V-02 | Weather on Home: clear, attractive, honest when it is missing | S3 | | open | |
+| V-03 | Provider and licence text in a credits area | S3 | | open | |
+| V-04 | Picture for Thali, spacing, empty columns, labels | S3 | | open | |
+| V-05 | A Mysuru address with Mumbai as the city | S1 | | open | |
+
+### Pilot and release (14, 16)
+
+| ID | Item | Status | Evidence, remaining |
+|---|---|---|---|
+| P-01 | Runner with a hard limit of 20 attempts, repeats included | open | |
+| P-02 | `plan_food` cannot change a cart or approve | open | |
+| P-03 | Eight MCP tools, unchanged | open | |
+| P-04 | No request to Groq, nothing on Neon, no merge, no deployment | open | |
+| P-05 | Migrations 0009 to 0012 and the new ones listed for the release | open | |
