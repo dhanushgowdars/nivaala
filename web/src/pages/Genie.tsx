@@ -149,7 +149,8 @@ function Plans({ of, last, hi }: { of: NonNullable<Reply['plans']>, last: boolea
     <p className="sum"><span>{p.parts.length > 1 ? 'Combined total' : 'Order total'}</span><b>{inr(p.total)}</b></p><p className="soft small">{inr(p.left)} left of {inr(Math.ceil(of.limit))}{of.spent > 0 && `, after ${inr(of.spent)} already ordered`}{p.missing.length > 0 && `. Without ${listed(p.missing)}`}{!!p.instead?.length && `, with ${listed(p.instead)} in its place`}</p>
     {p.why.length > 0 && <p className="soft small why"><b>Why:</b> {p.why.join('; ')}.</p>}
     <div className="meals">{p.parts.map((m, x) => <MealCard key={m.restaurant_id} of={m} label={`Plan ${i + 1}, ${m.restaurant}`} lead={p.parts.length > 1 ? `${x + 1}. ` : undefined} left={`About ${m.minutes} min for this delivery, an estimate`}>
-      {m.ordered ? <p className="yes"><Icon name="check" size={16} />Ordered</p> : last && <button className="btn line wide" disabled={working} onClick={() => ask(hi ? `kitchen ${x + 1} of plan ${i + 1} add kar do` : `Add kitchen ${x + 1} of plan ${i + 1}`)}>Add from {m.restaurant}, {inr(m.total)}</button>}</MealCard>)}</div></section>)}
+      {m.ordered ? <p className="yes"><Icon name="check" size={16} />Ordered</p> : last && <button className="btn line wide" disabled={working} onClick={() => ask(hi ? `kitchen ${x + 1} of plan ${i + 1} add kar do` : `Add kitchen ${x + 1} of plan ${i + 1}`)}>Add from {m.restaurant}, {inr(m.total)}</button>}</MealCard>)}</div>
+    {last && p.parts.length > 1 && !p.parts.some(m => m.ordered) && <button className="btn go wide" disabled={working} onClick={() => ask(hi ? `plan ${i + 1} order karo` : `Order plan ${i + 1}`)}>Order plan {i + 1} from {p.parts.length} kitchens, {inr(p.total)}</button>}</section>)}
     <p className="soft small">A plan is not an order. Each kitchen is checked again, added only when you say so, and ordered only after you approve it.{of.until && ` Genie counts the kitchens together until ${new Date(of.until).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} (${day(of.until)}).`}</p></div>;
 }
 
@@ -232,6 +233,7 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
       ...(!r.repeat.add.length && r.repeat.items.some(i => i.cheaper?.restaurant_id === r.repeat!.restaurant.id && r.repeat!.chosen.includes(i.dish_id)) ? [['Use cheaper dishes', 'cheaper'] as const] : []), ['Not now', 'no']])}
     {last && r.asks === 'repeat' && r.repeat && !r.repeat.add.length && r.repeat.limited_by !== 'now' && r.repeat.items.some(i => i.cheaper || !i.problems.length) && <div className="next"><button onClick={() => ui.show(<LimitsDialog />)}>Review budget</button></div>}
     {r.receipt && <div className="next"><Link to={'/orders/' + r.receipt.order_id}>Open order</Link></div>}
+    {r.plan_id && <div className="next"><Link className="lead" to={'/plans/' + r.plan_id}>{r.language === 'hi' ? 'Plan kholkar review karo' : 'Open and review the plan'}</Link></div>}
     {r.group && <div className="next">{r.group_id && <Link to={'/group/' + r.group_id}>Open the group</Link>}<Link to="/group/new">Start a {r.group_id && 'new '}group order</Link></div>}
     {last && <Approval reply={r} />}
     {r.order && tracks && <OrderStrip id={r.order.order_id} past={past} />}

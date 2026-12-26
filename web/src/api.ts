@@ -27,13 +27,13 @@ export type Food = { name: string, slug: string, versions: number, kitchens: num
 export type Line = { dish_id: string, name: string, restaurant_id: string, restaurant_name: string, quantity: number, unit_price: number, line_total: number,
   veg_type: Dish['veg_type'], spice_level: number, allergens: string[], conflicts: string[] };
 export type Cart = { items: Line[], version: number, total: number, budget: number, remaining: number, excess: number, valid: boolean, conflicts: string[],
-  additional_approval_required: boolean, order_limits?: OrderLimits, /** The food of a locked group. Its dishes are fixed here. */ group?: { id: string, people: number } };
+  additional_approval_required: boolean, order_limits?: OrderLimits, /** Only in the preview of a group's order. */ group?: { id: string, people: number } };
 type Eta = { origin: 'profile' | 'city_reference', minutes: number, prep_minutes: number, travel_minutes: number };
 export type Preview = { preview: Cart & { restaurant: { id: string, name: string }, destination: { city: City, source: string }, eta: Eta },
   confirmation_id: string, expires_at: string, stage: 1 | 2, code: string };
 export type Status = 'PLACED' | 'ACCEPTED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 export type Order = { order_id: string, restaurant: { id: string, name: string }, destination: { city: City }, eta: Eta, items: Line[], total: number,
-  placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, group?: { id: string, people: number }, history: { status: Status, at: string }[] };
+  placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, group?: { id: string, people: number }, /** The meal plan it is one kitchen of. */ plan?: { id: string, position: number, kitchens: number }, history: { status: Status, at: string }[] };
 export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dish_id?: string, quantity?: number, replacement_dish_id?: string, expected_version?: number } |
   { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number } |
   { operation: 'add_meal' | 'replace_with_meal', restaurant_id: string, items: { dish_id: string, quantity: number, expected_price: number }[], expected_version: number };
@@ -44,7 +44,7 @@ type Stand = { dish_id: string, name: string, price: number, restaurant_id: stri
 export type RepeatPlan = { order_id: string, placed_at: string, restaurant: { id: string, name: string }, items: RepeatLine[], budget: number, limited_by: 'saved' | 'order' | 'now', beside: number, cart_version: number, cart_from?: string };
 /** What was checked when an order was placed. An older order has none. */
 export type Receipt = { checked_at: string, kitchen: { name: string, city: string }, diet?: { applied: Diet, from: 'saved' | 'order' }, allergens?: { name: string, from: 'saved' | 'order' }[],
-  budget: { total: number, limit: number, from: 'saved' | 'order' | 'group', each?: number }, prices: { name: string, quantity: number, unit_price: number }[],
+  budget: { total: number, limit: number, from: 'saved' | 'order' | 'group' | 'plan', each?: number }, prices: { name: string, quantity: number, unit_price: number }[],
   listed_allergens: string[], nothing_listed: string[], approvals: string[], group?: { people: number } };
 /** What the server worked out from this person's delivered orders. Empty while it is switched off. */
 export type Memory = { enabled: boolean, since: string | null, orders: number, cuisines: { name: string, orders: number }[], spice?: { level: 'spicy' | 'mild', orders: number }, dishes: { name: string, orders: number }[] };
@@ -82,7 +82,7 @@ export type Reply = {
   /** `says` is the sentence of the reply that explains why these are new. */
   surprise?: { says: string, dishes: string[] },
   /** The person wants to order together with others, which has its own page. */
-  group?: true, group_id?: string,
+  group?: true, group_id?: string, /** A plan of several kitchens that was made of what was chosen. */ plan_id?: string,
   tradeoff?: Tradeoff, meals?: Combination[], options?: Dish[], awaiting_approval?: boolean, approval?: { stage: number, expires_at: string, total: number }, order?: Order, cart?: Cart, trace?: Trace[], usage?: Usage
 };
 /** What the provider reports for a delivery city. The link to it has to stand beside the data. */
@@ -100,7 +100,7 @@ export type Group = { id: string, title: string | null, status: 'open' | 'locked
   mine: { name: string | null, diet: Diet, allergens: string[], budget: number, remaining: number, over: boolean, conflicts: Record<string, string[]>, saved: { diet: Diet, allergens: string[], budget: number }, extra: { diet: Diet | null, allergens: string[], budget: number | null },
     taste: Taste, /** Names what this person sees now. */ review: string, ready: boolean, /** They were done, and something changed. */ again: boolean, proposal?: Offered },
   /** The kitchen before this one. */ moved?: string, /** For everyone, and for the host to decide. */ suggested?: Offered,
-  invitation?: { expires_at: string, mark: string } | null, in_cart?: boolean, order?: { status: Status, placed_at: string, order_id?: string } };
+  /** For the host: this group may cost more than their saved limit. */ authorized?: boolean, invitation?: { expires_at: string, mark: string } | null, order?: { status: Status, placed_at: string, order_id?: string } };
 export type Taste = { heat?: 'hot' | 'mild', appetite?: 'light' | 'filling' };
 /** Food that somebody was offered and has not answered. was: the price when it was suggested. */
 export type Offered = { id: string, from: 'plan' | 'meal', items: (GroupLine & { was?: number })[], total: number, why: string[], usual?: string[], lost?: string[], problem?: { code: string, error: string } };
@@ -109,6 +109,10 @@ export type GroupPlan = { key: string, kind: 'best' | 'cheaper' | 'faster' | 'st
   offered: number, kept: number, missing: number, given_up: number, shared?: { name: string, quantity: number, total: number, part: number }, mine?: { items: { dish_id: string, name: string, quantity: number, price: number }[], total: number }, why: string[] };
 export type Plans = { version: number, checked: number, fitting: number, plans: GroupPlan[], problem?: { why: 'group_budget', least: number } | { why: 'limits', fed: number, people: number } };
 export type GroupMenu = { version: number, hidden: number, dishes: (Dish & { table?: boolean })[], meals: { mine: Combination[], table: Combination[] } };
+export type PlanPart = { id: string, position: number, status: 'pending' | 'approving' | 'failed' | 'placed' | 'cancelled' | 'skipped', restaurant: { id: string, name: string, cuisine: string, rating: number, is_open: boolean },
+  items: (GroupLine & { /** The price seen before. */ was?: number, conflicts: string[] })[], total: number, minutes: number | null, conflicts: string[], error?: string, order?: { order_id: string, placed_at: string, status: Status } };
+/** A meal from several kitchens. Every sum is the server's. */
+export type MealPlan = { id: string, version: number, created_at: string, city: City, people: number, closed: boolean, budget: number, limit: number, saved_budget: number, spent: number, pending: number, total: number, remaining: number, additional_approval_required: boolean, parts: PlanPart[] };
 export type GroupBrief = { id: string, title: string | null, status: Group['status'], restaurant: { id: string, name: string }, host: boolean, people: number, updated_at: string };
 export type Invited = { title: string | null, city: City, expires_at: string, restaurant: { id: string, name: string, cuisine: string }, group_id?: string };
 

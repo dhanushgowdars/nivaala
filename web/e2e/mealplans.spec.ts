@@ -1,0 +1,76 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { ask, call, fits, healthy, visit } from './helpers.ts';
+
+const shot = async (page: Page, name: string) => { if (!process.env.SHOTS) return; mkdirSync(process.env.SHOTS, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }); };
+const cart = async (page: Page) => (await call(page, 'cart')).body.cart;
+
+test('M-01, M-02, M-07: a plan from Genie is reviewed, changed and ordered kitchen by kitchen, and the cart stays as it is', async ({ page }) => {
+  await visit(page);
+  await call(page, 'cart/items', { dish_id: 'D9006' });
+  const before = await cart(page);
+  await ask(page, 'masala dosa and bhel puri from different kitchens');
+  await page.locator('.turn').last().getByRole('button', { name: /^Order plan 1/ }).click();
+  await page.getByRole('link', { name: 'Open and review the plan' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A meal from 2 kitchens');
+  const parts = page.locator('.ppart'), side = page.getByLabel('The whole plan');
+  await expect(parts).toHaveCount(2);
+  await healthy(page);
+  await shot(page, 'plan-desktop');
+  const total = await side.locator('.sum b').innerText();
+  await parts.first().getByRole('button', { name: /^One more/ }).first().click();
+  await expect(side.locator('.sum b')).not.toHaveText(total);
+  await parts.first().getByRole('button', { name: /^One fewer/ }).first().click();
+  await expect(side.locator('.sum b')).toHaveText(total);
+  await parts.first().getByRole('link', { name: /^Review and order/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check kitchen 1 of 2');
+  await expect(page.locator('.rcpt')).toContainText('Combined total');
+  await healthy(page);
+  await shot(page, 'plan-review');
+  expect((await call(page, 'orders')).body.total).toBe(0);
+  await page.getByRole('button', { name: /^Place order for/ }).click();
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+  await expect(page.locator('.oplan')).toContainText('Kitchen 1 of 2 in one meal');
+  expect(await cart(page)).toEqual(before);
+  // Found again after a reload, from the list of orders.
+  await page.goto('/orders');
+  await page.getByRole('region', { name: 'Meals from several kitchens' }).getByRole('link').click();
+  await expect(page.locator('.lede')).toContainText('1 of 2 kitchens ordered');
+  await expect(parts.first()).toContainText('Ordered');
+  await expect(parts.first().getByRole('link', { name: /Track order|View order/ })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 780 });
+  await fits(page);
+  await healthy(page);
+  await shot(page, 'plan-phone');
+  await parts.nth(1).getByRole('link', { name: /^Review and order/ }).click();
+  await fits(page);
+  await page.getByRole('button', { name: /^Place order for/ }).click();
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+  await page.getByRole('link', { name: 'Open the whole plan' }).click();
+  await expect(page.locator('.lede')).toContainText('Everything you wanted is ordered');
+  expect((await call(page, 'orders')).body.total).toBe(2);
+  expect(await cart(page)).toEqual(before);
+});
+
+test('M-05, M-06: two tabs cannot order a kitchen twice, and one kitchen can be left out', async ({ page, context }) => {
+  await visit(page);
+  await ask(page, 'masala dosa and bhel puri from different kitchens');
+  await page.locator('.turn').last().getByRole('button', { name: /^Order plan 1/ }).click();
+  const link = page.getByRole('link', { name: 'Open and review the plan' });
+  await expect(link).toBeVisible();
+  const path = (await link.getAttribute('href'))!, { plan } = (await call(page, path.slice(1))).body, review = `${path}/${plan.parts[0].id}`, other = await context.newPage();
+  await page.goto(review);
+  await expect(page.getByRole('button', { name: /^Place order for/ })).toBeEnabled();
+  await other.goto(review);
+  await expect(other.getByRole('button', { name: /^Place order for/ })).toBeEnabled();
+  await other.getByRole('button', { name: /^Place order for/ }).click();
+  await expect(other).toHaveURL(/\/orders\//);
+  await page.getByRole('button', { name: /^Place order for/ }).click();
+  await expect(page.getByRole('heading', { name: 'This kitchen is ordered already' })).toBeVisible();
+  expect((await call(page, 'orders')).body.total).toBe(1);
+  await page.goto(path);
+  await page.getByRole('button', { name: 'Leave this kitchen out' }).click();
+  await expect(page.locator('.lede')).toContainText('Everything you wanted is ordered');
+  await page.getByRole('button', { name: 'Take it back in' }).click();
+  await expect(page.locator('.lede')).toContainText('1 of 2 kitchens ordered');
+});

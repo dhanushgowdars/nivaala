@@ -70,8 +70,8 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await expect(asha.getByText('The host has locked the group')).toBeVisible({ timeout: 20_000 });
   await expect(asha.getByRole('button', { name: /^(?:Add|Remove|One )/ })).toHaveCount(0);
   await expect(asha.getByRole('button', { name: /Lock|Check out|Reopen/ })).toHaveCount(0);
-  await page.getByRole('button', { name: /^Check out/ }).click();
-  await expect(page.getByRole('heading', { name: 'Check your order' })).toBeVisible();
+  await page.getByRole('link', { name: /^Check out/ }).click();
+  await expect(page.getByRole('heading', { name: /^Check the order of/ })).toBeVisible();
   await expect(page.locator('.shares')).toContainText('Asha');
   await expect(page.locator('.chk')).toContainText('Fits the limits of all 2 people');
   await expect(page.locator('.what .stepper')).toHaveCount(0);
@@ -86,7 +86,7 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await asha.context().close();
 });
 
-test('the host’s own cart is asked about, and a large group order needs two approvals', async ({ page }) => {
+test('G-05: the host’s own cart is never touched, and a large group order needs two approvals', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await host(page);
   await call(page, 'cart/items', { dish_id: 'D9006' });
@@ -96,19 +96,14 @@ test('the host’s own cart is asked about, and a large group order needs two ap
   expect((await call(page, `groups/${id}/items`, { operation: 'add', items: [{ dish_id: dosa.id, quantity: 18, expected_price: dosa.price }] })).status).toBe(200);
   await expect(page.locator('.gpeople')).toContainText('18 × Masala Dosa', { timeout: 20_000 });
   await page.getByRole('button', { name: 'Lock and review' }).click();
-  await page.getByRole('button', { name: /^Check out/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Your own order is not empty' })).toBeVisible();
-  await healthy(page);
-  await page.getByRole('button', { name: 'Keep my own order' }).click();
-  expect((await call(page, 'cart')).body.cart).toEqual(before);
-  await page.getByRole('button', { name: /^Check out/ }).click();
-  await page.getByRole('button', { name: 'Empty it and check out the group' }).click();
+  await page.getByRole('link', { name: /^Check out/ }).click();
   await page.getByRole('button', { name: 'Approve ₹2,160' }).click();
   await expect(page.getByRole('heading', { name: 'One more yes for a large order' })).toBeVisible();
   await fits(page);
   expect((await call(page, 'orders')).body.orders).toEqual([]);
   await page.getByRole('button', { name: 'Yes, place this ₹2,160 order' }).click();
   await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+  expect((await call(page, 'cart')).body.cart).toEqual(before);
   await fits(page);
 });
 
@@ -250,20 +245,28 @@ for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a pho
   for (const p of [asha, ravi, late]) await p.context().close();
 });
 
-test('a cart with a group in it is not changed by hand or by Genie', async ({ page }) => {
+test('G-04: a group may cost more than the host’s saved limit only when the host says so for it', async ({ page }) => {
+  await host(page, 1000);
+  await page.goto('/group/new?kitchen=R901');
+  await page.getByLabel('Most for the whole group').fill('2500');
+  const yes = page.getByRole('checkbox', { name: /^Allow up to ₹2,500 for this group only/ });
+  await expect(yes).toBeVisible();
+  await healthy(page);
+  await page.getByRole('button', { name: 'Start the group' }).click();
+  await expect(page).toHaveURL(/group\/new/);
+  await yes.check();
+  await page.getByRole('button', { name: 'Start the group' }).click();
+  await expect(page.locator('.gside')).toContainText('Limit for the group: ₹2,500');
+  expect((await call(page, 'profile')).body.budget).toBe(1000);
+});
+test('Genie neither shows nor approves the order of a locked group', async ({ page }) => {
   await host(page);
   const { id } = await start(page);
   await row(page, 'Idli Sambar').getByRole('button', { name: /^Add Idli/ }).click();
   await page.getByRole('button', { name: 'Lock and review' }).click();
-  await page.getByRole('button', { name: /^Check out/ }).click();
-  await expect(page.getByRole('heading', { name: 'Check your order' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Check out/ })).toBeVisible();
   await ask(page, 'order it');
-  await expect(page.locator('.turn').last()).toContainText('group order');
   await expect(page.locator('.turn').last().getByRole('button', { name: /^Place order/ })).toHaveCount(0);
-  await expect(page.locator('.rail .gnote')).toContainText('Group order, 1 person');
-  await expect(page.locator('.rail .stepper')).toHaveCount(0);
-  await healthy(page);
-  await page.getByRole('button', { name: 'Take it out of my order' }).click();
-  await expect(page.locator('.rail .gnote')).toHaveCount(0);
   expect((await call(page, 'groups/' + id)).body.group.status).toBe('locked');
+  expect((await call(page, 'orders')).body.total).toBe(0);
 });

@@ -10,7 +10,7 @@ export type Receipt = {
   kitchen: { id: string, name: string, city: string },
   /** Absent for a group order: what each person set stays theirs. */
   diet?: { applied: Diet, from: 'saved' | 'order' }, allergens?: { name: string, from: 'saved' | 'order' }[],
-  budget: { total: number, limit: number, from: 'saved' | 'order' | 'group', each?: number },
+  budget: { total: number, limit: number, from: 'saved' | 'order' | 'group' | 'plan', each?: number },
   prices: { name: string, quantity: number, unit_price: number }[],
   /** What the kitchen lists for these dishes, and the dishes it lists nothing for. */
   listed_allergens: string[], nothing_listed: string[],
@@ -19,17 +19,17 @@ export type Receipt = {
   group?: { people: number }
 };
 
-export function record({ current, profile, limits, cap, party, stage, asked, now, kitchen }: {
+export function record({ current, profile, limits, party, plan, stage, asked, now, kitchen }: {
   current: ReturnType<typeof assess>, profile: { diet: Diet, allergens: string[], budgetPaise: number, city: string }, limits: OrderLimits,
-  /** The amount stored with the cart. */ cap: number | null, party?: Party, stage: number, /** When the last approval request was made. */ asked: Date, now: Date, kitchen: { id: string, name: string }
+  party?: Party, /** One kitchen of a meal plan. The limit is what the rest of the plan left. */ plan?: unknown, stage: number, /** When the last approval request was made. */ asked: Date, now: Date, kitchen: { id: string, name: string }
 }): Receipt {
-  const order = Math.min(cap ?? Infinity, limits.cap ?? Infinity), group = party?.group.budgetPaise ?? Infinity, limit = current.budget * 100;
+  const limit = Math.round(current.budget * 100);
   const diet = stricter(profile.diet, limits.diet)!;
   return {
     version: 1, checked_at: now.toISOString(), kitchen: { id: kitchen.id, name: kitchen.name, city: profile.city },
     ...(party ? {} : { diet: { applied: diet, from: diet === profile.diet ? 'saved' as const : 'order' as const },
       allergens: [...new Set([...profile.allergens, ...limits.allergens])].map(name => ({ name, from: profile.allergens.includes(name) ? 'saved' as const : 'order' as const })) }),
-    budget: { total: current.total, limit: current.budget, from: limit >= profile.budgetPaise ? 'saved' : order <= group ? 'order' : 'group',
+    budget: { total: current.total, limit: current.budget, from: party ? 'group' : limit >= profile.budgetPaise ? 'saved' : plan ? 'plan' : 'order',
       ...(!party && limits.each !== undefined ? { each: limits.each / 100 } : {}) },
     prices: current.items.map(({ name, quantity, unit_price }) => ({ name, quantity, unit_price })),
     listed_allergens: [...new Set(current.items.flatMap(i => i.allergens))].sort(),

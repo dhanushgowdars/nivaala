@@ -7,6 +7,14 @@ import {identity} from './catalogue.js';
 import {orderService} from '../orders/service.js';
 import {history,repeatPlan} from '../orders/repeat.js';
 import {report,route} from '../log.js';
+import {plansOf} from '../orders/plans.js';
+
+/** Says of an order which meal plan it belongs to. Only the site asks here, so tools and Genie see an order as it always was. */
+async function placed<T extends object>(db:NodePgDatabase,userId:string,result:T):Promise<T> {
+  const list = 'orders' in result ? result.orders as {order_id:string}[] : 'order' in result && result.order ? [result.order as {order_id:string}] : [];
+  const plans = await plansOf(db,userId,list.map(o=>o.order_id)), tell = <O extends {order_id:string}>(o:O)=>plans.has(o.order_id)?{...o,plan:plans.get(o.order_id)}:o;
+  return !plans.size ? result : 'orders' in result ? {...result,orders:list.map(tell)} : {...result,order:tell(list[0]!)};
+}
 
 const empty = z.strictObject({});
 const whole = z.string().regex(/^\d{1,6}$/).transform(Number);
@@ -24,7 +32,7 @@ export function orderRoutes(db?:NodePgDatabase) {
     if(action==='list') {
       const query = page.safeParse(req.query);
       if(!query.success) return invalid();
-      res.json(await orderService(db,user.id).list_orders(query.data));
+      res.json(await placed(db,user.id,await orderService(db,user.id).list_orders(query.data)));
       return;
     }
     if(Object.keys(req.query).length) return invalid();
@@ -47,7 +55,7 @@ export function orderRoutes(db?:NodePgDatabase) {
       result=await (action==='track'?service.track_order(id.data):service.cancel_order(id.data));
     }
     const failed = 'error' in result && result.error;
-    res.status(failed?(result.code==='not_found'?404:409):200).json(result);
+    res.status(failed?(result.code==='not_found'?404:409):200).json(await placed(db,user.id,result));
   };
   const json=express.json({limit:'16kb'});
   router.post('/preview',json,handle('preview'));
@@ -64,7 +72,7 @@ export function orderRoutes(db?:NodePgDatabase) {
     if(!owner) { res.status(401).json({code:'unauthorized',error:'Authentication required'}); return; }
     const id = z.uuid().safeParse(req.params.id);
     const service = orderService(db,owner);
-    const read = async()=>{const result=id.success?await service.track_order(id.data):undefined;return result && 'order' in result?result.order:undefined;};
+    const read = async()=>{const result=id.success?await service.track_order(id.data):undefined;return result && 'order' in result?(await placed(db,owner,result)).order:undefined;};
     let order = await read();
     if(!order) { res.status(404).json({code:'not_found',error:'Order not found'}); return; }
     const ended = (status:string)=>['DELIVERED','CANCELLED'].includes(status);

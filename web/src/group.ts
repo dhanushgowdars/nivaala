@@ -35,7 +35,7 @@ export function useGrouping(id: string) {
       await q.cancelQueries({ queryKey: ['group', id] });
       const data = await api<T & { group?: Group }>(`groups/${id}/${path}`, body);
       if (data.group) { if ('invitation' in data) keep(data.group, String(data.invitation)); q.setQueryData(['group', id], data.group); }
-      void refresh('groups', ...(['checkout', 'unlock', 'cancel'].includes(path) ? ['cart'] : []));
+      void refresh('groups');
       if (done) ui.say(done);
       return data;
     } catch (error) {

@@ -7,6 +7,8 @@ import { address, invite, keep, made, useGroup, useGrouping, useGroupMenu } from
 import { LimitFields, readLimits } from '../limits.tsx';
 import { MealCard } from '../meal.tsx';
 import { Planner, Progress, Ready, STATE, Suggested, Sure } from '../planning.tsx';
+import { Review, useApproval } from '../approve.tsx';
+import { Shares } from '../shares.tsx';
 import { Sign } from '../sign.tsx';
 import { become, useProfile, useRefresh, useUser } from '../state.tsx';
 import { Dialog, DietMark, Failed, Heat, Icon, Loading, Photo, Rating, Roll, useTitle, useUi } from '../ui.tsx';
@@ -16,6 +18,15 @@ import { Welcome } from './Account.tsx';
 const NameField = ({ value, label = 'Your name in the group' }: { value?: string | null, label?: string }) => <label className="fl"><span>{label} <span className="soft">Optional</span></span><input name="name" maxLength={40} autoComplete="given-name" defaultValue={value ?? ''} pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>;
 const Money = ({ name, label, value, optional, most }: { name: string, label: string, value?: number | null, optional?: boolean, most?: number }) => <label className="fl"><span>{label}{optional && <> <span className="soft">Optional</span></>}</span><span className="rs"><span aria-hidden="true">₹</span><input name={name} type="text" inputMode="decimal" autoComplete="off" required={!optional} pattern="\s*[0-9]{1,5}(\.[0-9]{1,2})?\s*" title="An amount in rupees" defaultValue={value ?? ''}
   onInput={e => { const n = Number(e.currentTarget.value || 1); e.currentTarget.setCustomValidity(!Number.isFinite(n) || n <= 0 ? 'Enter an amount in rupees.' : most !== undefined && n > most ? `Your saved limit for one order is ${inr(most)}.` : ''); }} /></span></label>;
+/** What everybody together may cost. It can go above the host's own saved limit, which is for one person's order, but only when they say so
+    for this group. The server asks for the same yes. */
+function GroupAmount({ value, saved, allowed }: { value: number, saved: number, allowed?: boolean }) {
+  const [typed, setTyped] = useState(value), above = typed > saved;
+  return <div onInput={e => { const t = e.target as HTMLInputElement; if (t.name === 'budget') setTyped(Number(t.value) || 0); }}><Money name="budget" label="Most for the whole group" value={value} />
+    <p className="soft small">This is for everybody together. Each person’s own limit still holds for their part, and yours for your part.</p>
+    {above && <label className="gabove"><input type="checkbox" name="above_saved" required defaultChecked={allowed} /><span><b>Allow up to {inr(typed)} for this group only.</b> It is more than your saved limit for one order, {inr(saved)}, which stays as it is.</span></label>}</div>;
+}
+const amountOf = (f: FormData) => ({ budget: Number(f.get('budget')), ...(f.get('above_saved') ? { above_saved: true } : {}) });
 const text = (f: FormData, key: string) => String(f.get(key) ?? '').trim() || null;
 const refused = (error: unknown) => offline(error) ? 'We could not reach the server. Try again.' : (error as ApiError).body.error ?? 'Check the details and try again.';
 
@@ -44,7 +55,7 @@ export function NewGroup() {
     setBusy(true);
     setError('');
     try {
-      const { group, invitation } = await api<{ group: Group, invitation: string }>('groups', { restaurant_id: f.get('kitchen'), city: profile.city, budget: Number(f.get('budget')), title: text(f, 'title'), name: text(f, 'name'), hours: Number(f.get('hours')),
+      const { group, invitation } = await api<{ group: Group, invitation: string }>('groups', { restaurant_id: f.get('kitchen'), city: profile.city, ...amountOf(f), title: text(f, 'title'), name: text(f, 'name'), hours: Number(f.get('hours')),
         ...(['me', 'everyone'].includes(String(f.get('meal'))) ? { meal: { for: f.get('meal'), items: meal.map(d => ({ dish_id: d.id, quantity: d.quantity, expected_price: d.price })) } } : {}) });
       keep(group, invitation);
       client.setQueryData(['group', group.id], group);
@@ -59,7 +70,7 @@ export function NewGroup() {
         <div className="opts"><label><input type="radio" name="meal" value="me" defaultChecked={!many} /><span>For me</span></label><label><input type="radio" name="meal" value="everyone" defaultChecked={many} /><span>For everyone to share</span></label><label><input type="radio" name="meal" value="" /><span>Start without it</span></label></div>
         <p className="soft small">It comes as a suggestion. Nothing is chosen until you take it.</p></fieldset> : <p className="alert"><b>This meal cannot come along as it was.</b> A dish of it is no longer on the menu within your limits. You can start the group without it.</p>)}
       {brought.length > 0 && !!at && at !== from && <p className="soft small">The meal is from another kitchen, so it does not come along.</p>}
-      <div><Money name="budget" label="Most for the whole group" value={profile.budget} most={profile.budget} /><p className="soft small">Your saved limit for one order is {inr(profile.budget)}, and it holds for a group too. <Link className="link" to="/profile">Change it in your profile</Link></p></div>
+      <GroupAmount value={profile.budget} saved={profile.budget} />
       <label className="fl"><span>Name of the group <span className="soft">Optional</span></span><input name="title" maxLength={40} placeholder="Friday lunch" pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>
       <NameField value={profile.name} />
       <label className="fl">Invitation link works for<select name="hours" defaultValue="6"><option value="1">1 hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="24">24 hours</option></select></label>
@@ -144,8 +155,8 @@ function MyLimits({ g }: { g: Group }) {
 }
 function GroupBudget({ g }: { g: Group }) {
   const ui = useUi(), { act, busy } = useGrouping(g.id), { data: profile } = useProfile();
-  return <Dialog title="Limit for the group" onClose={ui.close}><form className="form" onSubmit={async e => { e.preventDefault(); if (await act('budget', { budget: Number(new FormData(e.currentTarget).get('budget')) }, 'The limit is changed.')) ui.close(); }}>
-    <Money name="budget" label="Most for the whole group" value={g.budget} most={profile?.budget} /><p className="soft small">It cannot be more than your saved limit for one order{profile && `, ${inr(profile.budget)}`}.</p><button className="btn go wide" disabled={busy}>Save</button></form></Dialog>;
+  return <Dialog title="Limit for the group" onClose={ui.close}><form className="form" onSubmit={async e => { e.preventDefault(); if (await act('budget', amountOf(new FormData(e.currentTarget)), 'The limit is changed.')) ui.close(); }}>
+    <GroupAmount value={g.budget} saved={profile?.budget ?? Infinity} allowed={g.authorized} /><button className="btn go wide" disabled={busy}>Save</button></form></Dialog>;
 }
 const SHOWN = 6;
 function Menu({ g, menu, act, busy }: { g: Group, menu: GroupMenu } & Omit<Choosing, 'open'>) {
@@ -168,30 +179,30 @@ function Menu({ g, menu, act, busy }: { g: Group, menu: GroupMenu } & Omit<Choos
       {!words && found.length > list.length && <button className="btn line" onClick={() => setAll(true)}>Show all {found.length}</button>}</section></>;
 }
 
+/** The host's review of the locked group. It orders the group and nothing else. */
+export function GroupCheckout() {
+  const { id = '' } = useParams(), { data: g, error, refetch } = useGroup(id), ready = !!g?.host && g.status === 'locked' && !!g.valid;
+  const a = useApproval({ preview: `groups/${id}/preview`, place: `groups/${id}/order`, watch: g?.version, ready, reread: ['group', 'groups'] });
+  if (error && !g) return error instanceof ApiError && error.status === 404 ? <div className="mid"><h1>Group not found</h1><p>It may belong to another account.</p></div> : <Failed retry={refetch} />;
+  if (!g) return <Loading what="Reading the group" />;
+  if (!ready && !a.busy) return <div className="mid"><h1>{g.status === 'ordered' ? 'This group is ordered already' : 'This group cannot be ordered now'}</h1><p>{g.status === 'open' ? 'Lock it first, so nobody changes it while you check it.' : g.host ? 'Open the group to see why.' : 'Only the host orders.'}</p><Link className="btn go" to={g.order?.order_id ? '/orders/' + g.order.order_id : '/group/' + id}>{g.order?.order_id ? 'Follow the order' : 'Open the group'}</Link></div>;
+  return <Review a={a} title={`Check the order of ${g.title ?? 'the group'}`} lede="This is what everybody chose. Nothing is placed until you press the button." back={<Link className="link back" to={'/group/' + id}><Icon name="left" size={18} /> Back to the group</Link>} checked="Checked against everybody’s limits" budget="for the whole group"><Shares id={id} people={g.people.length} /></Review>;
+}
+
 /** Everything about one group. What the others chose arrives by itself. */
 export function GroupPage() {
   const { id = '' } = useParams(), go = useNavigate(), ui = useUi(), refresh = useRefresh();
   const { data: g, error, refetch } = useGroup(id), { data: menu } = useGroupMenu(g), { act, busy } = useGrouping(id);
   useTitle(g?.title ?? 'Group order');
-  // Ordered here or in another tab: the cart is empty now.
+  // Ordered here or in another tab.
   const was = useRef(g?.status);
-  useEffect(() => { if (was.current && g && was.current !== g.status) void refresh('cart', 'orders', 'groups'); was.current = g?.status; }, [g, refresh]);
+  useEffect(() => { if (was.current && g && was.current !== g.status) void refresh('orders', 'groups'); was.current = g?.status; }, [g, refresh]);
   if (error instanceof ApiError && error.status < 500 && error.status !== 429) return <div className="mid"><h1>Group not found</h1><p>You may have left it, or the link belongs to another account. A host sends you an invitation link to join.</p><Link className="btn line" to="/orders">See your orders</Link></div>;
   if (error && !g) return <Failed retry={refetch} />;
   if (!g) return <Loading what="Reading the group" />;
   const me = g.people.find(p => p.id === g.me)!, open = g.status === 'open', checking = open || g.status === 'locked', waiting = g.people.filter(p => !p.items.length && p.state !== 'ready').length;
   const leave = () => ui.show(<Sure title="Leave this group?" yes="Leave" onYes={async () => { if (await act('leave')) { void refresh('groups'); ui.say('You left the group.'); void go('/orders', { replace: true }); } }}><p>Your food is taken out of the order. The others keep theirs.</p></Sure>);
   const cancel = () => ui.show(<Sure title="Cancel this group?" yes="Cancel the group" no="Keep it" onYes={() => void act('cancel', {}, 'The group is cancelled. Nothing was ordered.')}><p>Nobody can add food any more and nothing is ordered. This cannot be undone.</p></Sure>);
-  const checkout = async (replace_cart?: number) => {
-    const done = await act('checkout', { expected_version: g.version, ...(replace_cart === undefined ? {} : { replace_cart }) }, undefined, error => {
-      const held = error.body.details as { version: number, dishes: number } | undefined;
-      if (error.code !== 'cart_not_empty' || !held) return false;
-      // The person's own food is given up only on this answer, and only as it is now.
-      ui.show(<Sure title="Your own order is not empty" yes="Empty it and check out the group" no="Keep my own order" onYes={() => void checkout(held.version)}><p>It holds {plural(held.dishes, 'dish', 'dishes')}, and one order comes from one kitchen. To check out the group, your own order has to be emptied.</p></Sure>);
-      return true;
-    });
-    if (done) void go('/checkout');
-  };
   const friends = g.people.filter(p => !p.host), undone = friends.filter(p => p.state !== 'ready');
   const lock = (waited: boolean) => void act('lock', { expected_version: g.version, ...(waited ? { everyone_ready: true } : {}) }, 'Locked. Check it and go on.');
   const finish = () => !undone.length ? lock(friends.length > 0) : ui.show(<Sure title={`${plural(undone.length, 'friend is', 'friends are')} not done yet`} yes="Lock without waiting" no="Wait for them" onYes={() => lock(false)}><ul className="gwait">{undone.map(p => <li key={p.id}><b>{p.name}</b> <span className="soft">{STATE[p.state!][1]}</span></li>)}</ul><p>If you lock now, they cannot add or change food until you reopen the group.</p></Sure>);
@@ -220,8 +231,8 @@ export function GroupPage() {
         {checking && <div className="budget"><p><span>Limit for the group: {inr(g.limit)}</span><b>{g.remaining < 0 ? `${inr(-g.remaining)} over` : `${inr(g.remaining)} left`}</b></p><div className="track" role="img" aria-label={`${inr(g.total)} used, up to ${inr(g.limit)} allowed`}><i style={{ width: used + '%' }} className={g.remaining < 0 ? 'over' : ''} /></div>{g.host && open && <button className="link" onClick={() => ui.show(<GroupBudget g={g} />)}>Change the limit</button>}</div>}
         {checking && !g.valid && <div className="alert"><b>This cannot be ordered yet.</b>{g.conflicts.map(c => <p key={c}>{together(c)}</p>)}</div>}
         {g.host && open && <><button className="btn go wide" disabled={busy || !g.valid || !g.total} onClick={finish}>Lock and review</button><p className="soft small">{waiting > 0 && `${plural(waiting, 'person has', 'people have')} no food of their own yet. `}After this nobody can change their food until you reopen the group.</p></>}
-        {g.host && g.status === 'locked' && <>{g.in_cart ? <Link className="btn go wide" to="/checkout">Go to checkout</Link> : <button className="btn go wide" disabled={busy || !g.valid} onClick={() => void checkout()}>Check out, {inr(g.total)}</button>}<button className="btn line wide" disabled={busy} onClick={() => void act('unlock', {}, 'Open again. Everybody can change their food.')}>Reopen for changes</button>
-          <p className="soft small">Nothing is placed until you approve it at checkout.{g.additional_approval_required && ' Above ₹2,000 you are asked twice.'}</p></>}
+        {g.host && g.status === 'locked' && <>{g.valid ? <Link className="btn go wide" to={`/group/${g.id}/checkout`}>Check out, {inr(g.total)}</Link> : <button className="btn go wide" disabled>Check out, {inr(g.total)}</button>}<button className="btn line wide" disabled={busy} onClick={() => void act('unlock', {}, 'Open again. Everybody can change their food.')}>Reopen for changes</button>
+          <p className="soft small">Nothing is placed until you approve it at checkout. Your own cart is separate and stays as it is.{g.additional_approval_required && ' Above ₹2,000 you are asked twice.'}</p></>}
         {!g.host && checking && <p className="soft small">Only the host locks and approves the order.</p>}
         <p className="soft small">Nivaala collects no money. Settle the parts among yourselves.</p>
         {g.host && checking && <button className="link" disabled={busy} onClick={cancel}>Cancel the group</button>}{!g.host && open && <button className="link" disabled={busy} onClick={leave}>Leave the group</button>}</section></aside></div></>;

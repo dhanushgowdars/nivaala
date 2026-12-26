@@ -1,6 +1,6 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { api, ApiError, getFoods, offline, type GroupBrief, type Cart, type Dish, type Edit, type Limits, type Memory, type Order, type Profile, type Reply, type User, type Weather } from './api.ts';
+import { api, ApiError, getFoods, offline, type GroupBrief, type Cart, type Dish, type Edit, type Limits, type MealPlan, type Memory, type Order, type Profile, type Reply, type User, type Weather } from './api.ts';
 import { OtherKitchen, OverLimit } from './refused.tsx';
 import { forget } from './trail.tsx';
 import { useUi } from './ui.tsx';
@@ -58,6 +58,8 @@ export const useOrders = mine<{ orders: Order[], total: number }>('orders', 'ord
 export const useMemory = mine<Memory>('memory', 'memory');
 /** Groups this person hosts or joined, the newest first. */
 export const useGroups = mine<{ groups: GroupBrief[] }>('groups', 'groups');
+/** Meals from several kitchens, the open ones first. */
+export const usePlans = mine<{ plans: MealPlan[] }>('plans', 'plans');
 const useCartQuery = mine<{ cart: Cart }>('cart', 'cart');
 export const useCart = () => useCartQuery().data?.cart;
 /** Delivered orders the page may draw on for ideas. None while memory is off or unknown, and none from before a reset. */
@@ -157,7 +159,6 @@ export function useOrdering() {
       catch (error) { explain(error, foodName(to.name)); }
     });
     /** Takes a group's food out of the order. The group itself stays as it is. */
-    const letGo = () => once(async () => { try { await edit({ operation: 'clear', expected_version: seen()?.version }); ui.close(); ui.say('Taken out of your order. The group is still locked.'); } catch (error) { explain(error); } });
     /** Several dishes of one kitchen in one step, at the prices that were shown. False when nothing was changed. */
     const meal = async (change: Extract<Edit, { operation: 'add_meal' | 'replace_with_meal' }>, done: string) => {
       let changed = false;
@@ -168,6 +169,6 @@ export function useOrdering() {
       });
       return changed;
     };
-    return { add, set, swap, replace, letGo, meal, busy };
+    return { add, set, swap, replace, meal, busy };
   }, [q, ui, refresh, busy]);
 }

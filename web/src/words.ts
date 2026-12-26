@@ -85,8 +85,6 @@ export function problem(code: string, name = 'This dish') {
     case 'invalid_confirmation': return 'A newer check replaced this one. Check the order again.';
     case 'empty_cart': return 'Your order is empty.';
     case 'address_city': return 'Your address names another city. Check it first.';
-    case 'group_cart': return 'Your order holds a group order. Reopen the group to change its food, or take it out of your order.';
-    case 'group_changed': return 'This order no longer matches its group. Open the group and check out again.';
     case 'personal_budget': return 'Somebody in the group would pay more than their own limit.';
     default: return 'That did not work. Your order is unchanged.';
   }

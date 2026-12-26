@@ -62,7 +62,7 @@ export function shares({ people, chosen }: Pick<Party, 'people' | 'chosen'>, pri
 /** What shared food has to fit. It names no person. */
 export const everyone = (people: Person[]) => ({ diet: stricter(...people.map(p => p.diet)) ?? 'nonveg' as const, allergens: [...new Set(people.flatMap(p => p.allergens))].sort() });
 /** What an approval was given for. Any difference asks for a new one. Names, wishes, proposals and the invitation say nothing about the order. */
-export const agreed = ({ group, people, chosen }: Party) => [group.id, group.version, group.budgetPaise, people.map(({ name: _, taste: _t, proposal: _p, ready: _r, ...p }) => p), chosen];
+export const agreed = ({ group, people, chosen }: Party) => [group.id, group.version, group.budgetPaise, group.authorizedPaise, people.map(({ name: _, taste: _t, proposal: _p, ready: _r, ...p }) => p), chosen];
 /** What one person says yes to: the kitchen, their own food and the shared food at today's prices, their part, and the limits it was checked against.
     Being ready means that this is still the same, so any change of it asks the person again, wherever the change came from. Food that somebody else chose for themselves is not in it. */
 export function review(party: Party, person: Person, price: (dish: string) => number) {

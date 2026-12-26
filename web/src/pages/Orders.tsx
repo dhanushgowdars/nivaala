@@ -9,7 +9,7 @@ import { ended } from '../logic.ts';
 import { Bill } from '../order.tsx';
 import { By, Sign } from '../sign.tsx';
 import { Shares } from '../shares.tsx';
-import { useGroups, useOrders, useRefresh } from '../state.tsx';
+import { useGroups, useOrders, usePlans, useRefresh } from '../state.tsx';
 import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi, type IconName } from '../ui.tsx';
 import { day, inr, plural } from '../words.ts';
 import { useAskAnd } from './Genie.tsx';
@@ -72,6 +72,7 @@ export function Track() {
       <section className="what"><div className="ofrom"><Sign id={o.restaurant.id} name={o.restaurant.name} size={52} /><div><h2><Link to={'/restaurant/' + o.restaurant.id}>{o.restaurant.name}</Link></h2><p className="soft small">What you ordered</p></div></div><Bill items={o.items} /><p className="sum"><span>Total</span><b>{inr(o.total)}</b></p></section>
       {o.status !== 'CANCELLED' && <SafetyReceipt id={o.order_id} />}
       {o.group && <Shares id={o.group.id} people={o.group.people} />}
+      {o.plan && <p className="oplan"><Icon name="store" size={18} />Kitchen {o.plan.position} of {o.plan.kitchens} in one meal. <Link className="link" to={'/plans/' + o.plan.id}>Open the whole plan</Link></p>}
       <div className="two">{repeatable(o) && <button className="btn line" onClick={() => again(o)}><Icon name="repeat" size={18} />Order again</button>}{!done && o.status !== 'CANCELLED' && <button className="btn line" onClick={() => ask('Where is my order?')}>Ask Genie about it</button>}</div></div></div></>;
 }
 
@@ -81,6 +82,12 @@ function Groups() {
   return <section className="glist" aria-labelledby="hgroups"><div className="sh"><h2 id="hgroups" className="oh">Group orders</h2><Link className="link" to="/group/new">Start a group order</Link></div>
     {all.length ? <ul>{all.map(g => <li key={g.id}><Link to={'/group/' + g.id}><Sign id={g.restaurant.id} name={g.restaurant.name} size={44} /><span><b>{g.title ?? g.restaurant.name}</b><span className="soft">{plural(g.people, 'person', 'people')}, {said[g.status].toLowerCase()}</span></span></Link></li>)}</ul> : <p className="soft">Friends choose their own food from one kitchen, and one person approves the order.</p>}</section>;
 }
+/** Meals from several kitchens that still wait for something. Their finished orders are in the list below. */
+export function PlanList({ all }: { all?: boolean }) {
+  const { data } = usePlans(), waits = (s: string) => s === 'pending' || s === 'failed' || s === 'approving', list = (data?.plans ?? []).filter(p => all || !p.closed && p.parts.some(x => waits(x.status)));
+  return list.length > 0 && <section className="glist" aria-labelledby="hplans"><h2 id="hplans" className="oh">Meals from several kitchens</h2>
+    <ul>{list.map(p => { const kept = p.parts.filter(x => x.status !== 'skipped'), done = kept.filter(x => x.status === 'placed').length; return <li key={p.id}><Link to={'/plans/' + p.id}><Sign id={p.parts[0]!.restaurant.id} name={p.parts[0]!.restaurant.name} size={44} /><span><b>{p.parts.map(x => x.restaurant.name).join(' and ')}</b><span className="soft">{p.closed ? 'Put away' : `${done} of ${kept.length} ordered`}, {inr(p.total)} together</span></span></Link></li>; })}</ul></section>;
+}
 export function Orders() {
   useTitle('Your orders');
   const { data, error, refetch } = useOrders();
@@ -88,8 +95,8 @@ export function Orders() {
   if (error) return <Failed retry={refetch} />;
   if (!data) return <Skeleton of="rows" n={4} what="Reading your orders" />;
   const open = data.orders.filter(o => !ended(o.status)), past = data.orders.filter(o => ended(o.status));
-  if (!data.orders.length) return <div className="mid start"><Art of="receipt" /><h1>No orders yet</h1><p>Orders you place appear here, with live tracking and one tap to order again.</p><div className="two"><Link className="btn go" to="/genie">Ask Genie for food</Link><Link className="btn line" to="/explore">Browse dishes</Link></div><Groups /></div>;
-  return <><h1>Your orders</h1><p className="soft">Orders and deliveries are simulated. Tracking plays in about 90 seconds, whatever the delivery estimate was.</p><Groups />{open.length > 0 && <h2 className="oh">On the way</h2>}{open.map(o => <OpenOrder key={o.order_id} id={o.order_id} />)}
+  if (!data.orders.length) return <div className="mid start"><Art of="receipt" /><h1>No orders yet</h1><p>Orders you place appear here, with live tracking and one tap to order again.</p><div className="two"><Link className="btn go" to="/genie">Ask Genie for food</Link><Link className="btn line" to="/explore">Browse dishes</Link></div><PlanList /><Groups /></div>;
+  return <><h1>Your orders</h1><p className="soft">Orders and deliveries are simulated. Tracking plays in about 90 seconds, whatever the delivery estimate was.</p><PlanList /><Groups />{open.length > 0 && <h2 className="oh">On the way</h2>}{open.map(o => <OpenOrder key={o.order_id} id={o.order_id} />)}
     {past.length > 0 && <h2 className="oh">Earlier</h2>}<div className="hist">{past.map(o => <article key={o.order_id}><Photo name={o.items[0]!.name} sizes="84px" /><div><h2><Link to={'/orders/' + o.order_id}>{o.items.map(l => `${l.quantity} × ${l.name}`).join(', ')}</Link></h2>
       <By id={o.restaurant.id} name={o.restaurant.name}><span className="soft">{o.destination.city}, {day(o.placed_at).toLowerCase()}</span></By><p className={o.status === 'DELIVERED' ? 'yes' : 'no'}><Icon name={o.status === 'DELIVERED' ? 'check' : 'x'} size={16} />{o.status === 'DELIVERED' ? 'Delivered' : 'Cancelled'}</p></div><b>{inr(o.total)}</b>{repeatable(o) && <button className="btn line" onClick={() => again(o)}>Order again</button>}</article>)}</div></>;
 }

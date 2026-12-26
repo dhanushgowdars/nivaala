@@ -5,7 +5,7 @@ import type { Receipt } from '../orders/receipt.js';
 import type { GroupPlan, Proposal } from '../groups/party.js';
 import { boolean, primaryKey } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { check, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, doublePrecision, index, integer, pgEnum, pgTable, text, timestamp, uuid, uniqueIndex } from 'drizzle-orm/pg-core';
 
 export const diet = pgEnum('diet', ['veg', 'jain', 'eggetarian', 'nonveg']);
 export const city = pgEnum('city', ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Chennai', 'Pune']);
@@ -122,8 +122,10 @@ export const groupOrders = pgTable('group_orders', {
   title: text(),
   city: city().notNull(),
   restaurantId: text('restaurant_id').notNull().references(() => restaurants.id),
-  /** Most the whole order may cost. The host's saved budget always applies on top. */
+  /** Most the whole order may cost. Above the host's saved budget it needs authorizedPaise as well. */
   budgetPaise: integer('budget_paise').notNull(),
+  /** The host's own yes, on the site, to a limit above their saved budget (9B). For this group only. Their profile stays as it is. */
+  authorizedPaise: integer('authorized_paise'),
   status: text({ enum: ['open', 'locked', 'ordered', 'cancelled'] }).notNull().default('open'),
   /** Counts every change that somebody has to see before the host approves. */
   version: integer().notNull().default(1),
@@ -137,6 +139,7 @@ export const groupOrders = pgTable('group_orders', {
   index().on(t.hostId),
   check('group_title', sql`length(trim(${t.title})) between 1 and 40`),
   check('group_limits', sql`${t.budgetPaise} > 0 and ${t.version} > 0`),
+  check('group_authorized', sql`${t.authorizedPaise} > 0`),
   check('group_status', sql`${t.status} in ('open','locked','ordered','cancelled')`),
   check('group_invite', sql`(${t.inviteDigest} is null) = (${t.inviteExpires} is null)`)
 ]);
@@ -182,7 +185,7 @@ export const carts = pgTable('carts', {
   userId: owner().primaryKey(),
   version: integer().notNull(),
   cap: integer('cap_paise'),
-  /** The locked group whose food this cart holds. The cart is then checked for everybody in it, and only emptying it is allowed. */
+  /** Not used since 9B: a group is ordered from itself and never through a personal cart. */
   groupId: uuid('group_id').unique().references(() => groupOrders.id, { onDelete: 'set null' }),
   ...times()
 }, t => [check('cart_limits', sql`${t.version} > 0 and ${t.cap} >= 0`)]);
@@ -208,11 +211,56 @@ export const approvals = pgTable('approvals',{
   expires:timestamp({withTimezone:true}).notNull()
 }, t=>[check('approval_limits',sql`${t.stage} in (1,2) and ${t.expires} > ${t.created}`)]);
 
+/** A meal from several kitchens that is ordered kitchen by kitchen (9B). Apart from the personal cart, which it never reads or changes. */
+export const mealPlans = pgTable('meal_plans', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: owner(),
+  city: city().notNull(),
+  people: integer().notNull(),
+  /** Most for all kitchens together. The saved budget applies on top. */
+  budgetPaise: integer('budget_paise').notNull(),
+  version: integer().notNull().default(1),
+  /** Put away by its owner. Its orders stay. */
+  closed: timestamp({ withTimezone: true }),
+  ...times()
+}, t => [index().on(t.userId), check('meal_plan_limits', sql`${t.people} between 1 and 20 and ${t.budgetPaise} > 0 and ${t.version} > 0`)]);
+export const mealPlanParts = pgTable('meal_plan_parts', {
+  id: uuid().primaryKey().defaultRandom(),
+  planId: uuid('plan_id').notNull().references(() => mealPlans.id, { onDelete: 'cascade' }),
+  position: integer().notNull(),
+  restaurantId: text('restaurant_id').notNull().references(() => restaurants.id),
+  /** What is wanted, with the price in paise that the person last saw. Every use reads today's price. */
+  items: jsonb().$type<{ dish: string, quantity: number, price: number }[]>().notNull(),
+  /** Left out by the person. It costs nothing and can be taken back. */
+  skipped: boolean().notNull().default(false),
+  /** Why the last attempt placed nothing. */
+  error: text()
+}, t => [unique().on(t.planId, t.position), check('meal_plan_position', sql`${t.position} between 1 and 4`)]);
+
+/** The open question for one group or one kitchen of a plan. approvals above holds the one of the personal cart, so none of them ends another. */
+export const sourceApprovals = pgTable('source_approvals', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: owner(),
+  groupId: uuid('group_id').unique().references(() => groupOrders.id, { onDelete: 'cascade' }),
+  partId: uuid('part_id').unique().references(() => mealPlanParts.id, { onDelete: 'cascade' }),
+  digest: text().unique().notNull(),
+  binding: text().notNull(),
+  stage: integer().notNull(),
+  version: integer().notNull(),
+  revision: integer().notNull(),
+  created: timestamp({ withTimezone: true }).notNull(),
+  expires: timestamp({ withTimezone: true }).notNull()
+}, t => [index().on(t.userId), check('source_approval_limits', sql`${t.stage} in (1,2) and ${t.expires} > ${t.created} and num_nonnulls(${t.groupId}, ${t.partId}) = 1`)]);
+
 export const orders = pgTable('orders',{
   id:uuid().primaryKey().defaultRandom(),
   userId:owner(),
   digest:text().unique().notNull(),
   version:integer().notNull(),
+  /** Where the food came from. The version counts that source, so only cart orders are unique by it. */
+  source:text({enum:['cart','group','plan']}).notNull().default('cart'),
+  /** Unique, so one kitchen of a plan is ordered at most once. */
+  planPartId:uuid('plan_part_id').unique().references(()=>mealPlanParts.id,{onDelete:'set null'}),
   /** Unique, so the database itself refuses a second order for the same group. */
   groupId:uuid('group_id').unique().references(()=>groupOrders.id,{onDelete:'set null'}),
   total:integer('total_paise').notNull(),
@@ -223,7 +271,8 @@ export const orders = pgTable('orders',{
   observed:timestamp({withTimezone:true}).notNull(),
   cancelled:timestamp({withTimezone:true})
 }, t=>[
-  unique().on(t.userId,t.version),
+  uniqueIndex('orders_cart_version').on(t.userId,t.version).where(sql`${t.source} = 'cart'`),
+  check('order_source',sql`${t.source} in ('cart','group','plan')`),
   check('order_limits',sql`${t.total}>0 and ${t.observed}>=${t.placed} and
     (${t.cancelled} is null or (${t.cancelled}=${t.observed} and ${t.cancelled}<${t.placed}+interval '35 seconds'))`)
 ]);

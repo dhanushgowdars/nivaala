@@ -8,7 +8,7 @@ import { By, Sign } from './sign.tsx';
 import { LimitsDialog } from './limits.tsx';
 import { useCart, useOrdering, useOrders, useUser } from './state.tsx';
 import { Art, Dialog, Heat, Icon, Loading, Photo, Roll, useUi } from './ui.tsx';
-import { foodName, inr, plural, problem, room, slug, strict, together, upTo, whole } from './words.ts';
+import { foodName, inr, problem, room, slug, strict, upTo, whole } from './words.ts';
 
 export const over = (cart: Pick<Cart, 'total' | 'budget'>) => strict(cart.budget) ? `${inr(cart.total)} is not under ${inr(whole(cart.budget))}` : `${inr(+(cart.total - cart.budget).toFixed(2))} over`;
 export function Budget({ cart }: { cart: Cart }) {
@@ -37,18 +37,13 @@ export function OrderPanel({ onLeave, chat, onAsk }: { onLeave?: () => void, cha
   return <><OrderFrom line={cart.items[0]!} onLeave={onLeave} />
     <Conflicts cart={cart} />
     <ul className="lines">{cart.items.map(l => <li key={l.dish_id} className={l.conflicts.length ? 'bad' : ''}><Photo name={l.name} sizes="64px" />
-      <div><b>{l.name}</b>{!cart.group && <button className="link" onClick={() => ui.show(<SwapDialog line={l} />)}>Replace<span className="sr"> {l.name}</span></button>}</div>
+      <div><b>{l.name}</b><button className="link" onClick={() => ui.show(<SwapDialog line={l} />)}>Replace<span className="sr"> {l.name}</span></button></div>
       <span className="lp"><Roll>{inr(l.line_total)}</Roll></span><Stepper dish={asDish(l)} small /></li>)}</ul>
-    {cart.group && <GroupNote group={cart.group} onLeave={onLeave} />}<Budget cart={cart} /><p className="sum"><span>Total</span><b><Roll>{inr(cart.total)}</Roll></b></p>
+    <Budget cart={cart} /><p className="sum"><span>Total</span><b><Roll>{inr(cart.total)}</Roll></b></p>
     {waiting ? <><p className="wait"><Icon name="clock" size={18} /><span><b>Waiting for your answer</b>Approve or change this order in the conversation.</span></p>
         <button className="btn line wide" onClick={() => { onLeave?.(); const b = document.querySelector<HTMLElement>('main .bill .go'); b?.scrollIntoView({ block: 'center' }); b?.focus({ preventScroll: true }); }}>Go to the approval</button></>
       : cart.valid ? <Link className="btn go wide" to="/checkout" onClick={onLeave}>Check the order</Link> : <button className="btn go wide" disabled>Check the order</button>}
     <p className="soft small">Nothing is placed until you approve it.</p></>;
-}
-/** The dishes of a group are fixed here. It can be opened, or taken out of the order as a whole. */
-function GroupNote({ group, onLeave }: { group: NonNullable<Cart['group']>, onLeave?: () => void }) {
-  const { letGo, busy } = useOrdering();
-  return <div className="gnote"><p><b>Group order, {plural(group.people, 'person', 'people')}.</b> The food changes only in the group.</p><Link className="link" to={'/group/' + group.id} onClick={onLeave}>Open the group</Link><button className="link" disabled={busy} onClick={() => void letGo()}>Take it out of my order</button></div>;
 }
 /** An empty order offers a way to start: something from before, if there is a before, or words for Genie. */
 function EmptyOrder({ onAsk }: { onAsk?: (words: string) => void }) {
@@ -66,7 +61,6 @@ export function Conflicts({ cart, told }: { cart: Cart, told?: boolean }) {
   const { set } = useOrdering();
   const ui = useUi();
   if (cart.valid) return null;
-  if (cart.group) return <div className="alert" role="alert">{!told && cart.conflicts.map(c => <b key={c}>{together(c)}</b>)}<p>Friends chose this food, so it changes only in the group. Reopen it there and check out again.</p><Link className="btn line" to={'/group/' + cart.group.id} onClick={ui.close}>Open the group</Link></div>;
   const bad = cart.items.filter(l => l.conflicts.length), broke = cart.conflicts.includes('budget_exceeded');
   const dear = [...cart.items].sort((a, b) => b.line_total - a.line_total)[0];
   const fewer = broke ? cart.items.find(l => l.quantity > 1 && cart.total - l.unit_price <= cart.budget) : undefined;

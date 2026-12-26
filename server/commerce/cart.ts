@@ -3,7 +3,7 @@ import { and, eq, inArray, getTableColumns } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { carts, cartItems, profiles, dishes, restaurants } from '../db/schema.js';
 import { evaluation } from '../auth/input.js';
-import { eaters, readParty, shares, together, type Party } from '../groups/party.js';
+import { eaters, shares, type Party } from '../groups/party.js';
 import { dishId, paise, restaurantId } from './input.js';
 import { presentLimits, readLimits, sameLimits, stricter, writeLimits, type OrderLimits } from './limits.js';
 import { describe, most, type Details } from './refusals.js';
@@ -57,13 +57,16 @@ export const editFields = z.strictObject({
 type Product = { dish:typeof dishes.$inferSelect, restaurant:Omit<typeof restaurants.$inferSelect,'description'> };
 type Lines = Map<string,number>;
 
-/** party: the food is a group's. Every dish is then checked for those who eat it, and the profile and limits are the host's. */
+/** party: the food is a group's. Every dish is then checked for those who eat it, and the group's own limit counts. The host's amount for one of
+    their own orders is not everybody's. Above the host's saved budget the group's limit needs their explicit yes, which is authorizedPaise.
+    plan: the food is one kitchen of a meal plan. limit is what the rest of the plan leaves for it, total is the whole plan. */
 export function assess(lines:Lines, products:Map<string,Product>, profile:typeof profiles.$inferSelect,
-                       cap:number|null, version:number, limits:OrderLimits, party?:Party) {
-  const limit = Math.min(profile.budgetPaise, cap ?? Infinity, limits.cap ?? Infinity, party?.group.budgetPaise ?? Infinity);
+                       cap:number|null, version:number, limits:OrderLimits, party?:Party, plan?:{limit:number,total:number}) {
+  const limit = party ? Math.min(party.group.budgetPaise,Math.max(profile.budgetPaise,party.group.authorizedPaise ?? 0))
+    : Math.min(profile.budgetPaise, cap ?? Infinity, limits.cap ?? Infinity, plan?.limit ?? Infinity);
   const diet = stricter(profile.diet,limits.diet)!;
   const avoided = [...profile.allergens,...limits.allergens];
-  const stated = presentLimits(limits);
+  const stated = party ? undefined : presentLimits(limits);
   let total = 0;
   const conflicts:string[] = [];
   const places = new Set<string>();
@@ -93,7 +96,7 @@ export function assess(lines:Lines, products:Map<string,Product>, profile:typeof
   }
   return {items, version, total:total/100, budget:limit/100, remaining:(limit-total)/100,
     excess:Math.max(0,total-limit)/100, valid:!conflicts.length, conflicts:[...new Set(conflicts)],
-    additional_approval_required:total>200000, ...(stated?{order_limits:stated}:{}),
+    additional_approval_required:Math.max(total,plan?.total ?? 0)>200000, ...(stated?{order_limits:stated}:{}),
     ...(party?{group:{id:party.group.id,people:party.people.length}}:{})};
 }
 
@@ -110,34 +113,23 @@ export async function lockedBasket(tx:NodePgDatabase,userId:string,edit?:Edit) {
     if (edit?.operation==='replace') ids.push(...edit.lines.map(l=>l.dish_id));
     else if (edit && 'items' in edit) ids.push(...edit.items.map(i=>i.dish_id));
     else if (edit && edit.operation!=='clear' && edit.operation!=='set_limit') ids.push(edit.operation==='swap'?edit.replacement_dish_id:edit.dish_id);
-    // Everything that locks a group locks the host's profile before it and the dishes after it.
-    const party = saved?.groupId ? await readParty(tx,saved.groupId,true) : undefined;
     const {description,...restaurant} = getTableColumns(restaurants);
     const products = new Map((await tx.select({dish:dishes,restaurant}).from(dishes)
       .innerJoin(restaurants,eq(dishes.restaurant_id,restaurants.id))
       .where(inArray(dishes.id,ids)).orderBy(dishes.id).for('share')).map(p=>[p.dish.id,p]));
     const limits = await readLimits(tx,userId);
-    const current = assess(lines,products,profile,previous,version,limits,party);
-    // The cart is a copy of what the group locked. Should the two ever differ, nothing can be ordered from it.
-    const chosen = party && together(party.chosen);
-    if (party && (party.group.status!=='locked' || chosen!.size!==lines.size || [...chosen!].some(([id,n])=>lines.get(id)!==n))) {
-      current.valid = false;
-      current.conflicts.unshift('group_changed');
-    }
-    return {current,profile,products,lines,previous,version,limits,party};
+    const current = assess(lines,products,profile,previous,version,limits);
+    return {current,profile,products,lines,previous,version,limits};
 }
 
 export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
   return db.transaction(async tx=>{
-    const {current,profile,products,lines,previous,version,limits,party} = await lockedBasket(tx,userId,edit);
+    const {current,profile,products,lines,previous,version,limits} = await lockedBasket(tx,userId,edit);
     const reject = (code:string,error:string,proposal?:typeof current,details?:Details)=>
       ({cart:current,code,error:'Cart unchanged. '+error,...(details && Object.keys(details).length?{details}:{}),proposal});
     if (!edit) return {cart:current};
     if (edit.expected_version!=null && edit.expected_version!==version)
       return reject('stale_version',`It is now at version ${version}. Read it again before editing.`,undefined,{version});
-    // Friends chose this food and the host locked it, so no dish of it changes here. Emptying the cart leaves the group as it is.
-    if (party && edit.operation!=='clear')
-      return reject('group_cart','It holds a locked group order. Only its host can change it, by reopening the group on the Nivaala website. To start something else, ask the user whether to give up this cart, then use clear.');
     const next = new Map(lines);
     let cap = previous;
     let held = limits;
@@ -202,7 +194,7 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
 
     if (!sameLimits(held,limits)) await writeLimits(tx,userId,held);
     const updatedAt = new Date();
-    const change = {version:version+1,cap,groupId:null,updatedAt};
+    const change = {version:version+1,cap,updatedAt};
     await tx.insert(carts).values({userId,...change}).onConflictDoUpdate({target:carts.userId,set:change});
     for (const dishId of lines.keys()) {
       if (!next.has(dishId)) await tx.delete(cartItems)

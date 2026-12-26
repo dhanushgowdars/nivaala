@@ -57,7 +57,7 @@ function RepeatDialog({ id }: { id: string }) {
 }
 
 const when = (at: string) => `${day(at)}, ${new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
-const source = { saved: 'your saved setting', order: 'set for that order', group: 'the group’s budget' };
+const source = { saved: 'your saved setting', order: 'set for that order', group: 'the group’s budget', plan: 'what the rest of the plan left' };
 export function SafetyReceipt({ id }: { id: string }) {
   const { data } = useQuery({ queryKey: ['receipt', id], queryFn: () => api<{ receipt: Receipt | null }>(`orders/${id}/receipt`) });
   if (!data) return null;

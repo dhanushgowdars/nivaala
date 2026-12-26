@@ -93,7 +93,7 @@ test('group orders', { skip: !url }, async t => {
   const enter = async (someone, invitation, more = {}) => (await someone.ok('groups/join', { invitation, ...more })).group;
   const lock = async (host, id) => { const { group } = await host.ok('groups/' + id); return (await host.ok(`groups/${id}/lock`, { expected_version: group.version })).group; };
   /** A locked group in the host's cart. */
-  const transfer = async (host, id) => { const { version } = await lock(host, id); return host.ok(`groups/${id}/checkout`, { expected_version: version }); };
+  const transfer = async (host, id) => { const { version } = await lock(host, id); return host.ok('groups/' + id, undefined, 'GET').then(({ group }) => ({ version, group })); };
   const rows = async query => (await db.execute(query)).rows;
 
   await t.test('only an account hosts, in its own city, at an open kitchen, within its saved budget', async () => {
@@ -161,7 +161,7 @@ test('group orders', { skip: !url }, async t => {
     const host = await member(), friend = await guest(), stranger = await member();
     const { group, invitation } = await start(host);
     await enter(friend, invitation, { name: 'Asha' });
-    for (const [path, body] of [[''], ['/menu'], ['/items', { operation: 'remove', dish_id: 'D9001' }], ['/me', { name: 'X' }], ['/lock', { expected_version: 1 }], ['/checkout', { expected_version: 1 }], ['/cancel', {}], ['/leave', {}], ['/invite', {}], ['/budget', { budget: 5 }]])
+    for (const [path, body] of [[''], ['/menu'], ['/items', { operation: 'remove', dish_id: 'D9001' }], ['/me', { name: 'X' }], ['/lock', { expected_version: 1 }], ['/preview', {}], ['/order', { confirmation_id: 'a'.repeat(64) }], ['/cancel', {}], ['/leave', {}], ['/invite', {}], ['/budget', { budget: 5 }]])
       assert.deepEqual(await stranger.no('not_found', `groups/${group.id}${path}`, body, 404), await stranger.no('not_found', `groups/${crypto.randomUUID()}${path}`, body, 404), path);
     assert.deepEqual((await stranger.ok('groups')).groups, []);
     const { token } = await host.ok('keys', { label: 'Assistant' });
@@ -326,29 +326,24 @@ test('group orders', { skip: !url }, async t => {
     const seen = (await host.ok('groups/' + id)).group.version;
     await host.no('stale_version', `groups/${id}/lock`, { expected_version: early });
     await asha.no('host_only', `groups/${id}/lock`, { expected_version: seen }, 403);
-    await host.no('not_locked', `groups/${id}/checkout`, { expected_version: seen });
+    await host.no('not_locked', `groups/${id}/preview`, {});
     const { group: locked } = await host.ok(`groups/${id}/lock`, { expected_version: seen });
     await asha.no('group_closed', ...add(id, false, ['D9003']));
     await asha.no('group_closed', `groups/${id}/me`, { diet: null });
     await asha.no('group_closed', `groups/${id}/leave`, {});
-    await asha.no('host_only', `groups/${id}/checkout`, { expected_version: locked.version }, 403);
-    await host.no('stale_version', `groups/${id}/checkout`, { expected_version: seen });
-    assert.equal((await host.ok(`groups/${id}/checkout`, { expected_version: locked.version })).group.in_cart, true);
-    const { cart } = await host.ok('cart');
-    assert.deepEqual([cart.group, cart.total, cart.valid], [{ id, people: 2 }, 800, true]);
-    assert.deepEqual(cart.items.map(i => [i.dish_id, i.quantity]), [['D9001', 1], ['D9002', 1], ['D9003', 2]]);
-    // Nothing in it changes behind the back of the others.
-    for (const edit of [{ operation: 'add', dish_id: 'D9001' }, { operation: 'set', dish_id: 'D9003', quantity: 1 }, { operation: 'remove', dish_id: 'D9001' }]) assert.equal((await host.call('cart/items', edit)).body.code, 'group_cart');
-    const open = await host.ok('orders/preview', {});
+    await asha.no('not_found', `groups/${id}/preview`, {}, 404);
+    assert.equal(locked.status, 'locked');
+    const open = await host.ok(`groups/${id}/preview`, {});
     assert.equal(open.code, 'preview');
+    assert.deepEqual([open.preview.group, open.preview.total, open.preview.items.map(i => [i.dish_id, i.quantity])], [{ id, people: 2 }, 800, [['D9001', 1], ['D9002', 1], ['D9003', 2]]]);
     assert.equal((await rows(sql`select id from orders where group_id = ${id}`)).length, 0, 'a preview orders nothing');
     // A friend becomes allergic after the preview. The approval is worth nothing, and the food is refused.
     await asha.ok('profile', { allergens: ['gluten'] }, 'PATCH');
-    assert.equal((await host.call('orders', { confirmation_id: open.confirmation_id })).body.code, 'allergen');
+    assert.equal((await host.call(`groups/${id}/order`, { confirmation_id: open.confirmation_id })).body.code, 'allergen');
     await asha.ok('profile', { allergens: ['soy'] }, 'PATCH');
-    assert.equal((await host.call('orders', { confirmation_id: open.confirmation_id })).body.code, 'changed_snapshot', 'any change of a limit asks again');
-    const next = await host.ok('orders/preview', {});
-    const twice = await Promise.all([1, 2, 3].map(() => host.call('orders', { confirmation_id: next.confirmation_id })));
+    assert.equal((await host.call(`groups/${id}/order`, { confirmation_id: open.confirmation_id })).body.code, 'changed_snapshot', 'any change of a limit asks again');
+    const next = await host.ok(`groups/${id}/preview`, {});
+    const twice = await Promise.all([1, 2, 3].map(() => host.call(`groups/${id}/order`, { confirmation_id: next.confirmation_id })));
     assert.equal(new Set(twice.map(r => r.body.order?.order_id)).size, 1, 'pressed three times, ordered once');
     const { order } = twice[0].body;
     assert.deepEqual([order.group, order.total], [{ id, people: 2 }, 800]);
@@ -357,52 +352,82 @@ test('group orders', { skip: !url }, async t => {
     assert.deepEqual([done.status, done.order.status, done.order.order_id], ['ordered', 'PLACED', undefined]);
     assert.equal((await asha.call('orders/' + order.order_id)).status, 404, 'the order belongs to the host');
     assert.deepEqual((await host.ok('cart')).cart.items, []);
-    for (const [path, body] of [['checkout', { expected_version: locked.version }], ['unlock', {}], ['cancel', {}], ['invite', {}]]) await host.no('group_closed', `groups/${id}/${path}`, body);
+    for (const [path, body] of [['preview', {}], ['unlock', {}], ['cancel', {}], ['invite', {}]]) await host.no('group_closed', `groups/${id}/${path}`, body);
   });
 
   await t.test('above INR 2,000 a group needs both approvals', async () => {
     const host = await member(), { group: { id } } = await start(host);
     await host.ok(...add(id, false, ['D9005', 3]));
     await transfer(host, id);
-    const first = await host.ok('orders/preview', {});
+    const first = await host.ok(`groups/${id}/preview`, {});
     assert.equal(first.preview.additional_approval_required, true);
-    const second = await host.ok('orders', { confirmation_id: first.confirmation_id });
+    const second = await host.ok(`groups/${id}/order`, { confirmation_id: first.confirmation_id });
     assert.equal(second.code, 'additional_confirmation_required');
     assert.equal((await rows(sql`select id from orders where group_id = ${id}`)).length, 0);
-    assert.equal((await host.call('orders', { confirmation_id: first.confirmation_id })).status, 409);
-    assert.equal((await host.ok('orders', { confirmation_id: second.confirmation_id })).order.total, 2700);
+    assert.equal((await host.call(`groups/${id}/order`, { confirmation_id: first.confirmation_id })).status, 409);
+    assert.equal((await host.ok(`groups/${id}/order`, { confirmation_id: second.confirmation_id })).order.total, 2700);
   });
 
-  await t.test('a personal cart is given up only when the host says so for that very cart', async () => {
-    const host = await member(), { group: { id } } = await start(host);
+  await t.test('G-05: a group is ordered while the host’s own cart stays exactly as it is', async () => {
+    const host = await member(), { group: { id } } = await start(host), own = async () => { const { cart } = await host.ok('cart'); return [cart.version, cart.items.map(i => [i.dish_id, i.quantity]), cart.group]; };
     await host.ok(...add(id, false, ['D9001']));
-    await host.ok('cart/items', { operation: 'add', dish_id: 'D9006' });
-    const { version } = await lock(host, id);
-    const asked = await host.no('cart_not_empty', `groups/${id}/checkout`, { expected_version: version });
-    assert.equal(asked.details.dishes, 1);
-    await host.ok('cart/items', { operation: 'add', dish_id: 'D9006' });
-    await host.no('cart_not_empty', `groups/${id}/checkout`, { expected_version: version, replace_cart: asked.details.version });
-    assert.deepEqual((await host.ok('cart')).cart.items.map(i => [i.dish_id, i.quantity]), [['D9006', 2]], 'untouched');
-    await host.ok(`groups/${id}/checkout`, { expected_version: version, replace_cart: asked.details.version + 1 });
-    assert.equal((await host.ok('cart')).cart.group.id, id);
-    const { cart: { version: held } } = await host.ok('cart');
-    await host.ok(`groups/${id}/checkout`, { expected_version: version });
-    assert.equal((await host.ok('cart')).cart.version, held, 'asking twice changes nothing');
+    await host.ok('cart/items', { operation: 'add', dish_id: 'D9006', quantity: 2 });
+    const mine = await host.ok('orders/preview', {}), before = await own();
+    await lock(host, id);
+    const open = await host.ok(`groups/${id}/preview`, {});
+    assert.deepEqual(await own(), before, 'a preview of the group');
+    // Neither confirmation fits the other, whichever way they are sent.
+    assert.equal((await host.call('orders', { confirmation_id: open.confirmation_id })).body.code, 'invalid_confirmation');
+    assert.equal((await host.call(`groups/${id}/order`, { confirmation_id: mine.confirmation_id })).body.code, 'invalid_confirmation');
+    const { order } = await host.ok(`groups/${id}/order`, { confirmation_id: open.confirmation_id });
+    assert.deepEqual([order.group.id, order.items.map(i => i.dish_id)], [id, ['D9001']]);
+    assert.deepEqual(await own(), before, 'and after the group ordered');
+    // The question about the personal cart is still open and orders only that.
+    const later = (await host.ok('orders', { confirmation_id: mine.confirmation_id })).order;
+    assert.deepEqual([later.group, later.items.map(i => i.dish_id)], [undefined, ['D9006']]);
+    assert.equal((await host.ok(`groups/${id}/order`, { confirmation_id: open.confirmation_id })).order.order_id, order.order_id, 'sent again, it is the same order');
+    assert.equal((await rows(sql`select id from orders where group_id = ${id}`)).length, 1);
   });
 
-  await t.test('reopening, cancelling or emptying the cart ends an approval, and leaves other food alone', async () => {
+  await t.test('G-03, G-04: the host’s own amounts are not everybody’s, and more than the saved budget needs an explicit yes for this group', async () => {
+    const host = await member({ budget: 1000 }), asha = await guest({ budget: 900 });
+    const wanted = { restaurant_id: 'R901', city: 'Pune' };
+    const no = await host.no('over_saved_budget', 'groups', { ...wanted, budget: 1500 });
+    assert.equal(no.details.limit, 1000);
+    const { group: { id }, invitation } = await host.ok('groups', { ...wanted, budget: 1500, above_saved: true }, 'POST', 201);
+    await enter(asha, invitation, { name: 'Asha' });
+    assert.deepEqual([(await host.ok('groups/' + id)).group.limit, (await host.ok('groups/' + id)).group.authorized, (await asha.ok('groups/' + id)).group.authorized], [1500, true, undefined]);
+    // An amount for the host's own order limits that order alone.
+    await host.ok('limits', { max_total: 100 }, 'PATCH');
+    await host.ok(...add(id, false, ['D9001', 3]));
+    await asha.ok(...add(id, false, ['D9001', 3]));
+    await transfer(host, id);
+    const open = await host.ok(`groups/${id}/preview`, {});
+    assert.deepEqual([open.preview.total, open.preview.budget, open.preview.order_limits], [1200, 1500, undefined]);
+    const { order } = await host.ok(`groups/${id}/order`, { confirmation_id: open.confirmation_id });
+    assert.equal((await host.ok(`orders/${order.order_id}/receipt`)).receipt.budget.from, 'group');
+    assert.deepEqual([(await host.ok('profile')).profile?.budget ?? (await host.ok('profile')).budget, (await host.ok('limits')).order.max_total], [1000, 100], 'nothing saved has changed');
+    // The next group starts without that yes, and a yes ends when the limit comes down again.
+    await host.no('over_saved_budget', 'groups', { ...wanted, budget: 1500 });
+    const { group: next } = await start(host, { budget: 900 });
+    await host.no('over_saved_budget', `groups/${next.id}/budget`, { budget: 1200 });
+    assert.equal((await host.ok(`groups/${next.id}/budget`, { budget: 1200, above_saved: true })).group.limit, 1200);
+    assert.deepEqual([(await host.ok(`groups/${next.id}/budget`, { budget: 800 })).group.authorized, (await host.ok('groups/' + next.id)).group.limit], [false, 800]);
+    // Nobody's own part goes above their own amount by it.
+    await host.ok(`groups/${next.id}/budget`, { budget: 3000, above_saved: true });
+    await host.no('personal_budget', ...add(next.id, false, ['D9001', 6]));
+  });
+
+  await t.test('reopening or cancelling ends an approval, and leaves other food alone', async () => {
     const host = await member(), { group: { id } } = await start(host);
     await host.ok(...add(id, false, ['D9001']));
     await transfer(host, id);
-    const open = await host.ok('orders/preview', {});
+    const open = await host.ok(`groups/${id}/preview`, {});
     assert.equal((await host.ok(`groups/${id}/unlock`, {})).group.status, 'open');
-    assert.deepEqual((await host.ok('cart')).cart.items, []);
-    assert.equal((await host.call('orders', { confirmation_id: open.confirmation_id })).body.code, 'changed_cart');
+    assert.equal((await host.call(`groups/${id}/order`, { confirmation_id: open.confirmation_id })).body.code, 'not_locked');
     await host.ok(...add(id, false, ['D9003']));
     await transfer(host, id);
-    assert.equal((await host.call('orders', { confirmation_id: open.confirmation_id })).status, 409, 'an old approval does not fit the new food');
-    await host.ok('cart/items', { operation: 'clear' });
-    assert.deepEqual([(await host.ok('groups/' + id)).group.status, (await host.ok('groups/' + id)).group.in_cart], ['locked', false]);
+    assert.equal((await host.call(`groups/${id}/order`, { confirmation_id: open.confirmation_id })).status, 409, 'an old approval does not fit the new food');
     await host.ok('cart/items', { operation: 'add', dish_id: 'D9006' });
     assert.equal((await host.ok(`groups/${id}/cancel`, {})).group.status, 'cancelled');
     assert.equal((await host.ok('cart')).cart.items.length, 1, 'the personal cart is not the group’s');
@@ -413,8 +438,8 @@ test('group orders', { skip: !url }, async t => {
       const host = await member(), { group: { id } } = await start(host);
       await host.ok(...add(id, false, ['D9001']));
       await transfer(host, id);
-      const open = await host.ok('orders/preview', {});
-      const [placed, reopened] = await Promise.all([host.call('orders', { confirmation_id: open.confirmation_id }), host.call(`groups/${id}/unlock`, {})]);
+      const open = await host.ok(`groups/${id}/preview`, {});
+      const [placed, reopened] = await Promise.all([host.call(`groups/${id}/order`, { confirmation_id: open.confirmation_id }), host.call(`groups/${id}/unlock`, {})]);
       assert.notEqual(placed.status === 200, reopened.status === 200, JSON.stringify([placed.body, reopened.body]));
       assert.equal((await host.ok('groups/' + id)).group.status, placed.status === 200 ? 'ordered' : 'open');
       assert.equal((await rows(sql`select id from orders where group_id = ${id}`)).length, placed.status === 200 ? 1 : 0);
@@ -429,21 +454,20 @@ test('group orders', { skip: !url }, async t => {
     await Promise.all(Array.from({ length: 6 }, (_, i) => i % 2 ? a : b).flatMap(p => [p.ok(...add(ga.group.id, false, ['D9004'])), p.ok(...add(gb.group.id, false, ['D9004']))]));
     const both = await Promise.all([transfer(a, ga.group.id), transfer(b, gb.group.id)]);
     assert.deepEqual(both.map(r => r.group.total), [600, 600]);
-    const opens = await Promise.all([a, b].map(p => p.ok('orders/preview', {})));
-    const placed = await Promise.all([a, b].map((p, i) => p.ok('orders', { confirmation_id: opens[i].confirmation_id })));
+    const opens = await Promise.all([a, b].map((p, i) => p.ok(`groups/${[ga, gb][i].group.id}/preview`, {})));
+    const placed = await Promise.all([a, b].map((p, i) => p.ok(`groups/${[ga, gb][i].group.id}/order`, { confirmation_id: opens[i].confirmation_id })));
     assert.deepEqual(placed.map(p => p.order.total), [600, 600]);
   });
 
   await t.test('a price or kitchen that changes after the lock is noticed', async () => {
     const host = await member(), { group: { id } } = await start(host);
     await host.ok(...add(id, false, ['D9001']));
-    const { version } = await lock(host, id);
+    await lock(host, id);
     await db.execute(sql`update restaurants set is_open = false where id = 'R901'`);
-    try { await host.no('closed', `groups/${id}/checkout`, { expected_version: version }); } finally { await db.execute(sql`update restaurants set is_open = true where id = 'R901'`); }
-    await host.ok(`groups/${id}/checkout`, { expected_version: version });
-    const open = await host.ok('orders/preview', {});
+    try { await host.no('closed', `groups/${id}/preview`, {}); } finally { await db.execute(sql`update restaurants set is_open = true where id = 'R901'`); }
+    const open = await host.ok(`groups/${id}/preview`, {});
     await db.execute(sql`update dishes set price_paise = 21000 where id = 'D9001'`);
-    try { assert.equal((await host.call('orders', { confirmation_id: open.confirmation_id })).body.code, 'changed_snapshot'); } finally { await db.execute(sql`update dishes set price_paise = 20000 where id = 'D9001'`); }
+    try { assert.equal((await host.call(`groups/${id}/order`, { confirmation_id: open.confirmation_id })).body.code, 'changed_snapshot'); } finally { await db.execute(sql`update dishes set price_paise = 20000 where id = 'D9001'`); }
   });
 
   await t.test('a guest who signs up stays in the group', async () => {
@@ -476,12 +500,12 @@ test('group orders', { skip: !url }, async t => {
     await transfer(host, id);
     const answer = await say('order it');
     assert.deepEqual([answer.awaiting_approval, answer.approval], [false, undefined]);
-    assert.match(answer.reply, /group order/);
+    assert.ok(!/Friday lunch/.test(answer.reply));
     assert.equal((await rows(sql`select id from orders where group_id = ${id}`)).length, 0);
-    assert.equal((await host.ok('cart')).cart.group.id, id, 'unchanged');
+    assert.equal((await host.ok('groups/' + id)).group.status, 'locked', 'unchanged');
   });
 
-  await t.test('an assistant still has eight tools, and is told that a group’s cart is the group’s', async () => {
+  await t.test('an assistant still has eight tools, and none of them reaches a group', async () => {
     const host = await member(), { token } = await host.ok('keys', { label: 'Assistant' });
     const rpc = async (method, params) => (await (await fetch(base + '/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: 'Bearer ' + token },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json()).result;
@@ -490,10 +514,11 @@ test('group orders', { skip: !url }, async t => {
     await host.ok(...add(id, false, ['D9001']));
     await transfer(host, id);
     const add_to_cart = (await rpc('tools/call', { name: 'add_to_cart', arguments: { dish_id: 'D9003' } })).structuredContent;
-    assert.equal(add_to_cart.code, 'group_cart');
-    assert.deepEqual(add_to_cart.cart.group, { id, people: 1 });
+    assert.deepEqual([add_to_cart.code, add_to_cart.cart.items.map(i => i.dish_id), add_to_cart.cart.group], [undefined, ['D9003'], undefined]);
     const preview = (await rpc('tools/call', { name: 'preview_order', arguments: {} })).structuredContent;
-    assert.equal(preview.code, 'preview');
+    assert.deepEqual([preview.code, preview.preview.items.map(i => i.dish_id)], ['preview', ['D9003']]);
+    const { confirmation_id } = await host.ok(`groups/${id}/preview`, {}), placed = (await rpc('tools/call', { name: 'place_order', arguments: { confirmation_id } })).structuredContent;
+    assert.equal(placed.code, 'invalid_confirmation', 'the yes of a group is worth nothing to an assistant');
     assert.ok(!/Meera|Secret/.test(JSON.stringify(preview)));
   });
 });

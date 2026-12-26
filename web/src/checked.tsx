@@ -10,7 +10,7 @@ type State = 'ok' | 'bad' | 'nil';
 const names: Record<State, [IconName, string]> = { ok: ['check', 'Passed'], bad: ['x', 'Not passed'], nil: ['minus', 'Not set'] };
 /** What the server checked, in one place and before the button. It repeats the server's verdict and never makes its own.
  * A tick means a limit this person set was checked and held. What was never set says so, and what the kitchen lists stands apart. */
-export function Checked({ cart, limits, children }: { cart: Pick<Cart, 'items' | 'total' | 'budget' | 'valid' | 'conflicts' | 'group'>, limits: Limits, children?: ReactNode }) {
+export function Checked({ cart, limits, budget, children }: { cart: Pick<Cart, 'items' | 'total' | 'budget' | 'valid' | 'conflicts' | 'group'>, limits: Limits, /** What the amount is for, when it is not one order of this person. */ budget?: string, children?: ReactNode }) {
   const ui = useUi();
   const { saved, order } = limits, diet = order.diet ?? saved.diet, avoided = [...new Set([...saved.allergens, ...order.allergens])];
   const broke = (code: string) => cart.conflicts.includes(code), hit = (a: string) => cart.items.filter(l => l.allergens.includes(a));
@@ -22,7 +22,7 @@ export function Checked({ cart, limits, children }: { cart: Pick<Cart, 'items' |
   const group = cart.group;
   const checks = 1 + avoided.length + (diet === 'nonveg' ? 0 : 1) + (order.max_dish_price === undefined ? 0 : 1);
   return <section className={'chk' + (cart.valid ? '' : ' bad')} aria-labelledby="hchk"><header><div><h2 id="hchk">{!cart.valid ? 'This order breaks a limit' : group ? `Fits the limits of ${group.people === 1 ? 'the one person in the group' : `all ${group.people} people`}` : checks > 1 ? `Passes all ${checks} of your limits` : 'Within your spending limit'}</h2><p>{cart.valid ? 'Checked by the server for exactly this order.' : 'It cannot be placed until this is put right.'}</p></div></header>
-    <ul>{row('budget', over ? 'bad' : 'ok', `${upTo(cart.budget)} for one order`, <>{over ? beyond(cart) : <Roll>{room(cart.budget, cart.total)}</Roll>}<i className="track" role="img" aria-label={`${inr(cart.total)} used, ${upTo(cart.budget).toLowerCase()} allowed`}><i style={{ width: used + '%' }} className={over ? 'over' : ''} /></i></>)}
+    <ul>{row('budget', over ? 'bad' : 'ok', `${upTo(cart.budget)} ${budget ?? 'for one order'}`, <>{over ? beyond(cart) : <Roll>{room(cart.budget, cart.total)}</Roll>}<i className="track" role="img" aria-label={`${inr(cart.total)} used, ${upTo(cart.budget).toLowerCase()} allowed`}><i style={{ width: used + '%' }} className={over ? 'over' : ''} /></i></>)}
       {group && ([['diet', 'Diet'], ['allergen', 'Allergens'], ['personal_budget', 'Everybody’s own limit']] as const).map(([c, name]) => row(c, broke(c) ? 'bad' : 'ok', name, broke(c) ? together(c) : c === 'personal_budget' ? 'Nobody’s part goes above what they allow.' : 'Each dish was checked for the person who chose it, and shared food for everyone.'))}
       {group && broke('dish_limit') && row('each', 'bad', 'Limit for one dish', together('dish_limit'))}
       {!group && order.max_dish_price !== undefined && row('each', broke('dish_limit') ? 'bad' : 'ok', `${upTo(order.max_dish_price)} a dish`, from(false))}

@@ -77,8 +77,8 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | X-03 | Safety receipt that lasts (8F.2) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts. Migration 0012, not on Neon | Records the checks and approvals of each order at checkout. Older orders say that there is no record | Done |
 | X-04 | Surprise me (8F.3) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts | New food within every limit, reasons from real signals, cheaper and faster, nothing added | Done |
 | X-05 | Smart multi-kitchen meal planning (8G) | **Built and TESTED on this computer, waiting for review**: plan.test.mjs, plan-cities.test.mjs, plan.spec.ts. [8G](#multi-kitchen-planning-8g) | One kitchen compared with several, planning only, separate times and orders. One cart, one kitchen, as before. The last planned feature | Done |
-| X-06 | A cart for each kitchen | Deferred | Needs the developer's explicit approval and a design for budget, consent, tracking and failures | 2–4 h or more |
-| X-07 | One checkout for several kitchens | Deferred | Needs explicit approval. Must solve partial failure, approval and each kitchen's lifecycle | 4–8 h or more |
+| X-06 | A cart for each kitchen | Replaced (9B) | A meal plan keeps the food of each kitchen instead. The personal cart still holds one kitchen | |
+| X-07 | One checkout for several kitchens | Built as one plan with an order for each kitchen (9B) | One button for all kitchens is not built: each order needs its own yes, and one kitchen can fail alone | |
 
 What the addendum changed here: the grouped release now stands between 8D and 8E, a second one after the final evaluation, and meal combinations went from DEFERRED to planned. Its other release checks were already under [Outstanding checks](#outstanding-checks) or were added there. Freeze, submission and deadline are at the top of this page.
 
@@ -180,6 +180,7 @@ Each finding of the owner's review, with its state and evidence, is in the [fina
 | Part | State | Evidence |
 |---|---|---|
 | A. Recommendations, choosing what was shown, limits of a repeat, reading place in Genie | TESTED | `tests/owner-review.test.mjs` (the owner's words, six cities), `web/e2e/owner.spec.ts`. No migration, no MCP tool |
+| B. Ordering from several kitchens, a group's own checkout and limit | TESTED | `tests/mealplans.test.mjs`, `tests/groups.test.mjs`, `web/e2e/mealplans.spec.ts`, `web/e2e/groups.spec.ts`. Migration 0013, additive except that `unique(user_id, version)` of orders now holds for cart orders only. A group that waits in a cart is taken out of it and stays locked. No MCP tool |
 
 ## Integration and quality (9A)
 
@@ -536,7 +537,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Safety receipt | Optional, X-03 | TESTED | The same. Migration 0012 on Neon at release | Review |
 | Surprise me | Optional, X-04 | TESTED | The same | Review |
 | Multi-kitchen meal planning | Stretch, X-05 | TESTED | tests/plan*.test.mjs, plan.spec.ts, [8G](#multi-kitchen-planning-8g) | Review |
-| A cart for each kitchen | Future, X-06 | DEFERRED | | Explicit approval |
-| Checkout across kitchens | Future, X-07 | DEFERRED | | Explicit approval |
+| A cart for each kitchen | X-06, replaced by meal plans in 9B | DONE differently | `tests/mealplans.test.mjs` | |
+| Checkout across kitchens | X-07, one plan with an order for each kitchen in 9B | TESTED | `tests/mealplans.test.mjs` | |
 
 Before closing P9, report official intent results separately from these feature checks. Keep optional cuts explicit and preserve mandatory M1–M6.

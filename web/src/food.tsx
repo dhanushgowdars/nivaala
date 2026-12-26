@@ -17,8 +17,6 @@ export function Stepper({ dish, small }: { dish: Pick<Dish, 'id' | 'name' | 'pri
   const root = useRef<HTMLSpanElement>(null), used = useRef(false), some = quantity > 0;
   // The pressed button is replaced by another control, so keyboard focus moves on to that one.
   useEffect(() => { if (!used.current) return; used.current = false; if (document.activeElement === document.body) root.current?.querySelector<HTMLElement>('button:last-of-type')?.focus({ preventScroll: true }); }, [some]);
-  // Friends chose this. It changes on the group's page and nowhere else.
-  if (quantity && cart?.group) return <span className="qty fixed">{quantity} for the group</span>;
   if (!quantity) return <span className="qty" ref={root}><button className={'add' + cls} aria-busy={busy} onClick={() => { used.current = true; void add(dish, under); }} aria-label={`Add ${dish.name}, ${inr(dish.price)}`}><Icon name="plus" size={16} />Add</button></span>;
   return <span className="qty" ref={root}><div className={'stepper' + cls} role="group" aria-label={`Quantity of ${dish.name}`}>
     <button onClick={() => { used.current = quantity === 1; set(dish.id, quantity - 1, dish.name); }} aria-label={quantity === 1 ? `Remove ${dish.name}` : `One fewer ${dish.name}`}><Icon name={quantity === 1 ? 'trash' : 'minus'} size={18} /></button>

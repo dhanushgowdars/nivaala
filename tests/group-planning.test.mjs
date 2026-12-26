@@ -411,17 +411,16 @@ test('planning a group order', { skip: !url }, async t => {
     for (const who of [asha, ravi]) await done(who, id);
     const { group: locked } = await lock(host, id, { everyone_ready: true });
     assert.deepEqual([locked.valid, states(locked).slice(1)], [true, ['ready', 'ready']]);
-    await host.ok(`groups/${id}/checkout`, { expected_version: locked.version });
-    const open = await host.ok('orders/preview', {});
+    const open = await host.ok(`groups/${id}/preview`, {});
     assert.deepEqual([open.code, open.preview.total], ['preview', locked.total]);
     // Each person's rule, after the preview, on food that they took from the plan.
     await asha.ok('profile', { budget: 20 }, 'PATCH');
-    assert.equal((await host.call('orders', { confirmation_id: open.confirmation_id })).body.code, 'personal_budget');
+    assert.equal((await host.call(`groups/${id}/order`, { confirmation_id: open.confirmation_id })).body.code, 'personal_budget');
     assert.equal((await see(host)).people[1].state, 'chosen', 'and she is not ready for it any more');
     await asha.ok('profile', { budget: 401 }, 'PATCH');
-    assert.equal((await host.call('orders', { confirmation_id: open.confirmation_id })).body.code, 'changed_snapshot');
-    const again = await host.ok('orders/preview', {});
-    const all = await Promise.all([1, 2, 3].map(() => host.call('orders', { confirmation_id: again.confirmation_id })));
+    assert.equal((await host.call(`groups/${id}/order`, { confirmation_id: open.confirmation_id })).body.code, 'changed_snapshot');
+    const again = await host.ok(`groups/${id}/preview`, {});
+    const all = await Promise.all([1, 2, 3].map(() => host.call(`groups/${id}/order`, { confirmation_id: again.confirmation_id })));
     assert.equal(new Set(all.map(r => r.body.order?.order_id)).size, 1);
     assert.equal((await rows(sql`select id from orders where group_id = ${id}`)).length, 1);
   });

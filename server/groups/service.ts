@@ -7,7 +7,7 @@ import { paise } from '../commerce/input.js';
 import { readLimits } from '../commerce/limits.js';
 import { most } from '../commerce/refusals.js';
 import { available, compatible } from '../commerce/search.js';
-import { cartItems, carts, dishes, groupItems, groupOrders, groupPeople, orders, profiles, restaurants, users } from '../db/schema.js';
+import { dishes, groupItems, groupOrders, groupPeople, orders, profiles, restaurants, users } from '../db/schema.js';
 import { choose, combine, isMain, reasons, type MealAsk } from '../genie/meals.js';
 import { matching, memoryService } from '../genie/memory.js';
 import { rolesOf } from '../commerce/taxonomy.js';
@@ -18,9 +18,9 @@ import type * as input from './input.js';
 import { eaters, everyone, readParty, review, shares, together, type Chosen, type Party, type Person, type Portion } from './party.js';
 import { kitchen, mealtime, partOf, personal, plain, remembered, workOut, type Offered, type Product } from './propose.js';
 
-// Group orders (8E.4). Friends choose, the host decides. Nothing here places an order: a locked group is copied into the host's cart in one
-// transaction, and the checkout that every order goes through asks for the host's approval as always. Nobody pays through Nivaala, so what
-// each person's food costs is only a sum to settle among friends.
+// Group orders (8E.4, 9B). Friends choose, the host decides. Nothing here places an order: a locked group goes to the checkout that every order
+// goes through (server/orders/service.ts), which asks for the host's approval as always and never touches anybody's own cart. Nobody pays
+// through Nivaala, so what each person's food costs is only a sum to settle among friends.
 export const limits = { people: 12, groups: 5 };
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const rupees = (n: number) => n / 100;
@@ -79,7 +79,6 @@ export function groupService(db: Tx, userId: string) {
     const [own] = await tx.select().from(groupPeople).where(eq(groupPeople.id, me.id));
     const saved = await profileOf(tx, userId);
     const [order] = group.status === 'ordered' ? await tx.select().from(orders).where(eq(orders.groupId, group.id)) : [];
-    const [cart] = me.host ? await tx.select({ id: carts.userId }).from(carts).where(eq(carts.groupId, group.id)) : [];
     // Once ordered, limits are history, and a later change of a profile says nothing about the food that was approved.
     const checking = open || group.status === 'locked';
     const line = (c: Pick<Chosen, 'dish' | 'quantity'>) => { const d = all.get(c.dish)!.dish; return { dish_id: d.id, name: d.name, quantity: c.quantity, unit_price: rupees(d.price_paise), line_total: rupees(d.price_paise * c.quantity),
@@ -100,7 +99,7 @@ export function groupService(db: Tx, userId: string) {
       restaurant: { id: place!.id, name: place!.name, cuisine: place!.cuisine, rating: place!.rating, is_open: place!.is_open },
       budget: rupees(group.budgetPaise), limit: state.budget, total: state.total, remaining: state.remaining,
       valid: !checking || state.valid, conflicts: checking ? said.conflicts : [], additional_approval_required: state.additional_approval_required,
-      ...(me.host ? { /** What food for the table has to fit. */ table: everyone(people) } : {}),
+      ...(me.host ? { /** What food for the table has to fit. */ table: everyone(people), /** The host allowed more than their saved budget, for this group. */ authorized: group.authorizedPaise !== null } : {}),
       people: people.map((p, i) => ({ id: p.id, name: p.name ?? (p.host ? 'Host' : `Guest ${i}`), host: p.host, items: ownFood(p.id).map(line),
         own: rupees(parts.get(p.id)!.own), shared: rupees(parts.get(p.id)!.shared), total: rupees(parts.get(p.id)!.total),
         ...(checking ? { state: p.ready && p.ready === review(party, p, price) ? 'ready' as const : ownFood(p.id).length ? 'chosen' as const : p.proposal?.items.length ? 'proposed' as const : 'choosing' as const } : {}),
@@ -115,7 +114,7 @@ export function groupService(db: Tx, userId: string) {
         ...(offered ? { proposal: { id: offered.id, ...await offer(offered, false), ...(usual.length ? { usual } : {}), ...(offered.lost ? { lost: offered.lost } : {}) } } : {}) },
       ...(open && group.plan?.moved ? { moved: group.plan.moved } : {}),
       ...(extra && !extra.items.every(i => chosen.some(c => c.shared && c.dish === i.dish)) ? { suggested: { id: group.plan!.id, ...await offer(extra, true) } } : {}),
-      ...(me.host ? { invitation: group.inviteExpires && +group.inviteExpires > Date.now() ? { expires_at: group.inviteExpires, /** Tells the page whether the link it still has is this one. */ mark: group.inviteDigest!.slice(0, 8) } : null, in_cart: !!cart } : {}),
+      ...(me.host ? { invitation: group.inviteExpires && +group.inviteExpires > Date.now() ? { expires_at: group.inviteExpires, /** Tells the page whether the link it still has is this one. */ mark: group.inviteDigest!.slice(0, 8) } : null } : {}),
       ...(order ? { order: { status: timeline(order.placed, order.cancelled ?? new Date(), order.cancelled).status, placed_at: order.placed, ...(me.host ? { order_id: order.id } : {}) } } : {})
     };
   }
@@ -125,7 +124,7 @@ export function groupService(db: Tx, userId: string) {
       (select sum(p.revision)::text || ':' || coalesce(max(l.updated_at)::text, '') from group_people x join profiles p on p.user_id = x.user_id left join order_limits l on l.user_id = x.user_id where x.group_id = g.id and x.removed is null) as people,
       (select string_agg(coalesce(x.ready, '') || ':' || coalesce(x.proposal ->> 'id', ''), ',' order by x.id) from group_people x where x.group_id = g.id and x.removed is null) as said,
       (select sum(d.price_paise * i.quantity) from group_items i join group_people x on x.id = i.person_id join dishes d on d.id = i.dish_id where x.group_id = g.id) as cost,
-      exists (select 1 from carts c where c.group_id = g.id) as in_cart, o.placed, o.cancelled
+      o.placed, o.cancelled
       from group_orders g join restaurants r on r.id = g.restaurant_id left join orders o on o.group_id = g.id
       where g.id = ${id} and exists (select 1 from group_people x where x.group_id = g.id and x.user_id = ${userId} and x.removed is null)`);
     if (!row) return;
@@ -149,11 +148,9 @@ export function groupService(db: Tx, userId: string) {
     });
   }
   const bump = (tx: Tx, id: string, more: Partial<typeof groupOrders.$inferInsert> = {}) => tx.update(groupOrders).set({ ...more, version: sql`${groupOrders.version} + 1` as any, updatedAt: new Date() }).where(eq(groupOrders.id, id));
-  /** Takes a group's food out of the host's cart again. A cart that holds something else is not touched. */
-  const uncart = async (tx: Tx, id: string) => {
-    const [held] = await tx.update(carts).set({ groupId: null, cap: null, version: sql`${carts.version} + 1`, updatedAt: new Date() }).where(and(eq(carts.userId, userId), eq(carts.groupId, id))).returning({ id: carts.userId });
-    if (held) await tx.delete(cartItems).where(eq(cartItems.userId, userId));
-  };
+  /** The saved budget is for one order of the host alone. A group may cost more only when the host says so for it, which changes nothing else. */
+  const above = (budget: number, saved: number, yes?: true) => budget > saved && !yes
+    ? refuse('over_saved_budget', `Your saved limit for one order is INR ${rupees(saved)}. A group may go above it only when you allow it for this group.`, { limit: rupees(saved) }) : { authorizedPaise: budget > saved ? budget : null };
   const stale = (version: number) => refuse('stale_version', `The group changed since you looked at it. It is now at version ${version}. Check it again.`, { version });
   /** Food as it would be when this person had `next` in place of what they chose, for themselves or for everyone. */
   const having = (party: Party, me: Person, shared: boolean, next: Map<string, number>): Party => ({ ...party, chosen: [...party.chosen.filter(c => !(c.person === me.id && c.shared === shared)), ...[...next].map(([dish, quantity]) => ({ person: me.id, dish, shared, quantity }))] });
@@ -223,7 +220,7 @@ export function groupService(db: Tx, userId: string) {
   const undoing = async <T>(work: (tx: Tx) => Promise<T>) => { try { return await db.transaction(work); } catch (error) { if (error instanceof Undone) return error.refusal; throw error; } };
   const active = and(eq(groupOrders.status, 'open'), gt(groupOrders.inviteExpires, sql`now()`));
   return {
-    async create({ title, restaurant_id, city, budget, name, hours, meal }: z.output<typeof input.create>) {
+    async create({ title, restaurant_id, city, budget, above_saved, name, hours, meal }: z.output<typeof input.create>) {
       return undoing(async tx => {
         const profile = await profileOf(tx, userId, true);
         const [user] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId));
@@ -233,12 +230,12 @@ export function groupService(db: Tx, userId: string) {
         if (city !== profile.city) return refuse('wrong_city', `The food goes to the host, and your saved delivery city is ${profile.city}. Change it in your profile first.`, { city: profile.city });
         if (place.city !== city) return refuse('wrong_city', `This kitchen is in ${place.city} and cannot deliver in ${city}.`, { city: place.city });
         if (!available(place)) return refuse('closed', 'This kitchen is closed now. Choose another one.');
-        // No order may cost more than its owner's saved budget, and only the owner raises that, in the profile.
-        if (paise(budget) > profile.budgetPaise) return refuse('over_saved_budget', `Your saved limit for one order is INR ${rupees(profile.budgetPaise)}, and it applies to a group too. Raise it in your profile first, or choose less.`, { limit: rupees(profile.budgetPaise) });
+        const allowed = above(paise(budget), profile.budgetPaise, above_saved);
+        if ('error' in allowed) return allowed;
         const [{ held }] = await tx.select({ held: count() }).from(groupOrders).where(and(eq(groupOrders.hostId, userId), inArray(groupOrders.status, ['open', 'locked']))) as [{ held: number }];
         if (held >= limits.groups) return refuse('too_many_groups', `You already host ${limits.groups} groups. Cancel one first.`);
         const { secret, digest } = link();
-        const [group] = await tx.insert(groupOrders).values({ hostId: userId, title, city, restaurantId: restaurant_id, budgetPaise: paise(budget), inviteDigest: digest, inviteExpires: until(hours) }).returning({ id: groupOrders.id });
+        const [group] = await tx.insert(groupOrders).values({ hostId: userId, title, city, restaurantId: restaurant_id, budgetPaise: paise(budget), ...allowed, inviteDigest: digest, inviteExpires: until(hours) }).returning({ id: groupOrders.id });
         await tx.insert(groupPeople).values({ groupId: group!.id, userId, name, allergens: [] });
         if (meal) {
           // Read again from the menu and checked like any choice. All of it can come along, or the group is not started like this.
@@ -420,11 +417,11 @@ export function groupService(db: Tx, userId: string) {
       return { data: { invitation: secret } };
     }),
     revoke: (id: string) => change(id, true, async tx => { await tx.update(groupOrders).set({ inviteDigest: null, inviteExpires: null }).where(eq(groupOrders.id, id)); }),
-    budget: (id: string, { budget }: z.output<typeof input.budget>) => change(id, true, async (tx, party) => {
+    budget: (id: string, { budget, above_saved }: z.output<typeof input.budget>) => change(id, true, async (tx, party) => {
       if (party.group.status !== 'open') return closed(party.group.status);
-      const { budgetPaise } = await profileOf(tx, userId);
-      if (paise(budget) > budgetPaise) return refuse('over_saved_budget', `Your saved limit for one order is INR ${rupees(budgetPaise)}, and it applies to a group too. Raise it in your profile first, or choose less.`, { limit: rupees(budgetPaise) });
-      await bump(tx, id, { budgetPaise: paise(budget) });
+      const allowed = above(paise(budget), (await profileOf(tx, userId)).budgetPaise, above_saved);
+      if ('error' in allowed) return allowed;
+      await bump(tx, id, { budgetPaise: paise(budget), ...allowed });
     }),
 
     /** Ends choosing. Only what the host has just seen can be locked, and only when it fits everybody. */
@@ -439,33 +436,15 @@ export function groupService(db: Tx, userId: string) {
       }
       await bump(tx, id, { status: 'locked' });
     }),
-    /** Opens it again. Its food leaves the host's cart in the same step, so an approval that was asked for no longer counts. */
+    /** Opens it again. The version moves on, so an approval that was asked for no longer counts. */
     unlock: (id: string) => change(id, true, async (tx, party) => {
       if (party.group.status !== 'locked') return party.group.status === 'open' ? undefined : closed(party.group.status);
-      await uncart(tx, id);
       await bump(tx, id, { status: 'open' });
     }),
     cancel: (id: string) => change(id, true, async (tx, party) => {
       if (party.group.status === 'cancelled') return;
       if (party.group.status === 'ordered') return closed('ordered');
-      await uncart(tx, id);
       await bump(tx, id, { status: 'cancelled', inviteDigest: null, inviteExpires: null });
-    }),
-    /** Copies the locked group into the host's cart, whole or not at all. The usual preview and approvals follow there. A cart that holds
-        something else is only given up when the host said so for exactly that cart. */
-    checkout: (id: string, { expected_version, replace_cart }: z.output<typeof input.checkout>) => change(id, true, async (tx, party) => {
-      if (party.group.status !== 'locked') return party.group.status === 'open' ? refuse('not_locked', 'Lock the group first, so nobody changes it while you check out.') : closed(party.group.status);
-      if (party.group.version !== expected_version) return stale(party.group.version);
-      const [cart] = await tx.select().from(carts).where(eq(carts.userId, userId));
-      if (cart?.groupId === id) return;
-      const held = await tx.select().from(cartItems).where(eq(cartItems.userId, userId));
-      if (held.length && replace_cart !== cart!.version) return refuse('cart_not_empty', 'Your own cart holds other food, and one order comes from one kitchen. Nothing changed. Say whether to give it up.', { version: cart!.version, dishes: held.reduce((n, i) => n + i.quantity, 0) });
-      const problem = await unfit(tx, party);
-      if (problem) return problem;
-      const to = { version: (cart?.version ?? 0) + 1, cap: null, groupId: id, updatedAt: new Date() };
-      await tx.insert(carts).values({ userId, ...to }).onConflictDoUpdate({ target: carts.userId, set: to });
-      await tx.delete(cartItems).where(eq(cartItems.userId, userId));
-      await tx.insert(cartItems).values([...together(party.chosen)].map(([dishId, quantity]) => ({ userId, dishId, quantity })));
     })
   };
 

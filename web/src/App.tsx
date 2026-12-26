@@ -14,7 +14,7 @@ import { Failed, GenieMark, Icon, Loading, Logo, Roll, UiProvider, useMarker, us
 import { inr, plural } from './words.ts';
 
 // Food and Genie come with the first download. The other pages follow once the first one is on screen, or when they are opened.
-const load = { account: () => import('./pages/Account.tsx'), checkout: () => import('./pages/Checkout.tsx'), orders: () => import('./pages/Orders.tsx'), group: () => import('./pages/Group.tsx') };
+const load = { account: () => import('./pages/Account.tsx'), checkout: () => import('./pages/Checkout.tsx'), orders: () => import('./pages/Orders.tsx'), group: () => import('./pages/Group.tsx'), plan: () => import('./pages/Plan.tsx') };
 const page = <M,>(from: () => Promise<M>, pick: (m: M) => ComponentType) => lazy(async () => ({ default: pick(await from().catch(error => {
   // After a release the old files are gone. One reload picks up the new ones.
   if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') throw error;
@@ -24,7 +24,8 @@ const page = <M,>(from: () => Promise<M>, pick: (m: M) => ComponentType) => lazy
 const Connect = page(load.account, m => m.Connect), Guest = page(load.account, m => m.Guest), ProfilePage = page(load.account, m => m.ProfilePage), SignIn = page(load.account, m => m.SignIn), SignUp = page(load.account, m => m.SignUp);
 const Tour = page(load.account, m => m.Tour);
 const Checkout = page(load.checkout, m => m.Checkout), Orders = page(load.orders, m => m.Orders), Track = page(load.orders, m => m.Track);
-const GroupPage = page(load.group, m => m.GroupPage), NewGroup = page(load.group, m => m.NewGroup), Join = page(load.group, m => m.Join);
+const GroupPage = page(load.group, m => m.GroupPage), NewGroup = page(load.group, m => m.NewGroup), Join = page(load.group, m => m.Join), GroupCheckout = page(load.group, m => m.GroupCheckout);
+const PlanPage = page(load.plan, m => m.PlanPage), PlanReview = page(load.plan, m => m.PlanReview);
 addEventListener('load', () => setTimeout(() => { for (const get of Object.values(load)) void get().catch(() => {}); }, 2500), { once: true });
 
 const pages = [['/', 'Home', 'home'], ['/explore', 'Explore', 'grid'], ['/genie', 'Genie', 'chat'], ['/orders', 'Orders', 'list']] as const;
@@ -46,6 +47,8 @@ function Shell() {
   const calm = useCalm();
   const opener = useRef<HTMLElement | null>(null), side = useRef<HTMLElement>(null);
   const name = pathname.split('/')[1] || 'home';
+  /** Every page that ends in the button that orders. */
+  const approving = /^\/(?:group\/[^/]+\/checkout|plans\/[^/]+\/[^/]+)$/.test(pathname);
   const chat = name === 'genie', browse = ['explore', 'dish', 'restaurant'].includes(name);
   const count = cart?.items.reduce((n, l) => n + l.quantity, 0) ?? 0;
   const rail: Panel | null = chat ? count > 0 ? 'order' : null : browse ? panel : null;
@@ -54,9 +57,9 @@ function Shell() {
   const open = (next: Panel) => { setGone(null); opener.current = document.activeElement as HTMLElement; kept.set(next); setPanel(next); requestAnimationFrame(() => side.current?.focus({ preventScroll: true })); };
   const shut = () => { setGone(panel); setTimeout(() => setGone(null), 280); kept.set(null); setPanel(null); requestAnimationFrame(() => { if (opener.current?.isConnected) opener.current.focus({ preventScroll: true }); else document.querySelector<HTMLElement>('.ob')?.focus({ preventScroll: true }); }); };
   const showOrder = () => { if (browse && wideEnough()) { if (panel === 'order') shut(); else open('order'); } else if (chat && count > 0 && wideEnough()) side.current?.focus(); else ui.show(<OrderDialog chat={chat} />); };
-  const dock = count > 0 && !['checkout', 'profile', 'connect', 'group'].includes(name) && !chat;
+  const dock = count > 0 && !['checkout', 'profile', 'connect', 'group', 'plans'].includes(name) && !chat;
   useEffect(() => { document.body.classList.toggle('has-order', count > 0); return () => document.body.classList.remove('has-order'); }, [count]);
-  return <div data-route={name}><a className="skip" href="#main">Skip to content</a>
+  return <div data-route={approving ? 'checkout' : name}><a className="skip" href="#main">Skip to content</a>
     <header className="top"><div className="in"><Link className="brand" to="/" aria-label="Nivaala, home"><Logo /><span>nivaala</span></Link>
       <button className="loc" onClick={() => ui.show(<PlaceDialog />)}><Icon name="pin" size={20} /><span><b>{profile?.city}</b><small>{profile?.address ?? 'Add address'}</small></span><Icon name="down" size={16} /></button>
       <Find />
@@ -67,7 +70,7 @@ function Shell() {
       {shown && <aside className={'rail' + (rail ? '' : ' gone')} inert={!rail} ref={side} tabIndex={-1} aria-label={shown === 'order' ? 'Your order' : 'Genie'} onKeyDown={e => { if (e.key === 'Escape' && !chat) shut(); }}><div className="ri"><header className="rt">{shown === 'genie' && <GenieMark size={26} />}<h2>{shown === 'order' ? 'Your order' : 'Genie'}</h2>
         {shown === 'genie' && <Link className="link" to="/genie">Open full Genie</Link>}{!chat && <button className="x" onClick={shut} aria-label={shown === 'order' ? 'Close your order' : 'Close Genie'}><Icon name="x" /></button>}</header>
         <div className="rb" tabIndex={0} role="region" aria-label={shown === 'order' ? 'Order details' : 'Conversation'}>{shown === 'order' ? <OrderPanel chat={chat} onAsk={chat ? undefined : words => { open('genie'); ask(words); }} /> : <Thread small />}</div>{shown === 'genie' && <Composer />}</div></aside>}</div>
-    {!chat && name !== 'checkout' && <Footer />}
+    {!chat && name !== 'checkout' && !approving && <Footer />}
     {(dock || browse) && <div className={'dockbar' + (rail ? ' beside' : '') + (calm ? ' calm' : '')}>{browse && rail !== 'genie' && <button className="askg" onClick={() => open('genie')}><GenieMark size={24} /><span>{turns.length ? 'Back to Genie' : 'Ask Genie'}</span></button>}
       {dock && rail !== 'order' && <button className="dock" onClick={showOrder}><span><Icon name="bag" size={20} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b></span><span>View order</span></button>}</div>}
     <nav className="tabbar" aria-label="Main, mobile">{pages.map(([to, label, icon]) => <NavLink key={to} to={to} end={to === '/'}>{icon === 'chat' ? <GenieMark size={22} /> : <Icon name={icon} size={24} />}{label}</NavLink>)}</nav></div>;
@@ -96,5 +99,5 @@ function useCalm() {
 export const App = () => <QueryClientProvider client={client}><BrowserRouter><GenieProvider><UiProvider><Trail /><Suspense fallback={<Loading what="Opening Nivaala" />}><Routes>
   <Route path="/welcome" element={<SignIn />} /><Route path="/welcome/guest" element={<Guest />} /><Route path="/welcome/new" element={<SignUp />} /><Route path="/join" element={<Join />} />
   <Route element={<Members><Shell /></Members>}><Route index element={<Home />} /><Route path="explore" element={<Explore />} /><Route path="dish/:name" element={<DishPage />} /><Route path="restaurant/:id" element={<Kitchen />} />
-    <Route path="genie" element={<GeniePage />} /><Route path="checkout" element={<Checkout />} /><Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<Track />} /><Route path="group/new" element={<NewGroup />} /><Route path="group/:id" element={<GroupPage />} /><Route path="profile" element={<ProfilePage />} /><Route path="connect" element={<Connect />} /><Route path="tour" element={<Tour />} />
+    <Route path="genie" element={<GeniePage />} /><Route path="checkout" element={<Checkout />} /><Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<Track />} /><Route path="group/new" element={<NewGroup />} /><Route path="group/:id" element={<GroupPage />} /><Route path="group/:id/checkout" element={<GroupCheckout />} /><Route path="plans/:id" element={<PlanPage />} /><Route path="plans/:id/:part" element={<PlanReview />} /><Route path="profile" element={<ProfilePage />} /><Route path="connect" element={<Connect />} /><Route path="tour" element={<Tour />} />
     <Route path="*" element={<div className="mid"><h1>There is nothing at this address</h1><Link className="btn go" to="/">Go home</Link></div>} /></Route></Routes></Suspense></UiProvider></GenieProvider></BrowserRouter></QueryClientProvider>;

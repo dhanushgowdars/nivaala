@@ -1,13 +1,14 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {and,count,desc,eq,inArray,sql} from 'drizzle-orm';
 import type {NodePgDatabase as DB} from 'drizzle-orm/node-postgres';
-import {approvals,carts,cartItems,groupOrders,orderLimits,orders,orderItems} from '../db/schema.js';
+import {approvals,carts,cartItems,groupOrders,mealPlanParts,mealPlans,orderLimits,orders,orderItems,sourceApprovals} from '../db/schema.js';
 import {openQuestion} from '../auth/service.js';
-import {lockedBasket, type assess} from '../commerce/cart.js';
+import type {assess} from '../commerce/cart.js';
 import {describe,unplaced} from '../commerce/refusals.js';
 import {estimate} from '../commerce/search.js';
 import {agreed} from '../groups/party.js';
 import {record,type Receipt} from './receipt.js';
+import {basketOf,type Source} from './source.js';
 
 
 export type OrderSummary = {
@@ -61,20 +62,28 @@ async function reconcile(tx:DB,userId:string,id:string,cancel=false) {
 }
 
 export function orderService(db:DB,userId:string) {
-  function checkout(reference?:string) {
+  /** The one way to an order, for the personal cart, a group and a kitchen of a plan. Each has its own open question, so none ends another. */
+  function checkout(reference?:string,source:Source={kind:'cart'}) {
     const conflict = (code:string,reason?:string)=>unplaced(code,reference!==undefined,reason);
+    const own = source.kind==='cart' ? undefined : source.kind==='group' ? eq(sourceApprovals.groupId,source.id) : eq(sourceApprovals.partId,source.part);
     return db.transaction(async tx=>{
-      const {current,profile,products,version,previous,limits,party} = await lockedBasket(tx,userId);
+      const basket = await basketOf(tx,userId,source);
+      if(typeof basket==='string') {
+        // The same yes sent twice finds the order it placed, also when its group or its kitchen of the plan is over by that.
+        const [prior] = reference===undefined || basket==='not_found' ? [] : await tx.select({id:orders.id}).from(orders).where(and(eq(orders.userId,userId),eq(orders.digest,hash(reference))));
+        return prior ? {...await reconcile(tx,userId,prior.id),replayed:true} : conflict(basket);
+      }
+      const {current,profile,products,version,previous,limits,party,plan} = basket;
       const revision = profile.revision;
       const digest = reference===undefined ? null : hash(reference);
       let stage = 1;
-      let pending:typeof approvals.$inferSelect|undefined;
+      let pending:Omit<typeof approvals.$inferSelect,'userId'>|undefined;
       if(digest) {
         const [prior] = await tx.select({id:orders.id}).from(orders)
           .where(and(eq(orders.userId,userId),eq(orders.digest,digest)));
         if(prior) return {...await reconcile(tx,userId,prior.id),replayed:true};
-        [pending] = await tx.select().from(approvals)
-          .where(and(eq(approvals.userId,userId),eq(approvals.digest,digest))).for('update');
+        [pending] = own ? await tx.select().from(sourceApprovals).where(and(eq(sourceApprovals.userId,userId),eq(sourceApprovals.digest,digest),own)).for('update')
+          : await tx.select().from(approvals).where(and(eq(approvals.userId,userId),eq(approvals.digest,digest))).for('update');
         if(!pending) return conflict('invalid_confirmation');
         if(pending.version!==version) return conflict('changed_cart');
         if(pending.revision!==revision) return conflict('changed_profile');
@@ -82,7 +91,7 @@ export function orderService(db:DB,userId:string) {
       }
       if(!current.items.length) return conflict('empty_cart');
       if(!current.valid) {
-        const {error,details} = describe(current,{profile,limits,products,party});
+        const {error,details} = describe(current,{profile,limits,products,party,plan});
         return {...conflict(current.conflicts[0]!,error),details,cart:current};
       }
       // Saving asks already. This stops addresses saved before that rule, and every client that skips the website.
@@ -95,7 +104,9 @@ export function orderService(db:DB,userId:string) {
       const summary = {restaurant:{id:r.id,name:r.name},destination:{city:profile.city,source:eta.origin},eta,
         ...(current.group?{group:current.group}:{})};
       const preview = {...current,...summary,profile_revision:revision};
-      const binding = (step:number)=>hash(JSON.stringify([step,preview,profile,previous,limits,...(party?agreed(party):[])]));
+      const binding = (step:number)=>hash(JSON.stringify([step,preview,profile,previous,limits,...(party?agreed(party):[]),
+        // The rest of a plan counts too: what it holds and what of it was ordered.
+        ...(plan?[plan.plan.id,plan.plan.budgetPaise,plan.parts.map(p=>[p.id,p.items,p.skipped]),[...plan.placed.values()].map(o=>[o.id,!!o.cancelled])]:[])]));
       const now = await clock(tx);
       if(pending && now>=pending.expires) return conflict('expired_confirmation');
       if(pending && (pending.binding!==binding(stage) || (stage===2 && !current.additional_approval_required)))
@@ -106,26 +117,36 @@ export function orderService(db:DB,userId:string) {
         const expires = new Date(+now+300000);
         const next = pending?2:1;
         const data = {digest:hash(confirmation_id),version,revision,stage:next,binding:binding(next),created:now,expires};
-        await tx.insert(approvals).values({userId,...data}).onConflictDoUpdate({target:approvals.userId,set:data});
+        if(source.kind==='cart') await tx.insert(approvals).values({userId,...data}).onConflictDoUpdate({target:approvals.userId,set:data});
+        else {
+          await tx.delete(sourceApprovals).where(own);
+          await tx.insert(sourceApprovals).values({userId,...(source.kind==='group'?{groupId:source.id}:{partId:source.part}),...data});
+        }
         return {code:pending?'additional_confirmation_required':'preview',preview,
           confirmation_id,expires_at:expires,stage:next};
       }
 
-      await tx.delete(approvals).where(eq(approvals.userId,userId));
+      if(own) await tx.delete(sourceApprovals).where(own); else await tx.delete(approvals).where(eq(approvals.userId,userId));
       // Written with the order, from the values that were just checked, so it can never differ from what was judged.
-      const receipt = record({current,profile,limits,cap:previous,party,stage:pending.stage,asked:pending.created,now,kitchen:r});
-      const [order] = await tx.insert(orders).values({userId,version,digest:pending.digest,groupId:party?.group.id,receipt,
+      const receipt = record({current,profile,limits,party,plan,stage:pending.stage,asked:pending.created,now,kitchen:r});
+      const [order] = await tx.insert(orders).values({userId,version,source:source.kind,digest:pending.digest,groupId:party?.group.id,planPartId:source.kind==='plan'?source.part:undefined,receipt,
         total:current.items.reduce((sum,i)=>sum+i.quantity*products.get(i.dish_id)!.dish.price_paise,0),summary,placed:now,observed:now}).returning();
       await tx.insert(orderItems).values(current.items.map(({dish_id,quantity,unit_price,line_total,...detail})=>({
         orderId:order!.id,dishId:dish_id,quantity,price:products.get(dish_id)!.dish.price_paise,detail
       })));
-      await tx.delete(cartItems).where(eq(cartItems.userId,userId));
-      await tx.update(carts).set({version:version+1,cap:null,groupId:null,updatedAt:now}).where(eq(carts.userId,userId));
+      if(source.kind==='cart') {
+        await tx.delete(cartItems).where(eq(cartItems.userId,userId));
+        await tx.update(carts).set({version:version+1,cap:null,updatedAt:now}).where(eq(carts.userId,userId));
+        // A spending limit belongs to one order. A stated diet or allergy stays until the person removes it.
+        await tx.update(orderLimits).set({cap:null,each:null,updatedAt:now}).where(eq(orderLimits.userId,userId));
+      }
+      if(plan && source.kind==='plan') {
+        await tx.update(mealPlanParts).set({error:null}).where(eq(mealPlanParts.id,source.part));
+        await tx.update(mealPlans).set({version:plan.plan.version+1,updatedAt:now}).where(eq(mealPlans.id,plan.plan.id));
+      }
       // In the same transaction, so a group has its order or is still locked, and never both or neither.
       if(party) await tx.update(groupOrders).set({status:'ordered',version:party.group.version+1,inviteDigest:null,inviteExpires:null,updatedAt:now})
         .where(eq(groupOrders.id,party.group.id));
-      // A spending limit belongs to one order. A stated diet or allergy stays until the person removes it.
-      await tx.update(orderLimits).set({cap:null,each:null,updatedAt:now}).where(eq(orderLimits.userId,userId));
       return reconcile(tx,userId,order!.id);
     });
   }
@@ -153,8 +174,12 @@ export function orderService(db:DB,userId:string) {
   return {
     receipt:receipt_of,
     list_orders,
+    // MCP and Genie reach these two, which only ever know the personal cart.
     preview_order:()=>checkout(),
     place_order:(confirmation_id:string)=>checkout(confirmation_id),
+    /** A group or one kitchen of a plan, for the site's own routes. */
+    preview_of:(source:Exclude<Source,{kind:'cart'}>)=>checkout(undefined,source),
+    place_of:(source:Exclude<Source,{kind:'cart'}>,confirmation_id:string)=>checkout(confirmation_id,source),
     track_order:(id:string)=>db.transaction(tx=>reconcile(tx,userId,id)),
     cancel_order:(id:string)=>db.transaction(tx=>reconcile(tx,userId,id,true))
   };

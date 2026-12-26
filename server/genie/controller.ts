@@ -27,6 +27,7 @@ import { planTool, readIntent } from './intent.js';
 import { groupService } from '../groups/service.js';
 import { aboutMemory, favour, knows, matching, memoryService, points as memoryPoints, signals, timely, type Memory, type Why } from './memory.js';
 import { converse, type config } from './provider.mjs';
+import { planService } from '../orders/plans.js';
 import { addable, history, repeatPlan, sum, type RepeatPlan } from '../orders/repeat.js';
 import { asksReceipt, part, pickOrder, repeatAsked, takesOffer, wantsReplacements } from './repeat.js';
 import { known as eatenBefore, pick as pickNew, surpriseAgain, surpriseAsked, weigh as weighNew, type Taste } from './surprise.js';
@@ -298,8 +299,6 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
   }
 
   async function preview(reason = ''): Promise<{ result?: TurnResult, problem?: string }> {
-    // What friends chose is on the group's page, and so is the approval. Genie shows neither.
-    if (cart.group) return { problem: say.problem('group_cart', { cart, partial: true }).trim().replace(/\.$/, '') };
     const problem = broken();
     if (problem.length) return { problem: problem.join('. ') };
     const { ok, data, reference } = await call('preview_order');
@@ -1785,6 +1784,16 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
     return result.kind === 'cart' ? { ...result, reply: `${result.reply}\n\n${say.plan.added(at + 1, plan.parts.length)}` } : result;
   }
 
+  /** Several kitchens are ordered from a page of their own, one after the other. It is made here from what was shown, looked up again, and
+      orders nothing. The cart stays as it is. */
+  async function orderPlan(held: NonNullable<typeof state.plans>, plan: Plan): Promise<TurnResult> {
+    const made = await planService(db, userId).create({ people: held.ask.people, budget: Math.min(saidAs(held.limit), saved.budget),
+      parts: plan.parts.map(m => ({ restaurant_id: m.restaurant_id, items: m.items.map(i => ({ dish_id: i.id, quantity: i.quantity, expected_price: i.price })) })) });
+    if (!('plan' in made)) return done('refusal', say.plan.refused(made.error));
+    delete state.plans;
+    delete state.meals;
+    return { ...done('answer', say.plan.opened(plan.parts.length, made.plan.total, made.plan.limit)), plan_id: made.plan.id };
+  }
   /** A meal or a plan that was shown is meant by its kitchen, its price or its dishes. Everything about it is looked up again before it is added, and
       it keeps the people and the amount it was made for. Nothing is ordered by this. */
   async function aboutOffer(): Promise<TurnResult | undefined> {
@@ -1797,7 +1806,8 @@ async function turn({ db, userId, turnId, message: full, unsure = false, run, st
       const held = from.plans!;
       if (hits.length > 1) return done('answer', say.refer.plans(hits.filter(h => h.offer === one.offer).map(h => h.n)));
       state.plans = held;
-      return aboutPlan(one.n);
+      const plan = held.list[one.n - 1]!;
+      return take && !unsure && plan.parts.length > 1 ? orderPlan(held, plan) : aboutPlan(one.n);
     }
     // The same kitchen or price in several: they are shown again with new numbers, and the person picks one.
     if (hits.length > 1) return show_(hits.filter(h => h.kind === 'meal').map(h => all[h.offer]!.meals!.list[h.n - 1]!), say.refer.which(hits.length));

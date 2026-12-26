@@ -4,6 +4,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
 import * as input from '../groups/input.js';
 import { groupService, invited } from '../groups/service.js';
+import { orderService } from '../orders/service.js';
 import { client, pace } from '../middleware/pace.js';
 
 /** Group orders are for people in a browser. An access key or an evaluation token of an assistant opens nothing here, so an assistant can
@@ -86,7 +87,9 @@ export function groupRoutes(db?: NodePgDatabase) {
   act('ready', input.ready, (s, id, data) => s.ready(id, data));
   act('lock', input.lock, (s, id, data) => s.lock(id, data));
   act('unlock', input.nothing, (s, id) => s.unlock(id));
-  act('checkout', input.checkout, (s, id, data) => s.checkout(id, data));
+  // The host's approval. It goes through the checkout of every order, from the group itself, and no cart is read or changed by it.
+  router.post('/:id/preview', (req, res, next) => body(input.nothing, () => orderService(db!, res.locals.user.id).preview_of({ kind: 'group', id: String(req.params.id) }))(req, res, next));
+  router.post('/:id/order', (req, res, next) => body(input.placement, data => orderService(db!, res.locals.user.id).place_of({ kind: 'group', id: String(req.params.id) }, data.confirmation_id))(req, res, next));
   act('cancel', input.nothing, (s, id) => s.cancel(id));
   return router;
 }

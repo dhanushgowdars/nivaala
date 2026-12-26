@@ -29,14 +29,14 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 
 | ID | Finding | Sev | Status | Evidence, remaining |
 |---|---|---|---|---|
-| M-01 | A plan of several kitchens can be chosen, edited, reviewed and ordered in one place | S1 | open | |
-| M-02 | The plan is kept for its owner through navigation, reload and attempts, and nobody else reads it | S1 | open | |
-| M-03 | Each order is checked again on the server and approved on its own | S1 | open | |
-| M-04 | Splitting never gets round the budget or the second approval above ₹2,000 | S1 | open | |
-| M-05 | No duplicate order, also from two tabs or a repeated request | S1 | open | |
-| M-06 | One order placed and one failed is said honestly, with a safe way on | S1 | open | |
-| M-07 | The personal cart is never touched by a plan | S1 | open | |
-| M-08 | All orders of a plan are tracked and reopened together, with what was really spent | S2 | open | |
+| M-01 | A plan of several kitchens can be chosen, edited, reviewed and ordered in one place | S1 | local | Page `/plans/:id`, made by "Order plan N" in Genie. `tests/mealplans.test.mjs`, `web/e2e/mealplans.spec.ts` |
+| M-02 | The plan is kept for its owner through navigation, reload and attempts, and nobody else reads it | S1 | local | Tables `meal_plans`, `meal_plan_parts` (0013), one owner. `tests/mealplans.test.mjs`: other people get 404 on every route |
+| M-03 | Each order is checked again on the server and approved on its own | S1 | local | Every kitchen goes through the same checkout as a cart, with its own question in `source_approvals`. `tests/mealplans.test.mjs` |
+| M-04 | Splitting never gets round the budget or the second approval above ₹2,000 | S1 | local | Ordered plus remaining stays within the plan's amount and the saved budget. Above ₹2,000 for the order or the whole plan each order asks twice. `tests/mealplans.test.mjs` |
+| M-05 | No duplicate order, also from two tabs or a repeated request | S1 | local | Unique `orders.plan_part_id`. `tests/mealplans.test.mjs` (five at once, two tabs), `web/e2e/mealplans.spec.ts` |
+| M-06 | One order placed and one failed is said honestly, with a safe way on | S1 | local | The failed kitchen says why and can be changed, left out or tried again. `tests/mealplans.test.mjs` |
+| M-07 | The personal cart is never touched by a plan | S1 | local | `tests/mealplans.test.mjs`, `web/e2e/mealplans.spec.ts`: cart version and food unchanged |
+| M-08 | All orders of a plan are tracked and reopened together, with what was really spent | S2 | local | Sums come from the orders, and a cancelled one gives its money back. Listed under Orders. `tests/mealplans.test.mjs`, `web/e2e/mealplans.spec.ts` |
 
 ### Conversation (4, 6, 7)
 
@@ -69,9 +69,9 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 |---|---|---|---|---|---|
 | G-01 | The group page is sparse and confusing | S2 | | open | |
 | G-02 | Everybody's dishes, quantities, prices and shares are shown, private limits are not | S1 | | open | |
-| G-03 | The host's own limit caps the whole group | S1 | `assess()` takes the smallest of the host's saved budget, the host's order limit and the group's budget | open | |
-| G-04 | A group limit above the saved budget needs the host's explicit yes, for this group only | S1 | | open | |
-| G-05 | Group checkout needs an empty personal cart | S1 | The group is copied into the host's cart | open | |
+| G-03 | The host's own limit caps the whole group | S1 | `assess()` takes the smallest of the host's saved budget, the host's order limit and the group's budget | local | The group's own limit counts, not the host's amount for one of their orders. `tests/groups.test.mjs` |
+| G-04 | A group limit above the saved budget needs the host's explicit yes, for this group only | S1 | | local | `group_orders.authorized_paise`, set by the host on the site only. The profile stays as it is. `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
+| G-05 | Group checkout needs an empty personal cart | S1 | The group is copied into the host's cart | local | A locked group is ordered from itself, at `/group/:id/checkout`. `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
 | G-06 | "Use this plan" seems to do nothing | S2 | | open | |
 | G-07 | Suggestions are easy to see, and their states are told | S2 | | open | |
 | G-08 | Three people in three separate browsers | S2 | | open | |

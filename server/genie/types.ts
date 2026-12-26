@@ -161,6 +161,7 @@ export type TurnResult = {
       its source and times, and only there when it was used. says is the sentence in the reply that explains it. */
   weather?: { by: 'person' | 'provider', sky?: Marked, says: string, dishes: string[], report?: Weather },
   /** An earlier order as it is today. add: what a yes would put in the cart, at these prices. */
+  /** The meal plan that was made of a compared plan. It is reviewed and ordered on its own page. */ plan_id?: string,
   repeat?: RepeatPlan & { chosen: string[], add: Adding[] },
   /** What was recorded when an order was placed. */
   receipt?: { order_id: string, placed_at: string, cancelled: boolean, restaurant: { id: string, name: string }, receipt: Receipt | null },
