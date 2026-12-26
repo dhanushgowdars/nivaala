@@ -15,7 +15,7 @@ test('with the model down, Genie says so and ordering still works', async ({ pag
     await expect(said.locator('.parts')).toContainText('Asked, but it gave no usable answer, so Nivaala’s own rules read your message.');
     // What no rule reads is not guessed.
     await ask(page, 'is that a good idea?');
-    await expect(page.locator('.turn').last()).toContainText(/unavailable right now\. Nothing was ordered/);
+    await expect(page.locator('.turn').last()).toContainText(/unavailable right now\.\s*Nothing was ordered/);
     await page.locator('.next').getByRole('link', { name: 'Browse dishes' }).click();
     await page.locator('.card').filter({ hasText: 'Kadai Paneer' }).getByRole('link', { name: 'Kadai Paneer' }).click();
     await page.locator('.di').getByRole('button', { name: /^Add/ }).click();

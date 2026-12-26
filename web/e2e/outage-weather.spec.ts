@@ -17,6 +17,8 @@ test('an answer that a report shaped names the source beside it', async ({ page 
   await expect(page.locator('.turn').last()).not.toContainText('Nothing I found');
   await page.setViewportSize({ width: 360, height: 740 });
   await fits(page);
+  // The bars lie over whatever is scrolled behind them, so the size of links is measured at the end of the page.
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await healthy(page);
   if (process.env.SKY_SHOTS) await page.screenshot({ path: process.env.SKY_SHOTS + '/sky-meal-phone.png', fullPage: true });
   await page.request.post('/__test/weather', { data: { city: 'Pune' } });
