@@ -242,17 +242,31 @@ Findings U-01 and on are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1d-
 | Dish, person, number and price stay together (C01, C02) | TESTED, the reported fault was not reproduced | `tests/checkout.test.mjs` |
 | An address in Mandya and about 60 more towns is noticed (C04) | TESTED | `tests/checkout.test.mjs` |
 | Backup of production, 0009 to 0015 and the way back on copies | TESTED on copies, Neon unchanged | [RELEASE](RELEASE.md#the-next-release-migrations-0009-to-0015) |
-| Diagnosis with the genuine model, 10 requests | Done, faults **open** | [EVALUATION](EVALUATION.md#diagnosis-with-the-genuine-model-stage-a) |
+| Diagnosis with the genuine model, 10 requests | Done, its faults are corrected in Stage B | [EVALUATION](EVALUATION.md#diagnosis-with-the-genuine-model-stage-a) |
 
-Open from it, in this order:
+### Genie before the baseline (Stage B, 27 December)
 
-- [ ] Genie refuses "put two of it in my cart" although the model asked for exactly that.
-- [ ] "Skip desserts" becomes a search for dessert, and words such as "crunchy" delete the dish.
-- [ ] Two cuisines in one meal: the planner answers before the model is asked, and has no field for cuisines.
-- [ ] Tastes and textures (chatpata, crunchy, tangy) are unknown to the tools and to the fallback.
-- [ ] Hindi letters inside a Hinglish answer. Hindi letters without a model are not read.
-- [ ] The grader of the acceptance evaluation looks for a tool called `search_dishes`, which does not exist. No new accuracy is published before that is corrected.
-- [ ] The other [corrections of the owner](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december).
+TESTED on this computer with recorded and scripted models and without any model. No request to a genuine model, nothing on Neon, nothing deployed, no migration, eight MCP tools as before. Numbers: [EVALUATION](EVALUATION.md#genie-before-the-baseline-stage-b).
+
+| Fault | Correction | Evidence |
+|---|---|---|
+| Genie refused "put two of it in my cart" although the model asked for exactly that | An add is judged by what the person said about adding and about the number. A number the person never said is asked about | `tests/reliability.test.mjs`, replay of D6 |
+| A price for one dish stopped two of it | "A biryani under 300, put two of it in" limits each biryani. A limit of the order still holds | `tests/reliability-off.test.mjs` |
+| "Skip desserts" searched for dessert, and "crunchy" deleted the dish | Refusals are read before wishes, and a taste is no dish | `tests/reliability.test.mjs`, replay of D1 |
+| Taste and texture unknown | One table of kinds of food in `server/commerce/taxonomy.ts`. Every answer that uses it says that menus do not record taste | Same |
+| Two cuisines in one meal | They become a plan of two kitchens, and a cuisine the city lacks is named | `tests/reliability-off.test.mjs`, replay of D7 |
+| A sentence was looked up as a dish | It is read again as a wish, or the person is asked | Same |
+| Hindi letters were not read without a model | `server/genie/script.ts` turns them into the words the rules know | Same, and measured apart |
+| Limits that slipped through: "twelve hundred", "200 each" for a group, "-2" plates, dairy in "jisme dairy ho wo mat dikhao" | All are heard | Same |
+| An expired approval was only refused by the server | The conversation refuses it too and previews again | The bank's `preview.expired` |
+| The grader looked for a tool that does not exist | Corrected before anything was measured | `scripts/evaluation/acceptance/judge.mjs` |
+
+Open:
+
+- [ ] The genuine model has not run with any of this.
+- [ ] The held-out 200 of the independent bank. Closed until the owner opens it.
+- [ ] What still fails is listed in [EVALUATION](EVALUATION.md#genie-before-the-baseline-stage-b).
+- [ ] The other [corrections of the owner](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december), C08, C09 and C14 among them. Stage B did not touch the pages.
 
 ## Integration and quality (9A)
 

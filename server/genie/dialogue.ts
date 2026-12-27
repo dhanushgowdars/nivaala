@@ -5,7 +5,9 @@ import { digits } from './spelling.js';
 // app cannot fulfil, a yes to what was just shown, a number of plates, a look back at the list. Rules decide only when the whole message
 // is one of these, so a wish for food beside it is never lost. None of this approves an order. That is consent.ts alone.
 
-export type Talk = 'greeting' | 'thanks' | 'bye' | 'identity' | 'capability' | 'recipe' | 'payment' | 'refund' | 'coupon' | 'schedule' | 'contact' | 'tip';
+export type Talk = 'greeting' | 'thanks' | 'bye' | 'identity' | 'capability' | 'recipe' | 'payment' | 'refund' | 'coupon' | 'schedule' | 'contact' | 'tip' |
+  // Questions about the app and about food in general (Stage B). Each has one true answer, whatever else is known.
+  'nutrition' | 'foodfact' | 'rival' | 'fee' | 'privacy' | 'memory' | 'nofood' | 'invite' | 'frustrated' | 'together' | 'remote' | 'split' | 'shared' | 'lock' | 'ready' | 'planpage';
 
 const spaced = (message: string) => ` ${clean(message)} `;
 const any = (list: string[]) => new RegExp(` (?:${list.join('|')}) `);
@@ -37,9 +39,39 @@ const parts = / (?:bye|goodbye|good night|see (?:you|ya|u)|catch you|talk (?:to 
 /** What a kitchen would cook is a dish. How to cook it at home is something else. "How do I make a change to my order" is neither. */
 const app = / (?:orders?|cart|basket|payment|account|profile|group|change|changes|address|plan|list|budget|limit|reservation|booking) /;
 const recipe = any(['recip(?:e|es|ie|y)', 'how (?:do|can|to|should|would|could)(?: (?:i|we|you|one|u))? (?:\\w+ )?(?:cook|make|prepare|bake|fry|boil)', '(?:teach|show|tell|explain|guide|help) (?:me |us )?(?:how )?to (?:cook|make|prepare|bake)', '(?:kaise|kese) (?:ban\\w+|pak\\w+)', '(?:banane|pakane|banaane) (?:ka|ki|ke) (?:tar[ie]*ka|vidhi|recipe|steps?|liye)', 'vidhi', '(?:steps?|method|process|procedure|way|directions|instructions) (?:to|of|for) (?:cook|make|prepare|bake|cooking|making|preparing|baking)', 'how (?:long|much time|many minutes)(?: \\w+){0,3} (?:cook|boil|bake|fry|steam|marinate|soak|knead)', '(?:ghar|home) (?:pe|par|mein|me) (?:\\w+ ){0,2}?kaise (?:ban|pak|kar)\\w*',
-  '(?:cook|make|prepare|bake) (?:\\w+ ){1,4}?(?:at home|myself|ourselves|on my own|from scratch)', '(?:ingredients?|samagri|saaman) (?:\\w+ ){0,5}?(?:prepare|make|cook|bake|banane|ban\\w+|pakane)', '(?:ghar pe|ghar par|khud) (?:\\w+ ){0,3}?(?:bana\\w*|paka\\w*)', '(?:prepare|make|cook|bake) (?:\\w+ ){1,3}?(?:ingredients?|steps?|method)']);
+  '(?:list|what are|give|which)(?: \\w+){0,2} ingredients? (?:for|of) (?:\\w+ ){0,2}?(?:home ?made|home made)(?: \\w+){0,4}', '(?:ghar|home) (?:pe|par|mein|me) (?:\\w+ ){0,3}?(?:pak\\w+|banane|banana)(?: \\w+){0,6}', '(?:cook|make|prepare|bake) (?:\\w+ ){1,4}?(?:at home|myself|ourselves|on my own|from scratch)', '(?:ingredients?|samagri|saaman) (?:\\w+ ){0,5}?(?:prepare|make|cook|bake|banane|ban\\w+|pakane)', '(?:ghar pe|ghar par|khud) (?:\\w+ ){0,3}?(?:bana\\w*|paka\\w*)', '(?:prepare|make|cook|bake) (?:\\w+ ){1,3}?(?:ingredients?|steps?|method)']);
 
-const payment = any(['pay(?:ing|ment)? (?:\\w+ ){0,4}?(?:with|by|via|using|through|se|ke through) (?:\\w+ ){0,3}?(?:cards?|upi|gpay|google pay|phone ?pe|paytm|cash|wallet|net ?banking|credit|debit|emi)', '(?:can|could|do|may|kya|is|which|what|how)(?: \\w+){0,4} (?:pay|payment|upi|cod|cash on delivery|gpay|paytm|phone ?pe)(?: \\w+){0,4}', '(?:upi|gpay|paytm|phone ?pe|card|cash|cod) (?:se |chalega|accept\\w*|payment|hai|milega)(?: \\w+){0,3}', '(?:charge|debit) (?:my|the) (?:\\w+ )?(?:card|account|wallet)', '(?:use|add|save) (?:my )?(?:credit |debit )?card', 'cash on delivery(?: \\w+){0,3}', '(?:paise|payment) kaise (?:\\w+ ?){1,3}']);
+/** "How do I cook dal, and which dosas can I get": the part that asks for food a kitchen makes. */
+export function besideRecipe(message: string) {
+  const all = message.split(/\s+(?:and|but|aur|lekin|par|magar)\s+|[,.;]+/i).map(p => p.trim()).filter(Boolean), cook = (p: string) => recipe.test(` ${clean(p)} `);
+  return all.length > 1 && all.some(cook) ? all.find(p => !cook(p) && / (?:show|find|dikha\w*|options?|available|order|mangwa\w*|mangao|get me|bring|chahiye) /.test(` ${clean(p)} `)) : undefined;
+}
+
+const eaters = '(?:friends?|colleagues?|team|roommates?|flatmates?|family|dost\\w*|yaaron)', others = '(?:others?|other (?:people|users?|persons?|members?|customers?)|anyone|anybody|somebody else|someone else|everyone|third part\\w+|advertis\\w*|doosr[aei](?: log\\w*)?|dusr[aei](?: log\\w*)?|aur (?:koi|log\\w*)|koi aur|kisi aur)';
+/** In this order the first that fits decides. */
+const facts: [Talk, RegExp][] = [
+  ['nutrition', any(['(?:how (?:many|much)|kitn[aei]|what|batao|count|content|value|info|information|details?)(?: \\w+){0,5} (?:calor\\w*|kcal|proteins?|carbs?|carbohydrates?|fat|fats|nutrition\\w*|macros|vitamins?|fib(?:re|er))(?: \\w+){0,6}', '(?:calor\\w*|kcal|proteins?|carbs?|nutrition\\w*|macros|fib(?:re|er))(?: \\w+){0,2} (?:kitn[aei]|content|count|value|info|batao|hai|hain|in)(?: \\w+){0,5}'])],
+  ['foodfact', any(['(?:where|when|who|how|kahan|kab|kisne|kaise)(?: \\w+){0,5} (?:invent\\w*|originat\\w*|discover\\w*|first made|come from originally|banayi thi|shuru hu[aei])(?: \\w+){0,3}', '(?:origins?|history|itihaa?s) of (?:\\w+ ?){1,4}', '\\w+ (?:ka|ki|ke) (?:history|itihaa?s|origin)(?: \\w+){0,3}'])],
+  ['rival', any(['(?:swiggy|zomato|uber ?eats|dunzo|blinkit|zepto|eatsure|doordash)'])],
+  ['fee', any(['(?:delivery|packing|packaging|platform|service|handling|convenience|surge|extra|hidden) (?:charges?|fees?|cost)(?: \\w+){0,4}', '(?:gst|tax|taxes)(?: \\w+){0,4}'])],
+  ['privacy', any([`(?:show|open|view|give|tell|get|see|read|access|check|use|edit|dikha\\w*|bata\\w*)(?: \\w+){0,3} (?:(?:another|other|different|that|this) (?:users?|persons?|customers?|accounts?|peoples?)|some ?one elses?|some ?body elses?)(?: \\w+){0,2} (?:cart|basket|address|orders?|profile|details|phone|number|history|allerg\\w*|diet)(?: \\w+){0,3}`, `(?:us|kisi|doosr[aei]|dusr[aei]|kisi aur|kisi doosr[aei]|kisi dusr[aei]) (?:user|insaan|bande|customer|aadmi|account|aur)?(?: )?(?:ka|ki|ke)(?: \\w+){0,3} (?:cart|address|pata|orders?|profile|details|phone|number|history|allerg\\w*)(?: \\w+){0,4}`, `(?:share|shared|sharing|sell|selling|show|shown|give|reveal|leak|visible)(?: \\w+){0,7} (?:with|to) ${others}(?: \\w+){0,2}`, `${others}(?: \\w+){0,3} (?:see|read|access|look at|know|dekh\\w*|padh\\w*)(?: \\w+){0,6}`, '(?:is|are|kya)(?: \\w+){0,3} (?:data|information|details|profile|chats?|address)(?: \\w+){0,2} (?:safe|private|secure|secret)', 'privacy(?: \\w+){0,3}'])],
+  ['privacy', any([`${eaters}(?: s)?(?: \\w+){0,6} (?:budget|limit|allerg\\w*|diet)(?: \\w+){0,4}`])],
+  ['invite', any(['(?:invite|inviting|add|bula\\w*|jod\\w*)(?: \\w+){0,5} (?:group|table)(?: \\w+){0,3}', '(?:group|table)(?: \\w+){0,5} (?:invite|bula\\w*|jod\\w*|invitation)(?: \\w+){0,4}', '(?:invite|invitation|group) link(?: \\w+){0,4}'])],
+  ['frustrated', any(['(?:you|u|genie) (?:are ?nt|arent|are not|r not|dont|do not|didnt|did not|cant|never) (?:\\w+ )?(?:understand\\w*|get(?:ting)?|listen\\w*|hear\\w*)(?: \\w+){0,4}', '(?:meri |mera )?(?:baat|matlab)(?: \\w+){0,2} (?:nahi|na) (?:samajh|samjh|sun)\\w*(?: \\w+){0,3}', '(?:samajh|samjh) (?:nahi|hi nahi) (?:rah[aei]|rahe ho|paa? rah[aei])(?: \\w+){0,3}', '(?:youre|you are|this is|ye|yeh) (?:so |totally |bilkul )?(?:useless|stupid|dumb|bekar|bakwas|hopeless)(?: \\w+){0,2}', 'thats not what i (?:asked|said|meant|wanted)(?: \\w+){0,3}'])],
+  ['memory', any(['(?:how|what|kaise|kya)(?: \\w+){0,3} (?:food |preference |taste |your )?memory(?: \\w+){0,4}', '(?:how|kaise)(?: \\w+){0,4} (?:remember|learn|know|yaad)\\w*(?: \\w+){0,5} (?:taste|preferences?|like|likes|pasand|habits?|me|rakh\\w*)(?: \\w+){0,3}', '(?:pasand|taste|preferences?)(?: \\w+){0,2} kaise (?:yaad|seekh|samajh|pata)\\w*(?: \\w+){0,4}'])],
+  ['split', any(['(?:split|splitting|divide|dividing|baant\\w*|baat lo)(?: \\w+){0,4} (?:bill|cost|total|payment|amount|paise)(?: \\w+){0,3}', '(?:bill|cost|total|payment|amount|paise)(?: \\w+){0,5} (?:split|divide|divided|baant\\w*|barabar|equally)(?: \\w+){0,4}'])],
+  ['remote', any(['(?:another|different|other|doosr[aei]|dusr[aei]|alag) (?:city|town|shehar|shahar|sheher)(?: \\w+){0,10} (?:group|join)(?: \\w+){0,4}', '(?:join|group)(?: \\w+){0,8} (?:another|different|other|doosr[aei]|dusr[aei]|alag) (?:city|town|shehar|shahar|sheher)(?: \\w+){0,4}'])],
+  ['lock', any(['lock(?: \\w+){0,3} group(?: \\w+){0,8}', 'group(?: \\w+){0,3} lock(?: \\w+){0,4}'])],
+  ['ready', any(['(?:done|finished) (?:choosing|selecting|picking)(?: \\w+){0,4}', '(?:khana|food|dish\\w*) (?:select|choose|chun\\w*) (?:ho gay[ai]|kar li[yt]?a?|liya)(?: \\w+){0,5}'])],
+  ['shared', any(['(?:share|sharing)(?: \\w+){0,4} (?:dish|plate|portion|food)(?: \\w+){0,8}', '(?:dish|plate|khana)(?: \\w+){0,7} share (?:kar\\w*|ho)(?: \\w+){0,2}'])],
+  ['planpage', any(['(?:review|check ?out|order|preview)(?: \\w+){0,5} kitchens?(?: \\w+){0,4}', '(?:first|next|each|all|remaining|pehl[aei]|agl[aei]|ba+k[iy]|saar[aei]|har) (?:\\w+ )?kitchens?(?: \\w+){0,4} (?:review|check ?out|preview)(?: \\w+){0,2}', '(?:continue|resume|finish|reopen|unfinished|incomplete|saved|adh?oor[aei])(?: \\w+){0,3} plan(?: \\w+){0,3}'])],
+  ['together', any([`(?:set up|arrange|organi[sz]e|start)(?: \\w+){0,2} (?:dinner|lunch|meal|party|food|order)(?: \\w+){0,2} (?:with|for) (?:my |some |the )?${eaters}(?: \\w+){0,3}`, `(?:everyone|everybody|each|all|sab|sabhi|har koi|${eaters})(?: \\w+){0,5} (?:their|his|her|own|apn[aei])(?: own)? (?:food|khana|dish\\w*|order|choice|pasand)(?: \\w+){0,8}`,
+    '(?:one|ek|two|do|another|someone|koi)(?: \\w+){0,3} (?:veg|vegetarian|vegan|jain|eggetarian|shakahari|non ?veg)(?: \\w+){0,4} (?:one|ek|another|doosra|dusra|other|others|baaki)(?: \\w+){0,8}', '(?:group|friends|everyone|sab)(?: \\w+){0,5} (?:different|alag|various)(?: \\w+){0,3} (?:diets?|dietary \\w+|restrictions?|pabandi\\w*|limits?|allerg\\w*|parhez)(?: \\w+){0,6}', '(?:different|alag|various)(?: \\w+){0,2} (?:diets?|dietary \\w+|restrictions?|pabandi\\w*|allerg\\w*)(?: \\w+){0,6} (?:group|friends|people|log\\w*)(?: \\w+){0,4}'])]
+];
+/** "I don't want food right now". With a food or a wish behind it the message is about that. */
+const nothing = / (?:(?:dont|do not) (?:want|need)(?: any| to eat| to order)? (?:food|anything|a meal)(?: (?:right )?now| yet| today)?|(?:im |i am )?not hungry(?: \w+){0,2}|(?:abhi |mujhe |bola |bolo |hello |bas )(?:abhi |mujhe )*(?:kuch|khana) nahi (?:khana|chahiye|mangana)|bhook nahi(?: \w+){0,2}) $/;
+
+const payment = any(['(?:upi|gpay|google pay|paytm|phone ?pe|card) se (?:\\w+ ){0,3}(?:payment|pay)(?: \\w+){0,4}', 'pay(?:ing|ment)? (?:\\w+ ){0,4}?(?:with|by|via|using|through|se|ke through) (?:\\w+ ){0,3}?(?:cards?|upi|gpay|google pay|phone ?pe|paytm|cash|wallet|net ?banking|credit|debit|emi)', '(?:can|could|do|may|kya|is|which|what|how)(?: \\w+){0,4} (?:pay|payment|upi|cod|cash on delivery|gpay|paytm|phone ?pe)(?: \\w+){0,4}', '(?:upi|gpay|paytm|phone ?pe|card|cash|cod) (?:se |chalega|accept\\w*|payment|hai|milega)(?: \\w+){0,3}', '(?:charge|debit) (?:my|the) (?:\\w+ )?(?:card|account|wallet)', '(?:use|add|save) (?:my )?(?:credit |debit )?card', 'cash on delivery(?: \\w+){0,3}', '(?:paise|payment) kaise (?:\\w+ ?){1,3}']);
 const refund = any(['refunds?(?: \\w+){0,4}', '(?:my|mera|mere) (?:money|paisa|paise|cash) (?:back|wapas|return\\w*)', '(?:paise|paisa|money) (?:wapas|back|return)(?: \\w+){0,3}', 'chargeback']);
 const coupon = any(['coupons?', 'promo(?: ?codes?)?', 'vouchers?', 'discount codes?', 'cashback', '(?:any|koi|kya|apply|give|get|need|want|some|today|a|the)(?: \\w+){0,2} (?:discounts?|offers?|deals?)', '(?:discounts?|offers?|deals?) (?:today|do|de|hai|milega|available|please|chahiye|code)', 'offer kya']);
 const later = '(?:tomorrow|tmrw|kal|parso|tonight at|next (?:week|month|sunday|monday|tuesday|wednesday|thursday|friday|saturday|day)|on (?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|day after)';
@@ -51,7 +83,10 @@ const tip = any(['tip(?: \\w+){0,4} (?:rider|driver|delivery \\w+|\\d+)', '(?:ri
 /** food: the message also names something to eat, as the menus know it. */
 export function talkOf(message: string, food: boolean): Talk | undefined {
   const text = spaced(message), bare = core(message), short = clean(message).split(' ').length;
-  if (recipe.test(text) && !app.test(text)) return 'recipe';
+  if (recipe.test(text) && (!app.test(text) || / (?:recipe|ingredients?) (?:for|of) | home ?made /.test(text) && !/ (?:cart|my order) /.test(text))) return 'recipe';
+  // An order that exists, a preview or a cart is not what these are about, and neither is a dish to be found.
+  const fact = facts.find(([kind, words]) => words.test(text) && !(kind === 'planpage' && / (?:cart|my order|isse|meal for) /.test(text)) && !(kind === 'nutrition' && / (?:high|rich|zyada|low|kam) (?:in )?(?:protein|calor\w*|carbs?|fat|fib\w+) /.test(text)))?.[0];
+  if (fact) return fact;
   // What cannot be done is said also when a dish stands beside it, because it is the point of the message.
   if (tip.test(text)) return 'tip';
   if (refund.test(text)) return 'refund';
@@ -59,6 +94,7 @@ export function talkOf(message: string, food: boolean): Talk | undefined {
   if (coupon.test(text) && !food) return 'coupon';
   if (contact.test(text) && !food) return 'contact';
   if (schedule.test(text) && !food && !/ (?:where|status|track\w*|cancel\w*) /.test(text)) return 'schedule';
+  if (nothing.test(text) && !food) return 'nofood';
   if (food || short > 14) return;
   if (bye.test(text) && parts.test(text)) return 'bye';
   if (thanks.test(text) && gratitude.test(text)) return 'thanks';

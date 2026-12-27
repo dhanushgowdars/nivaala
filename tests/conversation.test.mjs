@@ -717,7 +717,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     // The browser leaves while the edit runs. The turn finishes, and the retry does not add twice.
     let release;
     steps = [async () => { await new Promise(r => { release = r; }); return use('add_to_cart', { dish_id: 'D7001' }); }];
-    const lost = user.body('please add that masala one for me');
+    const lost = user.body('please add whatever has masala in it for me');
     const req = open(base + '/api/chat', { method: 'POST', headers: { ...user.headers, ...stream } });
     req.on('error', () => {});
     req.end(JSON.stringify(lost));

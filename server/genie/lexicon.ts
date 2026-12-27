@@ -1,17 +1,17 @@
 import { sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { foodOf, kindOf, type Suit } from '../commerce/taxonomy.js';
+import { foodOf, kindOf, type Feel, type Suit } from '../commerce/taxonomy.js';
 
 // The words Genie knows without a model (9C). The food comes from the catalogue itself: every name, its words, its kind and its category,
 // so a dish added tomorrow is known tomorrow. Written by hand are only words that no menu holds: how people speak of taste, hunger, price
 // and speed in English and Hinglish, and foods people ask for that no kitchen here sells, with what comes closest to them.
 
 /** What a word can say about food. */
-export type Notion = 'sweet' | 'hot' | 'mild' | 'filling' | 'light' | 'snacks' | 'cheap' | 'fast' | 'rated' | 'veg';
+export type Notion = 'sweet' | 'hot' | 'mild' | 'filling' | 'light' | 'snacks' | 'cheap' | 'fast' | 'rated' | 'veg' | 'salty' | 'meal' | Feel;
 const list = (text: string) => text.trim().split(/\s+/);
 const notions: Record<Notion, string[]> = {
   sweet: list(`sweet sweets sweetish sweetness dessert desserts sugary sugar meetha meethi meethe mithai mithaai mithas pudding chocolatey chocolaty chocolate decadent treat pastry confectionery cheeni shakkar`),
-  hot: list(`spicy spicier spice spices hot fiery teekha teekhi teekhe teekhapan tikha chatpata chatpati chatpate masaledar masaaledaar mirch mirchi mirchiwala chilli chillies chili chilies chilly peppery burn burns burning blazing sizzling jhannatedar jhaal zesty tangy`),
+  hot: list(`spicy spicier spice spices hot fiery teekha teekhi teekhe teekhapan tikha masaledar masaaledaar mirch mirchi mirchiwala chilli chillies chili chilies chilly peppery burn burns burning blazing sizzling jhannatedar jhaal`),
   mild: list(`mild milder mildest bland soothing gentle plain sada saada saadi pheeka pheeki`),
   filling: list(`filling heavy hearty substantial bhari starving famished ravenous stuffing feast`),
   light: list(`light lighter halka halki halke healthy healthier diet lean lowcal nutritious wholesome digestible greaseless poushtik sehatmand`),
@@ -19,7 +19,16 @@ const notions: Record<Notion, string[]> = {
   cheap: list(`cheap cheaper cheapest affordable inexpensive economical sasta sasti saste kifayati broke`),
   fast: list(`fast faster fastest quick quicker quickest quickly asap urgent urgently hurry jaldi turant fatafat jhatpat phataphat`),
   rated: list(`rated rating ratings popular reviewed`),
-  veg: list(`vegetarian shakahari`)
+  veg: list(`vegetarian shakahari`),
+  salty: list(`salty savoury savory namkeen namkin saltish`),
+  meal: list(`maincourse`),
+  crunchy: list(`crunchy crunch crispy crisp crispier crunchier kurkura kurkuri kurkure karara karari karare crackly`),
+  tangy: list(`tangy zesty sour sourish khatta khatti khatte chatpata chatpati chatpate khattameetha lemony tart`),
+  creamy: list(`creamy creamier malaidar makhmali velvety buttery smooth silky`),
+  soft: list(`soft softer fluffy spongy naram mulayam`),
+  fresh: list(`fresh refreshing taza taaza tazgi crisp-fresh`),
+  smoky: list(`smoky smokey grilled barbecue bbq tandoori charred`),
+  comforting: list(`comforting comfort cozy cosy homely homestyle gharelu soulful sukoon sukun`)
 };
 /** Words of several things at once, as families of the table in taxonomy.ts or as a name on the menus. */
 const kinds: Record<string, { families?: string[], dish?: string, category?: string }> = {
@@ -44,9 +53,9 @@ const ingredients = list('egg chicken fish prawn crab paneer');
 /** Dishes everybody knows. One that no menu has any more is still a food, and is said to be on none. */
 const usual = list('biryani dosa idli thali vada roll upma khichdi noodles paratha salad');
 /** Two words that are one. */
-const pairs: [RegExp, string][] = [[/\bice creams?\b/g, 'icecream'], [/\bpet bhar(?:ne)?(?: (?:ke|kar|wala|wali|jaye))?\b|\bbhar ?pet\b|\b(?:very|really|so|super|bahut|zor (?:ki|se)) (?:hungry|bhook\w*)\b/g, 'filling'], [/\bfinger foods?\b|\bchai (?:ke )?(?:saath|sath|time)\b|\btea ?time\b/g, 'snacks'],
+const pairs: [RegExp, string][] = [[/\bghar (?:jais[aei]|ka|ke|wal[aei]|ka sa) (?=(?:khan[ae]|khaana|food|taste|swad))|\b(?:home ?(?:style|cooked|like))\b|\blike home\b/g, 'comforting '], [/\bice creams?\b/g, 'icecream'], [/\bpet bhar(?:ne)?(?: (?:ke|kar|wala|wali|jaye))?\b|\bbhar ?pet\b|\b(?:very|really|so|super|bahut|zor (?:ki|se)) (?:hungry|bhook\w*)\b/g, 'filling'], [/\bfinger foods?\b|\bchai (?:ke )?(?:saath|sath|time)\b|\btea ?time\b/g, 'snacks'],
   [/\b(?:low|less) (?:fat|calorie|calories|cal|oil)\b|\bhealth food\b/g, 'healthy'], [/\bstreet ?foods?\b/g, 'streetfood'], [/\bsea ?food\b|\b(?:from|of) the (?:sea|ocean)\b|\bsamundar\w*(?: (?:ka|ki|ke|se))?\b/g, 'seafood'], [/\bsouth(?: ?indian)?\b/g, 'southindian'], [/\bnorth(?: ?indian)?\b/g, 'northindian'], [/\b(?:indo ?)chinese\b/g, 'chinese'],
-  [/\bsweet and sour\b|\bsweet corn\b/g, 'sour'], [/\bsweet tooth\b/g, 'sweet'], [/\bnon ?veg\w*\b/g, 'nonveg'], [/\b(?:low|kam) (?:price|budget|daam|paise)\b|\bbudget friendly\b|\bpocket friendly\b|\bpaisa vasool\b/g, 'cheap'], [/\bkam (?=(?:spicy|teekh|tikh|mirch))/g, 'less ']];
+  [/\bsweet corn\b/g, 'corn'], [/\bsweet and sour\b|\bkhatt[aei] meeth[aei]\b/g, 'khattameetha'], [/\b(?:main|proper) (?:course|dish|meal)s?\b/g, 'maincourse'], [/\bstreet ?style\b/g, 'streetfood'], [/\bsweet tooth\b/g, 'sweet'], [/\bnon ?veg\w*\b/g, 'nonveg'], [/\b(?:low|kam) (?:price|budget|daam|paise)\b|\bbudget friendly\b|\bpocket friendly\b/g, 'cheap'], [/\bkam (?=(?:spicy|teekh|tikh|mirch))/g, 'less ']];
 export const joinPairs = (text: string) => pairs.reduce((t, [pattern, word]) => t.replace(pattern, word), text);
 const areas: Record<string, string> = { chinese: 'chinese', streetfood: 'street food', southindian: 'south indian', northindian: 'north indian', punjabi: 'north indian', madrasi: 'south indian', healthy: 'healthy' };
 

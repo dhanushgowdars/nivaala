@@ -16,6 +16,7 @@ const patterns = [
   new RegExp(` (?:get|send|want|have|give|bring) (?:me )?(?:\\w+ ){0,4}?(?:${last}|usual) ${meal} (?:\\w+ ){0,2}?again `),
   new RegExp(` same (?:\\w+ )?(?:order|meal|thing|food|stuff) (?:as )?(?:${last}|before|yesterday|again) | same as (?:${last}|before|yesterday) | same (?:order|meal) (?:please )?(?:again|kar\\w*|mangwa\\w*) | order the same `),
   new RegExp(` (?:order|get|send|add|bring|mangwa\\w*) (?:me )?my usual | my usual (?:order )?(?:please|chahiye|mangwa\\w*|kar\\w*|de do) | usual (?:wala )?(?:order|khana) `),
+  new RegExp(` same (?:food|dish\\w*|items?|things?|order|meal) (?:as|like|from) (?:in |my |the )*${last} (?:\\w+ ){0,2}order | ${last} (?:\\w+ ){0,2}order (?:ka |ke |ki |wala |wali )*(?:khana|dish\\w*|food) (?:\\w+ )?(?:phir|fir|dobara|dikha\\w*|mangwa\\w*|again) `),
   new RegExp(` what (?:i|we) (?:had|ordered|got|ate) (?:${last} time|${last} week|before|yesterday) | (?:what|same as what) i (?:usually )?ordered ${again} `),
   new RegExp(` ${last} (?:wala |wali )?(?:order|khana) (?:\\w+ ){0,2}?(?:${again}|repeat|mangwa\\w*|bhej\\w*|chahiye|add|kar\\w*) `),
   new RegExp(` (?:wahi|wohi|same) (?:wala )?(?:order|khana|cheez) (?:\\w+ )?(?:${again}|kar\\w*|mangwa\\w*|bhej\\w*|chahiye|de do) | ${again} wahi | wahi ${again} `),

@@ -41,14 +41,16 @@ const durations = (message: string) => parts(message).flatMap(({ part, asks }) =
   return [...text.matchAll(new RegExp(` ${count} ?(?:min|mins|minutes?|minat) `, 'g'))].map(m => {
     const before = text.slice(0, m.index + 1), after = text.slice(m.index + m[0].length - 1);
     const longer = !/^ se zyada (?:nahi|na|mat) /.test(after) && (/ (?:over|above|after|least|since|(?<!no |not )more than|been|waiting|waited)(?: \w+)? $/.test(before) || /^ (?:ago|se zyada|se jyada|or more|baad) /.test(after));
-    const limit = !longer && (/ (?:within|under|below|less than|max|maximum|limit|deadline|at (?:the )?most|up ?to|by|not? (?:more|longer|later) than)(?: the next)? $| zyada se zyada $/.test(before) || /^ (?:se zyada (?:nahi|na|mat)|tak|ke (?:andar|under|bhitar|bheetar)|se kam|se pehle|max|maximum|(?:ka |ki )?(?:limit|deadline)|tops|at (?:the )?(?:most|max)|or (?:less|under|faster)|delivery|(?:mein|me) (?:chahiye|aa\w*|pahunch\w*|mil\w*|de do|la do)) /.test(after)
+    const limit = !longer && (/ (?:within|under|below|(?<!not )(?<!no )less than|max|maximum|limit|deadline|at (?:the )?most|up ?to|by|not? (?:more|longer|later) than)(?: the next)? $| zyada se zyada $| (?:within|under|below|max|maximum|limit|up ?to) (?:rs )?\d+ (?:rs |rupees? |rupaye )?(?:and|aur) $/.test(before) || /^ (?:se zyada (?:nahi|na|mat)|tak|ke (?:andar|under|bhitar|bheetar)|se kam|se pehle|max|maximum|(?:ka |ki )?(?:limit|deadline)|tops|at (?:the )?(?:most|max)|or (?:less|under|faster)|delivery|(?:mein|me) (?:chahiye|aa\w*|pahunch\w*|mil\w*|de do|la do)) /.test(after)
       || (/ in (?:the next )?(?:\d+ (?:to )?)?$/.test(before) || /^ (?:mein|me|main|mai) (?!nahi|mat)/.test(after)) && !otherwise(text, before, after));
-    return { value: (values[m[1]!] ?? Number(m[1])) + (m[2] ? 5 : 0), longer, asks, limit: limit && !asks };
+    // "Under 30 minutes" is less than 30, as "under ₹300" is less than 300. "Within 30" may be 30.
+    const strict = / (?:under|below|less than|faster than|sooner than)(?: the next)? $/.test(before) || /^ (?:se kam|se pehle) /.test(after);
+    return { value: (values[m[1]!] ?? Number(m[1])) + (m[2] ? 5 : 0) - (limit && !asks && strict ? 1 : 0), longer, asks, limit: limit && !asks };
   });
 });
 const stars = (message: string) => {
   const text = message.normalize('NFKC').toLowerCase();
-  const said = /\b(?:rated|ratings?|stars?)(?: (?:is|of|at least|above|over|minimum|min|more than|from))* ([1-5](?:\.\d)?)(?![\d.]*\s*(?:rs|₹|min))|\b([1-5](?:\.\d)?) ?(?:\+|plus|and above|or more|or higher)? ?(?:-? ?stars?|rating|rated)\b/.exec(text);
+  const said = /\b(?:rated|ratings?|stars?)(?: (?:is|of|at least|above|over|minimum|min|more than|from|kam se kam|should be|ho))* ([1-5](?:\.\d)?)(?![\d.]*\s*(?:rs|₹|min))|\b([1-5](?:\.\d)?) ?(?:\+|plus|and above|or more|or higher|or above|(?:ya|se) (?:upar|zyada|jyada|adhik))? ?(?:(?:ki |wal[aei] |kitchen |restaurant |dish )*)(?:-? ?stars?|ratings?|rated)\b/.exec(text);
   return said ? Number(said[1] ?? said[2]) : undefined;
 };
 
@@ -79,7 +81,7 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1;
 const quick = /\b(?:quick(?:ly|er|est)?|fast(?:er|est)?(?! food)|asap|urgent(?:ly)?|in a hurry|soon(?:est)?|turant|fatafat|phatafat|jhatpat|jaldi(?! nahi))\b(?<!not in a hurry)/i;
 const cheap = /\b(?:cheap(?:er|est)?|affordable|inexpensive|economical|low[- ]?(?:price|cost)\w*|(?:not|less) (?:too |very |so )?(?:expensive|costly)|sast[aei]\w*|(?:kam (?:daam|price|paise)|paise kam)|(?:mehe?ng|mahang)[aei] (?:wal[aei] )?(?:nahi|na|mat))\b/i;
 const loved = /\b(?:(?:best|top|highest|highly|well|good)[- ]?(?:rated|ratings?|reviewed|reviews)|popular|sabse acch?[aei])\b/i;
-const taste = /\b(?:spic\w*|mild\w*|hot|chill?i\w*|bland|teekh\w*|tikh\w*|mirch\w*)\b/i;
+const taste = /\b(?:spic\w*|mild\w*|hot|heat|kick|zing|fiery|masal[ae]dar|chatpat\w*|chill?i\w*|bland|teekh\w*|tikh\w*|mirch\w*)\b/i;
 const comparing = { price: /\b(?:cheaper|less expensive|sast[aei]\w*|lower)\b/i, time: /\b(?:faster|quicker|sooner|jaldi)\b/i };
 
 /** What the person said matters most: speed, price or rating. Undefined when they named none or several. */
@@ -90,7 +92,7 @@ export function preference(text: string): Order | undefined {
 }
 
 /** Splits what the model asked for into what the person's words support and what is only the model's own idea. */
-export function supported(input: Args, state: ConversationState, text: string): { args: Args, prefer: Args, dropped: string[] } {
+export function supported(input: Args, state: ConversationState, text: string, own?: Args): { args: Args, prefer: Args, dropped: string[] } {
   const message = respell(text);
   const args = { ...input };
   const prefer: Args = {};
@@ -121,6 +123,8 @@ export function supported(input: Args, state: ConversationState, text: string): 
   // "Quick" or "cheap" without a number asks for an order, not for a limit.
   // It decides, whatever order the model had in mind.
   args.mode = ranking(message)?.order ?? preference(message) ?? args.mode;
+  // What the model read out of wording no rule knows comes first in the list. It hides nothing.
+  for (const key of ['suits', 'exclude_families', 'exclude_dish'] as const) if (own?.[key]) prefer[key] = own[key];
   if (args.mode === undefined) delete args.mode;
   // "Options" and "cheapest" are how people talk. As the name of a dish they find nothing, or the wrong thing.
   if (args.dish) { args.dish = foodOnly(args.dish); if (!args.dish) delete args.dish; }

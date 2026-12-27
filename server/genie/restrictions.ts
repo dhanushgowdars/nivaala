@@ -3,7 +3,7 @@ import { stricter } from '../commerce/limits.js';
 import { compatible } from '../commerce/search.js';
 import { replies, type Replies } from './replies.js';
 import { revised } from './interpret.js';
-import { limitScope, perDish } from './understand.js';
+import { limitScope, oneOfMany, perDish, people } from './understand.js';
 import { plain, respell } from './spelling.js';
 import type { Diet, Restrictions } from './types.js';
 
@@ -14,16 +14,20 @@ export { stricter };
 
 function statedDiet(text: string): Diet | undefined {
   const words = text.replace(/\b(non[ -]?veg(etarian)?|not (a )?(pure )?(veg|vegetarian|jain))\b/g, ' ');
-  const meatless = /\b(no (meat|chicken|non[ -]?veg)|without meat|(non[ -]?veg|meat|gosht) (?:(?:bilkul|to|bhi|khana) )?(nahi|mat))\b/.test(text);
+  const flesh = '(?:non[ -]?veg(?:etarian)?|meat|gosht)', and = '(?: (?:aur|ya|or|and) (?:fish|machh?li|chicken|egg|eggs|anda|ande))?';
+  const meatless = new RegExp(`\\b(?:no (?:${flesh}|chicken)|without (?:any )?${flesh}|(?:avoid|skip|nothing|not) (?:any |the |all )?${flesh}|(?:dont|do not|cant|cannot|never|wont) (?:\\w+ ){0,2}?(?:want|eat|like|have|need|take|touch)(?: (?:to|any|eat|have|the|a|order))* ${flesh}|${flesh}${and} (?:(?:bilkul|to|bhi|khana|khata|khati) )*(?:nahi|mat))\\b`).test(text) && !/\b(?:dont|do not) (?:mind|avoid|skip)\b/.test(text);
+  // "Anda chalega, lekin meat nahi" draws the line at eggs.
+  const eggs = /\b(?:anda|ande|eggs?) (?:(?:is|are|to|toh|bhi|sab|hai) )*(?:chaleg[ai]|chalte|chalta|ok|okay|fine|allowed|theek|khat[aie]|kha (?:leta|leti|sakt[ai]))\b|\b(?:i |only |but |can |do )*(?:eat|have|take) eggs?\b(?<!(?:dont|not|never|cant|cannot) (?:eat|have|take) eggs?)/.test(text) && !/\b(?:anda|ande|eggs?) (?:(?:bhi|to|bilkul) )*(?:nahi|mat)\b/.test(text);
   return stricter(/\bjain\b/.test(words) ? 'jain' : undefined,
     // "veg biryani" names a dish. It is a filter for that search, not a lasting diet.
-    meatless || /\b(vegetarian|vegan|shakahari|(pure|only|sirf|am|main|hoon) veg|veg (hoon|hi|only|khata|khati))\b/.test(words) ? 'veg' : undefined,
-    /\beggetarian\b/.test(words) ? 'eggetarian' : undefined);
+    meatless && !eggs || /\b(vegetarian|vegan|shakahari|(pure|only|sirf|am|main|hoon) veg|veg (hoon|hi|only|khata|khati))\b/.test(words) ? 'veg' : undefined,
+    meatless && eggs || /\beggetarian\b/.test(words) ? 'eggetarian' : undefined);
 }
 
 /** Every amount the text gives as a limit, and what it covers. Words straight after an amount decide for that amount alone. */
 function statedAmounts(text: string) {
-  const money = text.replace(/\b\d+\s*(ghant[aei]|hours?|min|mins|minutes?|minat|km|kms|star|stars|people|log|persons?)\b/g, ' ');
+  // Two hundred beside so many minutes is an amount: "do sau aur 25 minute ki limit".
+  const money = text.replace(/(?<![\d.,])([1-9]\d{2,3})\s+(?=(?:aur|and)\s+\d{1,2}\s*min)/g, '$1 tak ').replace(/\b\d+\s*(ghant[aei]|hours?|min|mins|minutes?|minat|km|kms|star|stars|people|log|persons?)\b/g, ' ');
   const currency = 'bucks?|rup(?:ees?|aye|ay|aiye|ey?|iy[ae]|y[ae])';
   const amount = `(?:₹|rs\\.?|inr)?\\s*((?:\\d{1,3}(?:,\\d{2,3})+|\\d{2,7})(?:\\.\\d{1,2})?)(?:\\s*(?:/-|rs\\.?|${currency}|inr))?`;
   const limits = new Map<number, { paise: number, scope?: 'dish' | 'order' }>();
@@ -53,10 +57,12 @@ function statedAmounts(text: string) {
   read('\\b(?:up ?to|within|max(?:imum)?|at most|not more than|no more than|not over|not above|spend(?:ing)?(?: only| just)?|afford(?: only| just)?|stay (?:under|below|within)|budget(?: is| of| hai)?)\\s+' + amount, false);
   read(amount + '\\s*(?:tak|ke (?:andar|under|bhitar)|max(?:imum)?|tops|at (?:the )?most|or (?:less|under|below)|and (?:under|below)|between (?:us|the)|(?:ka )?budget)\\b', false);
   read('(?:<|≤)\\s*=?\\s*' + amount, false);
+  // "150 is all I have", "150 hi hai mere paas".
+  read(amount + '\\s*(?:is|are|hi) (?:all (?:that )?(?:i|we)(?: have|ve got| can spend)|hain? (?:mere|hamare) paas)', false);
   // "Between 200 and 300", "200 to 300 rupees", "400 limit". The lower amount is no limit here, and only the upper one can be kept.
   read('\\b(?:between|from)\\s+(?:₹|rs\\.?|inr)?\\s*\\d{2,7}\\s*(?:and|to|se|-|–|aur)\\s*' + amount, false);
-  read('(?<![\\d.,])\\d{2,7}\\s*(?:to|-|–|se)\\s*(?=\\d{3})' + amount + '(?!\\s*(?:min|se|ghant))', false);
-  read(amount + '\\s*(?:(?:is |as |ka |ki |hai |rupees? )*(?:the |my |meri )?(?:limit|cap|ceiling)|ke beech)\\b', false);
+  read('(?<![\\d.,])\\d{2,7}\\s*(?:to|-|–|se)\\s*(?=(?:₹|rs\\.?|inr)?\\s*\\d{3})' + amount + '(?!\\s*(?:min|se|ghant))', false);
+  read(amount + '\\s*(?:(?:is |as |ka |ki |hai |aur |and |rupees? )*(?:the |my |meri )?(?:limit|cap|ceiling)|ke beech)\\b', false);
   // Three digits or a currency make a number an amount here. "I have 450", "dosa for 150", and an amount that is a clause of its own.
   const money_ = '(?=(?:₹|rs\\.?|inr)?\\s*\\d{3}|(?:₹|rs)|\\d+\\s*(?:rs|rup|bucks))';
   read('\\b(?:i|we|ive|weve|ill)(?: only| just)?(?: have| got|)(?: got)?(?: only| just)?\\s+(?<=(?:have|got|ive|weve)(?: only| just)?\\s+)' + money_ + amount, false);
@@ -67,7 +73,10 @@ function statedAmounts(text: string) {
     read('(?<!\\b(?:above|over|than|least|min|minimum|costs?|is|was|are|at|from|starting|exceeds?|its|priced|paid|pay)\\s*(?:₹|rs\\.?|inr)?\\s*)(?<![\\d.,])' + amount + '(?=\\s*' + perDish + '(?!\\s*(?:se (?:zyada|jyada|upar)|or more|and (?:above|up)|plus)))', false, true);
   if (!/^\s*(?:is|are|was|does|do|why|how|what|kya)\b/.test(money))
     read('(?<!\\b(?:above|over|than|least|min|minimum|costs?|is|was|are|at|exceeds?|its|paid|pay)\\s*(?:₹|rs\\.?|inr)?\\s*)(?<![\\d.,])' + amount + '(?=\\s*(?:in )?(?:total|all|altogether|overall)\\b)', false, true);
-  const scope = limitScope(rest);
+  // "Dinner for three at 200 each" and "teen log, 200 per head": the share of everybody who eats.
+  read('(?<!\\b(?:above|over|than|least|min|minimum|costs?|paid|pay)\\s*(?:₹|rs\\.?|inr)?\\s*)(?<![\\d.,])(?=(?:₹|rs\\.?|inr)?\\s*\\d{3})' + amount + '(?=\\s*(?:per (?:person|head|banda)|a head|each person' + (people(text) ? '|each\\b' : '') + '|(?:har|prati|ek) (?:bande|aadmi|insaan|person|vyakti)))', false, true);
+  // "Find a biryani under 300 and put two of it in": the amount is what one of them may cost, because one was described and more than one is wanted.
+  const scope = limitScope(rest) ?? (oneOfMany(rest) ? 'dish' : undefined);
   const lowest = (kind: 'dish' | 'order') => [...limits.values()].filter(l => (l.scope ?? scope ?? 'order') === kind).map(l => l.paise).sort((a, b) => a - b)[0];
   return { cap: lowest('order'), each: lowest('dish'), unclear: ![...limits.values()].some(l => l.scope === 'order') && scope !== 'order' || undefined };
 }

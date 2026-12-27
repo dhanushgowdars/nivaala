@@ -46,6 +46,10 @@ const adverb = '(?: (?:ever|really|usually|normally|actually|even|also|personall
 const some = '(?: (?:me|us|it|any|anything|something|some|food|foods|dish|dishes|items?))*(?: (?:with|containing|that has|that have|having|made with|made of|in it))?';
 /** Phrases that say the same become one cue. What only sounds like a restriction goes first. */
 const cues: [RegExp, string][] = [
+  // "Jisme dairy ho wo mat dikhao": the "wo" is the food just named.
+  [/\b(?:ho|hoti?|hota|hai) (?:\| )?(?:wo|woh|vo|unko|usko|unhe|use|usse|aisa|aisi) (?=(?:\w+ ){0,2}(?:mat|nahi|nahin|na|hata\w*|nikal\w*)\b)/g, ' '], [/\bnikaal/g, 'nikal'], [/\b(wal[aei]) khan[ae]\b/g, '$1'],
+  // "Do not list milk", "jinme doodh likha hai": what a menu lists is what is in it.
+  [/\b(?:do not|dont|does not|doesnt|not) (?:list|lists|mention|declare|show|contain|include)s?\b/g, 'without'], [/\b(?:that|which) (?:list|lists|mention|mentions|contain|contains|include|includes|have|has)\b|\blisting\b|\b(?:jin|jis)(?:me|mein|ke|ki)?\b|\b(?:likh[aie]|listed|unhe|unko|usko)\b/g, ' '],
   [/\bpeanut butter\b/g, 'peanut'], [/\b(almond|soya?|coconut|oat) milk\b/g, '$1'],
   [/\b(?:dont|do not) have (?:any |an? )?(?:\w+ ){0,2}(?:allerg(?:y|ies)|intolerances?)\b|\bhave no (?:\w+ ){0,2}(?:allerg(?:y|ies)|intolerances?)\b|\bno (?:known |food )?allergies\b/g, ' , '],
   [/\bno longer (?=allergic|intolerant|sensitive)/g, 'not '], [/\b(?:dont|do not|never|no need to) (?:avoid|skip|exclude|leave out)\b/g, 'include'],
@@ -61,9 +65,9 @@ const cues: [RegExp, string][] = [
 ];
 // `strong` words come from people who may not eat something, the others also from people who would rather not.
 const before = { strong: new Set(['allergic', 'zcannot']), weak: new Set(['no', 'without', 'avoid', 'exclude', 'skip', 'bina', 'except', 'non', 'minus']) };
-const after = { strong: new Set(['allergy', 'allergic', 'intolerant', 'intolerance', 'dikkat', 'problem', 'parhez', 'pareshani', 'reaction', 'zsick']), weak: new Set(['nahi', 'nahin', 'mat', 'na', 'free', 'bina', 'zminus']) };
+const after = { strong: new Set(['allergy', 'allergic', 'intolerant', 'intolerance', 'dikkat', 'problem', 'parhez', 'pareshani', 'reaction', 'zsick']), weak: new Set(['nahi', 'nahin', 'mat', 'na', 'free', 'bina', 'alawa', 'zminus', 'removed', 'excluded']) };
 const connectors = new Set(['and', 'or', 'aur', 'ya', 'to', 'any', 'at', 'all', 'bilkul', 'koi', 'kuch', 'bhi', 'se', 'ke', 'ki', 'ka', 'hai', 'wala', 'wali', 'wale', 'also', 'mujhe', 'an', 'a', 'the', 'have', 'i', 'nor', '|',
-  'product', 'products', 'item', 'items', 'thing', 'things', 'stuff', 'food', 'foods', 'dish', 'dishes', 'based', 'cheez', 'cheezein', 'with', 'containing', 'like', 'or', 'severe', 'severely', 'badly', 'very']);
+  'product', 'products', 'item', 'items', 'thing', 'things', 'stuff', 'food', 'foods', 'dish', 'dishes', 'anything', 'everything', 'meal', 'meals', 'options', 'option', 'based', 'cheez', 'cheezein', 'cheezen', 'cheeze', 'cheezo', 'cheezon', 'chiz', 'chize', 'chizen', 'chizein', 'cheej', 'cheejen', 'chij', 'chijen', 'sab', 'sabhi', 'saari', 'sari', 'saare', 'sare', 'bani', 'bana', 'bane', 'hui', 'hua', 'hue', 'made', 'with', 'containing', 'like', 'or', 'severe', 'severely', 'badly', 'very']);
 const negative = new Set(['not', 'no', 'nahi', 'nahin']);
 const eats = /^(?:kha\w*|le|leta|leti|lete|pee\w*|pi\w*|pacht\w*|hazam|suit)$/;
 const listed = (word: string) => single(vocabulary, word);
@@ -145,4 +149,4 @@ export const wantsAgain = (message: string, word: string) => carries(plain(latin
 
 /** Whether the person's own words back a restriction the model proposed but the reader above missed. */
 export const mentionsAvoidance = (message: string) =>
-  /\b(no|not|non|without|avoid|allerg\w*|intoleran\w*|sensitiv\w*|free|nahi|nahin|mat|bina|problem|dikkat|parhez|mana|cannot|cant|dont|never|except|minus|coeliac|celiac|reaction|sick|ill)\b/i.test(plain(latin(message)));
+  /\b(no|not|non|without|avoid|allerg\w*|intoleran\w*|sensitiv\w*|free|nahi|nahin|mat|bina|alawa|problem|dikkat|parhez|mana|cannot|cant|dont|never|except|minus|coeliac|celiac|reaction|sick|ill)\b/i.test(plain(latin(message)));

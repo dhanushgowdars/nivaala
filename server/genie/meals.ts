@@ -1,8 +1,9 @@
 import { foodOf, isOf, kindOf, rolesOf, suitsAll, type Role, type Suit } from '../commerce/taxonomy.js';
 import { includesWords, words } from '../commerce/text.js';
-import { onlyKind, wants, wantsHeat } from './craving.js';
+import { onlyKind, someHeat, wants, wantsHeat } from './craving.js';
 import { mealSaid } from './daytime.js';
 import type { Dish, Restrictions } from './types.js';
+import { digits } from './spelling.js';
 import { clean, namedFood, people } from './understand.js';
 
 // Whole meals from one kitchen (8E.2). Code reads the request, puts dishes together, checks the sum and explains it. No model is asked.
@@ -31,12 +32,12 @@ const whole = '(?:complete|full|proper|whole|entire|poor[aei]|pur[aei]|balanced)
 const built = new RegExp(` (?:${whole} (?:\\w+ )?(?:meals?|lunch|dinner|breakfast|khan[ae]|thali jaisa)|combos?|combinations?|set meals?|meal (?:deal|plan|box|set)|main (?:course |dish )?(?:and|with|plus|aur|ke saath) (?:a |some |kuch )?(?:sides?|starters?|rice|desserts?|sweets?|meetha)|(?:build|make|plan|put together|create|suggest|design|bana\\w*) (?:me |us |a |an |the |my |ek )*(?:meals?|lunch|dinner)|(?:lunch|dinner|meal|khan[ae]) (?:bana\\w*|plan)) `);
 const group = / (?:meals?|lunch|dinner|breakfast|food|khan[ae]|khaana|nashta) /;
 /** Words for the occasion. They name no food. */
-const occasion = /\b(?:family|parivaar|friends?|dost\w*|party|office|team|guests?|mehman\w*|parents|kids|weekend|date|night|tonight|today|aaj|raat|dopahar|combos?|combinations?|complete|full|proper|whole|entire|poor[ae]|pur[ae]|(?<!\b(?:pani|paani|bhel|sev|dahi|masala|aloo) )p(?:oo|u)ri|balanced|course|main|sides?|starters?|desserts?|sweets?|meetha|build|plan|create|design|together|put|set|deal|box|meals?|lunch|dinner|breakfast|khan[ae]|khaana|person|people|log\w*|good|nice|best|bana\w*|make|filling|heavy|hearty|within|budget|indian|south|north|chinese|healthy|seafood)\b/g;
+const occasion = /\b(?:family|parivaar|friends?|dost\w*|party|office|team|guests?|mehman\w*|parents|kids|weekend|date|night|tonight|today|aaj|raat|dopahar|combos?|combinations?|complete|full|proper|whole|entire|poor[ae]|pur[ae]|(?<!\b(?:pani|paani|bhel|sev|dahi|masala|aloo) )p(?:oo|u)ri|balanced|course|main|sides?|starters?|desserts?|sweets?|meetha|build|plan|create|design|together|put|set|deal|box|meals?|lunch|dinner|breakfast|khan[ae]|khaana|person|people|log\w*|good|nice|best|bana\w*|make|filling|heavy|hearty|within|budget|indian|south|north|chinese|healthy|seafood|combin(?:e|ed|ing)|mil(?:a|akar|ake|a ?kar|a ?ke)|jod\w*|mix\w*|bata\w*|suggest\w*|recommend\w*|dono|both|cuisines?|taraf|tarah|kitchens?|restaurants?|courses?|teen|three|total|kul|our|their|hamar[aei]|liye|prati|vyakti|bande|heads?|per|each|only|sirf|keval|just|single|one)\b/g;
 const cuisines = ['south indian', 'north indian', 'chinese', 'healthy', 'seafood'];
-export const mildly = (message: string) => / (?:(?:not|less|isnt|dont|no|kam|zyada|bahut|without) (?:too |very |so |that |want |zyada )*(?:spicy|teekh\w*|tikh\w*)(?: (?:nahi|nahin|mat|na))?|mild|(?:spicy|teekh\w*|tikh\w*) (?:nahi|nahin|mat|na|kam)) /.test(spaced(message)) && !/ (?:zyada|bahut) (?:spicy|teekh\w*|tikh\w*) (?!nahi|nahin|mat|na)/.test(spaced(message));
+export const mildly = (message: string) => !someHeat(message) && / (?:(?:not|less|isnt|dont|no|kam|zyada|bahut|without) (?:too |very |so |that |want |zyada )*(?:spicy|teekh\w*|tikh\w*)(?: (?:nahi|nahin|mat|na))?|mild|(?:spicy|teekh\w*|tikh\w*) (?:nahi|nahin|mat|na|kam)) /.test(spaced(message)) && !/ (?:zyada|bahut) (?:spicy|teekh\w*|tikh\w*) (?!nahi|nahin|mat|na)/.test(spaced(message));
 
 export const cuisinesSaid = (message: string) => cuisines.filter(c => spaced(message).includes(` ${c} `));
-export const sweetSaid = (message: string) => / (?:no|without|skip|bina) (?:any |a )?(?:desserts?|sweets?|meeth[aei]) | (?:desserts?|sweets?|meeth[aei]) (?:nahi|nahin|mat) /.test(spaced(message)) ? 'no' as const
+export const sweetSaid = (message: string) => / (?:no|without|skip|avoid|forget|except|bina) (?:any |a |the )?(?:desserts?|sweets?|meeth[aei]|mithai) | (?:desserts?|sweets?|meeth[aei]|mithai) (?:nahi|nahin|mat|rehne|chhod\w*|chodo) /.test(spaced(message)) ? 'no' as const
   : / (?:desserts?|sweet dish|meeth[aei]|mithai) /.test(spaced(message)) ? 'yes' as const : undefined;
 /** The foods a message names beside each other, at most three. */
 export function foodsSaid(message: string): string[] {
@@ -45,7 +46,10 @@ export function foodsSaid(message: string): string[] {
   return [...new Set(foods)].slice(0, 3);
 }
 /** What kind of whole meal a message asks for, or nothing when it is about single dishes. */
+/** "A three-course meal" in its parts. */
+export const inCourses = (message: string) => message.replace(/\b(?:three|teen|3)[ -]?courses?(?: (?:ka|ki|ke|wal[aei]))*(?: (?:meal|khana|dinner|lunch))?/i, ' starter main course and dessert meal ');
 export function mealAsked(message: string): MealAsk | undefined {
+  message = inCourses(message);
   // "Butter Chicken (Combo)" is the name of one dish.
   if (/\(\s*combo\s*\)/i.test(message)) return;
   const text = spaced(message);
@@ -54,7 +58,7 @@ export function mealAsked(message: string): MealAsk | undefined {
   const said = mealSaid(message), time = said === 'lunch' || said === 'dinner' || said === 'breakfast' ? said : undefined;
   const sweet = sweetSaid(message);
   const complete = built.test(text), filling = craving?.[0] === 'filling' && !!time;
-  const party = count > 1 && !craving?.includes('snacks') && (craving?.includes('dessert') ? / (?:meals?|lunch|dinner|breakfast) / : group).test(text);
+  const party = count > 1 && !craving?.includes('snacks') && ((craving?.includes('dessert') ? / (?:meals?|lunch|dinner|breakfast) / : group).test(text) || perPerson(message) || / (?:total|kul|budget) /.test(text));
   if (!complete && !filling && !party) return;
   const cuisine = cuisines.find(c => text.includes(` ${c} `));
   const foods = foodsSaid(message), named = foods.length ? foods : undefined;
@@ -68,7 +72,7 @@ export function mealAsked(message: string): MealAsk | undefined {
 }
 const mildlyOnly = (food: string) => /^(?:(?:less|not|too|kam|zyada|spicy|mild|teekh\w*|tikh\w*)\s*)+$/.test(food);
 /** "₹300 per person" is an amount for each eater and not for each dish. */
-export const perPerson = (message: string) => / (?:per (?:person|head|banda)|each person|a head|(?:har|prati|ek) (?:bande|aadmi|insaan|person|vyakti)) /.test(spaced(message));
+export const perPerson = (message: string) => !!people(message) && / \d{3,} (?:rs |rupees? |rupaye )?each /.test(digits(spaced(message))) && !/ (?:dish\w*|plates?|items?|portions?) /.test(spaced(message)) || / (?:per (?:person|head|banda)|each person|a head|(?:har|prati|ek) (?:bande|aadmi|insaan|person|vyakti)) /.test(spaced(message));
 
 export type Bounds = {
   /** Most the whole meal may cost, in rupees. */ limit: number, minutes?: number,

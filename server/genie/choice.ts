@@ -4,9 +4,10 @@ import type { Dish } from './types.js';
 // Which dish Genie names when a person asks it to choose, and which order a list has to be in when they said what matters.
 // Every reason is a comparison of recorded prices, times and ratings, so it can be checked.
 
-export type Order = 'fastest' | 'lowest_price' | 'highest_rated';
+/** best_value: rating for each rupee, as the search tool counts it. The reply says that this is what it means. */
+export type Order = 'fastest' | 'lowest_price' | 'highest_rated' | 'best_value';
 const scores: Record<Order | 'spiciest' | 'mildest', (d: Dish) => number> = {
-  fastest: d => -(d.minutes ?? Infinity), lowest_price: d => -d.price, highest_rated: d => d.rating ?? 0, spiciest: d => d.spice, mildest: d => -d.spice
+  fastest: d => -(d.minutes ?? Infinity), lowest_price: d => -d.price, highest_rated: d => d.rating ?? 0, best_value: d => (d.rating ?? 0) / d.price, spiciest: d => d.spice, mildest: d => -d.spice
 };
 const best = (dishes: Dish[], order: keyof typeof scores) => Math.max(...dishes.map(scores[order]));
 
@@ -29,7 +30,7 @@ export function decide(dishes: Dish[], order?: Order, named?: Dish) {
 /** What this dish alone is best at among these, what matters to the person first. */
 export function strengths(dish: Dish, dishes: Dish[], order?: Order) {
   const others = dishes.filter(d => d.id !== dish.id);
-  return (['highest_rated', 'lowest_price', 'fastest'] as const).filter(o => others.length && others.every(d => scores[o](dish) > scores[o](d)))
+  return (['highest_rated', 'lowest_price', 'fastest', ...(order === 'best_value' ? ['best_value' as const] : [])] as const).filter(o => others.length && others.every(d => scores[o](dish) > scores[o](d)))
     .sort((a, b) => Number(b === order) - Number(a === order));
 }
 

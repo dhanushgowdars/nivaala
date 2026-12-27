@@ -1,6 +1,7 @@
-import type { Suit } from '../commerce/taxonomy.js';
+import { feelings, feelsLike, type Feel, type Suit } from '../commerce/taxonomy.js';
 import type { Order } from './choice.js';
 import { joinPairs, type Food, type Lexicon, type Notion } from './lexicon.js';
+import { someHeat } from './craving.js';
 import { ranking, unread } from './understand.js';
 import { plain } from './spelling.js';
 
@@ -9,10 +10,10 @@ import { plain } from './spelling.js';
 // one repairs the spelling for them first. It reads words in their clause, so "not spicy" is no wish for spice, and "biryani, no wait, noodles" is noodles.
 // It never approves, orders or loosens anything.
 
-export type Want = { /** As it is written on the menus. */ said: string, /** Words of a name. */ dish?: string, families?: string[], category?: string, /** Sold nowhere here: what comes closest stands in the other fields. */ absent?: true,
+export type Want = { /** As it is written on the menus. */ said: string, /** Words of a name. */ dish?: string, families?: string[], category?: string, /** How it should taste or feel, as the table in taxonomy.ts has it. */ feels?: Feel[], /** Sold nowhere here: what comes closest stands in the other fields. */ absent?: true,
   /** "And", "or" or a new clause stands before it, so it is a wish of its own and not one more word about the last. */ apart?: true };
 export type Frame = {
-  wants: Want[], /** Foods and kinds that were turned down. */ not: { words: string[], families: string[] }, suits: Suit[], heat?: 'hot' | 'mild', mode?: Order,
+  wants: Want[], /** Foods and kinds that were turned down. */ not: { words: string[], families: string[] }, suits: Suit[], heat?: 'hot' | 'mild' | 'some', mode?: Order,
   /** Words that may be a food and are on no menu. */ unknown: string[],
   /** Something about food was understood: a food, a kind or a taste. */ clear: boolean
 };
@@ -23,7 +24,7 @@ const turns = /(?:^|[\s,.;!-]+)(?:no wait|wait no|(?:oh |ah )?(?:sorry|oops)[, ]
 export function revised(message: string) {
   let at = 0, end = 0;
   for (const m of message.matchAll(turns)) if (/[\p{L}\p{N}]/u.test(message.slice(m.index + m[0].length)) && /[\p{L}\p{N}]/u.test(message.slice(0, m.index))) { at = m.index; end = m.index + m[0].length; }
-  return end ? { now: message.slice(end), before: message.slice(0, at) } : { now: message, before: '' };
+  return end ? { now: message.slice(end), before: message.slice(0, at), /** "Mithai rehne do, kuch namkeen" turns the first down. It is no wish that still stands. */ refused: /(?:rehne do|chhodo)/i.test(message.slice(at, end)) } : { now: message, before: '', refused: false };
 }
 
 /** The message with misspelt words about food and taste put right. No word that could be a yes, an order or a number is ever changed or made. */
@@ -35,8 +36,8 @@ export function mended(message: string, lexicon: Lexicon) {
   });
 }
 
-const before = new Set('no not without minus except avoid skip exclude dont doesnt isnt wont cant cannot never nothing neither nor hate dislike bina bagair less'.split(' '));
-const after = new Set('nahi nahin mat alawa chhod chhodke chhodkar hatake hatao bina'.split(' '));
+const before = new Set('no not without minus except avoid skip exclude forget drop dont doesnt isnt wont cant cannot never nothing neither nor hate dislike bina bagair less'.split(' '));
+const after = new Set('nahi nahin mat alawa bajaye rehne chhod chhodo chodo chhodke chhodkar hatake hatao bina'.split(' '));
 /** Refusals that are none. */
 const harmless = / (?:cant (?:wait|resist|stop|get enough)|dont (?:know|mind|care|have (?:much|a lot|any idea))|not (?:sure|only|just|bad)|why not|no (?:problem|worries|idea|rush|hurry|more than|less than)|not (?:more|less|over|above) than|nahi (?:to|toh) )(?= |$)/g;
 const tired = / (?:(?:sick|tired|bored|fed up) (?:of|with)|(?:anything|everything|something) (?:but|except|other than)|other than|instead of|apart from|had enough (?:of)?|(?:do not|did not) (?:want|like)|allergic to) /g;
@@ -44,7 +45,7 @@ const opens = new Set('but lekin par magar just only sirf instead then phir so g
 const links = new Set('ki ka ke ko se wala wali wale type style and or aur ya with'.split(' '));
 
 /** One thing to look for: every food it may be, and the search that finds exactly those. */
-export type Goal = { said: string, foods: Food[], args: Record<string, any>, absent?: true, /** What comes closest to a dish no menu has, the closest first. */ near?: Food[][] };
+export type Goal = { said: string, foods: Food[], args: Record<string, any>, /** The taste or texture it stands for. */ feels?: Feel[], absent?: true, /** What comes closest to a dish no menu has, the closest first. */ near?: Food[][] };
 const only = (list: Food[], other: Food[]) => list.filter(f => other.includes(f));
 
 /** A search that finds these foods and no others. The tool can leave kinds and names out and cannot take several, so a set no single word names is asked for by what is beside it. */
@@ -53,25 +54,31 @@ export function searchFor(foods: Food[], lexicon: Lexicon, said = ''): Record<st
   if (said && same(lexicon.named(said.split(' ')))) return { dish: said };
   const word = foods[0]?.words.find(w => !lexicon.weak(w) && same(lexicon.named([w])));
   if (word) return { dish: word };
+  return searchForAll(foods, lexicon);
+}
+/** The same by kinds and names only, never by one word, for a search that others are merged into. */
+export function searchForAll(foods: Food[], lexicon: Lexicon) {
   const families = [...new Set(foods.map(f => f.family))], rest = lexicon.foods.filter(f => families.includes(f.family) && !foods.includes(f));
-  return { exclude_families: lexicon.beside(families), ...(rest.length ? { exclude_dish: rest.map(f => f.name).join(', ') } : {}) };
+  return { exclude_families: lexicon.beside(families), ...(rest.length ? { exclude_dish: rest.map(f => f.name).join(', ') } : {}) } as Record<string, any>;
 }
 /** The foods a want means. */
-const meant = (w: Want, lexicon: Lexicon) => lexicon.foods.filter(f => !!w.dish && lexicon.named(w.dish.split(' ')).includes(f) || !!w.families?.includes(f.family) || !!w.category && f.categories.includes(w.category));
+const meant = (w: Want, lexicon: Lexicon) => lexicon.foods.filter(f => !!w.dish && lexicon.named(w.dish.split(' ')).includes(f) || !!w.families?.includes(f.family) || !!w.category && f.categories.includes(w.category) || !!w.feels && w.feels.every(x => feelsLike(f.name, x)));
 
 /** What to look for, one goal for each wish. "Chicken curry" is a curry with chicken, "dosa or idli" are two. */
 export function goals(frame: Frame, lexicon: Lexicon): Goal[] {
   const out: (Goal & { from: Want[] })[] = [];
   for (const w of frame.wants) {
     const foods = meant(w, lexicon), last = out.at(-1), both = last && !last.absent && !w.absent && !w.apart ? only(last.foods, foods) : [];
+    // "Crunchy" beside a food that is never that says nothing more about it.
+    if (w.feels && last && !last.absent && !both.length) continue;
     // "Fish curry" is the name of one dish. When no menu has it, what comes closest is other fish and other curries, and never a fish of its own.
-    if (last && !both.length && !w.apart && !(w.absent && last.absent) && last.from.length === 1 && lexicon.part(last.from[0]!.dish ?? last.said) && !lexicon.part(w.dish ?? w.said) && (!w.category || w.absent)) {
+    if (last && !both.length && !w.apart && !w.feels && !(w.absent && last.absent) && last.from.length === 1 && lexicon.part(last.from[0]!.dish ?? last.said) && !lexicon.part(w.dish ?? w.said) && (!w.category || w.absent)) {
       const near = [...new Set([...last.foods, ...foods])], styles = new Set(last.foods.map(f => f.categories[0]));
       // A prawn curry first, then a fish fry, and only then a curry of something else.
       const rings = [styles.size === 1 ? foods.filter(f => f.categories.some(c => styles.has(c))) : [], last.foods, foods].filter(ring => ring.length);
       out[out.length - 1] = { said: `${last.said} ${w.said}`, foods: near, absent: true, near: rings, from: [...last.from, w], args: { dish: `${last.said} ${w.said}` } };
-    } else if (last && both.length) out[out.length - 1] = { said: `${last.said} ${w.said}`, foods: both, args: searchFor(both, lexicon), from: [...last.from, w] };
-    else out.push({ said: w.said, foods, ...(w.absent ? { absent: true as const } : {}), from: [w], args: !foods.length ? { dish: w.said } : w.category && !w.dish && !w.families ? { category: w.category } : searchFor(foods, lexicon, w.dish) });
+    } else if (last && both.length) out[out.length - 1] = { said: `${last.said} ${w.said}`, foods: both, ...(last.feels || w.feels ? { feels: [...last.feels ?? [], ...w.feels ?? []] } : {}), args: searchFor(both, lexicon), from: [...last.from, w] };
+    else out.push({ said: w.said, foods, ...(w.feels ? { feels: w.feels } : {}), ...(w.absent ? { absent: true as const } : {}), from: [w], args: !foods.length ? { dish: w.said } : w.category && !w.dish && !w.families ? { category: w.category } : searchFor(foods, lexicon, w.dish) });
   }
   return out.map(({ from: _, ...goal }) => goal);
 }
@@ -101,9 +108,13 @@ export function kinOf(foods: Food[], lexicon: Lexicon): Food[][] {
 export const unrelated = (a: Food[], b: Food[]) => a.length > 0 && b.length > 0 && only(a, b).length < Math.min(a.length, b.length) / 3;
 
 export function interpret(message: string, lexicon: Lexicon): Frame {
-  const last = read(revised(message).now, lexicon);
-  const old = revised(message).before ? read(revised(message).before, lexicon) : undefined;
+  const { now, before: earlier, refused } = revised(message), last = read(now, lexicon), old = earlier ? read(earlier, lexicon) : undefined;
   if (!old) return last;
+  if (refused) {
+    const foods = old.wants.flatMap(w => w.dish ? [w.dish] : []), kinds = old.wants.flatMap(w => w.families ?? (w.category ? lexicon.familiesOf(w.category) : []));
+    return { ...last, ...(!last.suits.length && !last.wants.length && old.suits.includes('dessert') ? { suits: ['savoury' as const] } : {}),
+      not: { words: [...new Set([...last.not.words, ...old.not.words, ...foods])], families: [...new Set([...last.not.families, ...old.not.families, ...kinds])] }, clear: last.clear || old.clear };
+  }
   // "Dosa under 200, I mean under 300" is still about dosa. A taste stays unless another was said.
   return { ...last, ...(last.wants.length || last.suits.length ? {} : { wants: old.wants, suits: old.suits }), ...(last.heat || last.wants.length ? {} : old.heat ? { heat: old.heat } : {}),
     not: { words: [...new Set([...last.not.words, ...old.not.words])], families: [...new Set([...last.not.families, ...old.not.families])] }, clear: last.clear || old.clear };
@@ -156,8 +167,15 @@ function read(message: string, lexicon: Lexicon): Frame {
   // Great hunger asks for something filling, unless anything at all will do.
   if (said.has('filling') && / (?:starving|famished|ravenous) /.test(` ${text} `.replace(/[^a-z]+/g, ' ')) && / (?:whatever|anything|kuch bhi|jo bhi) /.test(` ${text} `.replace(/[^a-z]+/g, ' '))) said.delete('filling');
   // "Not cheap" and "not fast" ask for nothing.
-  const heat = refused.has('hot') || said.has('mild') && !refused.has('mild') ? 'mild' as const : said.has('hot') || refused.has('mild') ? 'hot' as const : undefined;
-  const suits: Suit[] = said.has('sweet') ? ['dessert'] : [...(refused.has('sweet') ? ['savoury' as const] : []), ...(said.has('snacks') ? ['snacks' as const] : said.has('light') || refused.has('filling') ? ['light' as const] : said.has('filling') || refused.has('light') ? ['filling' as const] : [])];
+  const heat = someHeat(message) ? 'some' as const : refused.has('hot') || said.has('mild') && !refused.has('mild') ? 'mild' as const : said.has('hot') || refused.has('mild') ? 'hot' as const : undefined;
+  const suits: Suit[] = said.has('sweet') ? ['dessert'] : [...(refused.has('sweet') ? ['savoury' as const] : []), ...(said.has('snacks') ? ['snacks' as const] : said.has('light') || refused.has('filling') ? ['light' as const] : said.has('filling') || refused.has('light') ? ['filling' as const] : said.has('meal') ? ['meal' as const] : said.has('salty') && !refused.has('sweet') ? ['savoury' as const] : [])];
+  const feel = feelings.filter(f => said.has(f) && !refused.has(f));
+  for (const f of feelings) if (refused.has(f)) for (const food of lexicon.foods) if (feelsLike(food.name, f)) not.words.add(food.name);
+  if (feel.length && !wants.some(w => w.dish && !w.absent)) {
+    // Two tastes that no dish has together: the first one counts.
+    const all = lexicon.foods.some(f => feel.every(x => feelsLike(f.name, x))) ? feel : feel.slice(0, 1);
+    wants.push({ said: all.join(' '), feels: all });
+  }
   // A named food says more than a mood: "sweet dish" is a kind, "gulab jamun, something sweet" is gulab jamun.
   const unique = wants.filter((w, i) => wants.findIndex(x => x.said === w.said) === i), named = unique.filter(w => w.dish && !w.absent);
   const list = named.length ? unique.filter(w => !w.category || w.absent || !named.some(n => lexicon.named(n.dish!.split(' ')).some(f => f.categories.includes(w.category!)))) : unique;

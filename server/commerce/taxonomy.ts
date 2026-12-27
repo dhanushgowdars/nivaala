@@ -95,5 +95,19 @@ const weathers = {
 export const familiesFor = (weather: keyof typeof weathers): readonly string[] => weathers[weather];
 /** Every other kind, for a search that leaves them out. */
 export const familiesBeside = (weather: keyof typeof weathers) => [...new Set([...Object.values(table).map(row => row[0]), ...hints.map(hint => hint[1])])].filter(f => !weathers[weather].includes(f));
+/** How a food usually feels or tastes (Stage B). No menu records it: this is what the kind of dish is on most tables, written down here and nowhere else,
+ * and every reply that uses it says so. It names no ingredient and says nothing about how one kitchen cooks. Heat is not here, because the catalogue has a spice level. */
+const feels = {
+  crunchy: 'medu vada,bhel puri,pani puri,vada pav,veg manchurian,chilli paneer,fish fry,peanut chikki,masala dosa,mysore masala dosa,sprouts chaat',
+  tangy: 'bhel puri,pani puri,dabeli,pav bhaji,sprouts chaat,lemon rice,chole bhature',
+  creamy: 'butter chicken,paneer butter masala,dal makhani,fruit custard,rasmalai',
+  soft: 'idli sambar,rava upma,millet khichdi,gulab jamun,rasmalai,fruit custard,chocolate brownie',
+  fresh: 'quinoa salad,paneer tikka salad,sprouts chaat,fruit custard',
+  smoky: 'grilled chicken bowl,paneer tikka salad,chicken kathi roll',
+  comforting: 'millet khichdi,dal makhani,idli sambar,pav bhaji,aloo paratha,butter chicken,veg dum biryani,paneer butter masala'
+} as const;
+export type Feel = keyof typeof feels;
+export const feelings = Object.keys(feels) as Feel[];
+export const feelsLike = (name: string, feel: Feel) => feels[feel].split(',').includes(base(name));
 /** The foods the table knows by name. A test compares them with the dataset. */
 export const classified = Object.keys(table);

@@ -11,7 +11,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { send as standin } from '../scripted.mjs';
 import { official, seed } from '../../../server/commerce/seed.ts';
 
-export async function openBuild({ url, folder = '.', provider = 'off', now = '2026-12-25T13:00:00+05:30', weather }) {
+export async function openBuild({ url, folder = '.', provider = 'off', now = '2026-12-25T13:00:00+05:30', weather, send: own }) {
   process.env.WEATHER = 'off'; // Asked of nobody, so two runs see the same.
   const server = new URL(url ?? '');
   if (server.hostname !== '127.0.0.1' || server.search) throw Error('TEST_DATABASE_URL must be on 127.0.0.1');
@@ -34,7 +34,7 @@ export async function openBuild({ url, folder = '.', provider = 'off', now = '20
     quota: async () => new Response(JSON.stringify({ error: { message: 'Rate limit reached', code: 'rate_limit_exceeded' } }), { status: 429, headers: { 'content-type': 'application/json', 'retry-after': '3600' } }),
     malformed: async () => new Response('<html>not json', { status: 200, headers: { 'content-type': 'application/json' } })
   };
-  const send = provider === 'standin' ? standin : broken[provider] ?? (async () => { throw new TypeError('no provider here'); });
+  const send = own ? own : provider === 'standin' ? standin : broken[provider] ?? (async () => { throw new TypeError('no provider here'); });
   const web = express();
   web.use('/api/chat', chatRoutes(database.db, { env, send, clock: () => new Date(now), weather }));
   web.use(app);

@@ -1,7 +1,7 @@
 import { categories, classified } from '../commerce/taxonomy.js';
 import { words } from '../commerce/text.js';
 import { avoided, carries } from './allergies.js';
-import { wants, wantsHeat } from './craving.js';
+import { someHeat, wants, wantsHeat } from './craving.js';
 import { mealSaid } from './daytime.js';
 import { mildly } from './meals.js';
 import { weatherSaid } from './sky.js';
@@ -42,7 +42,7 @@ function foodsOf(message: string) {
 
 const vague = /(?:something|anything|some|kuch|koi|suggest\w*|recommend\w*|what|whats|kya|options?)/;
 /** Words of a request that name no food, although no rule elsewhere says so. */
-const about = /^(?:everything|nothing|all|anyone|top|rated|things?|stuff|menu|menus|kitchens?|restaurants?|arrives?|arriving|cool|place|places|near|nearby|there|here|help|robot|question|day|time|life|half|hours?|minutes?|hurry|hunger|taste|flavou?r|delivery|deliver|service|app|site|genie|nivaala)$/;
+const about = /^(?:everything|nothing|all|anyone|top|rated|things?|stuff|menu|menus|kitchens?|restaurants?|arrives?|arriving|cool|place|places|near|nearby|there|here|help|robot|question|day|time|life|half|hours?|minutes?|hurry|hunger|taste|flavou?r|delivery|deliver|service|app|site|genie|nivaala|guarantee\w*|promise\w*|safe|safety|contaminat\w*|traces?|absolutely|share|sharing|percent)$/;
 const asked = /(?:something|anything|some|kuch|koi|suggest\w*|recommend\w*|hungry|bhook\w*|food|khan[ae]|eat|menu|craving|mood|dish\w*|menu|options?|kha(?:u|un|aye|ye|na))/;
 const wanting = /(?:want|show|find|get|give|have|need|like|looking|craving|chahiye|dikha\w*|milega|mil jayega|khana hai|suggest\w*|recommend\w*|search|mangta|eat|serve)/;
 const good = /(?:good|nice|tasty|best|accha|acch[aei]|badhiya|mast|maze\w*|mazaa?dar\w*|lajawab|swadisht|zabardast|dhamake\w*|famous|special|yummy|delicious)/;
@@ -55,10 +55,12 @@ export function plainWish(message: string, limited: boolean): Wish | undefined {
   const category = categories.find(c => new RegExp(` ${c.toLowerCase().replace(/s$/, '')}s? `).test(text) && !foods.some(f => f.includes(c.toLowerCase())));
   const mode = ranking(message)?.order ?? preference(message);
   const args: Record<string, any> = { ...(category && !foods.length ? { cuisine: category.toLowerCase() } : {}),
-    ...(mildly(message) ? { max_spice: 2 } : wantsHeat(message) ? { min_spice: 3 } : {}), ...(mode ? { mode } : {}) };
+    ...(someHeat(message) ? { min_spice: 2, max_spice: 3 } : mildly(message) ? { max_spice: 2 } : wantsHeat(message) ? { min_spice: 3 } : {}), ...(mode ? { mode } : {}) };
   const kind = !!category || !!wants(message)?.length || !!mealSaid(message) && mealSaid(message) !== 'none' || !!weatherSaid(message);
   const taste = args.max_spice !== undefined || args.min_spice !== undefined || !!mode || limited;
-  const open = has(text, asked) && !has(text, talked) || has(text, good) && (/ (?:what|whats|kya|kuch) /.test(text) || taste);
+  // "You decide" and "what should I eat" leave it to Genie.
+  const trusts = / (?:(?:tu|tum|aap|you|genie) (?:hi |just |please |khud )*(?:decide|pick|choose|suggest\w*|bata\w*|chun\w*|dekh)|(?:decide|pick|choose) (?:for me|from|kar\w*|something|anything)|kya (?:kha(?:un|u|ye|aye|oon)|mang\w+|order karu\w*)|(?:cant|cannot|not able to) decide|samajh nahi|anything works|dont mind|koi bhi (?:chaleg\w*|cuisine|dish)|(?:khane|khana) (?:ka|ke) suggest\w*) /.test(text);
+  const open = trusts && !/ (?:order|cart|naam|name) /.test(text) || has(text, asked) && !has(text, talked) || has(text, good) && (/ (?:what|whats|kya|kuch) /.test(text) || taste);
   const unknown = foods.length || kind || has(text, vague) ? '' : words(namedFood(message)).filter(w => !about.test(w)).join(' ');
   // A name no menu knows is only taken for a food when the message asks for it, or is hardly more than the name.
   const asks = unknown && words(unknown).length <= 3 && !has(text, talked) && has(text, wanting);

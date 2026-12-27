@@ -240,6 +240,8 @@ All 26 of the owner's list after 9D (`PRODUCT_CORRECTIONS.md`, kept outside this
 | C25 | Price, size and whose rating | **unverified** | |
 | C26 | Floating buttons, voice, scrolling, Hindi voice | **unverified** | Voice input is fixed to Indian English |
 
+**After Stage B (27 December).** Stage B corrected Genie only: [table](ROADMAP.md#genie-before-the-baseline-stage-b-27-december). No row above changed its state. **C08, C09, C10 (delivery) and C14 are open**, and C11 to C13, C17 to C26 still have to be looked at on the page.
+
 ## Part 2: everything before 9B
 
 Reconciled on 26 December. The evidence is in the linked rows and is not copied. "live" is Release 1 of 25 December (`5afe9b9`) and says nothing about the newer code.

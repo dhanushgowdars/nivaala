@@ -1,6 +1,6 @@
 import { foodOf, isMainFood, isOf, kindOf, rolesOf, suitsAll, type Suit } from '../commerce/taxonomy.js';
 import { includesWords, words } from '../commerce/text.js';
-import { combine, cuisinesSaid, isMain, foodsSaid, mealAsked, points, sweetSaid, totals, type Bounds, type Meal, type MealAsk, type MealItem } from './meals.js';
+import { combine, cuisinesSaid, inCourses, isMain, foodsSaid, mealAsked, points, sweetSaid, totals, type Bounds, type Meal, type MealAsk, type MealItem } from './meals.js';
 import type { Dish } from './types.js';
 import { clean, people } from './understand.js';
 
@@ -24,23 +24,28 @@ export type CityDish = { dish: Dish, by: ('closed' | 'diet' | 'allergen' | 'excl
 
 const spaced = (message: string) => ` ${clean(message)} `;
 // "A different restaurant" asks for another one, so several have to be said: a plural, or "alag alag".
-const several = '(?:(?:do|teen) alag (?:kitchens?|restaurants?|jagah|dukaan\\w*)|(?:different|separate|multiple|two|three|2|3|several) (?:kitchens|restaurants|places|shops)|more than one (?:kitchen|restaurant|place)|(?:alag alag|do|teen) (?:kitchens?|restaurants?|jagah|dukaan\\w*)|kitchens? alag alag)';
+const several = '(?:alag (?:kitchens?|restaurants?)(?= (?:se|ka|ke) (?:\\w+ ){0,4}(?:mila|plan|combine|mix|bana))|(?:do|teen) alag (?:kitchens?|restaurants?|jagah|dukaan\\w*)|(?:different|separate|multiple|two|three|2|3|several) (?:kitchens|restaurants|places|shops)|more than one (?:kitchen|restaurant|place)|(?:alag alag|do|teen) (?:kitchens?|restaurants?|jagah|dukaan\\w*)|kitchens? alag alag)';
 const apartSaid = new RegExp(` ${several} `);
 const place = new RegExp(`\\b(?:(?:from|in|at|se|mein) )?${several}(?: se)?\\b`, 'gi');
 /** A request whose answer may need more than one kitchen: it says so, or it asks for a whole meal with a dessert, two foods or two cuisines. */
 export function planAsked(message: string): PlanAsk | undefined {
+  message = inCourses(message);
   const text = spaced(message);
   if (/ (?:one|single|same|ek) (?:hi )?(?:kitchen|restaurant|place|jagah) /.test(text) || / (?:no|not|dont|mat|nahi) (?:\w+ ){0,2}(?:different|separate|multiple|alag) /.test(text)) return;
-  if (/^ (?:is|are|was|does|did|has|can i|why|how) /.test(text)) return;
+  if (/^ (?:is|are|was|does|did|has|can (?:i|we) (?!combine|mix|have|get|order)|why|how) /.test(text)) return;
+  const joins = / (?:combin\w+|mix\w*|mila|milakar|milake|mila ?kar|together|both|dono) /.test(text);
   const apart = apartSaid.test(text), meal = mealAsked(apart ? message.replace(place, ' ') : message);
   const cuisines = cuisinesSaid(message), sweet = sweetSaid(message), or = / (?:or|ya) /.test(text) && cuisines.length > 1;
   if (meal) return apart || meal.sweet === 'yes' || (meal.foods?.length ?? 0) > 1 || cuisines.length > 1 ? { ...meal, ...(apart ? { apart } : {}), ...(cuisines.length > 1 ? or ? { either: cuisines, cuisine: undefined } : { cuisines, cuisine: undefined } : {}) } : undefined;
   // "Dinner with dessert" for one person is a whole meal too.
   const course = / (meals?|lunch|dinner|breakfast|khan[ae]) (?:\w+ ){0,3}?(?:with|and|plus|aur|ke saath) (?:a |some |kuch )?(?:desserts?|sweets?|sweet dish|meeth[aei]|mithai) /.exec(text)?.[1];
   if (!apart && course && sweet === 'yes') return { people: people(message) ?? 1, suits: [course === 'lunch' || course === 'dinner' || course === 'breakfast' ? course : 'meal'], sweet };
+  // "A mix of Chinese and North Indian" is one meal with something of each.
+  if (!apart && cuisines.length > 1 && !or && (joins || (people(message) ?? 1) > 1)) return { people: people(message) ?? 2, suits: ['meal'], whole: true, cuisines, ...(sweet ? { sweet } : {}) };
   if (!apart) return;
   const foods = foodsSaid(message.replace(place, ' '));
-  if (!foods.length && sweet !== 'yes' && cuisines.length < 2) return;
+  // Two kitchens and nothing else: one portion from each, or as many as there are people. The reply names the number.
+  if (!foods.length && sweet !== 'yes' && cuisines.length < 2) return joins || / plan /.test(text) ? { people: Math.max(2, people(message) ?? 2), suits: ['meal'], apart, whole: true } : undefined;
   return { people: people(message) ?? 1, suits: ['meal'], apart, ...(foods.length ? { foods } : {}), ...(sweet ? { sweet } : {}), ...(cuisines.length > 1 ? or ? { either: cuisines } : { cuisines } : {}) };
 }
 
