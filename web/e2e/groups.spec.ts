@@ -454,3 +454,25 @@ test('9D: a friend from another city says that they know where the food goes, an
   await shot(page, 'group-share');
   await far.context().close();
 });
+
+test('C18, C21, C22: the menu tells what fits from what is affordable now, by how much, and the summary stays in sight', async ({ page }) => {
+  await page.setViewportSize({ width: 1534, height: 729 });
+  await host(page);
+  const { id } = await start(page);
+  const dishes = (await call(page, `groups/${id}/menu`)).body.dishes.sort((a: { price: number }, b: { price: number }) => a.price - b.price), [cheap, dear] = [dishes[0], dishes.at(-1)];
+  // As much is left as the cheapest dish costs, so the dearest one is over by the difference.
+  expect((await call(page, `groups/${id}/items`, { operation: 'add', items: [{ dish_id: cheap.id, quantity: 1, expected_price: cheap.price }] })).status).toBe(200);
+  expect((await call(page, `groups/${id}/budget`, { budget: cheap.price * 2 })).status).toBe(200);
+  await page.goto(`/group/${id}?tab=menu`);
+  await expect(row(page, dear.name)).toContainText(`₹${dear.price - cheap.price} over what the group has left`);
+  await expect(row(page, dear.name).getByRole('button', { name: /^Add / })).toBeDisabled();
+  await page.getByLabel(/^Affordable now/).check();
+  await expect(row(page, dear.name)).toHaveCount(0);
+  await expect(row(page, cheap.name)).toHaveCount(1);
+  await healthy(page);
+  await page.getByLabel(/^Affordable now/).uncheck();
+  await page.mouse.move(500, 500);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+  await expect(page.getByRole('heading', { name: 'Group total' })).toBeInViewport();
+});

@@ -364,11 +364,12 @@ For people in a browser: only the session cookie counts, and a request with `Aut
 
 | Route | Who | Body | Does |
 |---|---|---|---|
-| GET `/api/groups` | Member | | The last 20 groups: id, title, status, kitchen, host, people |
+| GET `/api/groups` | Member | | The last 50 groups: id, title, status, kitchen, host, people, and `order_status` once ordered |
 | POST `/api/groups` | Account | `restaurant_id`, `city`, `budget`, optional `title`, `name`, `hours` (1–24, 6), `meal` with `for` (`me`, `everyone`) and `items` as for `add` | 201 with `group` and `invitation`. The invitation is shown only here, by `invite` and by `remove`. The meal becomes a suggestion, or the whole request is refused |
 | POST `/api/groups/invitation` | Anyone | `invitation` | Title, city, kitchen and end of the link. `group_id` for a member. Works without a session |
 | POST `/api/groups/join` | Session | `invitation`, optional `name`, `diet`, `allergens`, `budget` | `group`. Repeating it changes nothing |
-| GET `/api/groups/:id?since=` | Member | | `group`, or 204 when its `stamp` is still the one given |
+| GET `/api/groups/:id?since=` | Member | | `group`, or 204 when its `stamp` is still the one given. Once ordered, `group.order` has `status`, `history` with the time of each step, `number`, `placed_at`, `city` and `total` for everybody, and `order_id` for the host alone |
+| GET `/api/groups/:id/receipt` | Member | | `placed_at`, `cancelled_at` and `receipt`, or `null` for an order from before receipts. What was checked, without the full order number, an address or anybody's limits. 404 before the order, and for whoever left or was removed |
 | GET `/api/groups/:id/menu` | Member | | Dishes that fit this person, for the host `table` when they fit everybody, and `meals` for `mine` and, for the host, `table` |
 | POST `/api/groups/:id/items` | Member | `operation` `add` with `items` of `{dish_id, quantity, expected_price}`, `set` with `dish_id` and `quantity`, or `remove`. `shared: true` for the table, host only | Changes the person's own choice, fully or not at all |
 | POST `/api/groups/:id/me` | Member | `name`, `diet`, `allergens`, `budget`, and the wishes `heat` (`hot`, `mild`) and `appetite` (`light`, `filling`) | The person's name, what they add to their limits for this group, and what suggestions should look like |

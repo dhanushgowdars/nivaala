@@ -213,7 +213,7 @@ All 26 of the owner's list after 9D (`PRODUCT_CORRECTIONS.md`, kept outside this
 
 | ID | Finding | Status | Evidence, remaining |
 |---|---|---|---|
-| C01 | Aloo Paratha chosen, Butter Chicken ordered | **verified, not reproduced** | D0221 and D0214 of one kitchen, both ₹272, keep person, number and amount in the group, the approval, the order and the receipt. `tests/checkout.test.mjs` |
+| C01 | Aloo Paratha chosen, Butter Chicken ordered | **verified, not reproduced** | D0221 and D0214 of one kitchen, both ₹272, keep person, number and amount in the group, the approval, the order and the receipt. `tests/checkout.test.mjs`. A member of the group now reads the same names, numbers and prices, also after the menu changed: `tests/groups.test.mjs` |
 | C02 | Dish, variant, person, number and price are exact, an exchange ends the approval | **verified** | Same, with a dish of the same price put behind the approval, in a group and in one's own cart |
 | C03 | The amount of a planned meal is lost, the saved ₹1,000 counts | **fixed** | It is the limit of that order in the cart, at checkout, when placing and on the receipt. It never raises a lower limit, an undo gives the old one back, and food that does not fit beside it asks. Same, `web/e2e/workspace.spec.ts` |
 | C04 | Mandya under Delhi | **fixed** | Mandya was on no list, Mysuru was refused already. About 60 cities and district towns added. Refused when saved and on all four ways to order, while an evaluator with a city only orders as before. Same, `tests/release.test.mjs`. Limit: a PIN code alone and a village on no list are not noticed |
@@ -223,26 +223,28 @@ All 26 of the owner's list after 9D (`PRODUCT_CORRECTIONS.md`, kept outside this
 | C08 | Members follow the group's order live | **fixed** (Stage D) | Everybody in the group sees placed, accepted, cooking, on the way, delivered or cancelled with the time of each, on the group's page and in the list of groups, about three seconds after it happens. `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
 | C09 | Members open the group's order and receipt | **fixed** (Stage D) | `GET /api/groups/:id/receipt`, for people who are in the group now. No address, distance, saved limits or full order number. Opening, cancelling and repeating the order stay with the host, and whoever left or was removed gets 404. Amounts are those of the order, also after the menu changed. Same |
 | C10 | Cancelling and delivery reach the members | **verified** (Stage D) | Same |
-| C11 | Planner budget: steps and typing | **unverified** | Seen in the code only |
+| C11 | Planner budget: steps and typing | **verified** (Stage D) | ₹10 and ₹100 less and more, typing, and the bounds, on the page of the planner. The same field is in the profile, at signup, and in the dialogs for a plan, a group and one's own part. `web/e2e/corrections.spec.ts`, looked at |
 | C12 | Settling: clear terms, exact paise | **fixed** (Stage D) | "Who pays what" stands above the amounts it leads to, with a button to change it. The four ways are named plainly and each says what it comes to now. Sums as before, `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
-| C13 | Who eats apart from who pays | rules **verified**, presentation **unverified** | Same |
+| C13 | Who eats apart from who pays | **verified** (Stage D) | Looked at with the host paying for everything: each card keeps the food of the person and says apart from it what they pay. `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
 | C14 | The bar of readiness and its count disagree | **fixed** (Stage D) | One part for each friend, filled only when that friend is done, those first. 0 of 1 is an empty bar. `web/e2e/groups.spec.ts` |
 | C15 | Repeat and taste come from one's own orders | **verified** | `tests/smart.test.mjs` |
 | C16 | Orders of one plan belong together in the history | **verified** | `web/e2e/mealplans.spec.ts`, `web/e2e/acceptance.spec.ts` |
-| C17 | Four meals side by side | **unverified** | |
-| C18 | Summary of a group is cut off | **unverified** in this round | Corrected in 9D as U-16 |
-| C19 | Gaps in checkout and receipt | **unverified** in this round | Corrected in 9D as U-19 |
-| C20 | Address warning | **unverified** in this round | Corrected in 9D as U-06 |
-| C21 | "₹76 over", not only "too much" | **unverified** | Seen in the code only |
-| C22 | Affordable now, apart from allowed | **unverified** | Seen in the code only |
-| C23 | Pictures of egg fried rice and rasmalai | **unverified** | The files exist, nobody judged them |
-| C24 | Weather and empty lists rest on the menus | **unverified** in this round | `tests/weather.test.mjs` passes |
-| C25 | Price, size and whose rating | **unverified** | |
-| C26 | Floating buttons, voice, scrolling, Hindi voice | **unverified** | Voice input is fixed to Indian English |
+| C17 | Four meals side by side | **fixed** (Stage D) | Were three and one with a hole, are two and two, one below the other on a phone. The frame of the recommended one was broken, and is whole. Looked at 1534 × 729 and 390 × 800, no test of its own |
+| C18 | Summary of a group is cut off | **fixed** (Stage D) | It scrolled away with the page and was cut there. It stays in sight now, with its button. `web/e2e/groups.spec.ts`, `web/e2e/acceptance.spec.ts` |
+| C19 | Gaps in checkout and receipt | **verified** (Stage D) | Looked at 1534 × 729 with the real catalogue. `web/e2e/acceptance.spec.ts` (U-19) |
+| C20 | Address warning | **verified** (Stage D) | Looked at with Mandya under Bengaluru: under the field, says what is wrong and what to write. `tests/checkout.test.mjs` |
+| C21 | "₹76 over", not only "too much" | **fixed** (Stage D) | Cart, checkout and refusals said it already. The menu of a group now says it too, for example "₹16 over what the group has left". `web/e2e/groups.spec.ts` |
+| C22 | Affordable now, apart from allowed | **fixed** (Stage D) | The menu of a group says how many dishes fit the person and how many of them what is left, and "Affordable now" shows only those. Same |
+| C23 | Pictures of egg fried rice and rasmalai | **verified** (Stage D) | Both files looked at: fried rice with an egg on top, and rasmalai in saffron milk. Neither is wrong. The credits are unchanged |
+| C24 | Weather and empty lists rest on the menus | **verified** (Stage D) | Healthy, Biryani and Seafood are empty in Bengaluru because the catalogue has no such kitchen there. In plain weather the page says that suggestions follow the time of day. `tests/weather.test.mjs` |
+| C25 | Price, size and whose rating | **fixed** (Stage D) | A card says which version its price is for, beside the lowest price of all versions. A star without a word is the dish, "kitchen" stands beside the other. An address that names no dish says so and blames no connection. Looked at |
+| C26 | Floating buttons, voice, scrolling, Hindi voice | pages **verified** (Stage D), Hindi speech **deferred** | Buttons, chat and voice controls looked at on 1534 × 729 and 390 × 800. Speech is heard as Indian English, which writes Hinglish in Latin letters. Hindi recognition writes Devanagari, which Genie does not read, so it is not offered. Never tried on a real phone |
 
 **After Stage B (27 December).** Stage B corrected Genie only: [table](ROADMAP.md#genie-before-the-baseline-stage-b-27-december). No row above changed its state. **C08, C09, C10 (delivery) and C14 are open**, and C11 to C13, C17 to C26 still have to be looked at on the page.
 
 **After Stage C1 (27 December).** Ten requests to the genuine model, Genie only: [result](EVALUATION.md#release-diagnostic-with-the-genuine-model-stage-c1). No row above changed its state, and every correction that was open is still open.
+
+**After Stage D (27 December).** All 26 are decided: 11 fixed (C03 and C04 in Stage A, nine in Stage D), 14 verified, among them C01, which could not be reproduced, and C26 verified on the pages only. **Deferred: Hindi speech (C26).** Not covered: a real phone and microphone, and a PIN code or a village that is on no list (C04). "Looked at" means screenshots of the real pages with the official catalogue, judged by the assistant. The owner has not accepted them yet.
 
 ## Part 2: everything before 9B
 

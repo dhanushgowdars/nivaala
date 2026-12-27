@@ -105,7 +105,8 @@ export function DishPage() {
   // "Compare all versions" arrives at the comparison itself, not at the top of a page that looks like another dish.
   useEffect(() => { if (!there || hash !== '#compare' || how === 'POP') return; const s = document.getElementById('compare'); s?.scrollIntoView({ block: 'start' }); s?.focus({ preventScroll: true }); }, [there, hash, key, how]);
   useTitle(data?.name ?? 'Dish');
-  if (error instanceof ApiError && error.status === 404) return <div className="mid"><h1>Dish not found</h1><Link className="btn line" to="/explore">See all dishes</Link></div>;
+  // An address that names no dish is no lost connection.
+  if (error instanceof ApiError && (error.status === 404 || error.status === 400)) return <div className="mid"><h1>Dish not found</h1><Link className="btn line" to="/explore">See all dishes</Link></div>;
   if (error && !data) return <Failed retry={refetch} />;
   if (!data) return <Skeleton of="rows" n={4} what="Reading the dish" />;
   const back = <Back to="/explore">All dishes</Back>;

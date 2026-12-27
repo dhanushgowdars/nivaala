@@ -42,7 +42,7 @@ export const FoodCard = ({ food }: { food: Food }) => <article className="card">
   <div className="cb"><h3><DietMark type={food.best.veg_type} /><Link to={dishLink(food.best)}>{food.name}</Link></h3>
     <p className="facts"><b>{inr(food.best.price)}</b><Minutes of={food.best.minutes} /><Rating of={food.best.rating} what="Dish rated" /></p>
     <By id={food.best.restaurant_id} name={food.best.restaurant} />
-    <p className="more">{food.versions === 1 ? 'One version' : `${food.versions} versions${food.kitchens > 1 ? ` in ${food.kitchens} kitchens` : ''}, from ${inr(food.from)}`}</p></div></article>;
+    <p className="more">{food.versions === 1 ? 'One version' : `Price for ${label(food.best).replace(' listing', '')}. ${food.versions} versions${food.kitchens > 1 ? ` in ${food.kitchens} kitchens` : ''}, from ${inr(food.from)}`}</p></div></article>;
 
 export type Order = 'match' | 'price' | 'time' | 'rating';
 const by: Record<Order, (a: Dish, b: Dish) => number> = { match: () => 0, price: (a, b) => a.price - b.price, time: (a, b) => (a.minutes ?? 999) - (b.minutes ?? 999), rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) };

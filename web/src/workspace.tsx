@@ -29,7 +29,7 @@ function Bill({ g, p }: { g: Group, p: Person }) {
   if (!p.items.length && !p.shared) return <p className="soft small">{g.shared.some(l => l.eat.includes(p.id)) ? 'Eats what is shared' : g.status === 'open' && p.state !== 'ready' ? 'No food yet' : 'Nothing of their own'}{p.total > 0 && `, pays ${inr(p.total)}`}</p>;
   return <table className="gbill"><caption className="sr">Food of {p.name}</caption><thead className="sr"><tr><th scope="col">Dish</th><th scope="col">Price of one</th><th scope="col">Sum</th></tr></thead><tbody>{p.items.map(l => <Row key={l.dish_id} of={l} bad={p.id === g.me && g.status !== 'ordered' ? g.mine.conflicts[l.dish_id] : []} />)}
     {p.shared > 0 && <tr><th scope="row" colSpan={2}>Part of what is shared</th><td>{inr(p.shared)}</td></tr>}
-    {g.settle.mode !== 'individual' && <tr className="gpays"><th scope="row" colSpan={2}>Pays, as the bill is settled</th><td>{inr(p.total)}</td></tr>}</tbody></table>;
+    {g.settle.mode !== 'individual' && <tr className="gpays"><th scope="row" colSpan={2}>Pays, as the bill is split</th><td>{inr(p.total)}</td></tr>}</tbody></table>;
 }
 /** Everybody in the group with their food. remove: for the host, while people still choose. */
 export function Roster({ g, remove }: { g: Group, remove?: (p: Person) => ReactNode }) {

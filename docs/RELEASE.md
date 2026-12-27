@@ -267,7 +267,7 @@ gh pr checks p8e1-intelligence --watch
 $sha = git rev-parse origin/p8e1-intelligence; $sha
 ```
 
-**3. A new backup.** In Neon the developer makes a branch of `production` named `before-baseline`, with data, without an end. Then on this computer, where the local PostgreSQL on port 56990 must run. It reads Neon in one READ ONLY transaction, restores the copy here and compares every row. All lines must say `identical`; only the texts of `constraints` differ by brackets, as on the morning of 27 December.
+**3. A new backup.** In Neon the developer makes a branch of `production` named `before-baseline`, with data, without an end. Then on this computer, where a local PostgreSQL 18 on port 56990 must run (user `postgres`, trust, loopback only; it was stopped after Stage D, so make a new empty one with `initdb` first). It reads Neon in one READ ONLY transaction, restores the copy here and compares every row. All lines must say `identical`; only the texts of `constraints` differ by brackets, as on the morning of 27 December.
 
 ```powershell
 node .local/stage-c1/backup.mjs

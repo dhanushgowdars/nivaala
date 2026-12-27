@@ -266,7 +266,7 @@ Open:
 - [ ] The genuine model has not run with any of this.
 - [ ] The held-out 200 of the independent bank. Closed until the owner opens it.
 - [ ] What still fails is listed in [EVALUATION](EVALUATION.md#genie-before-the-baseline-stage-b).
-- [ ] The other [corrections of the owner](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december), C08, C09 and C14 among them. Stage B did not touch the pages.
+- [x] The other [corrections of the owner](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december): Stage D below.
 
 ### Release diagnostic (Stage C1, 27 December)
 
@@ -282,6 +282,20 @@ Ten requests to the genuine model on a local database, [what they showed](EVALUA
 - [ ] The baseline: [commands](RELEASE.md#the-baseline-release-exact-commands), each with approval.
 - [ ] The official 40 with the genuine model on the final commit, about 60 requests.
 - [ ] After a list of dishes, a bare "yes" with food in the cart still means the cart, as decided before. It only opens a preview.
+
+### The owner's corrections (Stage D, 27 December)
+
+Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december). No migration, no MCP tool, no request to a genuine model, nothing on Neon, nothing merged or deployed.
+
+| Correction | State | Evidence |
+|---|---|---|
+| Everybody in a group follows its order live and reads its receipt, without the host's address, limits or actions | TESTED | `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
+| What a group ordered keeps its names and prices when the menu changes | TESTED | `tests/groups.test.mjs` |
+| The bar of readiness, the way to split the bill, affordable now, by how much something is over, the summary that stays | TESTED | `web/e2e/groups.spec.ts` |
+| Four meals, the version a price is for, an address without a dish | LOOKED AT | Screenshots with the official catalogue |
+
+- [ ] The owner's acceptance on `http://127.0.0.1:3311`.
+- [ ] Hindi speech recognition: deferred, it writes a script that Genie does not read.
 
 ## Integration and quality (9A)
 
