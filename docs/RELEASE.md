@@ -1,6 +1,6 @@
 # Release checklist (REL-1, formerly P7.4)
 
-**Live now: Release 2**, `38a2462`, tag `release-2`, since 27 December 2026, 18:20 IST: [how it went](#release-2-as-it-went-27-december), [the way back](#going-back-from-release-2). To deploy a copy of your own read [DEPLOYMENT](DEPLOYMENT.md). What follows is the history, in the order it was written, beginning with Release 1.
+**Live now: Release 2**, `38a2462`, tag `release-2`, since 27 December 2026, 18:20 IST. Production names `09a4b56` since Stage G, the same application code with newer documents: [how it went](#release-2-as-it-went-27-december), [the way back](#going-back-from-release-2). To deploy a copy of your own read [DEPLOYMENT](DEPLOYMENT.md). What follows is the history, in the order it was written, beginning with Release 1.
 
 For the branch **`p8-integration`**, not the older `p7-web`, which is contained in it. Rewritten on 25 December 2026. Rehearsed on this computer only. Done since: pull request and CI on GitHub, the backup of Neon and the three migrations. **Release 1 was merged at 14:41 IST and live at 14:45 IST.** "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
 
@@ -275,15 +275,15 @@ Going back after 0013: the code of Release 1 still writes valid orders, because 
 
 **Seen, not blocking:** a question in Hindi letters was answered in Hinglish. The official 40, the safety sets and the browser suite were not repeated in production.
 
-**Open, by the owner, before the final submission: change the database password once more**, with [these steps](#rotating-the-database-password). `DATABASE_URL_UNPOOLED` in the local `.env` has to be a whole address, not the password alone.
+**The second change of the database password is done and verified on 27 December**, with [these steps](#rotating-the-database-password). `DATABASE_URL_UNPOOLED` in the local `.env` has to be a whole address, not the password alone.
 
 ### Going back from Release 2
 
-1. Render, the service, **Events**, the deploy of `5afe9b9` **made on 27 December**, **Rollback**. A rollback brings back the settings of that deploy too, so an older one carries a database password that is refused. After the next change of the password this deploy is too old as well: then use **Manual Deploy**, a specific commit, `5afe9b9`, which takes the present settings.
+1. Render, the service, **Manual Deploy**, a specific commit, `5afe9b9`. It takes the present settings. Do not use **Rollback** in **Events**: it brings back the settings of that older deploy too, and the database password was changed on 27 December.
 2. The migrations stay. The backup is only for damaged data and loses everything written since.
 3. Check `/health` for the commit, `/ready` for 200, and place one order.
 4. A rollback switches automatic deploys off. Switch them on again in **Settings** before the next merge.
-5. A build of a free service expires seven days after it was made ([Render](https://render.com/docs/rollbacks), read on 27 December). The build of `5afe9b9` can be from 25 December, so do not count on the **Rollback** of step 1 after 1 January 2027. The **Manual Deploy** stays possible. That one switches automatic deploys off too.
+5. A build of a free service expires seven days after it was made ([Render](https://render.com/docs/rollbacks), read on 27 December). The build of `5afe9b9` can be from 25 December, another reason not to count on **Rollback**. The **Manual Deploy** of step 1 stays possible. That one switches automatic deploys off too.
 
 Documents alone need no deployment: [how to merge them without one](DEPLOYMENT.md#changes-of-documents-only).
 

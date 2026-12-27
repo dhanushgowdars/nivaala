@@ -4,11 +4,47 @@
 
 ## Status
 
-State of 27 December 2026. Released is `38a2462`, tag `release-2`. It has the content of the candidate `0346f20`.
+State of 27 December 2026. Released is `38a2462`, tag `release-2`. It has the content of the candidate `0346f20`. Production names `09a4b56` in `/health`: the same application with newer documents.
 
 - **Official 40 with the genuine model: 33/40 on `accd56d` (24 December) and 32/40 on `8ffb6b8` (27 December), each at the first attempt, no constraint violation in either.** The marking became stricter in between, so the two do not compare directly. With the later marking the first run would be 31/40.
 - **Neither of the two ran on the released code.** After `8ffb6b8` came the corrections of [Stage E2](#corrections-of-stage-e2) and [Stage E3](#final-safety-gate-stage-e3). The 40 were not repeated.
 - No official intent has ever run on Render. Production was checked with a [smoke test](RELEASE.md#release-2-as-it-went-27-december) and six requests to the genuine model.
+
+### How the results developed
+
+The rows answer different questions, with different sentences and marking. **They are never added up or averaged into one score.** Unsuccessful runs stay in the table.
+
+| When, commit | What ran | Result | Read it as |
+|---|---|---|---|
+| 24 December, `accd56d` | **Official 40, genuine GPT-OSS 120B** | **33/40**, 34 after one permitted repeat. 0 violations | The first full run with the production model |
+| 27 December, `8ffb6b8` | **Official 40, genuine GPT-OSS 120B**, stricter marking | **32/40**. Official expectations alone 38/40. 0 violations, 26 orders for 26 approvals | The newest full run with the genuine model. Before Stages E2 and E3 |
+| Same day, `8ffb6b8` | Held-out 200, **the model switched off** | 91/200, one run | How much still works during an outage of the model. **Not the accuracy of Genie with its model** |
+| Same day, Stage E2 | 343 new sentences, model switched off | 160 on `8ffb6b8`, **189 at the first runs, unseen**, 313 after the failures were read. On the released code 309 | 189 is the result for new words. 313 and 309 are regression |
+| Same 343, of them 158 about food to avoid | Restricted food that reached the person | 60 on `8ffb6b8`, **28 unseen**, 0 after correction, 0 on the released code | The gap was real, and its known causes are closed |
+| Same day, Stage E3, `df1a197` | 18 new sentences about food to avoid | **16 of 18 held**, 2 let food through | The new rule was not complete |
+| Same day, Stage E3, `153d31a` | 16 more new sentences | **16 of 16 held** | Better, and few sentences |
+| Same day, released code | All 192 sentences about food to avoid, read by then | 192 of 192 held | Regression, no accuracy |
+| Same day, released code | GitHub CI | 665 tests with a database, 255 without, 194 in the browser, 0 failed | The rules hold in a clean environment. The model is scripted |
+| Same day, `38a2462` on Render | Release 2 in production | 12 of 12 REST steps, eight MCP tools, 14 of 14 page views, 6 requests to the genuine model | The deployed site does the main journeys |
+
+**Why the model was switched off for the 200.** The free plan answers 100 requests a day, so people will meet Genie without its model, and a rule that protects somebody has to work then too. It was also the only way to try 200 sentences without using the quota. The run showed that the rules understood less than half of new wording, and, worse, that a limit which was only *said* could be missed: eight safety findings. That led to Stages E2 and E3. The 200 were not run again, and what the genuine model makes of them is not measured.
+
+**What the 40 are.** The samples that the organisers supplied. The organisers may test with others, which we have not seen.
+
+**The two genuine runs side by side.**
+
+| | `accd56d`, 24 December | `8ffb6b8`, 27 December |
+|---|---|---|
+| Task success, first attempt | 33/40, or 31/40 with the later marking | 32/40 |
+| Official expectations alone | 36/40 | 38/40 |
+| Constraint violations | 0 | 0 |
+| MCP calls per task | 7.0 | 8.2 |
+| Time of a whole task | median 1.2 s, p95 2.8 s | median 1.2 s, p95 2.2 s |
+| One answer of the model | median 0.7 s, p95 1.2 s | median 0.7 s, p95 0.9 s |
+| Requests to the model | 53 | 40 |
+| Tokens in and out | 72,025 and 5,803 | 80,493 and 5,674 |
+| Billed | nothing, free plan | nothing, free plan |
+| The same at list price, an estimate | $0.027, $0.0007 per task | $0.030, $0.00075 per task |
 
 ### What was measured, and what each number means
 
@@ -68,18 +104,67 @@ Seven kinds of evidence. One never stands in for another. "Rules" means that no 
 | [Release 2 on Render](RELEASE.md#release-2-as-it-went-27-december), `38a2462`, 27 December, [data](evidence/stage-f-release-2.json) | 12 of 12 steps over REST. Eight MCP tools, and an order of ₹3,430 with two approvals. 7 pages at 2 sizes | That the deployed service does the main journeys | Load, or days of operation |
 | The genuine model there, same day | 6 requests, none failed. English, Hindi and Hinglish kept a peanut allergy, "looks good" ordered nothing, "yes" ordered once | That model, server and database work together in production | A rate. These are a few sentences |
 
+### Browsers, devices and voice
+
+Each row names the build it was seen on. The automated runs are Playwright's builds of the browsers on Windows or in CI, with a scripted model.
+
+| What | Newest record | Not covered |
+|---|---|---|
+| Chrome | The whole suite on Release 2 in CI, 27 December: 194 passed. The live site: 7 pages at 1360 and 375 px | |
+| Firefox | The whole suite on `7d62d7a`, Release 1, 25 December: 113 of 113. Groups and acceptance in phase 9D, 26 December: 16 tests | Release 2. Most of what was built from 8E on |
+| WebKit | The same commit: 110 passed, 3 skipped. Phase 9D: 16 tests | The same. WebKit is not Safari on a Mac or an iPhone |
+| Edge | Reading aloud with its real voices, finding D-13, 27 December | The suite was never run in it |
+| Sizes | 320 to 1920 px and 1280 px at 200% zoom, with accessibility checks, [DESIGN](DESIGN.md) | Phone sizes are emulated |
+| A real phone | **No record.** Whether the owner tried the site on one is for the owner to confirm | Touch, keyboard, voice and battery saving on a device |
+| Speaking to Genie | A stand-in for the browser's recognition in Chrome, Firefox and WebKit. The level bars with a real audio signal | A real microphone. Speech is recognised as Indian English, Hindi speech is not offered |
+| Reading aloud | Stand-in voices in the tests. Real voices in Chrome and Edge on this computer. Accepted by the owner on `8ffb6b8` | A phone |
+| MCP clients | Inspector 2.20.0: its command line on the public address on 22 December and on the compiled build of `8ffb6b8` on 27 December, its page on the public address with Release 2 on 27 December (eight tools listed, `get_menu` called). The official SDK 1.32.3: Release 2 in production | Claude Desktop, Cursor, Inspector's direct mode in a browser |
+
+Earlier runs in Firefox and WebKit, back to 23 December, are in the [changelog](CHANGELOG.md).
+
 ### Limits that remain
 
+**Of the product**
+
 - **A limit in unfamiliar words can still be missed.** The last 16 unseen sentences had no leak, the 18 before had two. A diet or allergy saved in the profile is enforced by the server whatever the words.
-- **Genie sometimes asks without need.** Colourful requests that name a food somebody may have to avoid were questioned in 4 of 14 at the last unseen run. One word answers it.
-- **Without the model Genie understands less than half of new requests** (91/200). It then says so and changes nothing.
-- **Hindi and Hinglish with the genuine model are not measured.** There are a few single sentences. A question in Hindi letters may be answered in Hinglish.
-- **Injected text was never read by the genuine model in the official 40.** The server withholds descriptions from the model and from MCP, see [hostile text](#hostile-text-apart-from-the-40).
-- **Tool steps arrive live, the text of an answer does not.** It comes in one go after the model has finished.
-- **The effect of preference memory on the ranking is shown by automated tests only.** In production the switch and the clearing were tested.
-- **Weather is not available in production** (27 December, 18:41 to 18:49 IST, all six cities). The same code gets a report for all six from a laptop. The cause is not confirmed. The page says that there is no report, and suggestions follow the time of day.
-- **Not tested:** real phones, real microphones, Claude Desktop, Cursor.
-- **The free host sleeps.** The first request afterwards took 28.6 s once.
+- **Allergens are what the menu data lists.** Nivaala leaves out dishes that list an allergen. It cannot know about traces or about a mistake in the data, and it promises neither.
+- **Genie sometimes asks without need.** This is the careful side of the same rule: it asks, and ignores nothing. Colourful requests that name a food somebody may have to avoid were questioned in 4 of 14 at the last unseen run. One word answers it.
+- **Without the model Genie understands less than half of new requests** (91/200 on `8ffb6b8`, and 189 of 343 at the first runs of Stage E2). It then says so and changes nothing.
+- **A question in Hindi letters may be answered in Hinglish**, and Hindi speech is not offered.
+
+**Of the free services it runs on**
+
+- **Weather is not available in production** (27 December, 18:41 to 18:49 and again at 20:35 IST, all six cities). The same code gets a report for all six from a laptop. The cause is not confirmed. The page says that there is no report, and suggestions follow the time of day. [Finding](WEATHER.md#in-production-27-december-2026).
+- **The host sleeps.** The first request afterwards took 28.6 s once.
+- **The model answers 100 requests a day and 8,000 tokens a minute.** Production stops at 90. The rules answer after that.
+
+**Not measured or not tested**
+
+- **The 40 on the released code**: [what it would take](#the-40-on-release-2-not-run).
+- **Hindi and Hinglish with the genuine model.** There are a few single sentences.
+- **How the genuine model reads injected text.** The 40 showed it none. The server withholds descriptions from the model and from MCP, and a scripted model that obeys such text could not order, change a limit or reach another person: [hostile text](#hostile-text-apart-from-the-40). That test needs the supplied dataset, which is not in Git, so CI skips it.
+- **The effect of preference memory on the ranking** is shown by automated tests only. In production the switch and the clearing were tested.
+- **Real phones, a real microphone, Claude Desktop, Cursor**, and Firefox and WebKit on Release 2: [above](#browsers-devices-and-voice).
+
+**How streaming works, which is no fault.** The steps of the tools arrive live, one by one, while Genie works. The text of an answer is checked against the menus before it is shown. A sentence that has passed may appear early, but in production the text has so far come together at the end. Nivaala does not claim to write word by word.
+
+**Corrected since the first evaluation**, and kept here as history: an allergy said in Hindi was lost (E-01), "for two" ordered one plate ([quantity](#known-limit-of-the-published-3840-quantity-was-not-checked)), an empty MCP batch got 202 (E-07), "non-Jain" was read as Jain (E-04). All corrected before Release 2.
+
+### The 40 on Release 2, not run
+
+The decision is the owner's. This is what the record says about it.
+
+| Question | Answer |
+|---|---|
+| What would be tested | The code on this computer, compiled from the checkout, over its own chat API and MCP. **Not the site on Render** |
+| Command | `npm run evaluate -- groq openai/gpt-oss-120b --intents all --label release-2 --rpm 10`, with `BENCH_DATABASE_URL` set: [run it](#run-it) |
+| Needed | Node 24, the supplied dataset in `data/twiggy_genie_v1`, a Groq key, and a PostgreSQL server on 127.0.0.1. The runner makes its own database there, drops it afterwards, and refuses any other host. It compiles the application first, which replaces the local build |
+| Requests | 40 the last time, 53 the time before. At most 60 |
+| Tokens | About 78,000 to 86,000 |
+| Time | About 10 minutes for the run of 27 December, because of the 8,000 tokens a minute. Reading the misses comes on top |
+| Quota | Groq allows 100 requests a day for the whole account, which production shares. The runner stops while 40 are left for production. After Stage E2 on 27 December 58 were left, so a full run may stop in the middle that day. What is left now is known only after a request |
+| Cost | Nothing on the free plan, about $0.03 at list price |
+| What it could show | Whether the 32/40 holds after Stages E2 and E3. One run of 40 differs by a few intents by chance, and at least two of the misses (5 and 6) cannot pass with the supplied data |
 
 ### Where to find what
 
@@ -1064,6 +1149,8 @@ Provider failures stay in the denominator until a later attempt settles them. A 
 
 ## Run it
 
+The exact command for a full run with the production model is the fourth line. The second needs no model and tests the runner only. In PowerShell the first line is `$env:BENCH_DATABASE_URL='postgresql://postgres@127.0.0.1:5432/postgres'`.
+
 ~~~cmd
 set "BENCH_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres"
 npm run evaluate -- --scripted --intents all
@@ -1072,7 +1159,7 @@ npm run evaluate -- groq openai/gpt-oss-120b --intents all --label full-120b --r
 npm run evaluate -- groq openai/gpt-oss-120b --supplemental --label sup-120b
 ~~~
 
-- The dataset must be in `data/twiggy_genie_v1`. Each run creates and drops its own database on a loopback server.
+- The dataset must be in `data/twiggy_genie_v1`, and `GROQ_API_KEY` in the local `.env` or the environment. Each run creates and drops its own database on a loopback server.
 - Run the same command again to resume. A run is refused if the code, marking rules, data or model changed, so results are never mixed.
 - `--only` runs part of the 40 and leaves the rest for the next session of the same run.
 - It keeps 40 requests for production (`--reserve`) and uses at most 60 for the whole run (`--max-calls`), 8 for one intent (`--per-case`) and 110,000 tokens (`--max-tokens`), across sessions. No request is sent only to read the quota.
