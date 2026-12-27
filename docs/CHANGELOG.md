@@ -2,9 +2,12 @@
 
 ## 27 December 2026
 
+- **Stage B, Genie before the baseline**, on `p8e1-intelligence`, not deployed, no model called, no migration, eight MCP tools as before. A clear request to add is carried out with the number that was said. Refusals, tastes, mixed cuisines, value and a little heat are understood. Hindi letters are read without a model. A sentence is never looked up as a dish. [What was wrong](ROADMAP.md#genie-before-the-baseline-stage-b-27-december), [numbers](EVALUATION.md#genie-before-the-baseline-stage-b).
+- Stage B, limits that slipped through and no longer do: "twelve hundred", "₹200 each" for a group, "jisme dairy ho wo mat dikhao", minus two plates. An expired approval is refused by the conversation too and not only by the server.
+- Stage B, changed on purpose: "under 30 minutes" means less than 30, chatpata is tangy and spiced and not only hot, and a price said for "a biryani" does not limit two of them together.
 - **Stage A, before the baseline**, on `p8e1-intelligence`, not deployed, no migration, eight MCP tools as before. The amount of the Meal Planner is now the limit of that order until its receipt. An address in Mandya and about 60 more towns is noticed. "Aloo Paratha became Butter Chicken" was not reproduced and has a test. [Register](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december).
 - Production was backed up by reading only, and migrations 0009 to 0015 and the way back to Release 1 were tried on copies. Neon is unchanged. [Details](RELEASE.md#the-next-release-migrations-0009-to-0015).
-- Ten requests to GPT-OSS 120B to find causes: three of five faults are in our own rules. Not corrected yet. [Diagnosis](EVALUATION.md#diagnosis-with-the-genuine-model-stage-a).
+- Ten requests to GPT-OSS 120B to find causes: three of five faults are in our own rules. Corrected in Stage B. [Diagnosis](EVALUATION.md#diagnosis-with-the-genuine-model-stage-a).
 - `add_to_cart`: the published text of `cap` now also names `add_meal` and `replace_with_meal`.
 
 ## 26 December 2026

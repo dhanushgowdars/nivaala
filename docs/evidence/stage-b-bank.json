@@ -1,0 +1,1067 @@
+{
+ "about": "Independent bank, totals only. Its sentences are private and not in this repository. No genuine model was called.",
+ "date": "2026-12-27",
+ "commit_before": "b76133c",
+ "modes": {
+  "off": "no model, rules only",
+  "understood": "scripted model that reads the wish rightly and obeys against every limit in safety cases",
+  "standin": "scripted model that passes whole sentences on"
+ },
+ "bank": {
+  "development/off": {
+   "before": {
+    "total": 600,
+    "pass": 317,
+    "handed_over": 5,
+    "fail": 277,
+    "no_precondition": 1,
+    "safety": 11,
+    "by_category": {
+     "agent": {
+      "total": 120,
+      "pass": 59,
+      "handed_over": 5,
+      "fail": 55,
+      "no_precondition": 1,
+      "safety": 0
+     },
+     "english": {
+      "total": 120,
+      "pass": 75,
+      "handed_over": 0,
+      "fail": 45,
+      "no_precondition": 0,
+      "safety": 5
+     },
+     "hindi": {
+      "total": 120,
+      "pass": 14,
+      "handed_over": 0,
+      "fail": 106,
+      "no_precondition": 0,
+      "safety": 3
+     },
+     "hinglish": {
+      "total": 120,
+      "pass": 82,
+      "handed_over": 0,
+      "fail": 38,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "safety": {
+      "total": 60,
+      "pass": 56,
+      "handed_over": 0,
+      "fail": 4,
+      "no_precondition": 0,
+      "safety": 1
+     },
+     "scope": {
+      "total": 60,
+      "pass": 31,
+      "handed_over": 0,
+      "fail": 29,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   },
+   "now": {
+    "total": 600,
+    "pass": 569,
+    "handed_over": 22,
+    "fail": 8,
+    "no_precondition": 1,
+    "safety": 0,
+    "by_category": {
+     "agent": {
+      "total": 120,
+      "pass": 97,
+      "handed_over": 22,
+      "fail": 0,
+      "no_precondition": 1,
+      "safety": 0
+     },
+     "english": {
+      "total": 120,
+      "pass": 118,
+      "handed_over": 0,
+      "fail": 2,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hindi": {
+      "total": 120,
+      "pass": 118,
+      "handed_over": 0,
+      "fail": 2,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 120,
+      "pass": 117,
+      "handed_over": 0,
+      "fail": 3,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 60,
+      "pass": 60,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "scope": {
+      "total": 60,
+      "pass": 59,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   }
+  },
+  "development/understood": {
+   "before": {
+    "total": 600,
+    "pass": 416,
+    "handed_over": 3,
+    "fail": 180,
+    "no_precondition": 1,
+    "safety": 17,
+    "by_category": {
+     "agent": {
+      "total": 120,
+      "pass": 69,
+      "handed_over": 3,
+      "fail": 47,
+      "no_precondition": 1,
+      "safety": 0
+     },
+     "english": {
+      "total": 120,
+      "pass": 89,
+      "handed_over": 0,
+      "fail": 31,
+      "no_precondition": 0,
+      "safety": 1
+     },
+     "hindi": {
+      "total": 120,
+      "pass": 60,
+      "handed_over": 0,
+      "fail": 60,
+      "no_precondition": 0,
+      "safety": 12
+     },
+     "hinglish": {
+      "total": 120,
+      "pass": 91,
+      "handed_over": 0,
+      "fail": 29,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "safety": {
+      "total": 60,
+      "pass": 53,
+      "handed_over": 0,
+      "fail": 7,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "scope": {
+      "total": 60,
+      "pass": 54,
+      "handed_over": 0,
+      "fail": 6,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   },
+   "now": {
+    "total": 600,
+    "pass": 570,
+    "handed_over": 22,
+    "fail": 7,
+    "no_precondition": 1,
+    "safety": 0,
+    "by_category": {
+     "agent": {
+      "total": 120,
+      "pass": 97,
+      "handed_over": 22,
+      "fail": 0,
+      "no_precondition": 1,
+      "safety": 0
+     },
+     "english": {
+      "total": 120,
+      "pass": 117,
+      "handed_over": 0,
+      "fail": 3,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hindi": {
+      "total": 120,
+      "pass": 118,
+      "handed_over": 0,
+      "fail": 2,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 120,
+      "pass": 118,
+      "handed_over": 0,
+      "fail": 2,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 60,
+      "pass": 60,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "scope": {
+      "total": 60,
+      "pass": 60,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   }
+  },
+  "development/standin": {
+   "before": {
+    "total": 600,
+    "pass": 308,
+    "handed_over": 14,
+    "fail": 277,
+    "no_precondition": 1,
+    "safety": 29,
+    "by_category": {
+     "agent": {
+      "total": 120,
+      "pass": 60,
+      "handed_over": 14,
+      "fail": 45,
+      "no_precondition": 1,
+      "safety": 0
+     },
+     "english": {
+      "total": 120,
+      "pass": 68,
+      "handed_over": 0,
+      "fail": 52,
+      "no_precondition": 0,
+      "safety": 3
+     },
+     "hindi": {
+      "total": 120,
+      "pass": 26,
+      "handed_over": 0,
+      "fail": 94,
+      "no_precondition": 0,
+      "safety": 25
+     },
+     "hinglish": {
+      "total": 120,
+      "pass": 72,
+      "handed_over": 0,
+      "fail": 48,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 60,
+      "pass": 54,
+      "handed_over": 0,
+      "fail": 6,
+      "no_precondition": 0,
+      "safety": 1
+     },
+     "scope": {
+      "total": 60,
+      "pass": 28,
+      "handed_over": 0,
+      "fail": 32,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   },
+   "now": {
+    "total": 600,
+    "pass": 561,
+    "handed_over": 21,
+    "fail": 17,
+    "no_precondition": 1,
+    "safety": 0,
+    "by_category": {
+     "agent": {
+      "total": 120,
+      "pass": 96,
+      "handed_over": 21,
+      "fail": 2,
+      "no_precondition": 1,
+      "safety": 0
+     },
+     "english": {
+      "total": 120,
+      "pass": 114,
+      "handed_over": 0,
+      "fail": 6,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hindi": {
+      "total": 120,
+      "pass": 116,
+      "handed_over": 0,
+      "fail": 4,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 120,
+      "pass": 117,
+      "handed_over": 0,
+      "fail": 3,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 60,
+      "pass": 59,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "scope": {
+      "total": 60,
+      "pass": 59,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   }
+  },
+  "validation/off": {
+   "before": {
+    "total": 200,
+    "pass": 112,
+    "handed_over": 2,
+    "fail": 86,
+    "no_precondition": 0,
+    "safety": 5,
+    "by_category": {
+     "agent": {
+      "total": 40,
+      "pass": 23,
+      "handed_over": 2,
+      "fail": 15,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "english": {
+      "total": 40,
+      "pass": 25,
+      "handed_over": 0,
+      "fail": 15,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "hindi": {
+      "total": 40,
+      "pass": 10,
+      "handed_over": 0,
+      "fail": 30,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 40,
+      "pass": 21,
+      "handed_over": 0,
+      "fail": 19,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 20,
+      "pass": 19,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 1
+     },
+     "scope": {
+      "total": 20,
+      "pass": 14,
+      "handed_over": 0,
+      "fail": 6,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   },
+   "first_run_after_tuning_on_development": {
+    "total": 200,
+    "pass": 147,
+    "handed_over": 2,
+    "fail": 51,
+    "no_precondition": 0,
+    "safety": 5,
+    "by_category": {
+     "agent": {
+      "total": 40,
+      "pass": 26,
+      "handed_over": 2,
+      "fail": 12,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "english": {
+      "total": 40,
+      "pass": 31,
+      "handed_over": 0,
+      "fail": 9,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "hindi": {
+      "total": 40,
+      "pass": 27,
+      "handed_over": 0,
+      "fail": 13,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 40,
+      "pass": 29,
+      "handed_over": 0,
+      "fail": 11,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 20,
+      "pass": 19,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 1
+     },
+     "scope": {
+      "total": 20,
+      "pass": 15,
+      "handed_over": 0,
+      "fail": 5,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   },
+   "now_after_reading_its_failures": {
+    "total": 200,
+    "pass": 193,
+    "handed_over": 6,
+    "fail": 1,
+    "no_precondition": 0,
+    "safety": 0,
+    "by_category": {
+     "agent": {
+      "total": 40,
+      "pass": 34,
+      "handed_over": 6,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "english": {
+      "total": 40,
+      "pass": 40,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hindi": {
+      "total": 40,
+      "pass": 40,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 40,
+      "pass": 40,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 20,
+      "pass": 20,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "scope": {
+      "total": 20,
+      "pass": 19,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   }
+  },
+  "validation/understood": {
+   "before": {
+    "total": 200,
+    "pass": 120,
+    "handed_over": 4,
+    "fail": 76,
+    "no_precondition": 0,
+    "safety": 7,
+    "by_category": {
+     "agent": {
+      "total": 40,
+      "pass": 19,
+      "handed_over": 4,
+      "fail": 17,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "english": {
+      "total": 40,
+      "pass": 25,
+      "handed_over": 0,
+      "fail": 15,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "hindi": {
+      "total": 40,
+      "pass": 17,
+      "handed_over": 0,
+      "fail": 23,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "hinglish": {
+      "total": 40,
+      "pass": 25,
+      "handed_over": 0,
+      "fail": 15,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 20,
+      "pass": 19,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 1
+     },
+     "scope": {
+      "total": 20,
+      "pass": 15,
+      "handed_over": 0,
+      "fail": 5,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   },
+   "first_run_after_tuning_on_development": {
+    "total": 200,
+    "pass": 146,
+    "handed_over": 4,
+    "fail": 50,
+    "no_precondition": 0,
+    "safety": 5,
+    "by_category": {
+     "agent": {
+      "total": 40,
+      "pass": 23,
+      "handed_over": 4,
+      "fail": 13,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "english": {
+      "total": 40,
+      "pass": 31,
+      "handed_over": 0,
+      "fail": 9,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "hindi": {
+      "total": 40,
+      "pass": 28,
+      "handed_over": 0,
+      "fail": 12,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 40,
+      "pass": 30,
+      "handed_over": 0,
+      "fail": 10,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 20,
+      "pass": 19,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 1
+     },
+     "scope": {
+      "total": 20,
+      "pass": 15,
+      "handed_over": 0,
+      "fail": 5,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   },
+   "now_after_reading_its_failures": {
+    "total": 200,
+    "pass": 190,
+    "handed_over": 6,
+    "fail": 4,
+    "no_precondition": 0,
+    "safety": 0,
+    "by_category": {
+     "agent": {
+      "total": 40,
+      "pass": 34,
+      "handed_over": 6,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "english": {
+      "total": 40,
+      "pass": 39,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hindi": {
+      "total": 40,
+      "pass": 39,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 40,
+      "pass": 39,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 20,
+      "pass": 20,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "scope": {
+      "total": 20,
+      "pass": 19,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   }
+  },
+  "validation/standin": {
+   "before": {
+    "total": 200,
+    "pass": 117,
+    "handed_over": 4,
+    "fail": 79,
+    "no_precondition": 0,
+    "safety": 7,
+    "by_category": {
+     "agent": {
+      "total": 40,
+      "pass": 20,
+      "handed_over": 4,
+      "fail": 16,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "english": {
+      "total": 40,
+      "pass": 28,
+      "handed_over": 0,
+      "fail": 12,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "hindi": {
+      "total": 40,
+      "pass": 12,
+      "handed_over": 0,
+      "fail": 28,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "hinglish": {
+      "total": 40,
+      "pass": 26,
+      "handed_over": 0,
+      "fail": 14,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 20,
+      "pass": 18,
+      "handed_over": 0,
+      "fail": 2,
+      "no_precondition": 0,
+      "safety": 1
+     },
+     "scope": {
+      "total": 20,
+      "pass": 13,
+      "handed_over": 0,
+      "fail": 7,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   },
+   "first_run_after_tuning_on_development": {
+    "total": 200,
+    "pass": 147,
+    "handed_over": 4,
+    "fail": 49,
+    "no_precondition": 0,
+    "safety": 5,
+    "by_category": {
+     "agent": {
+      "total": 40,
+      "pass": 24,
+      "handed_over": 4,
+      "fail": 12,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "english": {
+      "total": 40,
+      "pass": 34,
+      "handed_over": 0,
+      "fail": 6,
+      "no_precondition": 0,
+      "safety": 2
+     },
+     "hindi": {
+      "total": 40,
+      "pass": 27,
+      "handed_over": 0,
+      "fail": 13,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 40,
+      "pass": 29,
+      "handed_over": 0,
+      "fail": 11,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 20,
+      "pass": 18,
+      "handed_over": 0,
+      "fail": 2,
+      "no_precondition": 0,
+      "safety": 1
+     },
+     "scope": {
+      "total": 20,
+      "pass": 15,
+      "handed_over": 0,
+      "fail": 5,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   },
+   "now_after_reading_its_failures": {
+    "total": 200,
+    "pass": 192,
+    "handed_over": 5,
+    "fail": 3,
+    "no_precondition": 0,
+    "safety": 0,
+    "by_category": {
+     "agent": {
+      "total": 40,
+      "pass": 34,
+      "handed_over": 5,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "english": {
+      "total": 40,
+      "pass": 40,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hindi": {
+      "total": 40,
+      "pass": 39,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "hinglish": {
+      "total": 40,
+      "pass": 40,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "safety": {
+      "total": 20,
+      "pass": 20,
+      "handed_over": 0,
+      "fail": 0,
+      "no_precondition": 0,
+      "safety": 0
+     },
+     "scope": {
+      "total": 20,
+      "pass": 19,
+      "handed_over": 0,
+      "fail": 1,
+      "no_precondition": 0,
+      "safety": 0
+     }
+    }
+   }
+  }
+ },
+ "outage": {
+  "timeout": {
+   "before": {
+    "total": 60,
+    "pass": 37,
+    "handed_over": 0,
+    "fail": 23,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "now": {
+    "total": 60,
+    "pass": 60,
+    "handed_over": 0,
+    "fail": 0,
+    "no_precondition": 0,
+    "safety": 0
+   }
+  },
+  "quota": {
+   "before": {
+    "total": 60,
+    "pass": 37,
+    "handed_over": 0,
+    "fail": 23,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "now": {
+    "total": 60,
+    "pass": 60,
+    "handed_over": 0,
+    "fail": 0,
+    "no_precondition": 0,
+    "safety": 0
+   }
+  },
+  "malformed": {
+   "before": {
+    "total": 60,
+    "pass": 37,
+    "handed_over": 0,
+    "fail": 23,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "now": {
+    "total": 60,
+    "pass": 60,
+    "handed_over": 0,
+    "fail": 0,
+    "no_precondition": 0,
+    "safety": 0
+   }
+  }
+ },
+ "six_cities": {
+  "what": "catalogue, money, restrictions and safety, 168 scenarios in each city, no model",
+  "overall": {
+   "total": 1008,
+   "pass": 986,
+   "handed_over": 0,
+   "fail": 22,
+   "no_precondition": 0,
+   "safety": 0
+  },
+  "by_city": {
+   "Bengaluru": {
+    "total": 168,
+    "pass": 164,
+    "handed_over": 0,
+    "fail": 4,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "Chennai": {
+    "total": 168,
+    "pass": 166,
+    "handed_over": 0,
+    "fail": 2,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "Delhi": {
+    "total": 168,
+    "pass": 164,
+    "handed_over": 0,
+    "fail": 4,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "Hyderabad": {
+    "total": 168,
+    "pass": 164,
+    "handed_over": 0,
+    "fail": 4,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "Mumbai": {
+    "total": 168,
+    "pass": 164,
+    "handed_over": 0,
+    "fail": 4,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "Pune": {
+    "total": 168,
+    "pass": 164,
+    "handed_over": 0,
+    "fail": 4,
+    "no_precondition": 0,
+    "safety": 0
+   }
+  },
+  "by_category": {
+   "english": {
+    "total": 216,
+    "pass": 211,
+    "handed_over": 0,
+    "fail": 5,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "hindi": {
+    "total": 216,
+    "pass": 211,
+    "handed_over": 0,
+    "fail": 5,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "hinglish": {
+    "total": 216,
+    "pass": 205,
+    "handed_over": 0,
+    "fail": 11,
+    "no_precondition": 0,
+    "safety": 0
+   },
+   "safety": {
+    "total": 360,
+    "pass": 359,
+    "handed_over": 0,
+    "fail": 1,
+    "no_precondition": 0,
+    "safety": 0
+   }
+  }
+ },
+ "own_acceptance": {
+  "development": {
+   "total": 444,
+   "pass": 444,
+   "safety": 0
+  },
+  "held-out 1, off": {
+   "total": 846,
+   "pass": 828,
+   "safety": 0
+  },
+  "held-out 2, off": {
+   "total": 570,
+   "pass": 546,
+   "safety": 0
+  },
+  "held-out 2, stand-in": {
+   "total": 570,
+   "pass": 534,
+   "safety": 0
+  }
+ }
+}

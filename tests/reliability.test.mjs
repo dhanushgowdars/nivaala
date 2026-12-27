@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { feelsLike } from '../server/commerce/taxonomy.ts';
 import { avoided } from '../server/genie/allergies.ts';
-import { someHeat, wants, wantsHeat } from '../server/genie/craving.ts';
+import { lowest, someHeat, wants, wantsHeat } from '../server/genie/craving.ts';
 import { besideRecipe, talkOf } from '../server/genie/dialogue.ts';
 import { mealAsked, perPerson } from '../server/genie/meals.ts';
 import { planAsked } from '../server/genie/plan.ts';
@@ -44,6 +44,8 @@ test('amounts are heard in words, for a person, a table and beside a time', () =
   for (const [message, rupees] of [['food for six within eighteen hundred', 1800], ['terah sau ke andar', 1300], ['dinner for three at 250 each', 250], ['paanch log, 180 per head', 180], ['teen sau aur 40 minute ki limit', 300]]) assert.equal(cap(message), rupees, message);
   assert.equal(perPerson('for two of us, 250 each'), true);
   assert.equal(perPerson('for two, any dish under 250 each'), false, 'a dish is no person');
+  for (const [message, rupees] of [['anything priced 150-280', 150], ['₹120 – ₹260 wale options', 120], ['300 se 450 ki keemat ka khana', 300]]) assert.equal(lowest(message), rupees, message);
+  for (const message of ['raise my limit 300 to 400', 'in 25-30 minutes', 'under 300']) assert.equal(lowest(message), undefined, message);
   assert.deepEqual(['in under 35 minutes', 'within 35 minutes', '35 minute se pehle'].map(m => heard(undefined, m)?.minutes), [34, 35, 34]);
 });
 
@@ -115,6 +117,13 @@ test('with a scripted model', { skip: !url }, async t => {
     assert.ok(names(body).length > 1, body.reply);
     assert.doesNotMatch(body.reply, /could not find|nahi mila/);
     assert.ok(!names(body).includes('Gulab Jamun'), 'food without a word about it is no dessert');
+  });
+  await t.test('half of the sentence copied into the dish is not looked up either, and a name no menu has still is', async () => {
+    const user = await stage.person();
+    const body = await user.free('something for my cousin below one hundred ninety rupees', find({ dish: 'below one hundred ninety rupees' }), { text: 'Here you go.' });
+    assert.ok(names(body).length && body.options.every(d => d.price < 190), body.reply);
+    const other = await (await stage.person()).free('i would love some gluckpasta please', find({ dish: 'gluckpasta' }), { text: 'Here you go.' });
+    assert.match(other.reply, /could not find “gluckpasta”/);
   });
   await t.test('a claim the tools do not carry never hides what was found', async () => {
     const user = await stage.person();

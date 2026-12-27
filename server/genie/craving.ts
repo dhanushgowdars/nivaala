@@ -50,7 +50,10 @@ export const onlyKind = (dish: string) => { const all = clean(dish).split(' ').f
 const heat = '(?:spicy|teekh[aei]|tikh[aei]|masaledar|mirch(?:i|iwala)?)';
 /** Rupees a range begins with: "between 200 and 300", "200 se 300 ke beech", "at least 250". It is a wish and no limit, so it can hide nothing that has no rival. */
 export function lowest(message: string): number | undefined {
-  const text = ` ${digits(clean(message.replace(/(?<=\d),(?=\d{3})/g, ''))).replace(/ (?:rs|rupees?|rupaye|rupay|inr) /g, ' ')} `, n = '(\\d{2,5})';
+  const text = ` ${digits(clean(message.replace(/(?<=\d),(?=\d{3})/g, '').replace(/(\d{3,5})\s*[-–—]\s*(?=(?:₹|rs\.?)?\s*\d{3})/gi, '$1 to '))).replace(/ (?:rs|rupees?|rupaye|rupay|inr) /g, ' ')} `, n = '(\\d{2,5})';
+  // "200-350" and "200 se 350 ki keemat" say it without another word. "Raise my limit 300 to 400" is no range of prices.
+  const bare = !/ (?:raise|increase|limit|budget|badha\w*|change) /.test(text) && / (\d{3,5}) (?:to|se) (\d{3,5})(?! (?:min\w*|km|kcal|calor\w*)) /.exec(text)?.slice(1).map(Number);
+  if (bare && bare[0]! < bare[1]!) return bare[0];
   const pair = new RegExp(` (?:between|from) ${n} (?:and|to|se|aur) ${n}(?! (?:min|km|star)) | ${n} (?:to|se|aur) ${n} (?:ke |rupee |rupaye )?(?:beech|bich|ke andar|range|tak) `).exec(text)?.slice(1).filter(Boolean).map(Number);
   if (pair?.length === 2) return pair[0]! < pair[1]! ? pair[0] : undefined;
   const from = new RegExp(` (?:at least|minimum|above|over|more than|not less than|kam se kam) ${n}(?! (?:min|km|star)) | ${n} (?:se upar|se zyada|or more|and above|plus)(?! (?:nahi|na|mat)) `).exec(text)?.slice(1).find(Boolean);

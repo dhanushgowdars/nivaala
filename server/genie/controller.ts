@@ -138,6 +138,8 @@ const agrees = (message: string) => isApproval(message) || /^(?:ok|okay|sure|ji|
 /** A yes to giving up the cart for the dish that was named. Any other word may mean another dish, or a no. */
 /** Problems of a call and not of the wish: the person never asked for that call. */
 const mended_ = new Set(['unknown_dish', 'invalid_input', 'invalid_request', 'not_listed', 'already_done', 'version_conflict']);
+/** Words of a request, which no name of a dish holds. A model that copies half of the sentence copies them too. */
+const scraps = /\b(?:anything|everything|avoid|exclude|excluding|dishes|rupees|under|below|less than|tops|minutes|rated|eligible|listing)\b/i;
 /** Words that ask for something by its name, which may be one no menu has. */
 const wantsNamed = / (?:order|want|have|get|find|show|chahiye|khana|khani|milega|milegi|dikha\w*|mangwa\w*|hai kya|kya hai|naam) /;
 const givesUpCart = (message: string) => agrees(message) || /^(?:(?:yes|haan|haanji|ha|ok|okay|sure|ji|please)[, ]+)*(?:(?:replace|swap|exchange) (?:my |the )?(?:existing |current |old |whole )?(?:cart|basket)(?: (?:with|for) (?:that|this|it|the new)(?: (?:item|one|dish|food))?)?|(?:mera |meri )?(?:purana |purani |pura |poora )?cart (?:ko )?(?:replace|badal|khali) (?:kar )?(?:do|de|dijiye|dena)(?: (?:isse|iske saath|is se))?)[.! ]*$/i.test(message.trim()) || /^(?:(?:yes|haan|ha|ok|okay|sure|ji|please) )*(?:(?:replace|empty|clear)(?: (?:it|the|my|cart|basket|order|and|add|that|this|please))*|(?:cart |ise |isko |ko )*(?:khali|badal\w*)(?: (?:karo|kar|do|kardo|karke|daal|dalo|daalo|add|please))*)$/.test(clean(message));
@@ -846,11 +848,13 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     // A sentence is no dish: "khana 300 se kam ka" holds no word that could name one.
     if (q.dish && !frame.clear && !aboutOf({ dish: q.dish }, lexicon)?.length && (strange || other || !frame.unknown.some(w => includesWords(q.dish, words(w))))) delete q.dish;
     // Nor does a whole sentence, when the rules read all of it as a wish without a name: "samajh nahi aa raha kya khaun".
-    if (q.dish && !wishes_.length && !aboutOf({ dish: q.dish }, lexicon)?.length && sentence(q.dish)) {
+    if (q.dish && !wishes_.length && !aboutOf({ dish: q.dish }, lexicon)?.length && (sentence(q.dish) || scraps.test(q.dish))) {
       // One word in it may still be a food: a made-up name inside a question about the menu. That word is what no menu has.
       const odd = unread(message).filter(w => w.length > 3 && !['nahi', 'nahin', 'menu', 'menus', 'naam', 'name', 'kitchen', 'restaurant'].includes(w) && clean(q.dish).split(' ').includes(w));
-      if (odd.length === 1 && wantsNamed.test(` ${clean(message)} `)) q.dish = odd[0]; else {
-      const wish = plainWish(message, limited()); if (wish ? !wish.unknown && !wish.foods.length : stated(message).allergens?.length || stated(message).diet) delete q.dish; } }
+      // A price, a time, a heat or a kind of food is a wish by itself. Then an odd word beside it is no name.
+      const wish = plainWish(message, limited()), clear = !!wish && !wish.unknown && !wish.foods.length && (!wish.open || limited() || Object.keys(wish.args).length > 0);
+      if (!clear && odd.length === 1 && wantsNamed.test(` ${clean(message)} `)) q.dish = odd[0]; else {
+      if (wish ? !wish.unknown && !wish.foods.length : stated(message).allergens?.length || stated(message).diet) delete q.dish; } }
     // The cuisine of a kitchen is not that of its dishes: a seafood kitchen sells a thali without any.
     const kind = q.cuisine && categoryNamed(q.cuisine);
     if (kind) { q.category = kind; delete q.cuisine; }

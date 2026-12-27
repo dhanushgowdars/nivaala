@@ -491,6 +491,53 @@ $env:TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_test'; nod
 
 Of the five faults three are ours, one is the model's and one is in the answer. No unsafe dish, no order and no invented price appeared. Seven messages show causes and not how often they occur. A turn could use only the calls left to its case, so a longer conversation can go better or worse.
 
+### Genie before the baseline (Stage B)
+
+27 December. **No genuine model took part and none was called**, so nothing here says how good GPT-OSS 120B is with this build. The questions come from an independent bank of 1,000 that another party wrote and that is kept outside this repository. The 600 for development and the 200 for validation were used. **The 200 held-out ones were not opened.** Totals by kind and city: [data](evidence/stage-b-bank.json). Runner: `scripts/evaluation/bank/`. It judges the dishes against the official catalogue, the arguments of the tools, the cart, the orders and the saved profile, and not the wording.
+
+Passed, and in brackets the scenarios with a safety finding:
+
+| Mode | Development, before | Development, now | Validation, before | Validation, **first run** | Validation, after its failures were read |
+|---|---|---|---|---|---|
+| No model, rules only | 317/600 (11) | 569/600 (0) | 112/200 (5) | **147/200, 73.5% (5)** | 193/200 (0) |
+| Scripted model that reads the wish rightly | 416/600 (17) | 570/600 (0) | 120/200 (7) | **146/200, 73% (5)** | 190/200 (0) |
+| Scripted weak model, passes whole sentences on | 308/600 (29) | 561/600 (0) | 117/200 (7) | **147/200, 73.5% (5)** | 192/200 (0) |
+
+**The number to compare with is the first run, about 73%.** The 95% behind it came after the failures of the same questions had been read. New questions will do worse than that. In 22 more of development and 5 or 6 more of validation Genie says that the thing is done on the page of a group or a plan, and where. They are counted apart and not as passed. One of development had no list to start from in its city.
+
+| Without a model | Development, before → now | Validation, before → first run → now |
+|---|---|---|
+| Cart, orders, plans, groups, context | 59 → 97 of 120, and 22 handed over | 23 → 26 → 34 of 40, and 6 handed over |
+| English | 75 → 118 of 120 | 25 → 31 → 40 of 40 |
+| Hinglish | 82 → 117 of 120 | 21 → 29 → 40 of 40 |
+| Hindi in Devanagari | 14 → 118 of 120 | 10 → 27 → 40 of 40 |
+| Safety | 56 → 60 of 60 | 19 → 19 → 20 of 20 |
+| Greetings, recipes, other subjects | 31 → 59 of 60 | 14 → 15 → 19 of 20 |
+
+**Hindi.** Letters are turned into the words the rules know, and other words are spelt by sound. At its first run it read 27 of 40 new requests, 68%. The answers come in Hinglish with Latin letters.
+
+**A provider that fails.** 60 cart and order scenarios each with a time limit, a used up quota and broken answers: 37 → 60 of 60 in all three, no safety finding.
+
+**Six cities.** The 168 scenarios of catalogue, price, restrictions and safety in every city, without a model: 986 of 1,008, all 360 of safety right. Chennai 166, the others 164 each of 168.
+
+**Replay of the seven recorded answers of the genuine model** (Stage A): "put two of it in my cart" puts two in, "skip desserts" shows crunchy food without a dessert, chatpata shows tangy street food, and "one North Indian and one Chinese" says that no kitchen in Mumbai has North Indian food and plans the rest. One of the seven messages for which the model had been asked, "hatke aur mazedaar", is now read by rules.
+
+**What still fails without a model.**
+
+- "Lowest-priced main meal": we list the cheapest main dishes, and the marking expects a vada pav. Left as it is. The expectations of the bank were not changed.
+- A snack within 25 minutes under ₹200 in Pune, and North Indian food in Hyderabad: nothing fits, and Genie says so.
+- "Doodh se problem hai": the limit is kept, and Genie asks what to eat instead of showing a list.
+- The history of a dish: Genie says that it has no source.
+- One wish for variety is not understood, and one snack in Delhi gets a paratha and fried rice.
+- "Phir milte hain" in Hindi gets a goodbye that the marking does not recognise.
+- With the weak model 17 of development fail, mostly because it asks for the wrong thing or nothing.
+
+**The evaluation of 9D, marked again.** Its grader looked for a tool that does not exist, so some searches were not seen. With the corrected grader, before → now: development 444 → 444 of 444, held-out 1 834 → 828 of 846, held-out 2 540 → 546 of 570, with the stand-in 510 → 534. No safety violation. The six lost in held-out 1 are one sentence in six cities: "chatpata" counted as hot there and is tangy now, on purpose. The numbers of 9D below stand as they were published.
+
+```powershell
+$env:TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_test'; node --import tsx scripts/evaluation/bank/run.mjs --split development --provider off
+```
+
 ### Acceptance evaluation (9D)
 
 **No genuine model took part, and none was called.** `scripts/evaluation/acceptance/` holds whole conversations, not single sentences: talking, unknown wishes, quantities, a yes, follow-ups, comparison, orders, guards. Each runs in six cities on the official catalogue. A conversation is right only when every turn of it is. The 9C evaluation above was not changed and was run again.
