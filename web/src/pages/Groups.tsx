@@ -1,18 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import type { GroupBrief } from '../api.ts';
+import type { GroupBrief, Status } from '../api.ts';
 import { Sign } from '../sign.tsx';
 import { useGroups, useUser } from '../state.tsx';
 import { Failed, Icon, Loading, useTitle, type IconName } from '../ui.tsx';
 import { inr, plural } from '../words.ts';
 
 const SAID = { open: 'Choosing food', locked: 'Locked, not ordered yet', ordered: 'Ordered', cancelled: 'Cancelled' };
+const ON: Partial<Record<Status, string>> = { PLACED: 'Order placed', ACCEPTED: 'Order accepted', PREPARING: 'Cooking', OUT_FOR_DELIVERY: 'On the way', DELIVERED: 'Delivered', CANCELLED: 'Order cancelled' };
 const date = (at: string) => `${new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}, ${new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
 const SHOW = { all: 'All', host: 'You host', joined: 'You joined', ordered: 'Ordered', cancelled: 'Cancelled' };
 const keeps = (g: GroupBrief, show: keyof typeof SHOW) => show === 'all' || (show === 'host' ? g.host : show === 'joined' ? !g.host : g.status === show);
 /** One group on one line: which, when, how many, how far and what it came to. */
 const Row = ({ of: g, n }: { of: GroupBrief, n: number }) => <li><Link to={'/group/' + g.id}><span className="gno" aria-hidden="true">{n}</span><Sign id={g.restaurant.id} name={g.restaurant.name} size={48} /><span className="gname"><b>{g.title ?? 'Group order'}</b><span className="soft">{g.restaurant.name}</span></span>
-  <span className="gfacts"><span><Icon name="clock" size={16} /><span className="sr">Started </span>{date(g.created_at)}</span><span><Icon name="people" size={16} />{plural(g.people, 'person', 'people')}, {g.host ? 'you host' : 'you joined'}</span></span><span className={'gtag ' + g.status}>{SAID[g.status]}</span><b className="gsum">{g.total > 0 ? inr(g.total) : <span className="soft">No food</span>}</b></Link></li>;
+  <span className="gfacts"><span><Icon name="clock" size={16} /><span className="sr">Started </span>{date(g.created_at)}</span><span><Icon name="people" size={16} />{plural(g.people, 'person', 'people')}, {g.host ? 'you host' : 'you joined'}</span></span><span className={'gtag ' + (g.order_status === 'CANCELLED' ? 'cancelled' : g.status)}>{g.order_status && ON[g.order_status] || SAID[g.status]}</span><b className="gsum">{g.total > 0 ? inr(g.total) : <span className="soft">No food</span>}</b></Link></li>;
 export const GroupTable = ({ of: all }: { of: GroupBrief[] }) => <ol className="ghist">{all.map((g, i) => <Row key={g.id} of={g} n={i + 1} />)}</ol>;
 const STEPS: [IconName, string, string][] = [['store', 'Start and invite', 'Pick a kitchen and a limit for everybody. You get a link to send.'], ['pot', 'Everybody chooses', 'Each person sees only food that fits them, and picks their own. Friends need no account.'],
   ['star', 'Genie can plan it', 'Ask for a plan, and each person gets a meal suggested. They take it or choose something else.'], ['check', 'You review and approve', 'Lock the group, check every dish and part, and place one order. Nothing is ordered before.']];

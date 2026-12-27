@@ -220,13 +220,13 @@ All 26 of the owner's list after 9D (`PRODUCT_CORRECTIONS.md`, kept outside this
 | C05 | Everything is checked again when placing | **verified** | `tests/cart.test.mjs`, `tests/mealplans.test.mjs`, `tests/groups.test.mjs` |
 | C06 | Combined checkout: all or none, no duplicates, ₹2,000 for the sum | **verified** | Pressed four and five times at once. `tests/checkout.test.mjs`, `tests/mealplans.test.mjs` |
 | C07 | Group: who is ready, permissions, approval ends on a change | **verified** | `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
-| C08 | Members follow the group's order live | **open** | The group page tells members approved or cancelled only |
-| C09 | Members open the group's order and receipt | **open** | A member gets 404 for both |
-| C10 | Cancelling and delivery reach the members | cancelling **verified**, delivery **open** with C08 | `tests/groups.test.mjs` |
+| C08 | Members follow the group's order live | **fixed** (Stage D) | Everybody in the group sees placed, accepted, cooking, on the way, delivered or cancelled with the time of each, on the group's page and in the list of groups, about three seconds after it happens. `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
+| C09 | Members open the group's order and receipt | **fixed** (Stage D) | `GET /api/groups/:id/receipt`, for people who are in the group now. No address, distance, saved limits or full order number. Opening, cancelling and repeating the order stay with the host, and whoever left or was removed gets 404. Amounts are those of the order, also after the menu changed. Same |
+| C10 | Cancelling and delivery reach the members | **verified** (Stage D) | Same |
 | C11 | Planner budget: steps and typing | **unverified** | Seen in the code only |
-| C12 | Settling: clear terms, exact paise | sums **verified**, wording and place **unverified** | `tests/groups.test.mjs` |
+| C12 | Settling: clear terms, exact paise | **fixed** (Stage D) | "Who pays what" stands above the amounts it leads to, with a button to change it. The four ways are named plainly and each says what it comes to now. Sums as before, `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
 | C13 | Who eats apart from who pays | rules **verified**, presentation **unverified** | Same |
-| C14 | The bar of readiness and its count disagree | **open** | The chosen part of the bar is drawn half filled on purpose, which reads as progress |
+| C14 | The bar of readiness and its count disagree | **fixed** (Stage D) | One part for each friend, filled only when that friend is done, those first. 0 of 1 is an empty bar. `web/e2e/groups.spec.ts` |
 | C15 | Repeat and taste come from one's own orders | **verified** | `tests/smart.test.mjs` |
 | C16 | Orders of one plan belong together in the history | **verified** | `web/e2e/mealplans.spec.ts`, `web/e2e/acceptance.spec.ts` |
 | C17 | Four meals side by side | **unverified** | |

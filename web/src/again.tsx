@@ -60,7 +60,7 @@ const when = (at: string) => `${day(at)}, ${new Date(at).toLocaleTimeString('en-
 const source = { saved: 'from your profile at that time', order: 'set for that order', group: 'the group’s budget', plan: 'what the rest of the meal plan left' };
 const owners = { cart: 'Your own order, placed by you', group: 'A group order, placed by you as its host', plan: 'One kitchen of your meal plan, placed by you' };
 /** Every check that was written down with an order, each with what it found. What the record does not hold is said to be missing, never filled in. */
-export function ReceiptFacts({ of: r }: { of: Receipt }) {
+export function ReceiptFacts({ of: r, guest }: { of: Receipt, /** Read by somebody in the group who did not place the order. */ guest?: boolean }) {
   const limit = whole(r.budget.limit), held = r.group?.checked, items = plural(r.prices.reduce((n, p) => n + p.quantity, 0), 'item'), missing = 'Not written down in this older record';
   /** Nothing was asked for, so nothing was passed either. */
   const unset = [r.diet?.applied === 'nonveg' && 'Diet', r.allergens?.length === 0 && 'Declared allergens'];
@@ -71,8 +71,8 @@ export function ReceiptFacts({ of: r }: { of: Receipt }) {
     ['rupee', 'Budget', <><b>{inr(r.budget.total)}</b> of {inr(limit)}, {inr(+(limit - r.budget.total).toFixed(2))} left</>, <>{capital(source[r.budget.from])}{r.budget.each !== undefined && `. Each dish up to ${inr(whole(r.budget.each))}`}{held?.includes('own_limits') && '. Everybody stayed within their own limit'}</>],
     ['list', 'Prices', `${items} at the menu price of that moment`, <ul>{r.prices.map((p, i) => <li key={i}><span>{p.quantity} × {p.name}</span><b>{inr(p.unit_price)}{p.quantity > 1 && ' each'}</b></li>)}</ul>],
     ['store', 'Kitchen', `${r.kitchen.name} was open`, `Delivering in ${r.kitchen.city}`],
-    ['user', 'Whose order', r.source ? owners[r.source] : missing, r.group && `${plural(r.group.people, 'person', 'people')} ate together. Their diets, allergies and limits stay private`],
-    ['check', 'Approval', r.approvals.length > 1 ? `Given twice: ${r.approvals.map(when).join(' and ')}` : r.approvals[0] ? `Given once, ${when(r.approvals[0])}` : missing, r.approvals.length > 1 ? 'Above ₹2,000 a second yes is needed' : r.approvals[0] && 'By you, for exactly these dishes and prices']];
+    ['user', 'Whose order', guest ? 'A group order you are part of, placed by its host' : r.source ? owners[r.source] : missing, r.group && `${plural(r.group.people, 'person', 'people')} ate together. Their diets, allergies and limits stay private`],
+    ['check', 'Approval', r.approvals.length > 1 ? `Given twice: ${r.approvals.map(when).join(' and ')}` : r.approvals[0] ? `Given once, ${when(r.approvals[0])}` : missing, r.approvals.length > 1 ? 'Above ₹2,000 a second yes is needed' : r.approvals[0] && `By ${guest ? 'the host' : 'you'}, for exactly these dishes and prices`]];
   return <><ul className="checks">{rows.map(([icon, name, what, more]) => <li key={name} className={what === missing || unset.includes(name) ? 'none' : ''}><Icon name={icon} size={20} /><div><div className="ckh"><h4>{name}</h4>{what === missing ? <em>Not recorded</em> : unset.includes(name) && <em>Not set</em>}</div><p>{what}</p>{more && <div className="soft small">{more}</div>}</div></li>)}</ul>
     <p className="soft small rfoot">Checked: {when(r.checked_at).toLowerCase()}. Prices, menus and limits may differ now. Allergens are what the kitchen declares, not a lab test. The order and delivery are simulated.</p></>;
 }

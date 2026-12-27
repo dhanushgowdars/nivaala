@@ -10,23 +10,20 @@ import { ended } from '../logic.ts';
 import { Bill } from '../order.tsx';
 import { By, Sign } from '../sign.tsx';
 import { Shares } from '../shares.tsx';
+import { at, clock, steps, Steps } from '../steps.tsx';
 import { useGroups, useOrders, useRefresh } from '../state.tsx';
-import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi, type IconName } from '../ui.tsx';
+import { Art, Failed, Icon, Loading, Photo, Skeleton, useTitle, useUi } from '../ui.tsx';
 import { day, inr, plural } from '../words.ts';
 import { useAddress } from '../trail.tsx';
 import { GroupTable } from './Groups.tsx';
 import { PlanList, PlanProgress } from '../planlist.tsx';
 import { useAskAnd } from './Genie.tsx';
 
-const steps: [Status, string, IconName][] = [['PLACED', 'Placed', 'list'], ['ACCEPTED', 'Accepted', 'store'], ['PREPARING', 'Cooking', 'pot'], ['OUT_FOR_DELIVERY', 'On the way', 'scooter'], ['DELIVERED', 'Delivered', 'home']];
 /** The logo's arch with a tick that draws itself once, when an order has just gone through. */
 const Tick = () => <svg className="tick" width="60" height="67" viewBox="0 0 34 38" aria-hidden="true"><path d="M2 37V15.500C2 12 3.700 10.300 6.300 9.700 6.500 7 8.500 5.200 11.500 5 12.500 3 14.500 2.200 17 1c2.500 1.200 4.500 2 5.500 4 3 .2 5 2 5.200 4.700 2.600.6 4.300 2.300 4.300 5.800V37Z" fill="var(--good)" /><path className="draw" pathLength="1" d="m10 23 5 5 9.500-11" fill="none" stroke="#fff" strokeWidth="3.200" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-const clock = (at: string) => new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 const titles: Record<Status, string> = { PLACED: 'Your order is placed', ACCEPTED: 'The kitchen has your order', PREPARING: 'Being cooked now', OUT_FOR_DELIVERY: 'On the way to you', DELIVERED: 'Delivered', CANCELLED: 'Order cancelled' };
 const scenes: Record<Status, Stage> = { PLACED: 'paper', ACCEPTED: 'accept', PREPARING: 'cook', OUT_FOR_DELIVERY: 'ride', DELIVERED: 'home', CANCELLED: 'paper' };
-const named: Record<Status, string> = { PLACED: 'Placed', ACCEPTED: 'Accepted by the kitchen', PREPARING: 'Cooking started', OUT_FOR_DELIVERY: 'Left the kitchen', DELIVERED: 'Delivered', CANCELLED: 'Cancelled' };
 const next: Partial<Record<Status, string>> = { PLACED: 'Waiting for the kitchen to accept it.', ACCEPTED: 'Cooking starts next.', PREPARING: 'It leaves the kitchen when it is ready.', OUT_FOR_DELIVERY: 'Your door is the next stop.', DELIVERED: 'Every step of the simulation is done.' };
-const at = (o: Order) => steps.findIndex(([s]) => s === o.status);
 
 /** When it arrived or was called off, as the order itself recorded it. */
 const ENDED = [['DELIVERED', 'Delivered'], ['CANCELLED', 'Cancelled']] as const;
@@ -70,11 +67,7 @@ export function Track() {
   const now = at(o), done = o.status === 'DELIVERED';
   return <><Link className="link back" to="/orders"><Icon name="left" size={18} /> All orders</Link>
     <div className={'tr' + (celebrate ? ' cel' : '')}><div className={'stage' + (o.status === 'CANCELLED' ? ' off' : '')}><Scene of={scenes[o.status]} /></div><div className="trh">{celebrate && now === 0 && <Tick />}<h1>{titles[o.status]}</h1><p className="sr" role="status">{titles[o.status]}</p>{next[o.status] && <p className="lede">{next[o.status]}</p>}
-      {o.status === 'CANCELLED' ? <><div className="alert"><b>This order was cancelled.</b><p>Nothing will be delivered.</p></div><ol className="past" aria-label="What happened">{o.history.map(h => <li key={h.status}>{named[h.status]}, {day(h.at).toLowerCase()} at {clock(h.at)}</li>)}</ol></> : <><ol className="steps" style={{ '--at': Math.max(now, 0) / (steps.length - 1) } as React.CSSProperties}>{steps.map(([s, name, icon], i) => {
-        const when = o.history.find(h => h.status === s)?.at;
-        return <li key={s} className={i < now || done ? 'done' : i === now ? 'now' : ''} aria-current={i === now ? 'step' : undefined}><span><Icon name={icon} size={20} /></span><b>{name}</b>
-          <small>{when && new Date(when).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</small></li>;
-      })}</ol>{o.can_cancel ? <p className="canc"><Cancel order={o} /><span className="soft">Possible until cooking starts.</span></p> : !done && <p className="soft">Cooking has started, so this order can no longer be cancelled.</p>}
+      {o.status === 'CANCELLED' ? <><div className="alert"><b>This order was cancelled.</b><p>Nothing will be delivered.</p></div><Steps of={o} /></> : <><Steps of={o} />{o.can_cancel ? <p className="canc"><Cancel order={o} /><span className="soft">Possible until cooking starts.</span></p> : !done && <p className="soft">Cooking has started, so this order can no longer be cancelled.</p>}
 </>}
       <Simulated>{o.status === 'CANCELLED' ? 'No kitchen was cooking and nothing was on its way.' : `The times above are when each step played, about 90 seconds in all. A real trip was estimated at ${o.eta.minutes} minutes.`}</Simulated></div></div>
     <div className="tcols"><div className="tmain">

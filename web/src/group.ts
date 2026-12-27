@@ -6,7 +6,8 @@ import { useUi } from './ui.tsx';
 
 const over = (g?: Group) => g?.status === 'cancelled' || g?.status === 'ordered' && ['DELIVERED', 'CANCELLED'].includes(g.order?.status ?? 'DELIVERED');
 /** The group, asked for again every three seconds while something happens and more and more rarely while nothing does, up to every fifteen.
-    The server answers with nothing when nothing changed. A hidden page does not ask, and neither does one about a group that is finished. */
+    The server answers with nothing when nothing changed. While the host checks a locked group, and while an order is on its way, it keeps asking at a steady pace,
+    so nobody misses a step. A hidden page does not ask, and neither does one about a group that is finished. */
 export function useGroup(id?: string) {
   const q = useQueryClient(), { data: user } = useUser(), quiet = useRef(0);
   const key = ['group', id];
@@ -18,7 +19,7 @@ export function useGroup(id?: string) {
       // A change made here while this answer was on its way is newer than the answer.
       return !next || now && now.version > next.group.version ? now ?? known! : next.group;
     },
-    refetchInterval: query => over(query.state.data) || query.state.error instanceof ApiError && query.state.error.status < 500 && query.state.error.status !== 429 ? false : Math.min(15_000, 3000 + Math.max(0, quiet.current - 10) * 1000) });
+    refetchInterval: query => over(query.state.data) || query.state.error instanceof ApiError && query.state.error.status < 500 && query.state.error.status !== 429 ? false : Math.min({ ordered: 3000, locked: 5000 }[query.state.data?.status as string] ?? 15_000, 3000 + Math.max(0, quiet.current - 10) * 1000) });
 }
 /** What this person can choose from. Read again when the group or somebody's limits changed, because then other food can fit. */
 export const useGroupMenu = (g?: Group) => useQuery({ queryKey: ['group-menu', g?.id, g?.stamp], enabled: g?.status === 'open', placeholderData: keepPreviousData, staleTime: Infinity, gcTime: 60_000, queryFn: () => api<GroupMenu>(`groups/${g!.id}/menu`) });

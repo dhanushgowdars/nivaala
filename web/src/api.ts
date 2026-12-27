@@ -111,7 +111,7 @@ export type Group = { id: string, title: string | null, status: 'open' | 'locked
   mine: { name: string | null, diet: Diet, allergens: string[], budget: number, remaining: number, over: boolean, conflicts: Record<string, string[]>, saved: { diet: Diet, allergens: string[], budget: number }, extra: { diet: Diet | null, allergens: string[], budget: number | null },
     taste: Taste, /** Names what this person sees now. */ review: string, ready: boolean, /** They were done, and something changed. */ again: boolean, proposal?: Offered },
   /** The kitchen before this one. */ moved?: string, /** For everyone, and for the host to decide. */ suggested?: Offered,
-  /** For the host: this group may cost more than their saved limit. */ authorized?: boolean, invitation?: { expires_at: string, mark: string } | null, order?: { status: Status, placed_at: string, order_id?: string } };
+  /** For the host: this group may cost more than their saved limit. */ authorized?: boolean, invitation?: { expires_at: string, mark: string } | null, /** For everybody in the group. */ order?: { status: Status, history: { status: Status, at: string }[], number: string, placed_at: string, city: City, total: number, /** Only for the host. */ order_id?: string } };
 export type Taste = { heat?: 'hot' | 'mild', appetite?: 'light' | 'filling' };
 /** Food that somebody was offered and has not answered. was: the price when it was suggested. */
 export type Offered = { id: string, from: 'plan' | 'meal', items: (GroupLine & { was?: number })[], total: number, why: string[], usual?: string[], lost?: string[], problem?: { code: string, error: string } };
@@ -124,7 +124,7 @@ export type PlanPart = { id: string, position: number, status: 'pending' | 'appr
   items: (GroupLine & { /** The price seen before. */ was?: number, conflicts: string[] })[], total: number, minutes: number | null, conflicts: string[], error?: string, order?: { order_id: string, placed_at: string, status: Status } };
 /** A meal from several kitchens. Every sum is the server's. */
 export type MealPlan = { id: string, version: number, created_at: string, city: City, people: number, closed: boolean, budget: number, limit: number, saved_budget: number, spent: number, pending: number, total: number, remaining: number, additional_approval_required: boolean, parts: PlanPart[] };
-export type GroupBrief = { id: string, title: string | null, status: Group['status'], restaurant: { id: string, name: string }, host: boolean, people: number, updated_at: string, created_at: string, /** What was ordered cost, or what is chosen costs today. */ total: number };
+export type GroupBrief = { id: string, title: string | null, status: Group['status'], restaurant: { id: string, name: string }, host: boolean, people: number, updated_at: string, created_at: string, /** What was ordered cost, or what is chosen costs today. */ total: number, order_status?: Status };
 export type Invited = { title: string | null, city: City, expires_at: string, restaurant: { id: string, name: string, cuisine: string }, group_id?: string };
 
 export class ApiError extends Error {

@@ -7,7 +7,8 @@ import { paise } from '../commerce/input.js';
 import { readLimits } from '../commerce/limits.js';
 import { most } from '../commerce/refusals.js';
 import { available, compatible } from '../commerce/search.js';
-import { dishes, groupItems, groupOrders, groupPeople, orders, profiles, restaurants, users } from '../db/schema.js';
+import { dishes, groupItems, groupOrders, groupPeople, orderItems, orders, profiles, restaurants, users } from '../db/schema.js';
+import { forGroup, type GroupReceipt } from '../orders/receipt.js';
 import { choose, combine, isMain, reasons, type MealAsk } from '../genie/meals.js';
 import { matching, memoryService } from '../genie/memory.js';
 import { rolesOf } from '../commerce/taxonomy.js';
@@ -36,6 +37,7 @@ const noInvitation = () => refuse('invitation_invalid', 'This invitation does no
 
 type Tx = NodePgDatabase;
 /** Rules that belong to one person. That such a rule of somebody else is broken has to be said. Which one it is does not. */
+const steps = (o: Pick<typeof orders.$inferSelect, 'placed' | 'cancelled'>) => { const { status, history } = timeline(o.placed, o.cancelled ?? new Date(), o.cancelled); return { status, history }; };
 const personalRules = ['diet', 'allergen', 'dish_limit', 'personal_budget'];
 const breaks = (p: Person, code: string, { dish: d }: Product) => code === 'diet' ? !compatible(d, p.diet, []) : code === 'allergen' ? !compatible(d, 'nonveg', p.allergens) : code === 'dish_limit' && p.each !== undefined && d.price_paise > p.each;
 /** Undoes what was written in this transaction and still answers with the reason. */
@@ -76,11 +78,16 @@ export function groupService(db: Tx, userId: string) {
     const { group, people, chosen } = party, me = mine(party)!, open = group.status === 'open';
     const offered = open ? me.proposal : undefined, extra = open && me.host ? group.plan?.shared : undefined;
     const all = await products(tx, [...new Set([...chosen.map(c => c.dish), ...[...offered?.items ?? [], ...extra?.items ?? []].map(i => i.dish)])]);
+    const [order] = group.status === 'ordered' ? await tx.select().from(orders).where(eq(orders.groupId, group.id)) : [];
+    // What was ordered keeps its name and price of that moment, whatever the menu says today.
+    if (order) for (const { dishId, price, detail } of await tx.select().from(orderItems).where(eq(orderItems.orderId, order.id))) {
+      const now = all.get(dishId);
+      if (now) all.set(dishId, { ...now, dish: { ...now.dish, name: detail.name, price_paise: price } });
+    }
     const state = await judge(tx, party, all), price = (id: string) => all.get(id)!.dish.price_paise, parts = shares(party, price);
     const [place] = await tx.select(kitchen).from(restaurants).where(eq(restaurants.id, group.restaurantId));
     const [own] = await tx.select().from(groupPeople).where(eq(groupPeople.id, me.id));
     const saved = await profileOf(tx, userId);
-    const [order] = group.status === 'ordered' ? await tx.select().from(orders).where(eq(orders.groupId, group.id)) : [];
     // Once ordered, limits are history, and a later change of a profile says nothing about the food that was approved.
     const checking = open || group.status === 'locked';
     const line = (c: Pick<Chosen, 'dish' | 'quantity'>) => { const d = all.get(c.dish)!.dish; return { dish_id: d.id, name: d.name, quantity: c.quantity, unit_price: rupees(d.price_paise), line_total: rupees(d.price_paise * c.quantity),
@@ -118,7 +125,8 @@ export function groupService(db: Tx, userId: string) {
       ...(open && group.plan?.moved ? { moved: group.plan.moved } : {}),
       ...(extra && !extra.items.every(i => chosen.some(c => c.shared && c.dish === i.dish)) ? { suggested: { id: group.plan!.id, ...await offer(extra, true) } } : {}),
       ...(me.host ? { invitation: group.inviteExpires && +group.inviteExpires > Date.now() ? { expires_at: group.inviteExpires, /** Tells the page whether the link it still has is this one. */ mark: group.inviteDigest!.slice(0, 8) } : null } : {}),
-      ...(order ? { order: { status: timeline(order.placed, order.cancelled ?? new Date(), order.cancelled).status, placed_at: order.placed, ...(me.host ? { order_id: order.id } : {}) } } : {})
+      // Everybody follows the same order. Its address, its travel time from the kitchen and its full number, with which it is cancelled, stay with the host.
+      ...(order ? { order: { ...steps(order), number: order.id.slice(0, 8), placed_at: order.placed, city: order.summary.destination.city, total: rupees(order.total), ...(me.host ? { order_id: order.id } : {}) } } : {})
     };
   }
   /** Changes whenever the answer of `show` can have changed, and costs one small query. */
@@ -269,7 +277,14 @@ export function groupService(db: Tx, userId: string) {
         total: sql<number>`coalesce((select o.total_paise from orders o where o.group_id = ${groupOrders.id} order by o.placed desc limit 1), (select sum(d.price_paise * i.quantity) from group_items i join group_people x on x.id = i.person_id join dishes d on d.id = i.dish_id where x.group_id = ${groupOrders.id}), 0)::int / 100.0` })
         .from(groupPeople).innerJoin(groupOrders, eq(groupOrders.id, groupPeople.groupId)).innerJoin(restaurants, eq(restaurants.id, groupOrders.restaurantId))
         .where(and(eq(groupPeople.userId, userId), isNull(groupPeople.removed))).orderBy(desc(groupOrders.updatedAt)).limit(50);
-      return { groups: rows.map(r => ({ ...r, total: Number(r.total) })) };
+      const placed = new Map(rows.length ? (await db.select({ group: orders.groupId, placed: orders.placed, cancelled: orders.cancelled }).from(orders).where(inArray(orders.groupId, rows.map(r => r.id)))).map(o => [o.group, steps(o).status]) : []);
+      return { groups: rows.map(r => ({ ...r, total: Number(r.total), ...(placed.has(r.id) ? { order_status: placed.get(r.id) } : {}) })) };
+    },
+    /** What was checked for the order of this group, for everybody who is in it. Whoever left, was removed or never was in it learns nothing, not even that it exists. */
+    async receipt(id: string): Promise<ReturnType<typeof refuse> | { placed_at: Date, cancelled_at: Date | null, receipt: GroupReceipt | null }> {
+      const [row] = await db.select({ placed: orders.placed, cancelled: orders.cancelled, receipt: orders.receipt }).from(orders)
+        .innerJoin(groupPeople, and(eq(groupPeople.groupId, orders.groupId), eq(groupPeople.userId, userId), isNull(groupPeople.removed))).where(eq(orders.groupId, id));
+      return row ? { placed_at: row.placed, cancelled_at: row.cancelled, receipt: row.receipt && forGroup(row.receipt) } : missing();
     },
     /** The newest group that is still going on, in numbers and without a name. For Genie, which says how far it is and sends the person to its page. */
     async glance() {

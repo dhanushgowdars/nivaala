@@ -369,6 +369,65 @@ test('group orders', { skip: !url }, async t => {
     assert.equal((await host.ok(`groups/${id}/order`, { confirmation_id: second.confirmation_id })).order.total, 2700);
   });
 
+  await t.test('C08, C09: everybody in the group follows the order and reads what was checked, and nobody else does', async () => {
+    const host = await member({ budget: 4000, allergens: ['peanut'], address: 'Secret house 7, Hidden lane' }), asha = await guest({ allergens: ['soy'], budget: 700 }), ravi = await guest({ city: 'Mumbai' }), stranger = await guest(), { group: { id }, invitation } = await start(host, { budget: 3000 });
+    await enter(asha, invitation, { name: 'Asha' });
+    await enter(ravi, invitation, { name: 'Ravi', accept_city: 'Pune' });
+    const gone = await guest();
+    await enter(gone, invitation, { name: 'Gone' });
+    await host.ok(`groups/${id}/remove`, { person: (await host.ok('groups/' + id)).group.people.find(p => p.name === 'Gone').id });
+    await host.ok(...add(id, false, ['D9003']));
+    await asha.ok(...add(id, false, ['D9002', 2]));
+    await asha.no('not_found', `groups/${id}/receipt`, undefined, 404);
+    await lock(host, id);
+    const { confirmation_id } = await host.ok(`groups/${id}/preview`, {}), { order } = await host.ok(`groups/${id}/order`, { confirmation_id });
+    const read = async (who = asha) => (await who.ok('groups/' + id)).group, at = seconds => db.execute(sql`update orders set placed = now() - ${seconds} * interval '1 second', observed = greatest(observed, now()) where group_id = ${id}`);
+    // Each step arrives, and the page that asks "anything new?" is told of each.
+    let { stamp } = await read();
+    for (const [seconds, status, passed] of [[0, 'PLACED', 1], [20, 'ACCEPTED', 2], [40, 'PREPARING', 3], [70, 'OUT_FOR_DELIVERY', 4], [100, 'DELIVERED', 5]]) {
+      await at(seconds);
+      if (seconds) { const next = await asha.call(`groups/${id}?since=${stamp}`); assert.equal(next.status, 200, status); stamp = next.body.group.stamp; }
+      assert.equal((await asha.call(`groups/${id}?since=${stamp}`)).status, 204, 'nothing new since');
+      for (const who of [host, asha, ravi]) { const g = await read(who); assert.deepEqual([g.order.status, g.order.history.length, g.order.total, g.order.city, g.order.number], [status, passed, 750, 'Pune', order.order_id.slice(0, 8)]); }
+      assert.equal((await asha.ok('groups')).groups[0].order_status, status);
+    }
+    assert.equal((await read(host)).order.order_id, order.order_id);
+    // Prices of today do not rewrite what was paid, in the group or on the receipt.
+    await db.execute(sql`update dishes set price_paise = 99900 where id = 'D9002'`);
+    try {
+      const g = await read(), mine = g.people.find(p => p.name === 'Asha');
+      assert.deepEqual([g.total, mine.total, mine.items.map(l => [l.dish_id, l.name, l.quantity, l.unit_price, l.line_total]), g.people.reduce((n, p) => n + p.total, 0)], [750, 600, [['D9002', 'Chicken Biryani', 2, 300, 600]], order.total]);
+    } finally { await db.execute(sql`update dishes set price_paise = 30000 where id = 'D9002'`); }
+    const seen = [await asha.ok(`groups/${id}/receipt`), await ravi.ok(`groups/${id}/receipt`)];
+    assert.deepEqual(seen[0], seen[1]);
+    const { receipt } = seen[0];
+    assert.deepEqual(receipt.prices.map(p => [p.name, p.quantity, p.unit_price]).sort(), order.items.map(l => [l.name, l.quantity, l.unit_price]).sort());
+    assert.deepEqual([receipt.budget, receipt.group.people, receipt.approvals.length, receipt.kitchen.city], [{ total: 750, limit: 3000, from: 'group' }, 3, 1, 'Pune']);
+    assert.deepEqual(Object.keys(receipt).sort(), ['approvals', 'budget', 'checked_at', 'group', 'kitchen', 'listed_allergens', 'nothing_listed', 'prices', 'source', 'version']);
+    // Nothing of the host's own is in what a member is sent, and the order itself stays the host's to open, cancel and repeat.
+    for (const text of [JSON.stringify(seen[0]), JSON.stringify(await read())]) for (const secret of [order.order_id, 'Secret house', 'Hidden lane', '4000', 'distance', 'travel']) assert.ok(!text.includes(secret), secret);
+    for (const path of ['', '/receipt', '/repeat', '/events']) assert.equal((await asha.call('orders/' + order.order_id + path)).status, 404, path);
+    assert.equal((await asha.call(`orders/${order.order_id}/cancel`, {})).status, 404);
+    assert.deepEqual((await asha.ok('orders')).orders, []);
+    await asha.no('host_only', `groups/${id}/cancel`, {}, 403);
+    // Somebody who was removed, who leaves or who was never there learns nothing, and neither does an assistant's key.
+    await ravi.ok(`groups/${id}/leave`, {});
+    for (const who of [gone, ravi, stranger]) for (const path of [`groups/${id}`, `groups/${id}/receipt`]) assert.equal((await who.call(path)).status, 404, path);
+    assert.equal((await fetch(`${base}/api/groups/${id}/receipt`, { headers: { authorization: 'Bearer x' } })).status, 401);
+  });
+
+  await t.test('C08: a member sees that the host cancelled', async () => {
+    const host = await member(), asha = await guest(), { group: { id }, invitation } = await start(host);
+    await enter(asha, invitation, { name: 'Asha' });
+    await asha.ok(...add(id, false, ['D9001']));
+    await lock(host, id);
+    const { confirmation_id } = await host.ok(`groups/${id}/preview`, {}), { order } = await host.ok(`groups/${id}/order`, { confirmation_id });
+    await host.ok(`orders/${order.order_id}/cancel`, {});
+    const { group } = await asha.ok('groups/' + id);
+    assert.deepEqual([group.order.status, group.order.history.map(h => h.status), (await asha.ok('groups')).groups[0].order_status], ['CANCELLED', ['PLACED', 'CANCELLED'], 'CANCELLED']);
+    assert.ok((await asha.ok(`groups/${id}/receipt`)).cancelled_at);
+  });
+
   await t.test('G-05: a group is ordered while the host’s own cart stays exactly as it is', async () => {
     const host = await member(), { group: { id } } = await start(host), own = async () => { const { cart } = await host.ok('cart'); return [cart.version, cart.items.map(i => [i.dish_id, i.quantity]), cart.group]; };
     await host.ok(...add(id, false, ['D9001']));

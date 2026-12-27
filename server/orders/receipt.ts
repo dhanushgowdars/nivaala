@@ -22,6 +22,12 @@ export type Receipt = {
   group?: { people: number, checked?: ('diet' | 'allergens' | 'own_limits')[] }
 };
 
+export type GroupReceipt = Pick<Receipt, 'version' | 'checked_at' | 'kitchen' | 'prices' | 'listed_allergens' | 'nothing_listed' | 'approvals' | 'source' | 'group'> & { budget: Pick<Receipt['budget'], 'total' | 'limit' | 'from'> };
+/** The part of a group's record that everybody in it may read. Each field is named here, so nothing that is added to the record later is shared by accident:
+    not an address, not a saved diet, allergy or budget. The limit is the one of the group, which its page shows to all of them. */
+export const forGroup = ({ version, checked_at, kitchen, prices, listed_allergens, nothing_listed, approvals, source, group, budget: { total, limit, from } }: Receipt): GroupReceipt =>
+  ({ version, checked_at, kitchen, prices, listed_allergens, nothing_listed, approvals, ...(source ? { source } : {}), ...(group ? { group } : {}), budget: { total, limit, from } });
+
 export function record({ current, profile, limits, party, plan, stage, asked, now, kitchen }: {
   current: ReturnType<typeof assess>, profile: { diet: Diet, allergens: string[], budgetPaise: number, city: string }, limits: OrderLimits,
   party?: Party, /** One kitchen of a meal plan. The limit is what the rest of the plan left. */ plan?: unknown, stage: number, /** When the last approval request was made. */ asked: Date, now: Date, kitchen: { id: string, name: string }

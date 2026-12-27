@@ -20,8 +20,8 @@ export function splitSays(g: Group, l: SharedLine) {
   return { eat, pay };
 }
 export const SETTLED: Record<Group['settle']['mode'], [string, string]> = {
-  individual: ['Each pays their own', 'Your own food, and your part of what you share.'], equal: ['Equal parts for everybody', 'The whole bill divided by the number of people, whatever each of them eats.'],
-  host: ['The host covers everything', 'Nobody else pays anything.'], custom: ['By portions', 'You say how many equal portions of the whole bill each person takes.'] };
+  individual: ['Everyone pays for their own food', 'What each person chose, and their part of anything shared.'], equal: ['Split equally', 'The whole bill divided by the number of people, whatever each of them eats.'],
+  host: ['The host pays for everything', 'Nobody else pays anything.'], custom: ['Split by portions', 'The host sets how many equal portions of the bill each person pays.'] };
 
 /** How many equal portions each person takes. */
 function Portions({ g, parts, set }: { g: Group, parts: Parts, set: (p: Parts) => void }) {
@@ -60,8 +60,12 @@ export function SettleDialog({ g, act }: { g: Group, act: Act }) {
     setBusy(false);
     if (done) ui.close();
   };
-  return <Dialog title="How is the bill settled?" onClose={ui.close}><p className="soft">For the whole order of {inr(g.total)}. It changes what each person pays and never what they may eat.</p>
-    <fieldset className="gwho1"><legend className="sr">Way to settle</legend>{(Object.keys(SETTLED) as Group['settle']['mode'][]).map(k => <Way key={k} name="settle" value={k} now={mode} set={() => setMode(k)} title={SETTLED[k][0]} text={k === 'host' ? 'You pay the whole order. Nobody else pays anything.' : SETTLED[k][1]} />)}{mode === 'custom' && <Portions g={g} parts={parts} set={setParts} />}</fieldset>
+  const n = g.people.length, me = g.people.find(p => p.id === g.me)!, some = g.total > 0;
+  /** Each way with what it comes to now, so nobody has to work it out. */
+  const text = { individual: SETTLED.individual[1] + (some ? ` You pay ${inr(+(me.own + me.shared).toFixed(2))} now.` : ''), equal: `The whole bill divided by ${n}, whatever each person eats.${some ? ` About ${inr(Math.ceil(g.total * 100 / n) / 100)} each now.` : ''}`,
+    host: `You pay ${some ? `the whole ${inr(g.total)}` : 'the whole order'}. Nobody else pays anything.`, custom: 'You set how many equal portions of the bill each person pays.' };
+  return <Dialog title="Who pays what?" onClose={ui.close}><p className="soft">For the whole order of {inr(g.total)}. It changes what each person pays and never what they may eat.</p>
+    <fieldset className="gwho1"><legend className="sr">Way to settle</legend>{(Object.keys(SETTLED) as Group['settle']['mode'][]).map(k => <Way key={k} name="settle" value={k} now={mode} set={() => setMode(k)} title={k === 'host' ? 'I pay for everything' : SETTLED[k][0]} text={text[k]} />)}{mode === 'custom' && <Portions g={g} parts={parts} set={setParts} />}</fieldset>
     <p className="soft small">Nobody’s part may pass their own limit. If it would, nothing changes and you are told, without whose limit it is. Everybody whose part changes has to say again that they are done.</p>
     <button className="btn go wide" disabled={busy || mode === 'custom' && !Object.values(parts).some(n => n > 0)} onClick={() => void save()}>Save</button></Dialog>;
 }
@@ -69,8 +73,8 @@ export function SettleDialog({ g, act }: { g: Group, act: Act }) {
 export function Settled({ g, act, busy, small }: { g: Group, act: Act, busy: boolean, small?: boolean }) {
   const ui = useUi(), name = naming(g), open = g.status === 'open', { mode, parts } = g.settle;
   if (g.people.length < 2) return null;
-  const says = mode === 'custom' ? Object.entries(parts ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${name(id)} ${n}`).join(', ') : mode === 'host' && g.host ? 'You pay the whole order.' : SETTLED[mode][1].replace('Your own food, and your part of what you share.', 'Own food, and an own part of what is shared.');
-  return <div className={'gsettle' + (small ? ' small' : '')}><div><b>{SETTLED[mode][0]}</b><span className="soft">{says}</span></div>{g.host && open && <button className="link" disabled={busy} onClick={() => ui.show(<SettleDialog g={g} act={act} />)}>Change<span className="sr"> how the bill is settled</span></button>}</div>;
+  const says = mode === 'custom' ? Object.entries(parts ?? {}).filter(([, n]) => n > 0).map(([id, n]) => `${name(id)} ${n}`).join(', ') : mode === 'host' && g.host ? 'You pay the whole order.' : SETTLED[mode][1];
+  return <div className={'gsettle' + (small ? ' small' : '')}><div><h3>Who pays what</h3><b>{mode === 'host' && g.host ? 'You pay for everything' : SETTLED[mode][0]}</b><span className="soft">{says}</span></div>{g.host && open && <button className="btn line" disabled={busy} onClick={() => ui.show(<SettleDialog g={g} act={act} />)}>Change<span className="sr"> how the bill is split</span></button>}</div>;
 }
 /** One's own yes or no to a shared dish. */
 export function Mine({ g, line, act, busy }: { g: Group, line: SharedLine, act: Act, busy: boolean }) {

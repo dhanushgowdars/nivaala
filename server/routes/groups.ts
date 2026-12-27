@@ -69,6 +69,7 @@ export function groupRoutes(db?: NodePgDatabase) {
     if ('group' in found && !found.group) res.sendStatus(204); else send(res, found);
   });
   router.get('/:id/menu', async (req, res) => { send(res, await service(res).menu(req.params.id)); });
+  router.get('/:id/receipt', async (req, res) => { send(res, await service(res).receipt(req.params.id)); });
   // Between the people of the group. Nothing else in Nivaala reads these.
   router.get('/:id/messages', async (req, res) => {
     const data = since.safeParse(req.query);

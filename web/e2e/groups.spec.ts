@@ -83,10 +83,23 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await expect(early).toContainText('Asha');
   await healthy(page);
   await early.getByRole('button', { name: 'All right' }).click();
+  // C14: food that is chosen is not a person who is done, so the bar is as empty as the sentence says.
+  await expect(page.locator('.gprog')).toContainText('0 of 1 friend is done');
+  await expect(page.locator('.segs i')).toHaveCount(1);
+  await expect(page.locator('.segs i.ready')).toHaveCount(0);
   await asha.getByRole('button', { name: 'I am done, ₹165' }).click();
+  await expect(page.locator('.segs i.ready')).toHaveCount(1, { timeout: 20_000 });
   await expect(asha.getByText('You are done.', { exact: true })).toBeVisible();
   await healthy(asha);
   await expect(page.getByText('Everybody is done', { exact: true })).toBeVisible({ timeout: 20_000 });
+  // C12, C13: the way to split stands over the amounts it leads to, and each way says what it comes to.
+  await page.getByRole('button', { name: 'Change how the bill is split' }).click();
+  const split = page.getByRole('dialog', { name: 'Who pays what?' });
+  await expect(split.getByRole('radio')).toHaveCount(4);
+  await expect(split.getByLabel(/^Split equally/)).toBeVisible();
+  await expect(split.getByText('You pay the whole ₹210. Nobody else pays anything.')).toBeVisible();
+  await healthy(page);
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Lock and review' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(asha.getByText('The host has locked the group')).toBeVisible({ timeout: 20_000 });
@@ -103,6 +116,21 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
   await expect(page.locator('.shares')).toContainText('Asha');
   await expect(asha.getByText('The host approved this order.')).toBeVisible({ timeout: 20_000 });
+  // C08, C09: a friend follows every step by themselves and reads the receipt. The host's own actions stay with the host.
+  const number = page.url().split('/').at(-1)!, ahead = (seconds: number) => page.request.post(`/__test/order/${number}/ahead/${seconds}`), track = asha.locator('.gtrack');
+  await expect(track.getByRole('listitem')).toHaveText([/Placed/, /Accepted/, /Cooking/, /On the way/, /Delivered/]);
+  await ahead(40);
+  await expect(track.getByRole('heading', { name: 'Being cooked now' })).toBeVisible({ timeout: 10_000 });
+  await ahead(25);
+  await expect(track.getByRole('heading', { name: 'On the way to the host' })).toBeVisible({ timeout: 10_000 });
+  await expect(track.locator('[aria-current=step]')).toContainText('On the way');
+  await expect(asha.locator('.receipt')).toContainText('A group order you are part of, placed by its host');
+  await expect(asha.locator('.receipt')).toContainText('1 × Masala Dosa');
+  await expect(asha.getByText(number.slice(0, 8))).toBeVisible();
+  await expect(asha.getByRole('link', { name: /(?:Open|cancel) the order/ })).toHaveCount(0);
+  await expect(asha.getByRole('button', { name: /Cancel|Order again/ })).toHaveCount(0);
+  await ahead(40);
+  await expect(track.getByRole('heading', { name: 'Delivered' })).toBeVisible({ timeout: 10_000 });
   await healthy(asha);
   await fits(asha);
   await asha.context().close();

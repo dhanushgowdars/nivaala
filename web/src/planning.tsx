@@ -87,9 +87,10 @@ export function Ready({ g, act, busy }: { g: Group, act: Act, busy: boolean }) {
 }
 
 export const STATE = { ready: ['check', 'Done'], chosen: ['clock', 'Has chosen, not done yet'], proposed: ['clock', 'Has a suggestion to look at'], choosing: ['clock', 'Still choosing'] } as const;
-/** How far everybody is. The host approves at the end and does not have to say so here. */
+/** How many friends are done, in words and as one part of the bar for each friend. Only a friend who is done fills a part, and those come first, so the bar
+    never says more than the sentence. The host approves at the end and does not have to say so here. */
 export function Progress({ g }: { g: Group }) {
   const friends = g.people.filter(p => !p.host);
   if (!friends.length) return null;
-  return <div className="gprog"><p><b>{readiness(g).says}</b></p><div className="segs" aria-hidden="true">{friends.map(p => <i key={p.id} className={p.state} />)}</div></div>;
+  return <div className="gprog"><p><b>{readiness(g).says}</b></p><div className="segs" aria-hidden="true">{[...friends].sort((a, b) => +(b.state === 'ready') - +(a.state === 'ready')).map(p => <i key={p.id} className={p.state === 'ready' ? 'ready' : ''} />)}</div></div>;
 }
