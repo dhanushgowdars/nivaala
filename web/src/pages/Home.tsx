@@ -99,7 +99,7 @@ export function Home() {
   const { data: limits } = useLimits();
   const places = useQuery({ queryKey: ['food', 'kitchens', {}], queryFn: () => getKitchens({}) });
   const usual = useUsual();
-  const ideas = useSameIdeas(useStarters(3).list);
+  const ideas = useSameIdeas(useStarters(3).list, meal().name);
   const kitchens = places.data?.kitchens ?? [];
   // Dishes are counted by what they are, not by the kitchen that makes them. The page behind each link lists the same ones.
   const foods = useFoods(), some = (c: string) => (foods ?? []).filter(f => isKind(f.best, c)).length;

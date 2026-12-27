@@ -6,7 +6,7 @@ import { Icon } from './ui.tsx';
 /* Where the person came from and how far down they were, for each entry of this tab's own history. The browser's restoring
    happens before a list has been read again, so a page that is still short would leave the person somewhere else. */
 type From = { to: string, steps: number };
-type Entry = { y?: number, from?: From, ideas?: Prompt[] };
+type Entry = { y?: number, from?: From, ideas?: Prompt[], time?: string };
 const KEY = 'nivaala.trail', MOST = 60;
 const isDish = (path: string) => path.startsWith('/dish/');
 const entries = new Map<string, Entry>(read());
@@ -35,10 +35,10 @@ function origin(a: Location, b: Location): From | undefined {
   return from && from.steps < MOST ? { ...from, steps: from.steps + 1 } : undefined;
 }
 
-/** The ideas a page showed, so that coming back finds the same ones and nothing below them has moved. */
-export function useSameIdeas(now: Prompt[]) {
-  const { key } = useLocation(), before = entries.get(key)?.ideas, some = now.length > 0;
-  useEffect(() => { if (!before && some) note(key, { ideas: now }); }, [key, before, some]); // eslint-disable-line react-hooks/exhaustive-deps
+/** The ideas a page showed, so that coming back finds the same ones and nothing below them has moved. time: the meal it is time for. What was suggested for breakfast is not kept for lunch. */
+export function useSameIdeas(now: Prompt[], time: string) {
+  const { key } = useLocation(), kept = entries.get(key), before = kept?.time === time ? kept.ideas : undefined, some = now.length > 0;
+  useEffect(() => { if (!before && some) note(key, { ideas: now, time }); }, [key, before, some, time]); // eslint-disable-line react-hooks/exhaustive-deps
   return before ?? now;
 }
 

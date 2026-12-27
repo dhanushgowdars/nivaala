@@ -112,13 +112,15 @@ test('Home greets by the hour, asks one question all day, and its ideas fit the 
   await visit(page);
   const asked: string[] = [];
   page.on('request', r => { if (r.url().endsWith('/api/chat')) asked.push(r.url()); });
-  for (const [hour, hello, ideas] of [['08', 'Good morning', /breakfast/i], ['13', 'Good afternoon', undefined], ['20', 'Good evening', undefined]] as const) {
+  // The page that was opened at eight is loaded again at one and at eight in the evening, as a tab that stays open is.
+  for (const [hour, hello, tab] of [['08', 'Good morning', 'For breakfast'], ['13', 'Good afternoon', 'For lunch'], ['20', 'Good evening', 'For dinner']] as const) {
     await page.clock.setFixedTime(new Date(`2026-12-27T${hour}:00:00+05:30`));
     await page.goto('/');
     await expect(page.locator('.hi')).toHaveText(hello);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('What are you craving today?');
     await expect(page.locator('.sug button')).toHaveCount(3);
-    if (!ideas) await expect(page.locator('.sug')).not.toContainText(/breakfast/i);
+    await expect(page.getByRole('tab', { name: tab })).toBeVisible();
+    await expect(page.locator('.sug')).not.toContainText({ '08': /lunch|dinner/i, '13': /breakfast|dinner/i, '20': /breakfast|lunch/i }[hour]);
   }
   expect(asked).toEqual([]);
   await healthy(page);

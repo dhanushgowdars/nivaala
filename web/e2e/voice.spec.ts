@@ -259,7 +259,8 @@ test.describe('on a device with another clock', () => {
     // 21:00 in New York is 7:30 in the morning in Pune.
     await page.clock.setFixedTime('2026-12-25T02:00:00Z');
     await visit(page, { diet: 'Vegetarian' });
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('breakfast');
+    await expect(page.locator('.hi')).toHaveText('Good morning');
+    await expect(page.getByRole('tab', { name: 'For breakfast' })).toBeVisible();
     // The server of these tests stands at one in the afternoon. A meal that is named counts before any clock.
     await page.request.post('/__test/model/script', { data: { message: 'warm breakfast for a quiet day', search: {}, text: '' } });
     await ask(page, 'warm breakfast for a quiet day');
