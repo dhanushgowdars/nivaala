@@ -65,4 +65,19 @@ A list in chat never holds the same food twice, except after the name of a dish,
 - The city's reference point is not the person's street. Rain can fall in one part only.
 - The thresholds and the food habits are ours and are not measured with people.
 - Reports are kept in memory for each process, so a restart reads them again.
-- Not tried from Render, whose shared address may be refused, nor with the real language model.
+- Render, whose address is shared, got no report on 27 December: [below](#in-production-27-december-2026).
+
+## In production, 27 December 2026
+
+Looked at on the live Release 2 (`38a2462`) between 18:41 and 18:49 IST, by asking `/api/weather` as a guest in each of the six cities.
+
+| | |
+|---|---|
+| Found | Production had **no report for any of the six cities** |
+| Compared with | The same code got all six from Open-Meteo on a development computer |
+| Cause | **Not confirmed.** No fault was found in the application. Likely is that Open-Meteo refuses the address that Render shares between its services, which its limits allow for ([above](#provider)). A setting on the host is possible too |
+| What a person sees | The page says that the weather is not known. Suggestions follow the time of day, and nothing else changes. Genie says that it cannot see the weather, and a person can still say what it is like |
+| To find the cause | Render's log names the kind of failure: `weather_unavailable` with a `reason`. `status_429` or `status_403` is a refusal, `timeout` or `network` is the connection. No such line at all speaks for `WEATHER=off` |
+| Ways out, none chosen | An own outgoing address, a paid plan of Open-Meteo, or another provider |
+
+Weather with a real report is therefore shown by the tests and on a development computer, not in production.

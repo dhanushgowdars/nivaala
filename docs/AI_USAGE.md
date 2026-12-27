@@ -1,5 +1,19 @@
 # AI usage and verification
 
+Most of the code, tests and documents of Nivaala were written by AI assistants. The owner, who is the developer named below, set the scope and the rules, tried the product by hand, decided what was kept, and approved the releases and the migrations of production.
+
+| Date | Who worked | On what |
+|---|---|---|
+| 21 December | ChatGPT and Codex | Plan, provider adapter, probes, first server (P1a) |
+| 22 December | Codex, then Claude Code | P1b to P5: accounts, catalogue, cart, orders, MCP. P5b to P6d: hardening, Genie, model comparison, evaluation |
+| 23 December | Claude Code | P6e and P7: audit of the backend, website |
+| 24 December | Claude Code | P7.1 to P7.4A, 8A to 8C: search, streaming, safety, official evaluation, memory, live tracking |
+| 25 December | Claude Code, a separate session for the audit | 8D, Release 1, 8E.1 to 8E.4B: Hinglish, voice, meals, weather, audit corrections, groups |
+| 26 December | Claude Code | 8F to 9D: [below](#26-december-2026--8f-to-9d) |
+| 27 December | Claude Code | Stages A to G, Release 2: [below](#27-december-2026--stages-a-to-g-and-release-2) |
+
+Claude Code ran with the model Claude Opus 5.6. The model inside the product is another one, GPT-OSS 120B on Groq. The entries below are the detailed notes, not in strict order of time.
+
 On 23 December 2026, Claude Code (Claude Opus 5.6) audited the backend at `58f90ce` without changing it, then implemented P6e after the developer approved the scope. Its own evaluation from the day before had a blind spot: "for two" ordered one plate and passed. The developer asked for the old score to stay, with the limit disclosed. Claude rejected enabling Gemini as a production fallback after reading the free terms, although the switch works. Its first location check used distance alone, which would have accepted Mumbai coordinates for Pune, so the nearest city must match too. Two rehearsal tasks failed first because the script was wrong, not the server. One design explanation: only thinking may be repeated on another provider, never an action.
 
 While documenting the developer's budget decision, Claude Code checked the claim against the code and found a reply that contradicted it. The rule held in the cart but not in the wording. One design explanation: a guardrail needs a true explanation as well as a refusal, or the user plans around a limit that does not exist.
@@ -22,6 +36,26 @@ Record meaningful contributions with an actual date, tool, accepted and rejected
 | 21 Dec 2026 | Codex documentation and comparison runner | Added paired single-turn prompts, independent provider selection, status command and four offline tests. 22 passed in the packaging workspace. Developer subsequently verified 22/22 locally. Full application verification pending. |
 | 21 Dec 2026 | Cloudflare and Gemini paired checks with Codex-assisted reporting | Baseline a0624d0. Developer ran both providers independently. Cloudflare 7/12 raw and 12/12 normalized, mean 2.13 s. Gemini returned two 503s, ten skipped. Retained strict scoring and chose Cloudflare for development. Keep backup disabled until verified. |
 | 21 Dec 2026 | Codex implemented P1a on base `61e5472` | Split Express composition from startup so real HTTP tests can use ephemeral ports. Kept provider ESM and environment files intact. Verified clean npm install, typecheck, build, 27/27 offline tests, dataset audit and both dev and production health checks on Windows. No live model calls. Hosted HTTPS and the expanded remote CI run remain pending. |
+
+### 27 December 2026 · Stages A to G and Release 2
+
+The owner ordered each stage, tried the review site by hand with the genuine model, froze the application, and decided on the release. Claude Code (Claude Opus 5.6) did the work.
+
+- **Before the freeze (A to D).** Ten requests to the genuine model were spent on finding causes, not on a score. Three of five faults turned out to be in our own rules and not in the model, and were corrected there. The owner's review brought 26 corrections and, later, 14 more findings (D-01 to D-14).
+- **Final evaluation (E).** On the frozen candidate: official 40 with the genuine model 32/40, no violation. It was lower than the 33/40 of 24 December and stands as it came out. The evaluation found an allergy said in Hindi that was not kept. That stopped the release.
+- **Corrections and safety gate (E2, E3).** The first unseen set still let restricted food through in 2 of 18 cases, so the approach was changed: what is said about a food and not understood is asked about. A new unseen set had 0 of 16. Sets that had been read by then count as regression tests and not as accuracy.
+- **Release 2 (F).** Backup, rehearsal on a copy, migrations, merge, smoke tests with six requests to the genuine model. Every step that changes production waited for the owner's approval.
+- **Documents (G).** Written by Claude Code from the code and the evidence. The owner reviews them before the merge.
+
+Mistakes of the assistant that were found on the way: a test that needed the challenge data failed in CI, where the data is absent. An allergy test read the build and failed where there was none. The API document still described a group checkout that 9B had replaced.
+
+Not checked: real phones, real microphones, Claude Desktop and Cursor as clients. The official 40 did not run again on the released code. One design explanation: a list of known refusals can never be complete, so an unknown one has to lead to a question and not to a dish.
+
+### 26 December 2026 · 8F to 9D
+
+Claude Code (Claude Opus 5.6) built repeat, safety receipt and surprise (8F), compared plans of several kitchens (8G) and joined them to Genie (9A). Then the owner reviewed the product by hand three times, and each review became a phase of corrections: 9B, 9B.2 and 9C. 9D held the last ones: one approval for all kitchens of a plan, and who eats and who pays in a group. No request was sent to a real model on this day.
+
+A held-out set of conversations was written and frozen before Genie was changed in 9D. It was read while faults were being corrected, so a second one was made. That one gave 90.5% at its first run, below the target of 95%, and the number was kept. The owner decided what each finding meant and accepted phase by phase, with the limits written down.
 
 ### 26 December 2026 · 9B
 

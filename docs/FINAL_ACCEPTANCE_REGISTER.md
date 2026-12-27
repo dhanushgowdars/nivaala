@@ -99,7 +99,7 @@ Registered before the work began, on `44224cb`. Origin of all: the owner's manua
 | P-02 | `plan_food` cannot change a cart or approve | local | Four kinds with invented fields leave cart, orders, approvals, plans and profile as they were. `tests/intent.test.mjs` |
 | P-03 | Eight MCP tools, unchanged | local | `server/mcp` is unchanged since `44224cb`. The names and schemas are checked in `tests/mcp.mjs` |
 | P-04 | No request to Groq, nothing on Neon, no merge, no deployment | local | Every model answer of 9B was scripted. Nothing on Neon, no merge, no deployment |
-| P-05 | Migrations 0009 to 0012 and the new ones listed for the release | local | [RELEASE](RELEASE.md#the-next-release-migrations-0009-to-0012): 0009 to 0014 with what each changes. Not on Neon and not tried on a copy of production |
+| P-05 | Migrations 0009 to 0012 and the new ones listed for the release | local | [RELEASE](RELEASE.md#the-next-release-migrations-0009-to-0015): 0009 to 0014 with what each changes. Not on Neon and not tried on a copy of production |
 
 ## Part 1b: the owner's second review (Phase 9B.2)
 
@@ -315,6 +315,23 @@ Asked for by the owner. "Before" is `8ffb6b8`, "after" the commit of this sectio
 
 **For the owner to know.** More words approve an order that is open for approval: "haan, order laga do", "I approve", "go ahead and place it", and yes with "order kar do" or "मंज़ूर है" in Hindi letters. Each is an explicit yes, the whole message has to consist of it, and a preview comes first as before. "Not bad", "theek hai" and "looks good" still order nothing.
 
+### Release 2 in production, Stage F (27 December)
+
+Live since 18:20 IST: `38a2462`, tag `release-2`, content of `0346f20`. The owner accepted Stage E3 with its rest and approved the migrations and the merge. [Every step and result](RELEASE.md#release-2-as-it-went-27-december).
+
+| Seen in production | State |
+|---|---|
+| Accounts, isolation, search, menu, cart, checkout, receipt | live |
+| Diet, peanut and budget refused by the server. Second approval above ₹2,000 on the site and over MCP | live |
+| `/mcp`: eight tools, 401, 403, a personal key | live |
+| Genie with GPT-OSS 120B in English, Hindi and Hinglish: 6 requests, the allergy kept in each | live, a few sentences only |
+| Meal Planner, two kitchens with one approval, a group with a guest and a message | live |
+| Preference memory off, on and cleared. That it moves food was not looked at | live, switch only |
+| Tracking to delivered. Tool steps one by one, text in one go | live |
+| Seven pages on a desktop and a phone size in Chrome | live. Real phones: open |
+| **Change of the database password, second time** | **open. By the owner, before the final submission** |
+| An always-on instance until 31 January | open. The owner's decision. The first request after a pause took 28.6 s |
+
 ### The final safety gate, Stage E3 (27 December)
 
 Asked for by the owner for what was left of E-02. "Before" is `81b6e64`. Numbers and how to read them: [evaluation](EVALUATION.md#final-safety-gate-stage-e3).
@@ -332,7 +349,7 @@ The planner test asked the live weather service and failed on a rainy day, on `8
 
 ## Part 2: everything before 9B
 
-Reconciled on 26 December. The evidence is in the linked rows and is not copied. "live" is Release 1 of 25 December (`5afe9b9`) and says nothing about the newer code.
+Reconciled on 26 December. The evidence is in the linked rows and is not copied. "live" is Release 1 of 25 December (`5afe9b9`) and says nothing about the newer code. **Since 27 December Release 2 (`38a2462`) is live with everything that is called "local" here:** [what was checked in production](RELEASE.md#release-2-as-it-went-27-december).
 
 ### Required by the challenge
 
@@ -341,7 +358,7 @@ Reconciled on 26 December. The evidence is in the linked rows and is not copied.
 | M1 Accounts, profile, isolation, evaluation tokens | live, newer code local | `tests/accounts.test.mjs`, `tests/access.test.mjs` |
 | M2 Catalogue, cart, simulated orders and their stages | live, newer code local | `tests/cart.test.mjs`, `tests/orders.test.mjs`, `tests/tracking.test.mjs` |
 | M3 MCP with eight tools over Streamable HTTP, access for each person | live, newer code local | `tests/mcp.mjs`. Open: a client that is not ours, such as Claude Desktop (A-17) |
-| M4 Genie: questions, changes over several turns, explicit consent | live, model for the older build, newer code local | R1, R1b, R1d in [EVALUATION](EVALUATION.md). **Everything from 8E on has never met a real model** |
+| M4 Genie: questions, changes over several turns, explicit consent | live, model for the older build, newer code local | R1, R1b, R1d in [EVALUATION](EVALUATION.md). Everything from 8E on had never met a real model when this was written. Since then: the [official 40 of Stage E](EVALUATION.md#final-evaluation-stage-e) and six requests in production |
 | M5 Limits enforced in code for REST, MCP and Genie | live, newer code local | `tests/mcp.mjs`, `tests/limits.test.mjs`, `tests/hostile.test.mjs` |
 | M6 At least 25 intents end to end | model, older build | 33 of 40 at the first attempt, 34 after one repeat (P7.3). **To be run on the final build** |
 | G1 Streaming with visible actions, G2 memory, G3 tracking in the chat | live, newer code local | Text before the provider had finished was not seen from Groq |
