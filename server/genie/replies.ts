@@ -28,7 +28,7 @@ const capital = (text: string) => short(text).replace(/\b\p{L}/gu, l => l.toUppe
 /** One thing a plan has to have, as it is called in a sentence. */
 export const needSaid = (name: string, kind?: Need['kind']) => kind === 'cuisine' ? `${capital(name)} main dish` : name === 'second main course' ? 'main course from another kitchen' : short(name);
 const cities: string[] = [...cityNames.enumValues];
-const names = (list: string[]) => list.map(x => x.replaceAll('_', ' '));
+const names = (list: string[]) => list.map(x => x === 'jain' ? 'onion, garlic and root vegetables' : x.replaceAll('_', ' '));
 const lines = (cart: any) => cart.items.map((i: any) => `${i.quantity} × ${i.name} (${rupees(i.line_total)})`).join(', ');
 const stages: Record<string, [string, string]> = {
   PLACED: ['is placed. The restaurant has not accepted it yet.', 'place ho gaya hai. Restaurant ne abhi accept nahi kiya hai.'],
@@ -325,7 +325,7 @@ export function replies(lang: Language) {
     mayAvoid: (list: string[]) => list.length ? t(`Before I choose any food: must I leave out everything with ${spoken(names(list), or)}? Say yes, or say no if you can have it.`, `Khana chunne se pehle ek baat: kya ${spoken(names(list), or)} wali har cheez hata doon? Haan boliye, ya nahi boliye agar aap kha sakte hain.`)
       : t('Before I choose any food: what must I leave out? Name it, for example milk, egg, meat or peanuts, or say none.', 'Khana chunne se pehle ek baat: kaun si cheez hata doon? Naam boliye, jaise doodh, anda, meat ya moongfali, ya boliye kuch nahi.'),
     leftOutSafe: (list: string[]) => t(`You did not say, so I leave out everything with ${spoken(names(list), or)} to be safe. It stays in your order limits, where you can remove it.`, `Aapne bataya nahi, isliye suraksha ke liye ${spoken(names(list), or)} wali har cheez hata raha hoon. Yeh aapke order ki limits mein hai, wahan se hata sakte hain.`),
-    notedLimit: (list: string[], diet?: string) => t(`Noted. From now on I leave out ${spoken([...(diet ? ['dishes with meat'] : []), ...(list.length ? ['dishes that list ' + spoken(names(list), or)] : [])], and)}.`, `Theek hai. Ab se ${spoken([...(diet ? ['meat'] : []), ...names(list)], or)} wali dishes nahi dikhaunga.`),
+    notedLimit: (list: string[], diet?: string) => t(`Noted. From now on I leave out ${spoken([...(diet === 'jain' ? ['dishes that are not marked Jain-friendly'] : diet ? ['dishes with meat'] : []), ...(list.length ? ['dishes that list ' + spoken(names(list), or)] : [])], and)}.`, `Theek hai. Ab se ${spoken([...(diet === 'jain' ? ['bina Jain mark'] : diet ? ['meat'] : []), ...names(list)], or)} wali dishes nahi dikhaunga.`),
     noted: (list: string[]) => t(`From now on I leave out dishes that list ${spoken(names(list), or)}.`, `Ab se woh dishes nahi dikhaunga jinmein ${spoken(names(list), or)} listed hai.`),
     cannotCheck: (list: string[]) => t(`I cannot check for ${spoken(list, or)}, because menus here do not record it. I leave out dishes with ${spoken(list, or)} in the name. Any other dish may still contain it, so please ask the restaurant before you order.`,
       `${spoken(list, or)} main check nahi kar sakta, kyunki yahan menu mein yeh likha nahi hota. Jis dish ke naam mein ${spoken(list, or)} hai, woh nahi dikhaunga. Baaki dishes mein phir bhi ho sakta hai, isliye order se pehle restaurant se zaroor pooch lo.`),

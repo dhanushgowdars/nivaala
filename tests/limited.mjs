@@ -81,6 +81,12 @@ export async function doubtsHold(stage, script) {
   out = await say(none, 'D6013', 'no', use('search_restaurants', { dish: 'fried rice' }));
   assert.deepEqual((await none.cart()).order_limits?.allergens ?? [], [], 'a clear no limits nothing');
 
+  // Onion and garlic are on no menu. The Jain mark is, and a yes makes it the limit.
+  const root = await person();
+  await nothing(root, await say(root, 'D6001', 'no onion and no garlic for us, show north indian'), 'onion and garlic');
+  await say(root, 'D6001', 'yes');
+  assert.equal((await root.cart()).order_limits?.diet, 'jain');
+
   // One limit that was understood says nothing about the other food, and neither does a diet.
   for (const m of ['no soy please, and egg wages war on me. show chinese', 'I am vegetarian and paneer wages war on me, show north indian']) { const two = await person(); await nothing(two, await say(two, 'D6012', m), m); }
   // A limit beside another subject.

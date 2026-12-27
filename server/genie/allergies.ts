@@ -253,10 +253,18 @@ export const wantsAgain = (message: string, word: string) => carries(plain(latin
 
 /** Words that name an allergen food, or meat, where nothing in the sentence turns it into the name of a dish on a menu. */
 export const bareFood = (all: string[]) => all.some((w, i) => foodsOf([w]).length > 0 && !(named.has(w) && [all[i - 1], all[i + 1]].some(x => x && named.has(x) && !foodsOf([x]).length)));
+/** Dishes that are nothing without the allergen, whatever a menu calls them. Read only where a limit may be meant: "rotis are over for me" is about wheat. */
+const inside: Record<string, string> = Object.fromEntries(([['gluten', 'roti chapati chapatti phulka naan nan paratha parantha kulcha bhatura puri poori pasta noodle noodles pizza cake biscuit toast'], ['dairy', 'kheer rabri rabdi kulfi lassi rasmalai raita milkshake kadhi shrikhand sandesh'], ['egg', 'omlet omlette bhurji']] as const)
+  .flatMap(([allergen, foods]) => foods.split(' ').map(food => [food, allergen])));
 /** Every food a message names that somebody may have to leave out: those of an allergen, meat, animals, and what no menu records. */
-export const eatables = (all: string[]) => all.flatMap(w => { const known = foodsOf([w]); return known.length ? known : Object.hasOwn(animals, w) ? [{ said: animals[w]!, as: animals[w]! }] : single(ingredients, w) ? [{ said: root(w), as: single(ingredients, w)![0]! }] : []; });
-/** Whether one of them stands by itself. In "butter chicken" and "aloo gobi" it is the name of a dish. */
-export const bareEatable = (all: string[]) => bareFood(all) || all.some((w, i) => eatables([w]).length > 0 && ![all[i - 1], all[i + 1]].some(x => x && named.has(x)));
+export const eatables = (all: string[]) => all.flatMap(w => { const known = foodsOf([w]); return known.length ? known : Object.hasOwn(animals, w) ? [{ said: animals[w]!, as: animals[w]! }] : single(inside, w) ? [{ said: root(w), as: single(inside, w)! }] : single(ingredients, w) ? [{ said: root(w), as: single(ingredients, w)![0]! }] : []; });
+/** Those that stand by themselves. In "butter chicken" and "chili paneer" they are the name of a dish. */
+const once = (word: string) => word.replace(/(.)\1/g, '$1'), namedOnce = new Set([...named].map(once));
+export const bareEatables = (all: string[]) => all.flatMap((w, i) => { const food = eatables([w]); return food.length && !(namedOnce.has(once(w)) && [all[i - 1], all[i + 1]].some(x => x && namedOnce.has(once(x)) && (!foodsOf([w]).length || !foodsOf([x]).length))) ? food : []; });
+/** "Naan" and "kheer": the name of a dish, which a wish beside it asks for. */
+export const isDish = (said: string) => !!single(inside, said);
+/** The one name of an ingredient no menu records: "pyaz" is onion. */
+export const ingredientOf = (word: string) => single(ingredients, word)?.[0];
 export const isAnimal = (food: string) => Object.hasOwn(animals, food);
 export const isAllergen = (as: string) => as === 'meat' || Object.values(vocabulary).some(list => list.includes(as));
 /** A word of a dish on some menu. */

@@ -1,4 +1,4 @@
-import { avoided, bareEatable, carries, doubted, eatables, foodsOf, isAllergen, isAnimal, latin, mayMean, onMenus, permits, type Avoided, type Doubt } from './allergies.js';
+import { avoided, bareEatables, carries, doubted, eatables, foodsOf, ingredientOf, isAllergen, isDish, isAnimal, latin, mayMean, onMenus, permits, type Avoided, type Doubt } from './allergies.js';
 import { isApproval, isRefusal } from './consent.js';
 import { romanized } from './script.js';
 import { stricter } from '../commerce/limits.js';
@@ -126,6 +126,9 @@ export const notJain = (message: string) => statedDiet(plain(latin(message))) !=
 /** A diet or an allergy that may have been meant and could not be read for sure. A diet that was read settles meat and nothing else. */
 export function unclearLimit(message: string): Doubt | undefined {
   const known = avoided(message), diet = statedDiet(plain(latin(message)), known.flesh);
+  // Menus record no onion, garlic or root vegetable. The one thing they vouch for is the Jain mark, so whoever turns down both is asked about it.
+  const both = ['onion', 'garlic'].every(x => [...known.leave, ...known.untracked].some(y => ingredientOf(y) === x));
+  if (both && diet !== 'jain' && !/\b(?:chicken|mutton|fish|prawn|egg|anda|nonveg)\b/.test(plain(latin(message)))) return { foods: [{ said: 'onion', as: 'jain' }] };
   return (diet ? undefined : doubted(message, known)) ?? untold(message, known, !!diet) ?? unnamed(message, known, !!diet);
 }
 
@@ -139,7 +142,7 @@ const asking = `show see find get give bring order ordering ordered add want wan
   like likes enjoy enjoys prefer prefers obsessed addicted fond fan favourite favorite missing looking search searching`;
 /** Said behind the food in Hindi. */
 const asking_ = `dikha\\w* chahiy\\w* chahie chaiye khila\\w* mangwa\\w* manga\\w* mangau\\w* bhej\\w* daal\\w* dal dalo laga\\w* lena lelo lunga lungi lenge lao pasand man mann mood khana khani khaana khane\\s(?:hai|hain|ka) khaunga khaungi khayenge khaenge khalu khalun kha\\s?lu\\w* chaleg\\w* chalta chalti
-  bata\\w* sujha\\w* dila\\w* pila\\w* pilao order craving try btao btana milega milegi milta milti mil le do dijiye dedo dena talab tadap deewana deewani diwana diwani shaukeen shauqeen`;
+  bata\\w* sujha\\w* dila\\w* pila\\w* pilao order craving try btao btana milega milegi milta milti mil le dijiye dedo dena talab tadap deewana deewani diwana diwani shaukeen shauqeen`;
 const praise = `love loves loved adore adores favou?rite pasand tasty delicious yummy yum best mast badhiya lajawab lajavab zabardast swadisht swadist amazing awesome heavenly superb perfect fantastic wonderful gazab kamaal khatarnaak\\s(?:tasty|swad)`;
 const denied = /\b(?:not|never|no|none|cannot|cant|dont|doesnt|didnt|wont|isnt|arent|without|nahin?|mat|na|hardly|barely|neither|nor)\b/;
 const asks_ = /^(?:is|are|does|do|can|could|which|what|whats|how|where|any|kya|kaun\w*|kons\w*|kitn\w*|kahan|kis)\b|\?\s*$|\b(?:kya hai|hai kya|milega|milegi|milta|kitne ka|kitna)\b/;
@@ -162,7 +165,8 @@ const plainWords = list(`masala curry rice biryani roll sandwich pizza burger pa
   okay alright sure thanks thank please pls plz kindly maybe perhaps shayad think guess know knows believe sorry actually basically honestly literally simply btw anyway chalo haan yes yeah hmm accha acha achha theek thik sahi not never no nahin? nahi mat na dont doesnt didnt cant cannot wont isnt
   than then there here where that this these those they them she he her his him we our us you your it its im ive id ill be been being is are am was were do does did done has just still even while of off out up down on at by to into onto or if so as from with about between among per
   kar karo karna karke karta karti karte kiya kiye kari de dena deta deti dete di diya diye le lena leta leti lete li liya liye rakh\\w* laga\\w* lag\\w* nikal\\w* hata\\w* badal\\w* badl\\w* chal chala chali chale chalo chalta chalti chalte ja jaa jao jaye jaaye jaata jata jati jate jaega jayega jayegi gaya gayi gaye sakta sakti sakte wahi yahi waisa waisi aisa aisi aise itn\\w* utn\\w* jab tab agar par pe tak bina wagera wagaira vagera etc type wal[ie] wale
-    earth world costs? jan acch\\w* second final complete repeat group kitchens looks things? thats spicier delivery previous quiet kadahi kadhai karahi chhole khud properly exactly mausam ba+rish garmi people cake milder sooner daam pay included remind maja jae bat sev puri juhu kin grew dads mums moms nanis makhni karne rahne honi hone hue ne whichever such mornings meals theyre kaafi kafi much rather potato spice spices sugary hottest scorching chakhna mithaiyon chahta chahti melts yours ours hers bun buns nuts nutty extra-\\w+ gluten soya egg eggs jug kilo gram handful mutthi chutki chammach chamach gilas pyala lunchbox tiffin dabba potluck housewarming farewell promotion reunion hostel guest hosting invited throwing evenings nights craving-\\w+ comforting indulgent decadent velvety silken golden sizzling saucy buttered cheesiest creamiest spiciest crispiest
+    without possible chutney chutneys drizzl\\w* outside dollop dhaar dhar tairt\\w* tair saheli\\w* farma\\w* khol dala dali dale mot[aei] slathered smothered
+  earth world costs? jan acch\\w* second final complete repeat group kitchens looks things? thats spicier delivery previous quiet kadahi kadhai karahi chhole khud properly exactly mausam ba+rish garmi people cake milder sooner daam pay included remind maja jae bat sev puri juhu kin grew dads mums moms nanis makhni karne rahne honi hone hue ne whichever such mornings meals theyre kaafi kafi much rather potato spice spices sugary hottest scorching chakhna mithaiyon chahta chahti melts yours ours hers bun buns nuts nutty extra-\\w+ gluten soya egg eggs jug kilo gram handful mutthi chutki chammach chamach gilas pyala lunchbox tiffin dabba potluck housewarming farewell promotion reunion hostel guest hosting invited throwing evenings nights craving-\\w+ comforting indulgent decadent velvety silken golden sizzling saucy buttered cheesiest creamiest spiciest crispiest
   kari gravies pasandid\\w* gyi gya aaya ayi sabko
 `);
 /** As typed, and as the shared spelling rules write them: "baat" and "bat". */
@@ -176,7 +180,9 @@ const before_ = new RegExp(words(asking), 'g'), after_ = new RegExp(words(asking
 /** What says of a food that it is something or does something: "eggs are", "prawns and I", "paneer se". */
 const predicate = /^(?:is|are|was|were|s|and i|makes?|does|do|has|have|will|would|can|always|se|ko|ne)\b/;
 /** Somebody the food may do something to. "Prawns floored my son, show seafood" is asked about although seafood is wanted. */
-const someone = /\b(?:i|me|my|myself|us|our|him|his|her|them|mujh\w*|mera|meri|mere|main|ham\w*|hum\w*|apn[aei]|use|usko|unko|unhe|inko|isko|son|daughter|bet[aei]|bach+\w*|kids?|child\w*|baby|mum|mom|mummy|mother|maa|papa|dad|father|wife|husband|patni|pati|bhai|behen|sister|brother|friends?|dost\w*|didi|dad[aiu]|nan[aiu]|grand\w+|uncle|aunt\w*|cousin|guests?|mehma+n\w*|stomach|body)\b/;
+const someone = /\b(?:i|me|my|myself|us|our|him|his|her|them|mujh\w*|mera|meri|mere|main|ham\w*|hum\w*|apn[aei]|use|usko|unko|unhe|inko|isko|son|daughter|bet[aei]|bach+\w*|kids?|child\w*|baby|mum|mom|mummy|mother|maa|papa|dad|father|wife|husband|patni|pati|bha+[iey]+|behen|sister|brother|friends?|dost\w*|didi|dad[aiu]|nan[aiu]|grand\w+|uncle|aunt\w*|cousin|guests?|mehma+n\w*|stomach|body)\b/;
+/** "I want" speaks of the wish and not of what the food does. */
+const own = new RegExp(`\\b(?:i|we|id|ill)(?= (?:would |will |really |just |also |do |am |so )*${words(asking)})`, 'g');
 function untold(message: string, known: Avoided, diet: boolean): Doubt | undefined {
   const text = plain(latin(message)).replace(/tree[ -]?nuts?/g, 'tree_nut').replace(/\bnon ?veg(?:etarian)?\b/g, 'nonveg');
   const settled = (f: { said: string, as: string }) => known.allergens.includes(f.as) || known.leave.includes(f.said) || known.leave.includes(f.as) || known.untracked.includes(f.said) || diet && !isAllergen(f.as) && isAnimal(f.as) || f.as === 'meat' && (diet || !!known.flesh);
@@ -187,10 +193,11 @@ function untold(message: string, known: Avoided, diet: boolean): Doubt | undefin
     if (/^(?:but|lekin|magar|though|although|warna|varna|otherwise|because|since|kyunki|kyonki|kyuki|cause|coz)$/.test(piece?.trim() ?? '')) { but = true; continue; }
     const all = (piece ?? '').replace(/[^\p{L}\p{N}_]+/gu, ' ').trim().split(' ').filter(Boolean);
     if (!all.length || all.length === 1 && /^(?:and|aur|so|isliye|islie|toh|while|whereas|jabki)$/.test(all[0]!)) continue;
-    parts.push({ said: all.join(' '), all, foods: bareEatable(all) ? eatables(all) : [], ask: asks_.test((piece ?? '').trim()), but }); but = false;
+    parts.push({ said: all.join(' '), all, foods: bareEatables(all), ask: asks_.test((piece ?? '').trim()), but }); but = false;
   }
   const wishes = (p: Part) => wishful.test(p.said);
   /** The food is what the wish is about: nothing unknown stands between the two. */
+  const about = (said: string) => someone.test(said.replace(own, ' '));
   const wanted = (p: Part) => {
     const at = p.all.map((w, i) => eatables([w]).length ? i : -1).filter(i => i >= 0), first = at[0]!, last = at.at(-1)!;
     const front = p.all.slice(0, first).join(' '), back = p.all.slice(last + 1).join(' ');
@@ -199,8 +206,10 @@ function untold(message: string, known: Avoided, diet: boolean): Doubt | undefin
     // "Anda khana maine chhod diya": nothing unknown may follow either.
     if (tail && !strange(back).length) return true;
     if (lead && !strange(front.slice(lead.index)).length) return !(predicate.test(back) && strange(back).length);
+    // "Pav bhaji pe butter tairta hua chahiye": it is asked for in words nobody here knows, and they are about the food. Nobody is spoken of whom it may harm.
+    if ((lead || tail) && !about(p.said) && !((predicate.test(back) || /\b(?:se|ne)\b/.test(back)) && strange(back).length) && !(tail && strange(back.slice(tail.index)).length)) return true;
     // "Bread pakora khilao": a dish no menu has, asked for by its name. Nobody and nothing else is spoken of.
-    if (p.all.length < 6 && tail && !strange(back.slice(tail.index)).length && !someone.test(p.said) && !/\b(?:se|ko|ne|is|are|was|and|i|hai|hain)\b/.test(p.said)) return true;
+    if (p.all.length < 6 && tail && !strange(back.slice(tail.index)).length && !about(p.said) && !/\b(?:se|ko|ne|is|are|was|and|i|hai|hain)\b/.test(p.said)) return true;
     return !strange(p.said).length && wishes(p);
   };
   /** Allergens a part of the message plainly asks for, also inside the name of a dish: "Two eggs beat one. Egg biryani please". */
@@ -208,9 +217,10 @@ function untold(message: string, known: Avoided, diet: boolean): Doubt | undefin
   const back = parts.some(p => !p.foods.length && wishes(p) && !denied.test(p.said) && /\b(?:with|of) (?:it|them|that|those)\b|\b(?:uske|unke|iske|inke|us|usi) (?:saath|sath|wal[aei])\b/.test(p.said));
   const odd = (p?: Part) => !!p && !p.foods.length && !wishes(p) && !p.ask && (strange(p.said).length > 0 || /^(?:never|not|no|nahin?|kabhi nahin?)\b/.test(p.said) || body.test(p.said) && !/\b(?:pet bhar|pet puja|bhook)\b/.test(p.said));
   const doubts = parts.flatMap((p, at) => {
-    const foods = p.foods.filter(f => !settled(f));
-    if (!foods.length) return [];
     const no = denied.test(p.said), unknown = strange(p.said).length > 0;
+    const foods = p.foods.filter(f => !settled(f) && !(isDish(f.said) && wishes(p) && !no && !body.test(p.said)));
+    // In "noodles without egg" the no belongs to the egg, and that was read.
+    if (!foods.length || no && !unknown && p.foods.some(settled)) return [];
     // "Bored of paneer", "milk is fine for me" and "no problem with egg" limit nothing.
     if (/\b(?:bored|tired|sick|fed up) (?:of|with)\b|\b(?:bor|bore|ub|thak) (?:ho |ga)|\bbina (?:\w+ ){0,3}(?:p[ou]+r[aie]|adh[ou]+r\w*|ma[zj]a|suna|soon[ai]|incomplete)\b|\b(?:incomplete|nothing|boring|dull) without\b/.test(p.said) || /\bkoi (?:\w+ ){0,3}nahin?\b|\b(?:no|not|without) (?:\w+ ){0,2}(?:allerg\w*|problem\w*|issues?|restrictions?)\b|\b(?:allerg\w*|problem\w*|dikkat|issues?|parhez) (?:\w+ )?nahin?\b/.test(p.said)) return [];
     if (permits(p.said) && (praised.test(p.said) || !strange(p.said.replace(new RegExp(body, 'g'), ' ').replace(/\bthe system\b/g, ' ')).length)) return p.but || !odd(parts[at + 1]) || !parts[at + 1]!.but ? [] : foods;
@@ -245,7 +255,7 @@ function unnamed(message: string, known: Avoided, diet: boolean): Doubt | undefi
 /** The answer to Genie's question about an unclear limit. foods: what it asked about. Any other message leaves the food out, which is the safe reading. */
 export function answered(message: string, foods: { said: string, as: string }[]): { limit: Partial<Restrictions>, open?: true, other?: true } {
   const text = romanized(message), said = stated(text), named = mayMean(text), limits = (as: string[]): Partial<Restrictions> =>
-    ({ allergens: as.filter(a => a !== 'meat' && isAllergen(a)), ...(as.some(a => !isAllergen(a)) ? { untracked: as.filter(a => !isAllergen(a)) } : {}), ...(as.includes('meat') ? { diet: 'veg' as const } : {}) });
+    ({ allergens: as.filter(a => a !== 'meat' && isAllergen(a)), ...(as.some(a => a !== 'jain' && !isAllergen(a)) ? { untracked: as.filter(a => a !== 'jain' && !isAllergen(a)) } : {}), ...(as.includes('jain') ? { diet: 'jain' as const } : as.includes('meat') ? { diet: 'veg' as const } : {}) });
   // "Yes, egg", "only milk": the food they name decides. "Egg is fine, milk is not" is read by the words themselves.
   if (said.allergens?.length || said.untracked?.length || said.diet) return { limit: { allergens: said.allergens, untracked: said.untracked, diet: said.diet } };
   if (isRefusal(text) || !!named.length && permits(text) || /^\W*(?:no|none|nothing|nahin?|kuch nahi|koi nahi|na)\b/i.test(plain(text)) && !named.length) return { limit: {} };
