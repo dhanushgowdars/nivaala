@@ -2499,7 +2499,8 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
       failure = undefined;
     }
     // The refusal decides what comes next, not the model's own words about it. A dish it proposed is only added after a yes.
-    if (last?.code === 'restaurant_conflict' && !edited) return refuse(last);
+    // A limit that stopped the change is named by code too, with its amounts. Dishes without that word would look like an offer.
+    if (last && !last.ok && ['restaurant_conflict', 'stated_limit', 'budget_exceeded'].includes(last.code!) && !edited) return refuse(last);
     if (clearing && !edited) notices.push(say.noneChanged);
     await verify(raw);
     const whole = grounded(raw.slice(0, 1500), facts());

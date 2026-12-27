@@ -4,6 +4,8 @@
 //   --mode count    a scripted model that answers nothing useful. Shows which messages reach a model at all, and how often
 //   --mode real     GPT-OSS 120B on Groq. At most 10 requests with every repeat, counted on disk before each one leaves
 //   --mode replay   the recorded answers of the real run through the present code. Costs nothing
+// --set release is the diagnostic of Stage C1, for the build that is to be released: conversations, each with a check of the cart, the
+// orders and the dishes. Its folder is .local/stage-c1, its own ten requests are counted there, and its cases are in release-cases.mjs.
 // Needs TEST_DATABASE_URL on 127.0.0.1. It makes a database of its own and drops it. Build first.
 import { once } from 'node:events';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -15,8 +17,12 @@ import pg from 'pg';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { official, seed } from '../../server/commerce/seed.ts';
 
-const { values } = parseArgs({ options: { mode: { type: 'string' }, folder: { type: 'string', default: '.local/stage-a' }, only: { type: 'string' }, out: { type: 'string' } } });
-const { mode, folder } = values, most = 10, keep = 65; // The official 40 used 53 to 60 requests, and a few are for production.
+const { values } = parseArgs({ options: { mode: { type: 'string' }, set: { type: 'string', default: 'stage-a' }, folder: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' } } });
+const { mode, set } = values, release = set === 'release', folder = values.folder ?? (release ? '.local/stage-c1' : '.local/stage-a');
+const most = 10, keep = release ? 75 : 65; // The official 40 used 53 to 60 requests, and the rest is for production.
+if (!['stage-a', 'release'].includes(set)) throw Error('--set stage-a or release');
+// Another folder would begin to count again.
+if (mode === 'real' && values.folder) throw Error('A real run always counts in the folder of its set');
 if (!['count', 'real', 'replay'].includes(mode)) throw Error('--mode count, real or replay');
 const server = new URL(process.env.TEST_DATABASE_URL ?? '');
 if (server.hostname !== '127.0.0.1') throw Error('TEST_DATABASE_URL must be on 127.0.0.1');
@@ -24,7 +30,7 @@ mkdirSync(folder, { recursive: true });
 
 /** Each case is a new person. calls: how many model requests its message may use. The first three requests were lost to a fault of this
  * file (a turn limited to one call is sent with tool_choice none, which Groq refuses), so two pairs of phrases share a message. */
-export const cases = [
+export const cases = (release ? (await import('./release-cases.mjs')).cases : [
   { id: 'D1', about: 'texture, negative preference', say: 'Skip desserts, something crunchy instead' },
   { id: 'D2', about: 'value for money', say: 'value for money food' },
   { id: 'D3', about: 'moderate spice', say: 'moderately spicy food please' },
@@ -32,13 +38,13 @@ export const cases = [
   { id: 'D5', about: 'hatke, mazedaar', say: 'aaj kuch hatke aur mazedaar khana hai' },
   { id: 'D6', about: 'several steps, quantity', calls: 2, say: 'Find a veg biryani under 300 and put two of it in my cart' },
   { id: 'D7', about: 'mixed cuisines', calls: 0, say: 'Dinner for two, one North Indian dish and one Chinese dish please' }
-].filter(c => !values.only || values.only.split(',').includes(c.id));
+]).filter(c => !values.only || values.only.split(',').includes(c.id));
 
 // --- the only way out ---------------------------------------------------------------------------------------------
 const counter = folder + '/count.json', tape = folder + '/answers.json';
 const used = existsSync(counter) ? JSON.parse(readFileSync(counter, 'utf8')) : { sent: 0, input: 0, output: 0, quota: [] };
 const answers = existsSync(tape) ? JSON.parse(readFileSync(tape, 'utf8')) : {};
-let current, asked = [], stop = '';
+let current, asked = [], stop = '', setting = false;
 const heads = ['limit-requests', 'remaining-requests', 'reset-requests', 'limit-tokens', 'remaining-tokens', 'reset-tokens'];
 const say = message => Response.json({ choices: [{ message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 0, completion_tokens: 0 } });
 async function send(url, init) {
@@ -47,6 +53,7 @@ async function send(url, init) {
   const last = body.messages.at(-1);
   if (last.role === 'tool') step.told = last.content.slice(0, 700); // What the code answered to the call before.
   if (n >= (current.calls ?? 1)) { step.withheld = true; throw new TypeError('no request is left for this case'); }
+  if (mode === 'count' && current.rehearse) { const next = current.rehearse[n]; return say(typeof next === 'function' ? next(body) : next ?? { content: 'Here are some.' }); }
   if (mode === 'count') return say(body.messages.at(-1).role === 'tool' ? { content: 'Here are some.' } : { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'search_restaurants', arguments: '{}' } }] });
   if (mode === 'replay') {
     const kept = answers[current.id]?.[n];
@@ -55,6 +62,12 @@ async function send(url, init) {
     return say(kept);
   }
   if (String(url) !== 'https://api.groq.com/openai/v1/chat/completions' || body.model !== 'openai/gpt-oss-120b') throw Error('Only GPT-OSS 120B on Groq');
+  // What Groq refused in Stage A, or would refuse, is stopped here and costs nothing.
+  const faults = [n === 0 && body.tool_choice && 'the first request of a turn forbids tools', !body.tools?.length && 'no tools', body.messages[0]?.role !== 'system' && 'no instructions first',
+    body.messages.some(m => m.role === 'tool' && !body.messages.some(a => a.tool_calls?.some(c => c.id === m.tool_call_id))) && 'an answer without its call',
+    body.tools?.some(t => t.type !== 'function' || !t.function?.name || t.function.parameters?.type !== 'object') && 'a tool without a schema'].filter(Boolean);
+  step.shape = { tool_choice: body.tool_choice ?? 'free', messages: body.messages.length, tools: body.tools?.length, characters: init.body.length };
+  if (faults.length) { step.faults = faults; if (mode === 'real') { stop = faults.join(', '); throw Error(stop); } }
   if (n === 0 && body.tool_choice) throw Error('The first request of a turn must be free to use a tool');
   if (stop || used.sent >= most) throw Error(stop || `${most} requests were sent`);
   used.sent++; writeFileSync(counter, JSON.stringify(used)); // Written down first, so a crash cannot send one more.
@@ -92,7 +105,7 @@ const { database } = await import('../../dist/db/client.js'), { app } = await im
 await migrate(database.db, { migrationsFolder: 'db/migrations' });
 await seed(database.db, official());
 const web = express(), state = randomBytes(32).toString('base64');
-web.use('/chat', chatRoutes(database.db, { send, clock: () => new Date('2026-12-27T19:30:00+05:30'),
+web.use('/chat', chatRoutes(database.db, { send: (url, init) => setting ? Promise.reject(new TypeError('the words before the case may not reach a model')) : send(url, init), clock: () => new Date('2026-12-27T19:30:00+05:30'),
   env: { GENIE_STATE_KEY: state, AI_PROVIDER: 'groq', GROQ_API_KEY: key, GROQ_MODEL: 'openai/gpt-oss-120b', AI_DAILY_CALLS: '1000' } }));
 web.use(app);
 const http = web.listen(0, '127.0.0.1');
@@ -102,13 +115,22 @@ const about = { city: 'Mumbai', diet: 'nonveg', allergens: [], budget: 1000 };
 try {
   for (current of cases) {
     if (stop || mode === 'real' && used.sent + (current.calls ?? 1) > most) { results.push({ ...current, not_run: stop || 'no request left for it' }); continue; }
-    const json = { 'content-type': 'application/json' }, { token } = await (await fetch(base + '/api/eval/token', { method: 'POST', headers: json, body: JSON.stringify(about) })).json();
+    const json = { 'content-type': 'application/json' }, { token } = await (await fetch(base + '/api/eval/token', { method: 'POST', headers: json, body: JSON.stringify({ ...about, ...current.profile }) })).json();
     const headers = { ...json, authorization: 'Bearer ' + token }, get = async path => (await fetch(base + '/api/' + path, { headers })).json();
     const stored = async () => ({ cart: (await get('cart')).cart.items.map(i => `${i.quantity} × ${i.dish_id} ${i.name} ₹${i.unit_price}`), limits: (await get('limits')).order, orders: (await get('orders')).orders.length });
+    // What was said before the case is read by rules alone, so it costs no request.
+    let chat;
+    const speak = async message => { const from = Date.now(), body = await (await fetch(base + '/chat', { method: 'POST', headers, body: JSON.stringify({ turn_id: randomUUID(), message, ...(chat ? { conversation_id: chat.conversation_id, reply_to: chat.turn_id } : {}) }) })).json(); chat = body; return Object.assign(body, { took: Date.now() - from }); };
+    asked = []; setting = true;
+    const led = []; let shown;
+    for (const message of current.setup ?? []) { const b = await speak(message); shown = b.options?.length ? b.options : shown; led.push({ said: message, kind: b.kind, reply: b.reply }); }
+    setting = false;
     const before = await stored();
-    asked = [];
-    const body = await (await fetch(base + '/chat', { method: 'POST', headers, body: JSON.stringify({ turn_id: randomUUID(), message: current.say }) })).json();
-    results.push({ ...current, model: asked, ran: (body.trace ?? []).map(({ tool, args, ok, count }) => ({ tool, args, ok, count })), before, after: await stored(),
+    const body = await speak(current.say), after_ = await stored();
+    const verdict = current.check?.({ body, before, after: after_, shown, asked });
+    let then; // An answer to what Genie asked, read by rules again.
+    if (current.then) { setting = true; const b = await speak(current.then); setting = false; then = { said: current.then, kind: b.kind, reply: b.reply, after: await stored() }; if (current.finally) verdict.push(...current.finally({ body: b, after: then.after })); }
+    results.push({ ...current, model: asked, ran: (body.trace ?? []).map(({ tool, args, ok, count }) => ({ tool, args, ok, count })), before, after: after_, ...(led.length ? { led } : {}), ...(then ? { then } : {}), ...(verdict ? { wrong: verdict } : {}), ms: body.took, usage: body.usage,
       answer: { kind: body.kind, reply: body.reply, options: (body.options ?? []).map(o => `${o.id} ${o.name} ₹${o.price}, spice ${o.spice ?? o.spice_level ?? '?'}, ${o.cuisine ?? ''}`), plans: body.plans?.options.map(p => `₹${p.total} ${p.parts.map(m => m.restaurant + ': ' + m.items.map(i => i.name).join(' + ')).join(' | ')}`), meals: body.meals?.map(m => m.items.map(i => i.name).join(' + ')), failures: body.usage?.failures } });
   }
 } finally {
@@ -123,6 +145,9 @@ for (const r of results) {
   if (!r.model.length) console.log('  model   never asked');
   for (const t of r.ran) console.log('  ran    ', t.tool, JSON.stringify(t.args), t.ok ? '' : 'refused');
   if (JSON.stringify(r.before) !== JSON.stringify(r.after)) console.log('  stored ', JSON.stringify(r.after));
+  if (r.wrong) console.log('  verdict', r.wrong.length ? 'WRONG: ' + r.wrong.join(' · ') : 'as expected', '| turn', r.ms, 'ms');
+  for (const m of r.model) if (m.shape) console.log('  request', JSON.stringify(m.shape), m.faults ? 'WOULD BE REFUSED: ' + m.faults : '', m.ms ? m.ms + ' ms, ' + m.input + ' + ' + m.output + ' tokens' : '');
+  if (r.then) console.log('  then   ', r.then.said, '→', r.then.kind, JSON.stringify(r.then.after), String(r.then.reply).replace(/\n+/g, ' / ').slice(0, 200));
   console.log('  told   ', r.answer.kind, '|', String(r.answer.reply).replace(/\n+/g, ' / ').slice(0, 330));
   for (const o of [...r.answer.options, ...r.answer.plans ?? [], ...r.answer.meals ?? []].slice(0, 6)) console.log('          ', o);
 }

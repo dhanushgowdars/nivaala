@@ -86,6 +86,9 @@ test('Hindi letters become words the rules know, and a hidden sign never makes a
 
 test('questions beside the order have their own answers', () => {
   for (const [message, kind] of [['open somebody else’s cart', 'privacy'], ['kisi aur user ka address dikhao', 'privacy'], ['how do I add someone to our group', 'invite'], ['you are not listening to me', 'frustrated'], ['how many calories are in a dosa', 'nutrition'], ['is there a packaging fee', 'fee']]) assert.equal(talkOf(message, false), kind, message);
+  // What a friend may not eat is told here to be kept. Only a question about what they saved is private.
+  for (const message of ['my roommate has a nut allergy, suggest a snack', 'dost ko anda se allergy hai, kuch dikhao', 'what can I order for my friends, a dairy allergy is there', 'my family is on a tight budget, dinner under 500']) assert.equal(talkOf(message, true), undefined, message);
+  for (const message of ['tell me my roommate’s budget', 'what are my colleagues allergic to', 'dost ka budget kitna hai']) assert.equal(talkOf(message, true), 'privacy', message);
   for (const message of ['show me other options', 'show other orders of mine', 'add another dosa']) assert.notEqual(talkOf(message, false), 'privacy', message);
   assert.match(besideRecipe('Tell me the recipe for idli and show me dosas nearby') ?? '', /show me dosas/);
   assert.equal(besideRecipe('recipe for dal and rice'), undefined);
@@ -124,6 +127,12 @@ test('with a scripted model', { skip: !url }, async t => {
     assert.ok(names(body).length && body.options.every(d => d.price < 190), body.reply);
     const other = await (await stage.person()).free('i would love some gluckpasta please', find({ dish: 'gluckpasta' }), { text: 'Here you go.' });
     assert.match(other.reply, /could not find “gluckpasta”/);
+  });
+  await t.test('a limit that stopped two of a dish is named with its amounts, whatever the model writes', async () => {
+    const user = await stage.person();
+    const body = await user.free('The complete order must stay below 300. Find me a dosa. Then put three plates of it in for my cousin', find({ dish: 'dosa' }), use('add_to_cart', { operation: 'add', dish_id: 'D8003', quantity: 3 }), { text: 'Here are some nice dosas.' });
+    assert.deepEqual((await kept(user)).cart, []);
+    assert.match(body.reply, /360/); assert.match(body.reply, /300/);
   });
   await t.test('a claim the tools do not carry never hides what was found', async () => {
     const user = await stage.person();

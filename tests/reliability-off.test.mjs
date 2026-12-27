@@ -48,6 +48,11 @@ test('without any model', { skip: !url }, async t => {
     const table = await (await stage.person({ budget: 3000 })).say('dinner for three at 150 each');
     assert.ok(table.meals?.length, table.reply);
     assert.ok(table.meals.every(m => m.total <= 450), table.reply);
+    // What a friend may not eat holds from the next list on.
+    const host = await stage.person();
+    assert.match((await host.say('mere dost ko dairy se allergy hai, usko khilane ke liye kuch dikhao')).reply, /dairy/);
+    const safe = await host.say('chinese dikhao');
+    assert.ok(safe.options?.length && safe.options.every(d => !d.allergens.includes('dairy')), safe.reply);
     const dairy = await (await stage.person()).say('दूध वाली चीज़ें हटाकर कुछ दिखाओ');
     assert.ok(dairy.options?.length && dairy.options.every(d => !d.allergens.includes('dairy')), dairy.reply);
   });
