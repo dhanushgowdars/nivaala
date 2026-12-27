@@ -1,6 +1,7 @@
 // What was reviewed is what is ordered (stage A, 27 December). On a disposable database with real rows of the catalogue:
 // C03 a meal's own limit up to the receipt, C01 and C02 two dishes at the same price, C04 an address in another city on every way to order.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { official } from '../server/commerce/seed.ts';
 import { otherCity } from '../server/auth/place.ts';
@@ -15,7 +16,12 @@ test('an address in a district town is noticed, and a street or a shop with its 
 
 const url = process.env.TEST_DATABASE_URL;
 test('checkout keeps the dish, the person, the quantity and the limit', { skip: !url }, async t => {
-  const all = official(), ids = ['R009', all.restaurants.find(r => r.city === 'Delhi' && r.is_open && r.id !== 'R009').id];
+  // The real rows where the official dataset lies. It is not in the repository, so elsewhere the same pair stands in two made-up kitchens.
+  const kitchen = (id, name) => ({ id, name, city: 'Delhi', cuisine: 'North Indian', rating: 4.2, lat: 28.61, lng: 77.2, description: 'x', is_open: true, open_hours: 'Always', price_band: 2 });
+  const plate = (id, restaurant_id, name, price, veg_type) => ({ id, restaurant_id, name, price, veg_type, jain_friendly: false, spice_level: 1, allergens: [], prep_minutes: 15, rating: 4.1 });
+  const all = existsSync('data/twiggy_genie_v1/restaurants.json') ? official() : { restaurants: [kitchen('R009', 'Test Kitchen'), kitchen('R902', 'Other Kitchen')], dishes: [
+    plate('D0221', 'R009', 'Aloo Paratha (Large)', 272, 'veg'), plate('D0214', 'R009', 'Butter Chicken (Combo)', 272, 'nonveg'), plate('D9001', 'R009', 'Dal Tadka (Regular)', 180, 'veg'), plate('D9002', 'R902', 'Paneer Tikka (Regular)', 240, 'veg')] };
+  const ids = ['R009', all.restaurants.find(r => r.city === 'Delhi' && r.is_open && r.id !== 'R009').id];
   // Open in this test, whatever the catalogue says about today.
   const rows = { restaurants: all.restaurants.filter(r => ids.includes(r.id)).map(r => ({ ...r, is_open: true })), dishes: all.dishes.filter(d => ids.includes(d.restaurant_id)) };
   const of = id => rows.dishes.find(d => d.id === id), paratha = of('D0221'), butter = of('D0214');
