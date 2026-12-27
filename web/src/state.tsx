@@ -1,35 +1,74 @@
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { api, ApiError, getFoods, offline, type Cart, type Dish, type Edit, type Limits, type Memory, type Order, type Profile, type User } from './api.ts';
+import { api, ApiError, getFoods, offline, type GroupBrief, type Cart, type Dish, type Edit, type Limits, type MealPlan, type Memory, type Order, type Profile, type Reply, type User, type Weather } from './api.ts';
 import { OtherKitchen, OverLimit } from './refused.tsx';
+import { forget } from './trail.tsx';
 import { useUi } from './ui.tsx';
-import { foodName, problem } from './words.ts';
+import { foodName, inr, problem } from './words.ts';
 
 export const client = new QueryClient({ defaultOptions: { queries: {
   staleTime: 20_000, retry: (count, error) => offline(error) && count < 2, refetchOnWindowFocus: true
 } } });
 
 /** Someone signed in or out. Nothing read for the previous person is kept. The user entry itself stays, because open components watch it. */
+/** The person signed out themselves. Then the next sign-in starts at home, and does not lead to the page of whoever was here before. */
+export let left = false;
 export function become(user: User | null) {
+  left = !user;
+  const id = user?.id ?? null;
+  if (owner && owner !== id) forget();
+  owner = id;
   client.removeQueries({ predicate: query => query.queryKey[0] !== 'user' });
   client.setQueryData(['user'], user);
+  others?.postMessage('changed');
 }
-export const useUser = () => useQuery({ queryKey: ['user'], staleTime: 5 * 60_000,
-  queryFn: () => api<User>('auth/me').catch(error => { if (error instanceof ApiError && error.status === 401) return null; throw error; }) });
+/** Whose data this tab holds. All tabs share one sign-in, so another tab can change it. */
+let owner: string | null | undefined;
+const others = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('nivaala.user');
+// Nothing is read from the message: the server is asked who this is.
+others?.addEventListener('message', () => { void client.invalidateQueries({ queryKey: ['user'] }); });
+async function whoami() {
+  const user = await api<User>('auth/me').catch(error => { if (error instanceof ApiError && error.status === 401) return null; throw error; });
+  const id = user?.id ?? null;
+  if (owner && owner !== id) {
+    forget();
+    client.removeQueries({ predicate: query => query.queryKey[0] !== 'user' });
+    // Someone else's page starts from nothing, so no list, dialog or half-written message of the last person stays on it.
+    if (id) location.reload();
+  }
+  owner = id;
+  return user;
+}
+export const useUser = () => useQuery({ queryKey: ['user'], staleTime: 5 * 60_000, refetchOnWindowFocus: 'always', queryFn: whoami });
 const mine = <T,>(key: string, path: string) => function useMine() {
   const { data: user } = useUser();
   return useQuery({ queryKey: [key], queryFn: () => api<T>(path), enabled: !!user });
 };
 export const useProfile = mine<Profile>('profile', 'profile');
+/** The weather where the food goes, or nothing. No page waits for it, a failure looks like unknown weather, and a report is dropped when its time is over. */
+/** known: false once the provider was asked and had nothing that is still true. Nothing is made up in its place. */
+export function useSkyNow() {
+  const city = useProfile().data?.city;
+  const { data } = useQuery({ queryKey: ['weather', city], enabled: !!city, staleTime: 4 * 60_000, refetchInterval: 5 * 60_000, retry: false,
+    queryFn: () => api<{ city: string, weather: Weather | null }>('weather').catch(() => ({ city: city!, weather: null })) });
+  const now = data?.weather;
+  const report = now && now.city === city && Date.parse(now.valid_until) > Date.now() ? now : undefined;
+  return { report, city, asked: !!data };
+}
+export const useWeather = () => useSkyNow().report;
 export const useLimits = mine<Limits>('limits', 'limits');
 export const useOrders = mine<{ orders: Order[], total: number }>('orders', 'orders?limit=50');
 export const useMemory = mine<Memory>('memory', 'memory');
+/** Groups this person hosts or joined, the newest first. */
+export const useGroups = mine<{ groups: GroupBrief[] }>('groups', 'groups');
+/** Meals from several kitchens, the open ones first. */
+export const usePlans = mine<{ plans: MealPlan[] }>('plans', 'plans');
 const useCartQuery = mine<{ cart: Cart }>('cart', 'cart');
 export const useCart = () => useCartQuery().data?.cart;
 /** Delivered orders the page may draw on for ideas. None while memory is off or unknown, and none from before a reset. */
 export function useRemembered() {
   const { data } = useOrders(), { data: memory } = useMemory();
-  return memory?.enabled ? (data?.orders ?? []).filter(o => o.status === 'DELIVERED' && (!memory.since || Date.parse(o.placed_at) > Date.parse(memory.since))) : [];
+  return memory?.enabled ? (data?.orders ?? []).filter(o => o.status === 'DELIVERED' && !o.group && (!memory.since || Date.parse(o.placed_at) > Date.parse(memory.since))) : [];
 }
 /** Everything that can be ordered now, within every limit. Shared by the pages that need it. */
 export const useFoods = () => { const { data: user } = useUser(); return useQuery({ queryKey: ['food', 'all', {}], queryFn: () => getFoods({}), enabled: !!user }).data?.foods; };
@@ -59,6 +98,10 @@ export function useOrdering() {
     const explain = (error: unknown, name?: string) => {
       if (error instanceof ApiError && error.body.cart) q.setQueryData(['cart'], { cart: error.body.cart });
       if (offline(error)) { void refresh('cart'); ui.warn('We could not reach the server, so check your order before trying again.'); }
+      else if (error instanceof ApiError && error.code === 'budget_exceeded' && error.body.proposal && error.body.cart) {
+        const { total, excess } = error.body.proposal;
+        ui.warn(`That would make ${inr(total)}, ${inr(excess)} over your limit. Your order stays at ${inr(error.body.cart.total)}.`);
+      }
       else ui.warn(`${problem((error as ApiError).code ?? '', name)}${name && (error as ApiError).code !== 'stale_version' ? ' Your order is unchanged.' : ''}`);
     };
     const once = async (work: () => Promise<void>) => {
@@ -85,8 +128,16 @@ export function useOrdering() {
         ui.say(done, before.length ? undo({ operation: 'replace', lines: before }, cart) : undefined);
       } catch (error) { explain(error, 'One of these dishes'); }
     });
-    const add = (dish: Pick<Dish, 'id' | 'name' | 'restaurant' | 'price'> & { restaurant_id?: string }): Promise<void> => once(async () => {
-      try { await edit({ operation: 'add', dish_id: dish.id, quantity: 1 }); } catch (error) {
+    const add = (dish: Pick<Dish, 'id' | 'name' | 'restaurant' | 'price'> & { restaurant_id?: string }, under?: Reply['looking']): Promise<void> => once(async () => {
+      // The amount the dish was found under holds for the order from here on. It only ever tightens, and a refused dish leaves the limits as they were.
+      const had = seen()?.order_limits, tight = (['max_total', 'max_dish_price'] as const).filter(k => under?.[k] !== undefined && under[k] < (had?.[k] ?? Infinity));
+      const put = (from?: { max_total?: number, max_dish_price?: number }) => api('limits', Object.fromEntries(tight.map(k => [k, from?.[k] ?? null])), 'PATCH');
+      try {
+        if (tight.length) await put(under);
+        await edit({ operation: 'add', dish_id: dish.id, quantity: 1 });
+        if (tight.length) void refresh('limits', 'cart', 'food');
+      } catch (error) {
+        if (tight.length) { await put(had).catch(() => {}); void refresh('limits', 'food'); }
         const cart = error instanceof ApiError ? error.body.cart : undefined;
         if (!(error instanceof ApiError) || !cart?.items.length || !['restaurant_conflict', 'budget_exceeded'].includes(error.code ?? '')) return explain(error, foodName(dish.name));
         q.setQueryData(['cart'], { cart });
@@ -110,6 +161,18 @@ export function useOrdering() {
       try { await edit({ operation: 'swap', dish_id: from, replacement_dish_id: to.id }); ui.close(); ui.say(`Replaced with ${to.name}.`); }
       catch (error) { explain(error, foodName(to.name)); }
     });
-    return { add, set, swap, replace, busy };
+    /** Takes a group's food out of the order. The group itself stays as it is. */
+    /** Several dishes of one kitchen in one step, at the prices that were shown. False when nothing was changed. */
+    const meal = async (change: Extract<Edit, { operation: 'add_meal' | 'replace_with_meal' }>, done: string) => {
+      let changed = false;
+      await once(async () => {
+        const old = seen(), before = old?.items.map(({ dish_id, quantity }) => ({ dish_id, quantity })) ?? [];
+        // The amount of the meal became the limit of the order, so an undo gives back the limit from before as well.
+        try { const cart = await edit(change); changed = true; ui.close(); if (change.cap) void refresh('limits', 'food'); ui.say(done, before.length ? undo({ operation: 'replace', lines: before, order_limit: old!.order_limits?.max_total ?? null }, cart) : undefined); }
+        catch (error) { explain(error, 'One of these dishes'); }
+      });
+      return changed;
+    };
+    return { add, set, swap, replace, meal, busy };
   }, [q, ui, refresh, busy]);
 }

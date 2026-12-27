@@ -89,7 +89,7 @@ test('disposable PostgreSQL accounts over HTTP', { skip: !url }, async t => {
     await request('profile', 400, { budget: -1 }, signed.cookie);
     await request('profile', 400, { userId: second.data.id, budget: 1 }, signed.cookie);
     await request('profile', 200, { budget: 123.45 }, signed.cookie);
-    assert.deepEqual((await request('profile', 200, undefined, first.cookie)).data, { ...profile, budget: 123.45 });
+    assert.deepEqual((await request('profile', 200, undefined, first.cookie)).data, { ...profile, budget: 123.45, budget_from: 'person' });
     assert.deepEqual((await request('profile', 200, undefined, second.cookie)).data, profile);
     await request('auth/logout', 204, {}, signed.cookie);
     await request('auth/me', 401, undefined, signed.cookie);
@@ -98,6 +98,27 @@ test('disposable PostgreSQL accounts over HTTP', { skip: !url }, async t => {
     const [stored] = await db.select().from(users).where(eq(users.id, first.data.id));
     assert.ok(!stored.passwordHash.includes(a.password));
     assert.ok(!await service.bearer('Bearer ' + second.cookie.split('=')[1]));
+  });
+
+  await t.test('a display name is optional, checked, private and changes no order', async () => {
+    const credentials = () => ({ email: randomUUID() + '@example.org', password: randomUUID() });
+    const named = await request('auth/signup', 201, { ...credentials(), profile: { ...profile, name: '  Anjali   D’Souza ' } });
+    const me = named.cookie, read = async () => (await request('profile', 200, undefined, me)).data.name;
+    assert.equal(await read(), 'Anjali D’Souza');
+    assert.deepEqual(Object.keys((await request('auth/me', 200, undefined, me)).data).sort(), ['email', 'id'], 'sent with the profile only');
+    const revision = async () => (await db.select({ r: profiles.revision }).from(profiles).where(eq(profiles.userId, named.data.id)))[0].r, before = await revision();
+    for (const name of ['अंजलि', 'Zoë-Marie', 'J. R. Rao', 'O\'Neil 2']) { await request('profile', 200, { name }, me); assert.equal(await read(), name); }
+    assert.equal(await revision(), before, 'an open check of an order stays good');
+    for (const name of ['', '   ', '<b>x</b>', 'a\nb', 'a\u0000b', 'x\u202Ey', '{{x}}', 'https://x.y', 'x'.repeat(41), 7, ['x']]) await request('profile', 400, { name }, me);
+    assert.equal(await read(), 'O\'Neil 2', 'a refused name changes nothing');
+    await request('profile', 200, { name: null }, me);
+    assert.equal(await read(), undefined);
+    // Nobody has to give one, and it is never taken from the email.
+    const plain = await request('auth/signup', 201, { ...credentials(), profile });
+    assert.equal('name' in (await request('profile', 200, undefined, plain.cookie)).data, false);
+    // Programs that ask for a token keep their contract. A name is no part of it.
+    await request('eval/token', 200, { diet: 'veg', allergens: [], city: 'Pune', budget: 300 });
+    await request('eval/token', 400, { diet: 'veg', allergens: [], city: 'Pune', budget: 300, name: 'x' });
   });
 
   await t.test('location is optional, follows the city and is never left in another one', async () => {

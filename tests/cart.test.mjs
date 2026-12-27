@@ -13,7 +13,7 @@ test('strict cart operations and spice bounds',()=>{
   for (const quantity of [0,-1,100,1.2,'1',null,true]) assert.ok(!mutation.safeParse({...add,quantity}).success);
   for (const edit of [{dish_id:'1'},...['user_id','owner_id','price','approved','replacement_dish_id']
     .map(k=>({...add,[k]:1})),{operation:'set',...add},{operation:'swap',...add},
-    {...clear,...add},swap('D8001',{quantity:2}),{...add,operation:'remove',quantity:1}])
+    {...clear,...add},swap('D8001',{quantity:0}),swap('D8001',{quantity:100}),{...add,operation:'remove',quantity:1}])
     assert.ok(!mutation.safeParse(edit).success);
   for (const q of [{min_spice:4,max_spice:3},{spice:0,min_spice:1},{spice:5,max_spice:4},
     {min_spice:-1},{max_spice:6},{min_spice:1.2}]) assert.ok(!filters.safeParse(q).success);
@@ -213,6 +213,23 @@ test('compiled cart PostgreSQL', {skip:!url}, async t=>{
     assert.deepEqual((await a()).cart,current);
     assert.equal((await a(swap('D8001',{less_spicy:true}))).cart.items[0].quantity,2);
     await a({...swap('D8000',{less_spicy:true}),dish_id:'D8001'},409);
+    // Only some of the portions: the rest stays, both sides change in one step, and more than there are is refused.
+    await a(clear);
+    await a({...add,quantity:2});
+    const both=(await a()).cart;
+    for(const [edit,code] of [[swap('D8001',{quantity:3}),'missing_line'],[swap('D8000',{quantity:1}),'duplicate_target'],[swap('D8004',{quantity:1}),'allergen'],[swap('D8007',{quantity:1}),'restaurant_conflict'],[swap('D8001',{quantity:1,expected_version:0}),'stale_version']]){
+      const rejected=await a(edit,409);
+      assert.equal(rejected.code,code);
+      assert.deepEqual(rejected.cart,both);
+    }
+    const lines=c=>Object.fromEntries(c.items.map(i=>[i.dish_id,i.quantity]));
+    await db.execute(sql.raw("alter table cart_items add constraint test_swap_failure check (dish_id <> 'D8001') not valid"));
+    try {await a(swap('D8001',{quantity:1}),500)}
+    finally {await db.execute(sql.raw('alter table cart_items drop constraint test_swap_failure'))}
+    assert.deepEqual((await a()).cart,both,'the old line did not lose a portion either');
+    const part=(await a(swap('D8001',{quantity:1}))).cart;
+    assert.deepEqual([lines(part),part.version],[{D8000:1,D8001:1},both.version+1]);
+    assert.deepEqual(lines((await a(swap('D8001',{quantity:1}))).cart),{D8001:2},'portions join a dish that is already there');
     await a(clear);
     await a(add);
     await a({dish_id:'D8001'});

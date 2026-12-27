@@ -152,7 +152,7 @@ test('streamed turns over the site’s own endpoint', { skip: !url }, async t =>
     assert.equal(again.body.partial, undefined);
     assert.equal(again.body.reply.split('I would pick').length, 2);
     // Before any answer, twice: the plain notice, and the site still works.
-    const down = await other.watch('what do you think about lunch today', [new TypeError('down'), new TypeError('down')]);
+    const down = await other.watch('what do you think about my choice', [new TypeError('down'), new TypeError('down')]);
     assert.equal(down.body.kind, 'unavailable');
     assert.equal((await other.read('foods')).foods.length > 0, true);
   });
@@ -161,10 +161,10 @@ test('streamed turns over the site’s own endpoint', { skip: !url }, async t =>
     const user = await stage.person();
     const list = (await user.watch('show me dosa', [search])).body.options;
     const add = calls([['add_to_cart', { operation: 'add', dish_id: list[0].id, quantity: 1 }]], 4);
-    const lost = await user.watch(`please add the ${list[0].name} for me now`, [{ stream: add, done: false }, { stream: [...add, new TypeError('lost')] }]);
+    const lost = await user.watch('please add that lovely one for me now', [{ stream: add, done: false }, { stream: [...add, new TypeError('lost')] }]);
     assert.equal(lost.body.kind, 'unavailable');
     assert.equal((await user.cart()).items.length, 0);
-    const { body, events } = await user.watch(`please add the ${list[0].name} for me now`, [{ stream: [...add, last('tool_calls')] }]);
+    const { body, events } = await user.watch('please add that lovely one for me now', [{ stream: [...add, last('tool_calls')] }]);
     assert.equal(events.filter(e => e.name === 'tool' && e.data.tool === 'add_to_cart' && e.data.state === 'done').length, 1);
     assert.deepEqual((await user.cart()).items.map(i => i.quantity), [1]);
     assert.equal(body.kind, 'cart');

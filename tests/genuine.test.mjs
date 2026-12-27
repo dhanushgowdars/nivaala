@@ -15,10 +15,13 @@ const minutes = (message, old) => heard(old, message)?.minutes;
 const state = (extra = {}) => ({ restrictions: none(), dishes: [], ...extra });
 
 test('a deadline is heard in every usual wording', () => {
-  for (const m of ['Veg biryani under 150 in 20 minutes', 'veg biryani in 20 minutes', 'in 20 minutes', 'arrives in 20 minutes', 'something that arrives in 20 minutes', '20 minutes max', 'biryani, 20 min max', 'max 20 minutes', '20 minutes tops', '20 mins at most', 'dosa in under 20 minutes',
+  for (const m of ['Veg biryani under 150 in 20 minutes', 'veg biryani in 20 minutes', 'in 20 minutes', 'arrives in 20 minutes', 'something that arrives in 20 minutes', '20 minutes max', 'biryani, 20 min max', 'max 20 minutes', '20 minutes tops', '20 mins at most',
     'get it to me in 20 minutes', 'I want biryani in 20 minutes', 'I need food in twenty minutes', 'Can I get a dosa in 20 minutes?', 'What can I get in 20 minutes?', 'anything in the next 20 minutes', 'biryani in 20 minutes or less', 'no later than 20 minutes', 'I am hungry, biryani in 20 minutes', 'need food before my meeting in 20 minutes',
     '20-minute delivery please', '20 minute mein biryani', '20 minute mein biryani chahiye', 'biryani 20 min me', 'mujhe 20 minute mein khana chahiye', 'bees minute mein kuch bhejo', '20 minute ke andar', '20 minute ke bheetar', '20 minute tak', 'zyada se zyada 20 minute', 'kya 20 minute mein biryani mil jayegi?', '20 minute se zyada nahi', 'biryani in 15 to 20 minutes', 'biryani in 15-20 minutes', 'limit 20 minutes', '20 minute ka limit', 'Would it be possible to get a dosa in 20 minutes?', 'my guests arrive in 20 minutes', 'I am at work, dosa in 20 minutes'])
     assert.equal(minutes(m), 20, m);
+  // "Under 20" is less than 20, as "under ₹200" is less than 200. "Within 20" may be 20.
+  for (const m of ['dosa in under 20 minutes', 'dosa in less than 20 minutes', '20 minute se kam mein dosa', '20 minute se pehle dosa']) assert.equal(minutes(m), 19, m);
+  assert.equal(minutes('not less than 20 minutes'), undefined);
   assert.equal(minutes('dosa in half an hour'), 30);
   assert.equal(minutes('aadhe ghante mein dosa'), 30);
 });

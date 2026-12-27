@@ -89,8 +89,9 @@ function tool<I extends z.ZodType>(
   };
 }
 
-export function commerceServer(db: NodePgDatabase, owner: string, id?: string) {
-  const orders = orderService(db, owner);
+/** site: Genie asks for somebody who is on the site, where an order needs a street address. */
+export function commerceServer(db: NodePgDatabase, owner: string, id?: string, site = false) {
+  const orders = orderService(db, owner, { site });
   const discover = async () => catalogue(db, await accounts(db).read(owner), await limitService(db, owner).read());
   const tools = [
     tool('search_restaurants', 'Find open restaurants with their best matching dish. Stored city, diet, allergens and budget always apply. Alternatives break a stated limit and cannot be ordered without a new search. When nothing matches, explanation says why and suggestions lists dishes that keep every limit.',
@@ -105,7 +106,7 @@ export function commerceServer(db: NodePgDatabase, owner: string, id?: string) {
           cuisine: menu.restaurant.cuisine, rating: menu.restaurant.rating, is_open: menu.restaurant.is_open
         } };
       }),
-    tool('add_to_cart', 'Edit the basket. Add increments by quantity (default one), set replaces quantity, swap replaces a line atomically, remove or clear deletes items, and replace_cart exchanges the whole cart for one dish atomically. A refused edit keeps the cart as it was. Get the user\'s agreement before clear or replace_cart, because this server cannot check it. Read the cart before retrying an uncertain add.',
+    tool('add_to_cart', 'Edit the basket. Add increments by quantity (default one), set replaces quantity, swap replaces a line atomically, remove or clear deletes items, replace_cart exchanges the whole cart for one dish atomically, and add_meal or replace_with_meal does this with several dishes of one restaurant. A refused edit keeps the cart as it was. Get the user\'s agreement before clear, replace_cart or replace_with_meal, because this server cannot check it. Read the cart before retrying an uncertain add.',
       write, mutation, cartResult, input => cart(db, owner, input), editFields),
     tool('view_cart', 'Read the current basket, spending limit, conflicts and revision.',
       read, empty, cartResult, () => cart(db, owner)),

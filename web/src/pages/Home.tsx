@@ -3,14 +3,16 @@ import type { CSSProperties, KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { getFood, getFoods, getKitchens, type Food, type Search } from '../api.ts';
 import { wall, Window } from '../art.tsx';
+import { Features } from '../features.tsx';
 import { useGenie } from '../genie.tsx';
 import { FoodCard, Minutes, perKitchen, Stepper, Versus } from '../food.tsx';
 import { LimitsLine } from '../limits.tsx';
+import { WeatherCard } from '../sky.tsx';
 import { By, Shopfront } from '../sign.tsx';
-import { useFoods, useLimits, useProfile, useRemembered } from '../state.tsx';
+import { useFoods, useLimits, useMemory, useProfile, useRemembered, useWeather } from '../state.tsx';
 import { Failed, GenieMark, Icon, Loading, Photo, Rating, reveal, Skeleton, useMarker, useTitle, type IconName } from '../ui.tsx';
 import { useAddress, useSameIdeas } from '../trail.tsx';
-import { CUISINES, dishLink, foodName, inr, meal, plural, slug } from '../words.ts';
+import { CUISINES, dishLink, foodName, forNow, inr, isKind, meal, plural, slug } from '../words.ts';
 import { Composer, useAskAnd, useStarters } from './Genie.tsx';
 
 /** What is chosen on this page is kept in its address, so going back, a reload or a shared link all return to the same choice. */
@@ -41,7 +43,6 @@ function useUsual() {
 }
 
 type Tab = { key: string, name: string, icon: IconName, search: Search, note: string };
-const place = (f: Food, order: string[]) => { const i = order.indexOf(f.slug); return i < 0 ? 99 : i; };
 /** One place to look around, in five ways. Each tab is a real search, and "See all" opens that same search. */
 function Discover() {
   const time = meal();
@@ -51,18 +52,20 @@ function Discover() {
     { key: 'fast', name: 'Within 30 minutes', icon: 'clock', search: { max_eta_minutes: 30, mode: 'fastest' }, note: 'Cooking and travel together, soonest first.' },
     { key: 'rated', name: 'Highest rated', icon: 'star', search: { mode: 'highest_rated' }, note: 'By the rating of the dish and its kitchen.' },
     { key: 'hot', name: 'Spicy', icon: 'chilli', search: { min_spice: 3 }, note: 'Spice 3, 4 or 5 of 5.' },
-    { key: 'sweet', name: 'Sweets and desserts', icon: 'pot', search: { cuisine: 'Desserts' }, note: 'From kitchens that make desserts.' }];
+    { key: 'sweet', name: 'Sweets and desserts', icon: 'pot', search: { category: 'Desserts' }, note: 'Sweet dishes, whichever kitchen makes them.' }];
   const [look, setLook] = useChoice('look');
   const list = useMarker<HTMLDivElement>('[aria-selected=true]');
   const tab = tabs.find(t => t.key === look) ?? tabs[0]!, on = tab.key;
   const setOn = (key: string) => setLook(key === 'now' ? '' : key);
   const { data, error, refetch, isPlaceholderData } = useQuery({ queryKey: ['food', 'all', tab.search], queryFn: () => getFoods(tab.search), placeholderData: keepPreviousData });
-  const foods = on === 'now' ? [...data?.foods ?? []].sort((a, b) => place(a, time.foods) - place(b, time.foods)) : data?.foods ?? [];
-  const query = new URLSearchParams(Object.entries(tab.search).map(([k, v]) => [k, String(v)])).toString();
+  const sky = useWeather()?.sky, taste = useMemory().data;
+  const now = on === 'now' ? forNow(data?.foods ?? [], { sky, taste }) : undefined, foods = now?.foods ?? data?.foods ?? [];
+  const note = !now ? tab.note : tab.note + (now.weather.length ? ` ${now.weather.slice(0, 2).join(' and ')} ${now.weather.length > 1 ? 'are' : 'is'} higher ${{ rainy: 'because it is raining', cool: 'because it is cool', hot: 'because it is hot' }[sky as 'hot']}.` : '') + (now.taste.length ? ' What you often order counts a little too.' : '');
+  const query = new URLSearchParams(Object.entries(tab.search).map(([k, v]) => [k === 'category' ? 'cuisine' : k, String(v)])).toString();
   return <section className="disc" aria-labelledby="hd"><div className="in"><div className="sh"><h2 id="hd">Find something good</h2><Link className="link" to={'/explore' + (query && '?' + query)}>See all</Link></div>
     <div className="pills" role="tablist" aria-label="Ways to look" ref={list} onKeyDown={along(tabs, tab, t => setOn(t.key), list)}>{tabs.map(t => <button key={t.key} role="tab" id={'t-' + t.key} data-tab={t.key} aria-controls="found" aria-selected={t.key === on} tabIndex={t.key === on ? 0 : -1} onClick={e => { setOn(t.key); reveal(e.currentTarget); }}><Icon name={t.icon} size={18} />{t.name}</button>)}</div>
     <div role="tabpanel" id="found" aria-labelledby={'t-' + on} aria-busy={isPlaceholderData} className={isPlaceholderData ? 'old' : ''}>{error && !data ? <Failed retry={refetch} /> : !data ? <Skeleton of="cards" n={8} what="Reading today’s menus" />
-      : foods.length ? <><p className="soft note">{tab.note}</p><div className="grid" key={isPlaceholderData ? undefined : on}>{foods.slice(0, 8).map(f => <FoodCard key={f.slug} food={f} />)}</div></>
+      : foods.length ? <><p className="soft note">{note}</p><div className="grid" key={isPlaceholderData ? undefined : on}>{foods.slice(0, 8).map(f => <FoodCard key={f.slug} food={f} />)}</div></>
       : <div className="none"><h3>Nothing fits this right now</h3><p className="soft">{data.why?.message}</p></div>}</div></div></section>;
 }
 
@@ -80,7 +83,7 @@ function SameDish() {
   if (!chosen) return null;
   const rows = perKitchen(versions.data?.items ?? [], 4);
   const choose = (f: Food) => setPicked(f === row[0] ? '' : f.slug);
-  return <section aria-labelledby="hs" className="same"><div className="in"><div className="sh"><h2 id="hs">Same dish, different kitchens</h2></div>
+  return <section aria-labelledby="hs" className="same" id="same"><div className="in"><div className="sh"><h2 id="hs">Same dish, different kitchens</h2></div>
     <div className="pick" role="tablist" aria-label="Dish to compare" ref={tabs} onKeyDown={along(row, chosen, choose, tabs)}>{row.map(f => <button key={f.slug} role="tab" id={'c-' + f.slug} aria-controls="versus" aria-selected={f === chosen} tabIndex={f === chosen ? 0 : -1} onClick={e => { choose(f); reveal(e.currentTarget); }}><Photo name={f.name} sizes="56px" />{f.name}</button>)}</div>
     <div role="tabpanel" id="versus" aria-labelledby={'c-' + chosen.slug} aria-busy={!ready} className={ready ? '' : 'old'}>{rows.length ? <div className="swapin" key={versions.data!.slug}><Versus dishes={rows} same /></div> : <Loading what="Comparing kitchens" />}</div>
     <div className="after"><p className="soft small">The lowest-priced version at each kitchen. Portion sizes are not listed, so they may differ.</p>
@@ -89,28 +92,31 @@ function SameDish() {
 
 export function Home() {
   useTitle('Nivaala');
-  const ask = useAskAnd();
+  // What starts on Home is a new request. Nothing of an earlier conversation belongs to it: not its language, its dishes or its wishes.
+  const ask = useAskAnd(true);
   const go = useNavigate();
   const { working } = useGenie();
   const { data: profile } = useProfile();
   const { data: limits } = useLimits();
   const places = useQuery({ queryKey: ['food', 'kitchens', {}], queryFn: () => getKitchens({}) });
   const usual = useUsual();
-  const ideas = useSameIdeas(useStarters(3).list);
+  const ideas = useSameIdeas(useStarters(3).list, meal().name);
   const kitchens = places.data?.kitchens ?? [];
-  const open = (c: string) => kitchens.filter(k => k.cuisine === c).length;
-  // A cuisine can be missing because its kitchens are closed or because nothing there fits. Only one of these is said when only one can be true.
+  // Dishes are counted by what they are, not by the kitchen that makes them. The page behind each link lists the same ones.
+  const foods = useFoods(), some = (c: string) => (foods ?? []).filter(f => isKind(f.best, c)).length;
+  // A cuisine can be missing because no kitchen here has it, because those are closed or because nothing fits. The page behind the link says which.
   const strict = !!limits && (limits.saved.diet !== 'nonveg' || limits.saved.allergens.length > 0 || Object.keys(limits.order).length > 1 || limits.order.allergens.length > 0);
   // The nearest kitchen of each cuisine first, so the row is not four of a kind.
   const near = [...kitchens].sort((a, b) => a.travel - b.travel), kinds = near.filter((k, i) => near.findIndex(x => x.cuisine === k.cuisine) === i);
   const top = [...kinds, ...near.filter(k => !kinds.includes(k))].slice(0, 4);
 
-  return <><section className="hero"><div className="ht"><h1>What should {meal().name} taste like?</h1>
-    <p className="askai"><GenieMark size={26} /><span><b>Ask Genie, our AI assistant.</b> It reads your whole sentence and asks before it orders.</span></p>
-    <Composer big placeholder="Something spicy within ₹300" onSent={() => void go('/genie')} />
+  return <><section className="hero"><div className="ht"><p className="hi">{meal().hello}{profile?.name && <>, <b>{profile.name}</b></>}</p><h1>What are you craving today?</h1>
+    <p className="askai"><GenieMark size={26} /><span><b>Tell Genie what you want.</b> Find meals that fit your budget and preferences.</span></p>
+    <Composer big anew placeholder="Something spicy within ₹300" onSent={() => void go('/genie')} />
     <div className="sug" aria-label="Ideas to ask Genie" role="group">{ideas.map(s => <button key={s.text} disabled={working} onClick={() => ask(s.text)}><Icon name={s.icon} size={17} />{s.text}</button>)}</div></div>
-    <nav className="street" aria-labelledby="hc"><h2 id="hc" className="sr">What {profile?.city ?? 'your city'} is cooking</h2><ul>{CUISINES.map(c => { const none = !!places.data && !open(c); return <li key={c} className={none ? 'off' : ''}><Link to={'/explore?cuisine=' + encodeURIComponent(c)}><Window cuisine={c} closed={none} /><b>{c}</b><small>{!places.data ? '\u00a0' : none ? strict ? 'Nothing fits now' : 'Closed now' : `${plural(open(c), 'kitchen')} open`}</small></Link></li>; })}</ul></nav></section>
-    <div className="in"><LimitsLine />
+    <nav className="street" aria-labelledby="hc"><h2 id="hc" className="sr">What {profile?.city ?? 'your city'} is cooking</h2><ul>{CUISINES.map(c => { const none = !!foods && !some(c); return <li key={c} className={none ? 'off' : ''}><Link to={'/explore?cuisine=' + encodeURIComponent(c)}><Window cuisine={c} closed={none} /><b>{c}</b><small>{!foods ? '\u00a0' : none ? strict ? 'Nothing fits now' : 'None right now' : plural(some(c), 'dish', 'dishes')}</small></Link></li>; })}</ul></nav></section>
+    <div className="in"><WeatherCard onAsk={ask} busy={working} /><LimitsLine />
+      <Features ask={ask} working={working} />
       {usual?.dish && <section className="usual" aria-labelledby="hu"><Link to={dishLink(usual.dish)} tabIndex={-1} aria-hidden="true"><Photo name={usual.name} sizes="148px" /></Link><div><h2 id="hu">Your usual</h2><p className="big">{usual.dish.name}</p>
         <By id={usual.dish.restaurant_id} name={usual.dish.restaurant}><span className="soft">Delivered {usual.times} times</span></By></div><p className="up"><b>{inr(usual.dish.price)}</b><Minutes of={usual.dish.minutes} /></p><Stepper dish={usual.dish} /></section>}</div>
     <Discover /><SameDish />

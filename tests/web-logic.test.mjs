@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { best, better, current, deltas, later, opening, prose, reasons, tradeoff, unlike, wins } from '../web/src/logic.ts';
+import { airy, best, better, current, deltas, grouped, headline, later, opening, prose, reasons, similar, tradeoff, unlike, wins, withoutCart } from '../web/src/logic.ts';
 import { choose, prompts } from '../web/src/prompts.ts';
+import { read, words } from '../web/src/markdown.ts';
 import { fitting, heard, otherScript, pick, pieces, spoken } from '../web/src/speech.ts';
 import { cityHour, filterName, meal, otherCity, room, strict, upTo, version, whyNot, within } from '../web/src/words.ts';
 
@@ -26,8 +27,8 @@ test('an order only moves forward, and a reply drops the sentence that is no lon
   assert.equal(current(reply, placed, placed), reply);
   assert.equal(current(reply, placed), reply, 'nothing is changed before the order is known');
   assert.equal(current(reply, placed, accepted), 'Your simulated order is placed. 1 × Dosa. Total ₹95. Estimated delivery 23 minutes.');
-  assert.equal(current('Your order from Dosa Point is ACCEPTED. Cooking is next.\nIt can be cancelled until cooking starts.', accepted, cancelled), 'It can be cancelled until cooking starts.');
-  assert.equal(current('Dosa Point ka order ACCEPTED hai. Khana banne wala hai.', accepted, cancelled), '');
+  assert.equal(current('Your order from Dosa Point is accepted by the restaurant.\nIt can be cancelled until cooking starts.', accepted, cancelled), 'It can be cancelled until cooking starts.');
+  assert.equal(current('Dosa Point ka order restaurant ne accept kar liya hai.', accepted, cancelled), '');
 });
 test('marks, trade-offs and reasons state only true differences', () => {
   const a = dish('1', 100, 45, 4.6), b = dish('2', 100, 36, 4.1), c = dish('3', 171, 53, 4.7);
@@ -41,6 +42,12 @@ test('marks, trade-offs and reasons state only true differences', () => {
   for (const o of offers) assert(o.to.price < c.price || o.to.minutes < c.minutes || o.to.rating > c.rating);
   assert.match(opening([c, b], false), /Dosa 2 is cheaper and faster/);
   assert.deepEqual(reasons(a, undefined, undefined, undefined), [], 'no request and no limits, so nothing is claimed');
+  // "Of these", because only the listed dishes were compared.
+  assert.match(opening([a, c, { ...b, minutes: 60, price: 90 }], false), /Dosa 2 is the cheapest of these at ₹90/);
+  // What is left of the amount, and the kitchen's rating for a filter on kitchens.
+  const why = reasons({ ...a, restaurant_rating: 4.8 }, undefined, { max_price: 300, min_rating: 4.7 });
+  assert.deepEqual(why.map(r => r.short.replaceAll('\u00a0', ' ')), ['kitchen rated 4.8', 'leaves ₹200 of your ₹300']);
+  assert.equal(reasons({ ...a, restaurant_rating: 4.1 }, undefined, { min_rating: 4.7 }).length, 0);
   assert.equal(version('Fish (Coastal) (Special)'), 'Coastal, Special');
 });
 
@@ -123,15 +130,78 @@ test('words in another script are noticed, and Hinglish in Latin letters is not'
 });
 test('a reply is read out in short whole pieces, with amounts as people say them', () => {
   assert.equal(spoken('2 × Masala Dosa, ₹1,240.50. **Total** ₹95'), '2 Masala Dosa, 1,240.50 rupees. Total 95 rupees');
-  assert.deepEqual(pieces('Here is what I found:\n1. Masala Dosa: ₹95. It is mild.\nWhich one?'), ['Here is what I found:', '1.', 'Masala Dosa: 95 rupees.', 'It is mild.', 'Which one?']);
+  assert.deepEqual(pieces('Here is what I found:\n1. Masala Dosa: ₹95. It is mild.\nWhich one?'), ['Here is what I found: Masala Dosa: 95 rupees. It is mild. Which one?']);
+  // The two replies of the owner's test that were heard as a heading only: the dish and its price are in the same breath as the heading.
+  assert.deepEqual(pieces('Here is what I found:\n1. Mysore Masala Dosa, Chaat Darbar 34: ₹184, spice 5/5, about 27 minutes\nChecked: veg, no peanut listed, under ₹300 each, within 30 minutes, cheapest first.\nShall I add it?'),
+    ['Here is what I found: Mysore Masala Dosa, Chaat Darbar 34: 184 rupees, spice 5 of 5, about 27 minutes.', 'Checked: veg, no peanut listed, under 300 rupees each, within 30 minutes, cheapest first. Shall I add it?']);
+  assert.deepEqual(pieces('Here’s a milder option:\n\n- **Masala Dosa (Special)** – Chaat Darbar 34 – ₹184, ~27 min.\n\nAdd it?'), ['Here’s a milder option: Masala Dosa (Special), Chaat Darbar 34, 184 rupees, about 27 min. Add it?']);
+  assert.match(pieces('Two:\n1. Idli, ₹90\n2. Vada, ₹95')[0], /^Two: 1: Idli, 90 rupees\. 2: Vada, 95 rupees\.$/);
+  assert.equal(spoken('₹150–₹200, 20 – 25 min'), '150 rupees to 200 rupees, 20 to 25 min');
   assert.equal(spoken('Udupi Corner: ₹170, spice 2/5, up to ₹300.'), 'Udupi Corner: 170 rupees, spice 2 of 5, up to 300 rupees.');
   const long = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} is about a dish that has quite a long name and costs ₹${i}.`).join(' '), all = pieces(long);
   assert.ok(all.every(p => p.length <= 180) && all.join('').length <= 1500);
   assert.match(all.at(-1), /rupees\.$/, 'it ends with a whole sentence');
-  assert.equal(pieces('a'.repeat(400)).join('').length, 400, 'a word that is too long is not lost');
+  assert.match(pieces(long + ' Which one?').at(-1), /Which one\?$/, 'the question is still asked');
+  assert.equal(pieces('a'.repeat(400)).join(''), 'a'.repeat(400) + '.', 'a word that is too long is not lost');
   assert.deepEqual(pieces(' \n '), []);
 });
 test('the meal on the home page follows the hour in the city and not the clock of the device', () => {
   assert.deepEqual(['2026-12-25T02:00:00Z', '2026-12-24T18:30:00Z', '2026-12-25T13:29:59Z'].map(t => cityHour(new Date(t))), [7, 0, 18]);
   assert.deepEqual([4, 5, 10, 11, 15, 16, 18, 19, 22, 23, 0].map(h => meal(h).name), ['a late meal', 'breakfast', 'breakfast', 'lunch', 'lunch', 'the evening', 'the evening', 'dinner', 'dinner', 'a late meal', 'a late meal']);
+  assert.deepEqual([4, 5, 11, 12, 16, 17, 22, 23].map(h => meal(h).hello), ['Hello', 'Good morning', 'Good morning', 'Good afternoon', 'Good afternoon', 'Good evening', 'Good evening', 'Good evening']);
+});
+
+test('the Markdown of a reply becomes plain data, and no sign of it is left on the screen or in the voice', () => {
+  const text = (s) => read(s).map(b => b.spans?.map(x => x.text).join('')).join('|');
+  assert.deepEqual(read('**Masala Dosa** is *good*'), [{ type: 'text', spans: [{ text: 'Masala Dosa', bold: true }, { text: ' is ' }, { text: 'good', italic: true }] }]);
+  assert.deepEqual(read('Two:\n- **A**, ₹90\n- B\n\n1. X\n2. Y').map(b => [b.type, b.ordered, b.items?.length]), [['text', undefined, undefined], ['list', false, 2], ['list', true, 2]]);
+  const table = '| Dish | Price |\n|---|:---:|\n| **Dosa** | ₹90 |\n| Idli | ₹60 |';
+  const [t] = read(table);
+  assert.deepEqual([t.type, t.head.length, t.rows.length, t.rows[0][0][0]], ['table', 2, 2, { text: 'Dosa', bold: true }]);
+  assert.equal(words(table), 'Dosa, ₹90\nIdli, ₹60');
+  // While a reply is still coming, half of a sign, a table without its rule and a row without its end show no bars or stars.
+  for (let i = 1; i <= table.length; i++) assert.doesNotMatch(words(table.slice(0, i)), /[|*]|--/, table.slice(0, i));
+  for (const [raw, shown] of [['**Masala Do', 'Masala Do'], ['a **b', 'a b'], ['# Dinner', 'Dinner'], ['2 * 3 = 6', '2 * 3 = 6'], ['4.5* food', '4.5 food'], ['snake_case_word', 'snake_case_word'], ['\\*not bold\\*', '*not bold*'], ['1 \\| 2', '1 | 2'],
+    ['[Masala Dosa](https://evil.example/x)', 'Masala Dosa'], ['[x](javascript:alert(1))', 'x)'], ['`D1`', 'D1'], ['~~₹90~~ ₹80', '₹90 ₹80'], ['> quote', 'quote'], ['a<br>b', 'a b'], ['--- ', '']]) assert.equal(text(raw), shown, raw);
+  // Markup of a page is only words. There is no block or span that could hold it as anything else.
+  assert.deepEqual(read('<img src=x onerror=alert(1)>'), [{ type: 'text', spans: [{ text: '<img src=x onerror=alert(1)>' }] }]);
+  assert.equal(spoken('**Masala Dosa** | ₹95\n- 20–25 min 🌶️'), 'Masala Dosa 95 rupees\n20 to 25 min');
+  const long = '*'.repeat(5000) + '|'.repeat(5000) + '_a'.repeat(3000), start = Date.now();
+  read(long);
+  assert.ok(Date.now() - start < 1000, 'no reply can keep the page busy');
+});
+test('a reply is read by a voice of its own language', () => {
+  const v = (name, lang, localService = true) => ({ name, lang, localService }), all = [v('Microsoft Zira', 'en-US'), v('Microsoft Heera', 'en-IN'), v('Microsoft Kalpana', 'hi-IN')];
+  assert.equal(pick(all, 'hi').name, 'Microsoft Kalpana');
+  assert.equal(pick(all, 'en').name, 'Microsoft Heera');
+  assert.equal(pick(all, 'en', 'Microsoft Kalpana').name, 'Microsoft Heera', 'a Hindi voice is not used for English');
+  assert.equal(pick(all, 'hi', 'Microsoft Zira').name, 'Microsoft Kalpana');
+  assert.equal(pick(all, 'hi', 'Microsoft Heera').name, 'Microsoft Heera', 'an Indian English voice can read Hinglish when it was chosen for it');
+  assert.equal(pick([], 'hi'), undefined);
+});
+test('repeated steps are one line, and the card replaces the words about the cart', () => {
+  const step = (label, more) => ({ label, done: true, ok: true, ms: 10, ...more });
+  assert.deepEqual(grouped([step('Searching'), step('Searching'), step('Reading a menu'), step('Searching')]).map(s => [s.label, s.times, s.ms]), [['Searching', 2, 20], ['Reading a menu', 1, 10], ['Searching', 1, 10]]);
+  assert.equal(grouped([step('Adding', { ok: false }), step('Adding')]).length, 2, 'a refusal keeps its own line');
+  assert.equal(grouped([step('Searching'), step('Searching', { done: false, ms: undefined })])[0].done, false);
+  assert.equal(withoutCart('Done. Your cart has 1 × Masala Dosa. Total ₹120. Anything else?'), 'Done. Anything else?');
+  assert.equal(withoutCart('Ho gaya. Aapke cart mein 2 × Idli hai. Total ₹1,120.50.'), 'Ho gaya.');
+  assert.equal(withoutCart('Your cart is empty.'), 'Your cart is empty.');
+});
+
+test('the first sentence of a reply is its heading, and long text is broken up', () => {
+  assert.deepEqual(headline('Here are 2 meals, each from one kitchen:\nWhich one?'), ['Here are 2 meals, each from one kitchen', 'Which one?']);
+  assert.deepEqual(headline('It is rated 4.7 and costs ₹184.50 today. ₹20 less than before.'), ['It is rated 4.7 and costs ₹184.50 today.', '₹20 less than before.']);
+  assert.deepEqual(headline('1. Dosa\n2. Idli'), ['', '1. Dosa\n2. Idli'], 'a list has no heading of its own');
+  assert.deepEqual(headline('x'.repeat(130) + '.'), ['', 'x'.repeat(130) + '.']);
+  assert.equal(airy('One. Two. Three. Four. Five.'), 'One. Two.\n\nThree. Four.\n\nFive.');
+  assert.equal(airy('- One. Two. Three. Four.'), '- One. Two. Three. Four.');
+});
+test('similar food is asked for with the last whole request, without the city it was for', () => {
+  const dish = { id: 'D1', name: 'Veg Dum Biryani (Large)', veg_type: 'veg', quantity: 2, role: 'whole' }, at = (message, result = {}) => ({ message, result: { city: 'Mumbai', meals: [{ items: [dish], limit: 600 }], ...result } }), cities = ['Mumbai', 'Pune'];
+  assert.equal(similar([at('vegetarian dinner for two under 600')], 0, cities), 'vegetarian dinner for two under 600');
+  assert.equal(similar([at('vegetarian dinner for two in Mumbai under 600'), at('cheaper'), at('something else')], 2, cities), 'vegetarian dinner for two under 600');
+  assert.equal(similar([at('Mumbai mein do logon ke liye dinner')], 0, cities), 'do logon ke liye dinner');
+  assert.equal(similar([at('dinner for two', { city: 'Delhi' }), at('cheaper', { looking: { max_price: 599.99 } })], 1, cities), 'vegetarian meal for 2 under ₹600', 'a request for another city is not taken');
+  assert.equal(similar([at('hello there', { meals: undefined })], 0, cities), '', 'nothing to look for');
 });

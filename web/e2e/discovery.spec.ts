@@ -167,20 +167,25 @@ test.describe('the way back', () => {
 });
 
 test('an address that names another city is asked about, and a move takes no old street along', async ({ page }) => {
-  await visit(page);
+  await visit(page, { address: null });
   await call(page, 'cart/items', { dish_id: 'D9001', quantity: 1 });
   // The server refuses it by itself, and keeps it only when the person says that it is right.
   const address = '4 Sample Street, Mysuru', refused = await call(page, 'profile', { address }, 'PATCH');
   expect([refused.status, refused.body.code, refused.body.names]).toEqual([409, 'address_city', 'Mysuru']);
   await page.goto('/checkout');
-  await page.getByRole('button', { name: 'Add an address' }).click();
+  await expect(page.getByRole('button', { name: /^Place order/ })).toHaveCount(0);
+  await page.locator('.loc').click();
   const box = page.getByRole('dialog', { name: 'Where should we deliver?' });
   await box.getByLabel('Address').fill(address);
   await box.getByRole('button', { name: 'Deliver here' }).click();
-  await expect(box).toContainText('This address mentions Mysuru, but the delivery city is Pune. Nivaala does not deliver in Mysuru.');
+  await expect(box).toContainText('This address names Mysuru, but the delivery city is Pune.');
   await healthy(page);
-  await box.getByRole('button', { name: 'The address is in Pune' }).click();
-  await expect(page.locator('.loc')).toContainText('Mysuru');
+  // Nothing on the page says yes to it, and saying yes to the server changes nothing either.
+  await expect(box.getByRole('button', { name: /The address is in/ })).toHaveCount(0);
+  expect((await call(page, 'profile', { address, address_confirmed: true }, 'PATCH')).status).toBe(409);
+  await box.getByLabel('Address').fill('4 Sample Street');
+  await box.getByRole('button', { name: 'Deliver here' }).click();
+  await expect(page.locator('.loc')).toContainText('4 Sample Street');
   const place = page.getByRole('button', { name: /^Place order/ });
   await expect(place).toBeEnabled();
   // A road named after a city raises no question.
@@ -196,7 +201,7 @@ test('an address that names another city is asked about, and a move takes no old
   await expect(box).toContainText('Your order is from a kitchen in Pune, which cannot deliver to Mumbai.');
   await box.getByLabel(/^Address/).fill('5 Sample Street, Delhi');
   await box.getByRole('button', { name: 'Deliver here' }).click();
-  await expect(box).toContainText('This address mentions Delhi, but the delivery city is Mumbai.');
+  await expect(box).toContainText('This address names Delhi, but the delivery city is Mumbai.');
   await box.getByLabel(/^Address/).fill('');
   await box.getByRole('button', { name: 'Deliver here' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This order needs a change');
@@ -204,7 +209,7 @@ test('an address that names another city is asked about, and a move takes no old
   expect([city, left]).toEqual(['Mumbai', null]);
   expect((await call(page, 'cart')).body.cart.items.map((i: { dish_id: string }) => i.dish_id)).toEqual(['D9001']);
 });
-test('an address saved before the check existed is asked about at checkout, and only a yes goes on', async ({ page }) => {
+test('an address saved before the check existed stops the order at checkout until it is corrected', async ({ page }) => {
   await visit(page);
   await call(page, 'cart/items', { dish_id: 'D9001', quantity: 1 });
   await call(page, 'profile', { address: '4 Sample Street' }, 'PATCH');
@@ -217,15 +222,20 @@ test('an address saved before the check existed is asked about at checkout, and 
     await route.fulfill({ response: res, json: { ...body, ...(open ? { address: '4 Sample Street, Mumbai', address_names: { name: 'Mumbai', served: true } } : {}) } });
   });
   await page.goto('/checkout');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Check your address first');
-  await expect(page.locator('main .alert')).toContainText('This address mentions Mumbai, but the delivery city is Pune.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct your address first');
+  await expect(page.locator('main .alert')).toContainText('This address names Mumbai, but the delivery city is Pune.');
   await expect(page.getByRole('button', { name: /^Place order/ })).toHaveCount(0);
   await healthy(page);
-  await page.getByRole('button', { name: 'The address is in Pune' }).click();
+  // The warning has the width of the column, not of an icon beside it.
+  expect((await page.locator('main .alert').boundingBox())!.width).toBeGreaterThan(280);
+  await page.getByRole('button', { name: 'Change the address' }).click();
+  const box = page.getByRole('dialog');
+  await box.getByLabel('Address').fill('9 Sample Street');
+  await box.getByRole('button', { name: 'Deliver here' }).click();
   await expect(page.getByRole('button', { name: /^Place order/ })).toBeEnabled();
-  expect(sent).toEqual([{ address_confirmed: true }]);
+  expect(sent).toEqual([{ city: 'Pune', address: '9 Sample Street' }]);
 });
-test('signing up asks about such an address before anything is created', async ({ page }) => {
+test('signing up needs such an address corrected before anything is created', async ({ page }) => {
   await page.goto('/welcome/new');
   await page.getByLabel('Email').fill(`place-${Date.now()}-${Math.random().toString(36).slice(2)}@example.org`);
   await page.getByLabel('Password', { exact: true }).fill('a long test password');
@@ -233,10 +243,12 @@ test('signing up asks about such an address before anything is created', async (
   await page.getByLabel('Address').fill('4 Sample Street, Mumbai');
   await page.getByLabel('Everything', { exact: true }).check();
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.locator('.alert')).toContainText('This address mentions Mumbai, but the delivery city is Pune.');
+  await expect(page.locator('.alert')).toContainText('This address names Mumbai, but the delivery city is Pune.');
   expect((await call(page, 'auth/me')).status).toBe(401);
-  await page.getByRole('button', { name: 'The address is in Pune' }).click();
-  await expect(page.locator('.loc')).toContainText('4 Sample Street, Mumbai');
+  await page.getByRole('button', { name: 'Change the address' }).click();
+  await page.getByLabel('Address').fill('4 Sample Street');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.locator('.loc')).toContainText('4 Sample Street');
 });
 
 test('one estimate everywhere, and the simulation is never called a delivery time', async ({ page }) => {
@@ -264,7 +276,7 @@ test('one estimate everywhere, and the simulation is never called a delivery tim
   await healthy(page);
   await page.getByRole('button', { name: /^Place order/ }).click();
   await expect(page.locator('.simu')).toContainText(`about 90 seconds in all. A real trip was estimated at ${minutes} minutes.`);
-  await expect(page.locator('.facts2')).toContainText(`${minutes} min: ${cook} to cook, ${ride} to travel`);
+  await expect(page.locator('.facts2').first()).toContainText(`${minutes} min: ${cook} to cook, ${ride} to travel`);
   await page.getByRole('button', { name: 'Cancel this order' }).click();
   await expect(page.locator('.simu')).toContainText('Orders are simulated.');
 });
@@ -286,7 +298,7 @@ test('spice and rating filters speak plainly and hold', async ({ page }) => {
   await expect(page.locator('.card').first()).toBeVisible();
   const spice = page.getByLabel('Spice', { exact: true }), rating = page.getByLabel('Kitchen rating', { exact: true });
   await expect(spice.locator('option')).toHaveText(['Any spice', 'Not spicy', 'Mild or less', 'Medium or less', 'Spicy', 'Extra spicy']);
-  await expect(rating.locator('option')).toHaveText(['Any kitchen rating', 'Kitchen rated 3.5+', 'Kitchen rated 4.0+', 'Kitchen rated 4.5+']);
+  await expect(rating.locator('option')).toHaveText(['Any kitchen rating', 'Kitchen rated 3.5+', 'Kitchen rated 4.0+', 'Kitchen rated 4.5+', 'Kitchen rated 4.7+', 'Kitchen rated 4.9+']);
   await spice.selectOption({ label: 'Not spicy' });
   await expect(page.locator('.card h3')).toHaveText(['Gulab Jamun']);
   await spice.selectOption({ label: 'Extra spicy' });
@@ -321,7 +333,7 @@ test('two quick changes are both kept, even before the page is drawn again', asy
 
 test('the words from Home reach Genie as they were written, and long ones are never cut', async ({ page, request }) => {
   await visit(page);
-  await expect(page.locator('.hero')).toContainText('Ask Genie, our AI assistant.');
+  await expect(page.locator('.hero')).toContainText('Tell Genie what you want. Find meals that fit your budget and preferences.');
   // A model that reads each request gives the search. What is tested is that nothing on the way there or back spoils a broad request.
   const asks: [string, object][] = [['South Indian breakfast, not too spicy', { cuisine: 'South Indian', max_spice: 2 }], ['Hey, it’s raining, can you order something under 500', { min_spice: 2 }], ['Sweet.', { dish: 'gulab jamun' }]];
   for (const [message, search] of asks) {

@@ -20,7 +20,7 @@ test('a number limits a search only when the person said it', () => {
 });
 
 test('time and rating limits are read, kept, changed and dropped by the person alone', () => {
-  for (const [message, minutes] of [['that arrives in 30 minutes', 30], ['deliver it to me in 25 min', 25], ['within thirty five minutes', 35], ['30 minute ke andar', 30], ['not more than 40 minutes', 40], ['under an hour', 60],
+  for (const [message, minutes] of [['that arrives in 30 minutes', 30], ['deliver it to me in 25 min', 25], ['within thirty five minutes', 35], ['30 minute ke andar', 30], ['not more than 40 minutes', 40], ['under an hour', 59],
     ['I will be home in 40 minutes', undefined], ['I have been waiting 30 minutes', undefined], ['after 30 minutes', undefined], ['more than 30 minutes is fine', undefined], ['30 minutes ago', undefined], ['no time', undefined]])
     assert.equal(heard(undefined, message)?.minutes, minutes, message);
   assert.equal(heard({ minutes: 20 }, 'show me dosas').minutes, 20);

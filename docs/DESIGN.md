@@ -67,13 +67,21 @@ Only a limit that ends in 99 paise is shown as "under" the next rupee, which is 
 
 - The mark is the logo's arch with a bowl. Its steam moves only while Genie works or the microphone hears speech.
 - The person's words are a peacock bubble on the right. Genie answers on the page beside its mark.
-- While it works, the list shows the server's tool events with their real duration. Afterwards "What Genie did" keeps the same records with plain words and exact arguments. A refused call is shown as refused.
+- While it works, the list shows the server's tool events with their real duration. Afterwards "What Genie did" keeps the same records with plain words and exact arguments. Above them it tells apart who did what: the AI model with its number of requests or that none was used, the MCP calls, what code checked, and meals put together by calculation (8E.3A). A line stands there only when the server recorded it, and nothing about reasoning is shown.
+- What was checked and the question stand below the meals they are about. `/tour` holds five steps for somebody in a hurry, whose buttons only send their words to Genie (8E.3A). A refused call is shown as refused.
 - "Looking for" is read from the last search. "Only food that fits" comes from the limits API. Limits said in chat can be removed in one press, with undo.
 - The panel beside the food uses its own small layout and links to the full page.
 - "Why this fits" answers the request: the limit that was said, the spice, the time, what is not listed. It repeats nothing the card already shows, and says "joint" when two dishes are equal.
 - Listed allergens are always visible on what Genie offers.
 - When Genie asks one dish or whole order, or new kitchen or not, the answers are buttons (`asks` in the reply).
 - Starting ideas are built from the hour, open kitchens, limits, cart, last delivered order and dishes just seen (`prompts.ts`). No AI writes them. They change only when "Show other ideas" is pressed.
+- Replies show three dishes, then "Show more". A cart change shows one bill with the limit. Finished orders shrink to a line.
+- What starts on Home is a new conversation. A conversation is deleted behind three dots and only after a question that names it (D-07, D-08).
+- What is offered in place of a dish says "Replace 1" on its card and never "Add". Only the newest offer can be pressed (D-11).
+- The weather card on Home names up to three dishes for the moment and has one button in every weather, also when it is unknown (D-09).
+- The weather is one quiet line under the ideas on Home and on Genie's first page, with source, licence and time. It is missing when unknown. In an answer it is a sentence, and only when it counted (8E.3).
+- A whole meal is one card: kitchen, dishes with price and allergens, total, what is left, why it fits, and one button for all of it. Replace and Remove stand at each dish, and only in the newest answer (8E.2).
+- English and Hinglish each have their own voice, and the city never decides it (8E.1B).
 - Spoken replies choose a voice by name, an Indian English woman's voice first where the device has one. The profile lets a person choose, hear and keep another. A voice missing on a device falls back and says so (`speech.ts`).
 - The microphone window names its state: starting, listening, hearing you, working out the words, and "Is this right?". The words then stand in a field and can be changed. Doubtful words say so. After listening the heading has the focus, so a second press sends nothing.
 - While a reply is read out, the message bar has a button that stops it. Opening the microphone or sending a message stops it too.
@@ -130,6 +138,19 @@ Left out on purpose: section fade-ins while scrolling, page transitions, paralla
 | 13 | Profile | `/profile` | Avatar |
 | 14 | Past conversations | `/genie`, list | Beside the chat, button on phones |
 | 15 | Connect an AI assistant | `/connect` | Profile, footer |
+| 16 | Start a group order | `/group/new` | Orders, a kitchen, a meal by Genie, "order with friends" in the chat |
+| 17 | A group | `/group/:id` | Orders, after joining. For the host the plan first: one card with the best plan, the others as lines with their difference to it. Own food with the own suggestion, food for everyone and Genie's ideas are one section, the menu another. The whole table and who is done beside it, below it on phones |
+| 18 | An invitation | `/join` | The host's link. Says before joining what everybody, only the host and nobody sees |
+| 19 | Meal planner | `/planner` | Navigation, a card on Home |
+| 20 | Group orders | `/groups` | Navigation, a card on Home |
+| 21 | A plan of several kitchens, and the check of one or of all that are left | `/plans/:id`, `/plans/:id/check/:part`, `/plans/:id/check/all` | "Order plan" in Genie, the planner, Orders |
+| 22 | The host's check of a group | `/group/:id/check` | Final review |
+
+Since 9D: a list of past orders gives each a place in the list, which is not its number, and the two times that are recorded. A plan that is not finished stands above everything else in Orders and in the planner. On a desktop the receipt and the delivery share the right column of a checkout and stay in view. A check that was not set is grey and says so.
+
+Navigation since 9B: Home, Explore, Meal Planner, Group Orders, Genie, Orders. A group has the sections People, My food, Menu, Genie's plans, Final review and Chat. The Meal Planner has two ways: Suggested meals and Choose my own dishes, and every suggestion can be customized in the second. An amount says what it is of: Item total, Order total, Kitchen subtotal, Combined total. What cards show is not written above them again.
+
+**An answer of Genie (9B.2).** One heading, which is its first sentence. Then at most two sentences to a paragraph, amounts and names in bold. Then the cards, then small notes, then one question and the buttons. A comparison table comes before several meals or plans. "Recommended", "Lowest total" and "Arrives soonest" stand only on complete meals and only when true. "Arrives soonest" needs five minutes. The parts are in `web/src/replyview.tsx`, `planview.tsx` (shared with the planner) and `rich.tsx`. Listen, pause, start again and stop stand beside the heading. An answer from another city has the same cards without links or buttons.
 
 ## Finding, returning and claims (P7.2C)
 

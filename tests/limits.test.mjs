@@ -76,6 +76,8 @@ test('order limits, guests and access keys on every path', { skip: !url }, async
         me.last = body.turn_id;
         return body;
       } };
+    // An order from the site needs a street address. A visit starts without one.
+    assert.equal((await me.call('profile', { address: 'Test House, FC Road' }, 'PATCH')).status, 200);
     return me;
   }
   const mcp = async (key, name, args = {}) => {

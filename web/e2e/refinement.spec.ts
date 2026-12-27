@@ -43,7 +43,7 @@ test('changing the order ends an open approval on the page as well', async ({ pa
 
 test('a limit said in chat is shown, removed in one press and put back', async ({ page }) => {
   await visit(page);
-  await ask(page, 'something spicy within 300');
+  await ask(page, 'something spicy, my budget is 300');
   await expect(page.locator('.taste')).toContainText('Spicy');
   await page.getByRole('button', { name: 'Remove the limit: Up to ₹300 in total' }).click();
   await expect(page.locator('.limits')).toHaveCount(0);
@@ -112,7 +112,7 @@ test('trade-offs between versions are the real differences', async ({ page }) =>
   await page.goto('/dish/masala-dosa?d=D9002');
   const trade = page.locator('.trade');
   await expect(trade).toContainText('₹75 less');
-  await expect(trade).toContainText(/Standard from Dosa Point\s*₹95/);
+  await expect(trade).toContainText(/Regular listing from Dosa Point\s*₹95/);
   await expect(page.getByText(/Portion sizes are not listed/)).toBeVisible();
   await expect(page.locator('.kv li').filter({ hasText: 'Lowest price' })).toContainText('₹95');
 });

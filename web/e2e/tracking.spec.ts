@@ -22,13 +22,12 @@ test('every step appears by itself, on one card and one connection, and then it 
   await visit(page);
   const id = await buy(page), asked = requests(page), turns = await page.locator('.turn').count();
   await expect(card(page)).toContainText('Orders are simulated. The steps play in about 90 seconds in all.');
-  await expect(page.locator('.turn').last()).toContainText('Status PLACED');
+  await expect(page.locator('.turn').last()).toContainText('Your simulated order is placed');
   await healthy(page);
   for (const [seconds, words] of [[15, 'The kitchen has your order'], [20, 'Being cooked now'], [25, 'On the way to you'], [30, 'Delivered']] as const) {
     await ahead(page, id, seconds);
     await expect(title(page)).toHaveText(words);
     await expect(card(page)).toHaveCount(1);
-    await expect(page.locator('.turn').last()).not.toContainText('Status PLACED');
     await expect(card(page).getByRole('button', { name: 'Cancel this order' })).toHaveCount(words === 'The kitchen has your order' ? 1 : 0);
   }
   expect(await page.locator('.turn').count()).toBe(turns);
@@ -85,10 +84,12 @@ test('cancelling from the card and by message, with the next order left alone', 
   expect((await call(page, 'cart')).body.cart.items).toHaveLength(1);
   await ask(page, 'checkout');
   await page.getByRole('button', { name: /^Place order for/ }).click();
-  await expect(card(page)).toHaveCount(2);
+  // The first order has ended and the talk went on, so it is one line now.
+  await expect(card(page)).toHaveCount(1);
+  await expect(page.locator('.ocp')).toContainText('Order cancelled');
   await ask(page, 'cancel my order');
-  await expect(card(page)).toHaveCount(2);
-  await expect(card(page).last().getByRole('status')).toHaveText('Order cancelled');
+  await expect(card(page)).toHaveCount(1);
+  await expect(card(page).getByRole('status')).toHaveText('Order cancelled');
   expect((await call(page, 'orders')).body.orders.map((o: { status: string }) => o.status)).toEqual(['CANCELLED', 'CANCELLED']);
 });
 

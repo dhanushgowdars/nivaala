@@ -39,10 +39,10 @@ export async function openStage(url, source, prefix = 'bench') {
   return {
     database, close,
     /** One listener per task, so its model calls and MCP calls cannot be mixed up with another task's. */
-    async serve(env, log, send, clock) {
+    async serve(env, log, send, clock, weather) {
       const web = express();
       web.use('/mcp', express.json(), (req, _res, next) => { if (req.body?.method === 'tools/call') (log.mcp ??= []).push(req.body.params.name); next(); });
-      web.use('/api/chat', chatRoutes(database.db, { env, send, clock }));
+      web.use('/api/chat', chatRoutes(database.db, { env, send, clock, weather }));
       web.use(app);
       const http = web.listen(0, '127.0.0.1');
       await once(http, 'listening');
@@ -88,7 +88,9 @@ export function provider({ rpm = 0, guard = () => '', onCall = () => {}, send = 
           if (res.status === 429) call.quota = text.match(/"(quotaId|quotaValue)": *"[^"]+"|per (day|minute) \([A-Z]+\): Limit \d+/g)?.join(' ');
           call.proposed = data?.choices?.[0]?.message?.tool_calls?.map(c => ({ id: c.id, name: c.function?.name, args: c.function?.arguments }));
           if (res.headers.has('x-ratelimit-remaining-tokens')) bucket = { ...readLimits(res.headers), at: Date.now() };
-          return new Response(text, { status: res.status, headers: { 'retry-after': res.headers.get('retry-after') ?? '' } });
+          // The app paces itself by the tokens that are left (D-12), so it has to see what it sees in production.
+          const told = ['retry-after', 'x-ratelimit-remaining-tokens', 'x-ratelimit-limit-tokens'].filter(k => res.headers.has(k)).map(k => [k, res.headers.get(k)]);
+          return new Response(text, { status: res.status, headers: { 'retry-after': '', ...Object.fromEntries(told) } });
         } catch (error) { call.ms = Date.now() - start; call.status = /Timeout|Abort/.test(error.name) ? 'timeout' : 'connection_error'; throw error; }
         finally { onCall(call); }
       };

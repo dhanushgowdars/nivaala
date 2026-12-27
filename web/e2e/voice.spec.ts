@@ -25,6 +25,8 @@ const mic = (page: Page, what: 'begin' | 'end') => page.evaluate(w => window.mic
 const hear = (page: Page, words: string, final = true, confidence = .9) => page.evaluate(([w, f, c]) => window.mic.hear(w as string, f as boolean, c as number), [words, final, confidence]);
 const box = (page: Page) => page.getByRole('dialog', { name: 'Speak to Genie' });
 const talk = (page: Page) => page.locator('main').getByRole('button', { name: 'Speak instead' }).click();
+/** Every piece ends, one after the other, until nothing more is handed over. */
+const finish = (page: Page) => page.evaluate(() => { for (let n = 0; n < window.said.length; n = Math.max(n + 1, window.said.length - 1)) window.said[n]!.done(); });
 /** Speaks a whole sentence and stops before anything is sent. */
 async function say(page: Page, words: string, final = true, confidence = .9) { await talk(page); await mic(page, 'begin'); await hear(page, words, final, confidence); await mic(page, 'end'); }
 
@@ -56,7 +58,7 @@ test('every state of the microphone is named, and the words can be corrected bef
   await box(page).getByRole('textbox', { name: 'What was heard' }).fill('kuch meetha 150 tak');
   await box(page).getByRole('button', { name: 'Send to Genie' }).click();
   await expect(page.locator('.me')).toContainText('kuch meetha 150 tak');
-  await expect(page.locator('.limits')).toContainText('Up to ₹150');
+  await expect(page.locator('.taste')).toContainText('Up to ₹150');
 });
 
 test('a spoken yes counts only when it was heard clearly and sent', async ({ page }) => {
@@ -148,14 +150,13 @@ test('reading aloud can be stopped, and gives way to the microphone and to the n
   await speech(page);
   await visit(page);
   await page.goto('/genie');
-  await page.getByRole('button', { name: 'Read aloud' }).click();
+  await page.getByRole('button', { name: 'Read replies aloud' }).click();
   const stop = page.locator('main').getByRole('button', { name: 'Stop reading aloud' }), said = () => page.evaluate(() => window.said.length), last = () => page.evaluate(() => window.said.at(-1)!.text);
   await ask(page, 'masala dosa');
   await expect(stop).toBeVisible();
-  const all = await page.evaluate(() => window.said.map(s => s.text));
-  expect(all.length).toBeGreaterThan(1);
-  expect(all.join(' ')).toMatch(/\d+ rupees/);
-  expect(all.join(' ')).not.toMatch(/[₹×]/);
+  // The heading is never alone: the first dish and its price are said in the same breath.
+  expect(await last()).toMatch(/^Here is what I found: .*Masala Dosa.*\d+ rupees/);
+  expect(await last()).not.toMatch(/[₹×]/);
   await healthy(page);
   const quiet = await page.evaluate(() => window.quiet);
   await stop.click();
@@ -164,8 +165,9 @@ test('reading aloud can be stopped, and gives way to the microphone and to the n
   // It ends by itself after the last piece.
   await ask(page, 'idli');
   await expect(stop).toBeVisible();
-  await page.evaluate(() => window.said.at(-1)!.done());
+  await finish(page);
   await expect(stop).toHaveCount(0);
+  expect(await last()).toMatch(/\?$/);
   // Genie must not hear itself.
   await ask(page, 'dosa');
   await expect(stop).toBeVisible();
@@ -179,8 +181,57 @@ test('reading aloud can be stopped, and gives way to the microphone and to the n
   await box(page).getByRole('button', { name: 'Send to Genie' }).click();
   await expect.poll(said).toBeGreaterThan(before);
   expect(await last()).not.toBe('');
-  await page.getByRole('button', { name: 'Read aloud', exact: true }).click();
+  await page.getByRole('button', { name: 'Read replies aloud', exact: true }).click();
   await expect(stop).toHaveCount(0);
+});
+
+test('V-01: a reply can be paused, resumed, heard again and heard later, never twice at once, and ends with the page', async ({ page }) => {
+  await speech(page);
+  await visit(page);
+  // Not read by itself. One press reads this reply.
+  await ask(page, 'masala dosa');
+  const bar = page.getByRole('group', { name: 'Reading aloud' }), said = () => page.evaluate(() => window.said.map(s => s.text)), press = (name: string) => bar.getByRole('button', { name }).click();
+  await expect(bar).toHaveCount(0);
+  expect(await said()).toEqual([]);
+  const listen = page.getByRole('button', { name: 'Listen' }).last(), top = (await page.locator('.turn').last().locator('.it').boundingBox())!.y;
+  // At the beginning of the reply it belongs to, not below its cards.
+  expect((await listen.boundingBox())!.y - top).toBeLessThan(40);
+  await listen.click();
+  await expect(bar.getByRole('status')).toHaveText('Reading aloud');
+  // One piece at a time. The next is handed over when the one before has ended.
+  const [one, ...others] = await said();
+  expect(others).toEqual([]);
+  await page.evaluate(() => window.said[0]!.done());
+  const all = await said(), two = all[1]!;
+  expect(all.length).toBe(2);
+  // Paused in the second piece, it goes on with that piece.
+  const quiet = await page.evaluate(() => window.quiet);
+  await press('Pause');
+  await expect(bar.getByRole('status')).toHaveText('Paused');
+  expect(await page.evaluate(() => window.quiet)).toBeGreaterThan(quiet);
+  await healthy(page);
+  await press('Resume');
+  expect((await said()).slice(2)).toEqual([two]);
+  await press('Start again');
+  expect((await said()).at(-1)).toBe(one);
+  await finish(page);
+  // Everything on the reply was said: each dish, what was checked and the question.
+  const whole = (await said()).slice(3).join(' ');
+  for (const name of await page.locator('.turn').last().locator('h3').allInnerTexts()) expect(whole).toContain(name.replace(/ \(.*/, ''));
+  expect(whole).toMatch(/\?$/);
+  await expect(bar.getByRole('status')).toHaveText('Read to the end');
+  await press('Read again');
+  await expect(bar.getByRole('status')).toHaveText('Reading aloud');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await fits(page);
+  // Another page is no place for this voice.
+  const before = await page.evaluate(() => window.quiet);
+  await page.getByRole('navigation', { name: 'Main, mobile' }).getByRole('link', { name: 'Explore' }).click();
+  await expect(bar).toHaveCount(0);
+  expect(await page.evaluate(() => window.quiet)).toBeGreaterThan(before);
+  await page.goBack();
+  await expect(page.locator('.turn').last()).toBeVisible();
+  await expect(bar).toHaveCount(0);
 });
 
 test('without speech in the browser there is no button that does nothing', async ({ page }) => {
@@ -188,7 +239,7 @@ test('without speech in the browser there is no button that does nothing', async
   await visit(page);
   await ask(page, 'masala dosa');
   await expect(page.locator('.lead')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Speak instead|Read aloud|Stop reading/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Speak instead|Read replies aloud|Listen|Stop reading/ })).toHaveCount(0);
 });
 
 test('speaking fits a small phone, also on its side', async ({ page }) => {
@@ -217,11 +268,12 @@ test.describe('on a device with another clock', () => {
     // 21:00 in New York is 7:30 in the morning in Pune.
     await page.clock.setFixedTime('2026-12-25T02:00:00Z');
     await visit(page, { diet: 'Vegetarian' });
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('breakfast');
+    await expect(page.locator('.hi')).toHaveText('Good morning');
+    await expect(page.getByRole('tab', { name: 'For breakfast' })).toBeVisible();
     // The server of these tests stands at one in the afternoon. A meal that is named counts before any clock.
-    await page.request.post('/__test/model/script', { data: { message: 'warm breakfast for a rainy day', search: {}, text: '' } });
-    await ask(page, 'warm breakfast for a rainy day');
-    const turn = page.locator('.turn').last(), why = turn.getByText(/^As typical breakfast food, .* got a little more weight\.$/);
+    await page.request.post('/__test/model/script', { data: { message: 'warm breakfast for a quiet day', search: {}, text: '' } });
+    await ask(page, 'warm breakfast for a quiet day');
+    const turn = page.locator('.turn').last(), why = turn.getByText(/^As typical breakfast food, .* came a little higher\.$/);
     await expect(why).toHaveCount(1);
     expect((await why.boundingBox())!.y).toBeLessThan((await turn.locator('.lead').boundingBox())!.y);
     await expect(turn.locator('.lead')).toContainText(/Dosa|Idli/);
@@ -229,4 +281,48 @@ test.describe('on a device with another clock', () => {
     await page.reload();
     await expect(why).toHaveCount(1);
   });
+});
+
+test('words spoken on Home open a new conversation, sent once', async ({ page }) => {
+  await speech(page);
+  await visit(page);
+  await ask(page, 'kuch spicy dikhao');
+  await page.goto('/');
+  await say(page, 'something mild');
+  await box(page).getByRole('button', { name: 'Send to Genie' }).click();
+  await expect(page).toHaveURL(/\/genie$/);
+  await expect(page.locator('.turn .me')).toHaveText(['You said: something mild']);
+  await expect(page.locator('.doing')).toHaveCount(0, { timeout: 20_000 });
+  expect((await call(page, 'chat')).body.conversations.map((c: { title: string }) => c.title)).toEqual(['something mild', 'kuch spicy dikhao']);
+});
+
+test('V-02: a voice that fails, or never says that it has ended, leaves nothing unread', async ({ page }) => {
+  // Three real faults of browsers: an online voice without a network, an end that is never announced, and a refusal before the first press.
+  await page.addInitScript(() => {
+    window.said = [];
+    const how = { fail: true, mute: false, refuse: false }, voices = [{ name: 'Neerja Online', lang: 'en-IN', localService: false }, { name: 'Heera', lang: 'en-IN', localService: true }];
+    const synth = { speaking: false, pending: false, getVoices: () => voices, addEventListener() {}, removeEventListener() {}, cancel() { this.speaking = false; },
+      speak(u: any) { window.said.push({ text: `${u.voice?.name}: ${u.text}`, done: () => u.onend?.() });
+        setTimeout(() => { if (how.refuse) return u.onerror?.({ error: 'not-allowed' }); if (how.fail && u.voice?.name !== 'Heera') return u.onerror?.({ error: 'network' }); u.onstart?.(); if (!how.mute) u.onend?.(); }, 20); } };
+    Object.assign(window, { how });
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class { constructor(public text: string) {} }, configurable: true });
+  });
+  await visit(page);
+  await ask(page, 'masala dosa');
+  const status = page.locator('.voice [role=status]'), said = () => page.evaluate(() => window.said.splice(0).map(s => s.text)), set = (o: object) => page.evaluate(o => Object.assign((window as any).how, o), o);
+  await page.getByRole('button', { name: 'Listen' }).last().click();
+  await expect(status).toHaveText('Read to the end');
+  const all = await said(), read = all.filter(s => s.startsWith('Heera'));
+  expect(all[0]).toMatch(/^Neerja Online: Here is what I found/);
+  expect(read[0]).toMatch(/^Heera: Here is what I found/);
+  expect(read.at(-1)).toMatch(/\?$/);
+  // No end is announced, and the browser is silent: the next piece comes by itself.
+  await set({ fail: false, mute: true });
+  await page.getByRole('button', { name: 'Read again' }).click();
+  await expect(status).toHaveText('Read to the end', { timeout: 20_000 });
+  expect((await said()).length).toBe(read.length);
+  await set({ mute: false, refuse: true });
+  await page.getByRole('button', { name: 'Read again' }).click();
+  await expect(status).toHaveText('This browser did not read it. Choose another voice in your profile.');
 });

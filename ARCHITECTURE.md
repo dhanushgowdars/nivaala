@@ -1,11 +1,13 @@
 # Architecture
 
-The server parts below are built. The web client is planned for P7 and is marked as such.
+Everything described here is built, unless it says otherwise. Release 1 is live. 8E.1 to 8E.3A are built and tested on a local computer and not deployed. States and open checks are in the [roadmap](docs/ROADMAP.md).
 
 ~~~mermaid
 flowchart TD
-    UI[Genie web, planned P7] --> Agent[Conversation controller]
+    UI[Web app] --> Agent[Conversation controller]
+    Agent --> Rules0[Rules that read plain messages]
     Agent --> Model[Inference adapter, optional second provider]
+    Agent --> Weather[Weather by city, Open-Meteo]
     Agent --> Client[MCP client]
     Client --> Tools[Authenticated /mcp]
     External[External MCP client] --> Tools
@@ -111,12 +113,14 @@ Respond in the user's language. Test transliteration variants, negative replies,
 | server/genie/figures.ts | Checks that each price and time belongs to the dish it is said about |
 | server/genie/streaming.ts | Decides which sentences may be shown before the answer is complete |
 | server/genie/consent.ts | Decides whether a whole message is an approval |
+| server/genie/allergies.ts | Words for what somebody avoids, in English, Hinglish and Devanagari: the seven allergens, foods made of them, food kept out by name, and what no menu records |
+| server/genie/unaided.ts | Reads a plain wish for food when no model answers |
 | server/genie/restrictions.ts | Reads stated allergies, diet and limits, and checks baskets with the shared `compatible` rule |
 | server/genie/tools.ts | Tools and fields the model may see, search argument repair |
 | server/genie/mcp.ts | Official SDK client on loopback with a two-minute bearer for the current user |
 | server/genie/seal.ts | AES-256-GCM for confirmation references |
 
-**Consent.** The model is offered six tools. `place_order` and `cancel_order` are not among them. A preview ends the turn and code writes its text. The next message approves only when every word is on a short list. "do" is excluded outside "kar do" because it also means two. Unclear agreement such as "ok" or "looks good" is on a second list: it keeps the preview with its original expiry and Genie asks again (P6e). Any other message clears the approval in the same transaction that accepts the message, so a later crash cannot revive it. One turn submits at most one reference.
+**Consent.** The model is offered six tools backed by MCP, and `plan_food`, which is Genie's own (9A, below). `place_order` and `cancel_order` are not among them. A preview ends the turn and code writes its text. The next message approves only when every word is on a short list. "do" is excluded outside "kar do" because it also means two. Unclear agreement such as "ok" or "looks good" is on a second list: it keeps the preview with its original expiry and Genie asks again (P6e). Any other message clears the approval in the same transaction that accepts the message, so a later crash cannot revive it. One turn submits at most one reference.
 
 **Concurrency.** A 90-second lease admits one turn per conversation. A lease alone is not enough: a second yes sent with the first could run after it and approve the new stage 2 challenge unseen. Each message therefore names the reply it answers, and an outdated one is refused.
 
@@ -128,7 +132,7 @@ Respond in the user's language. Test transliteration variants, negative replies,
 
 **Turn cost.** The endpoint is the same process, so its tool list is fetched once and reused, and tool schemas are built once. Each turn still opens its own MCP client with its own short-lived bearer. The client no longer revalidates outputs, because the server validates every result before sending it.
 
-**Model mistakes.** Inference has no side effects, so one retry covers outages, malformed calls and rate limits of 12 seconds or less. Text that imitates a preview is replaced by a real `preview_order`. With a second provider configured, the switch above applies instead of the outage retry. Provider choice is recorded in [BENCHMARK](docs/BENCHMARK.md).
+**Model mistakes.** Inference has no side effects, so it can be repeated: once for each kind of failure (outage, malformed answer, rate limit of 12 seconds or less), at most twice in a turn. A turn makes at most 9 requests with retries, or `AI_TURN_CALLS`, and its last one must be an answer. A longer pause that a provider asks for (seconds or a date) is kept for all messages, up to an hour. Meanwhile the code looks up a plain wish for food itself, says so, and marks it `usage.unaided` (8E.1B). Text that imitates a preview is replaced by a real `preview_order`. With a second provider configured, the switch above applies instead of the outage retry. Provider choice is recorded in [BENCHMARK](docs/BENCHMARK.md).
 
 #### Added in P6c
 
@@ -241,6 +245,145 @@ Until P7 a limit said to Genie lived in that conversation only, so browsing and 
 
 `server/commerce/limits.ts` combines them. An approval is bound to the limits it was checked against, so changing one ends an open preview. Amounts end when an order is placed. Diet and allergens stay until removed. Genie saves a limit before it runs any other tool, so a failure later in the turn cannot lose it.
 
+**An amount while looking (8E.1A).** "Something under 150" is no limit of the order. It stays in the conversation (`state.search`), the newest replaces the one before, and every search uses the lower of it and the order's limit. "My budget is 300", "300 in total" and changes of a limit go to `order_limits` at once. When a dish found under an amount goes into the cart, by word or by the Add button beside it, the amount becomes the limit of the order. From there it only tightens until the person changes it, and Genie names a stricter one that still holds.
+
+### Kinds of food (8E.1A)
+
+The dataset knows the cuisine of a kitchen, not of a dish. `server/commerce/taxonomy.ts` is one table over the base names, the same in every city: a family (dosa, biryani), categories (Veg Manchurian is Chinese and Street Food, Veg Thali is neither seafood nor North Indian) and what it suits. It is computed at each read and never stored. Unknown names fall back to words in them, then to the kitchen.
+
+`server/genie/craving.ts` reads the wish. "Filling", "light", "sweet" and a named meal are filters. A plain wish for food means a meal, or at tea time, at night and in a hurry anything savoury. Too few matches are filled up and said so. The search returns up to 20 kitchens, ranked as before, and the list takes each kind of food and each kitchen once before one comes twice. "More options" goes on, "something similar" keeps the category, "something else" leaves out every family already shown.
+
+**City (8E.1A).** A conversation notes its city. When it changes, dishes, numbers, open choices and approvals of the old one end, and the text, the cart and the limits stay. Each reply carries `city`.
+
+### Whole meals (8E.2)
+
+`server/genie/meals.ts` reads a request for a whole meal and answers it without a model.
+
+1. **Kitchens.** One `search_restaurants` call with every limit finds them. The menus of at most six are read with `get_menu`: the cart's kitchen first, then two of each cuisine.
+2. **Combining.** A table gives each food its place: a meal of its own, a curry, what a curry is eaten with, a side or a sweet. A curry comes only with rice or bread. A side goes with a meal of its own, and as a third dish only when asked for or for more than two people. A dessert is added only when asked for. Each food counts in two versions, the best and the cheapest, and each place in at most 16, so a kitchen gives some hundred sums and not every subset.
+3. **Limits.** The sum, with food of the same kitchen already in the cart, stays under the lowest of the saved budget, the order's limit and the amount said. The time is the slowest dish plus the way, as for an order.
+4. **Choice.** Dish and kitchen ratings, fit, share of the limit, time, the hour, the cart's kitchen and past orders give points. Up to three meals are shown, each with another main food, from other cuisines and kitchens first.
+
+For several people it counts one main each and a side for two, and says that menus list no portion sizes. "₹300 per person" for four is ₹1,200.
+
+**Adding.** The offer stays in `state.meals` for 15 minutes. A number alone only shows a meal. A yes, or a number with a word for adding, reads the menu again: a changed price or a dish that is gone is said and nothing is added. Then one MCP call with the cart version and every price adds all dishes or none. Unclear speech adds nothing. The order still needs its preview and approval.
+
+### Group orders (8E.4)
+
+Friends choose, one host approves. The rules are in `server/groups/`, the routes in `server/routes/groups.ts`, the page in `web/src/pages/Group.tsx`.
+
+- **States.** `open`, then `locked`, then `ordered`, or `cancelled`. A group has one kitchen, one city, one host and up to 12 people. Only an account hosts, a guest can join. The city has to be the host's saved one.
+- **Nothing is ordered here.** Locking ends the choosing. Checkout copies the food into the host's cart in one transaction, and `carts.group_id` says so. From there the usual preview, approval and second approval above INR 2,000 follow. `orders.group_id` is unique, so a group cannot be ordered twice, whatever the code does.
+- **One judgement.** `assess` in `server/commerce/cart.ts` takes the people of a group. The group's page, the lock, the cart, the preview and the placement all use it. Each dish is checked for the person who chose it, and shared food for everybody. The approval is bound to every person's limits and choices, so any change of them asks for a new one.
+- **Limits only add up.** A person's limits are the saved profile, what they said to Genie, and what they add for this group. The total has to fit the group's budget, the host's saved budget and the host's limit for this order. Shared food is split evenly to the paisa, and each part has to fit that person's own budget.
+- **Someone joins whom shared food does not fit.** That is allowed, shown, and blocks the lock until it is put right. Taking food away is always possible.
+- **Locks.** Always the host's profile, then the group, then the dishes. Other profiles are only read. Two people who host each other's groups do not wait for each other.
+- **The cart.** While it holds a group, only emptying it is allowed, for the site, MCP and Genie alike. A cart with other food is given up only with its exact version, which the page sends after asking.
+- **Invitation.** 32 random bytes, stored as a digest, for 1 to 24 hours. It stands behind the `#` of the link, so it reaches no server log and no referrer. A new link ends the old one, and removing somebody makes one, which ends when the old one would have. A wrong, expired, withdrawn or closed invitation gets the same answer.
+- **What others see.** Names, choices, sums and who is done. Only the host sees what shared food has to leave out, as one list without names, and that somebody's food has to change. The join page says so before anybody joins. What can still be inferred: [below](#group-planning-8e4b).
+- **Live.** The page asks every 3 seconds, more rarely up to every 15 while nothing changes, and not at all while hidden or after the end. An unchanged group costs one small query and answers 204.
+- **Ideas.** The meal builder (8E.2) gets only food that fits one person, or everybody for the table. No model takes part.
+- **Genie and assistants.** Genie recognises the wish by code and links to the page. Asked how far a group is, it answers with counts and sums from the group, names nobody and asks no model. It neither shows food of a group nor approves one. There is no new MCP tool, and access keys cannot open a group. Through MCP the host's cart shows only that it holds a group and how many people. As with any cart, an assistant can preview and place it with the same approvals. Names are never sent to a model.
+- Orders of a group do not count in the preference memory, because others chose the food.
+
+### Group planning (8E.4B)
+
+The host asks for plans, compares them and sends one round. Each person answers for themselves. Everything is worked out by rules, and no model takes part.
+
+- **Who can cook for everybody.** The planner (`server/groups/plan.ts`) takes every open kitchen of the city. For each person it lets the meal builder (8E.2) combine what that person may eat within what they may spend. A kitchen fits when it has a meal for each person and the cheapest of them fit the group's limit together.
+- **Putting people together.** In up to eight kitchens (the most promising, the present one, the cheapest two and the quickest two) it picks one meal per person with the most points whose sum fits. It keeps at most 12 meals for a person and 400 sums at a time, so the work grows with the number of people and not with the number of combinations. The points are those of the meal builder, plus the person's wishes and past orders for their own meal only, plus the kitchen's rating. Then somebody who would get what others have gets another main, when one is nearly as good.
+- **Alternatives.** At least a tenth cheaper, at least five minutes faster, the present kitchen, another cuisine. Only plans that differ are shown. When nobody can feed all, the closest plan is shown as that.
+- **Shared food.** One optional side, dessert, rice or bread that everybody may eat, that is at most half of what the meals cost, and whose part each person can still pay. Menus state no portion sizes, so its number is a count.
+- **Checked twice.** Every plan passes `assess`, the checkout's own judgement, before it is shown. Sending works it out again under the lock and compares its digest. If anything changed, it is refused.
+- **Suggestions.** A plan writes suggestions and no choices. Food that was chosen is left alone. Taking a suggestion is an ordinary choice under the same rules, for the sum the person saw. The only exception: another kitchen gives up the food of the old one. The host has to confirm that, and each person reads what they lost.
+- **Ready.** A person says "I am done" for a digest of their food, the shared food, its prices, their part, the kitchen and their limits. When any of it changes, they are not ready any more, whoever changed it. The host can lock only when all are ready, or on purpose without waiting. The host's own word is the approval at checkout.
+- **A meal card starts a group.** Its dishes are read from the menu again and come along whole or not at all, as a suggestion.
+
+**What can still be inferred.** Limits that are kept private and still enforced leave traces. These are known and accepted:
+
+- In a group of two, whatever is said about "everybody" or "somebody" is about the other person: the combined diet and allergens, a plan's total minus the own meal, that a kitchen has nothing for them, that a wish was not met.
+- A host who keeps changing shared food can find about how much somebody has left, or their limit for one dish. The refusal is the same for both, names nobody and gives no amount. The number of requests is limited, which slows this down and does not prevent it.
+- What a person chooses says something about their diet, and everybody sees it.
+- Somebody whose readiness ends without a visible change has changed a limit or the price changed. Which of the two is not said.
+- At checkout the host reads which kind of rule an order breaks, because the order has to be put right there.
+
+### Weather (8E.3)
+
+`server/weather.ts` reads the current weather of a city from Open-Meteo, checks it and keeps it for 15 minutes. `GET /api/weather` and Genie share it. `personal()` in the controller adds it as the last and smallest signal after past orders and the hour, and `buildMeals()` adds it to the points of a meal. Precedence, thresholds, failures and the provider's terms are in [WEATHER](docs/WEATHER.md).
+
+### Without a model (8E.3A)
+
+Every message is read by rules first. Picks, quantities, checkout, approval, tracking, whole meals and requests by the weather never needed a model. When the provider fails, is busy, has no calls left or is not set, `unaided()` in the controller does what is left:
+
+1. "Add the masala dosa" acts when exactly one dish of the list or the cart has that name. With two it adds nothing.
+2. A question about the list on screen is answered from the facts of its dishes.
+3. `plainWish()` reads foods, cuisine, taste, meal, price, rating and time, and the usual search looks them up, up to three foods at once. An amount alone narrows the last list.
+4. Anything else is not guessed. Genie says that the assistant is unavailable and what it can read.
+
+The reply names the reason: no answer, busy, the limit of the day, or this person's share. `usage.unaided` marks it, so no evaluation counts it for the model. `scripts/evaluation/unaided.mjs` measures it apart.
+
+### Reading a request (9C)
+
+A sentence becomes a frame: foods and kinds, wishes (hot, mild, sweet, light, filling, fast, cheap), what is refused, and words nobody knows. `lexicon.ts` builds its words from the dishes that are sold: names, versions, families, kinds and common spellings. A new dish is known as soon as a menu has it. A few foods people often ask for and no menu has are known as missing, so that "paneer biryani" is not answered with any paneer.
+
+`interpret.ts` turns the frame into goals, each with a search. The same goals check what a model proposes: a dish that is not of the kind that was asked for is replaced by the person's own words. So the model may name food more exactly and never something else. Without a provider the goals are searched directly.
+
+Food that cannot be had is replaced only by its relatives (`kinOf`): the same family, then the same kind. Without any, Genie says so and offers other kinds as a question. Diet, allergens and amounts are not part of this. They are read by `restrictions.ts` and enforced by the commerce services as before.
+
+One reading serves every handler since 9D (`interpret.ts`, `lexicon.ts`). A word that is neither food on a menu, nor a wish, nor a limit is said to be unknown and never becomes a search. A yes to one named dish adds it with the number that was said. Adding never orders.
+
+### An address before an order (9C)
+
+`orderService(…, { site: true })` refuses an order without a usable street with `address_missing`. The site's routes, groups, plans and Genie ask for it. Genie is told apart from outside assistants by its own two-minute token for a person who is no evaluation user. The evaluation endpoint and personal access keys keep their contract, which has no street in it. Usable means at least five letters or digits beyond the names of cities. Nothing looks the address up.
+
+### Fair use of the model (8E.3A)
+
+`spend()` in `conversations.ts` counts under one lock, before a request is sent: the ceiling, the share of this person, and what is left for evaluation users. Guests of one network are counted in memory in `routes/chat.ts`. Numbers and what this does not stop: [API](docs/API.md#fair-use-of-the-model-8e3a).
+
+### What a restriction can do (8E.3A)
+
+| Said | Effect |
+|---|---|
+| One of the seven allergens, or food made of one, such as paneer or ghee | The allergen is enforced by the shared rule, for search, cart and order. "Paneer" alone in "without paneer" is a wish about one food and keeps only that out |
+| An allergy to something no menu records, such as kiwi | Dishes with it in the name are kept out, and Genie says at once and in the preview that it cannot check the rest |
+| Food somebody does not want or eat | Left out of lists by name, until they ask for it |
+
+### Repeat, receipt and surprise (8F)
+
+**Repeat** (`server/orders/repeat.ts`, `server/genie/repeat.ts`). Only the person's own orders without a group are read. Each line is looked up again by its ID in the same kitchen and judged under the profile and order limits of now. A replacement is the same food or family, offered beside the line and never put in its place. The plan changes nothing. The cart changes through the ordinary `add_meal` or `replace_with_meal`, at the shown prices and cart version, after a yes. Checkout checks everything again.
+
+**Receipt** (`server/orders/receipt.ts`). Written in the checkout transaction from the values the checks used, into `orders.receipt`, and never worked out again. Orders from before have none and say so. A group receipt holds no diet, allergy or dish limit of anybody.
+
+**Surprise** (`server/genie/surprise.ts`). Candidates come from the same searches as every list, so no limit is loosened. Food and families already ordered or just shown rank lower, then kitchen cuisine, meal of the day, weather and rating. A reason is given only for a signal that counted. When nothing new fits, the reply says so.
+
+### Multi-kitchen planning (8G)
+
+`server/genie/plan.ts`, pure, no model. A request is split into needs: a main course or the named foods or cuisines, and a dessert. Each kitchen offers its best, cheapest and fastest way to meet each need, the main course through the meal builder's `combine`. All combinations under the one limit and within three kitchens are compared: more of the request first, then fewer kitchens, then the points of the food. Several kitchens are recommended only when they cover what one cannot.
+
+The delivery city's weather counts as for a meal of one kitchen, unless foods or cuisines were named, and past orders count as there. A plan is kept in the conversation for 60 minutes, is dropped when the person moves to another city, and changes nothing. Orders placed since that hold a dish of any compared plan count against the one limit, also when another plan is followed. "Add kitchen 1" looks every unordered part up again (price, availability, restrictions, the combined sum with what was ordered since) and then adds that one kitchen as an ordinary meal, with the same questions before a cart is replaced. Each order has its own checkout and approval. There is no combined checkout, and the combined budget is held by Genie, not by checkout.
+
+### Orders from a cart, a group or a plan (9B)
+
+One checkout serves three sources (`server/orders/source.ts`): the personal cart, a locked group and one kitchen of a meal plan. Each source says which food, whose limits and which total count. Everything after that is one code path: fresh prices, availability, diet, allergens, budget, preview, one or two approvals, one order, one receipt. A cart is only read and emptied for an order from the cart.
+
+A plan (`server/orders/plans.ts`, tables `meal_plans` and `meal_plan_parts`) belongs to one person and holds two to four kitchens. Each kitchen is its own order with its own yes. The money of the whole plan is checked every time, so splitting an order gets round neither the budget nor the second approval. `orders.plan_part_id` is unique, so no kitchen is ordered twice. One kitchen can fail while another is on its way, and the page says so.
+
+All open kitchens of a plan can also be ordered with one yes (9D). `checkoutPlan` locks the plan, judges every open kitchen as it would alone, and writes all orders in one transaction or none. The approval is a row of `source_approvals` for the plan. Each order gets its own digest from the same reference and the kitchen, so the same yes sent twice, or in two tabs, finds the same orders. The amount that decides about the second yes is that of the whole plan. Orders placed before are not touched.
+
+**Eating, paying and settling in a group (9D)** are three things (`server/groups/party.ts`). `group_items.split` says who eats a shared dish and who pays for it, `group_orders.settle` how the whole bill is divided. Diet and allergens look at who eats, limits at who pays. `divide` hands out whole paise, the odd ones to the first in a fixed order, so parts always add up. Each person's review digest holds their own amount and the settlement, so a change of either asks them again.
+
+A group limit above the host's saved budget needs the host's own yes on the page and holds for that group alone (`group_orders.authorized_paise`). The saved budget is never changed by it.
+
+### Messages in a group (9B)
+
+`server/groups/chat.ts`. A page asks for new messages every 4 seconds while the chat is open and every 15 otherwise. Membership is read in the database on every request, and the sender is the membership and never a field of the request. The limit of 12 a minute is counted under a lock in the database, so it holds with several instances.
+
+### Wording no rule knows (9A)
+
+The planners above read known wordings. Anything else goes to the model, which until 9A could only search single dishes. It is now also offered `plan_food` (`server/genie/intent.ts`): `kind` is `meal`, `surprise` or `repeat`, with a few facts about a meal. It is not an MCP tool and writes nothing. Code checks the arguments against the schema, keeps only foods the message names, reads the number of people and cuisines itself where it can, and then runs the same planner as for known words, so the answer is an offer that needs the person's own yes. An amount the person said limits the whole offer. A diet or an allergy the model passes can only make the search stricter and shows among the limits. A request for one dish is sent back to the search.
+
+What a real model makes of it is not measured. The tool adds about 1,000 characters to every request.
+
 ### Preference memory (8C)
 
 `server/genie/memory.ts` reads the person's newest 20 delivered orders each time it is needed: not cancelled, 90 seconds old, placed after the last reset. What it learns is never stored, so it cannot disagree with the orders or outlive them. `preference_memory` holds one row per user with the two decisions of that person, `enabled` and `since`. No row means on.
@@ -265,15 +408,19 @@ The unit is that of `best_match`, where 10 is one star. All of it together is le
 
 `server/genie/daytime.ts` reads the hour from the time zone of the delivery city, not from the server or the device. All six cities keep Indian time. Breakfast is 5 to 11, lunch 11 to 16, evening snacks 16 to 19, dinner 19 to 23, and the rest is late night. A meal the person names replaces the clock.
 
-**The same way as habits.** The normal search runs first. The same query is then asked again through MCP with all its limits: once for the best dish of every kitchen and twice for typical foods of that meal. Food that suits the meal gets 4 points of `best_match`, 10 when the meal was named, or 6 when it was named and habits count too, so all of a person's habits together stay ahead. Ten points are one star.
+**The same way as habits.** The normal search runs first. The same query is then asked again through MCP with all its limits: for dishes that suit the meal, by the [kinds of food](#kinds-of-food-8e1a). Food that suits the hour gets 4 points of `best_match`, where ten are one star, so habits and quality stay ahead of the clock. A meal the person named comes before both (8E.1A).
 
 **A signal, never a limit.** Nothing is hidden, and diet, allergens, budget and closed kitchens hold as in every search. A named dish or kitchen, an order by price, speed or rating, "light", "sweet" and an upset stomach leave the clock out.
 
 **Explained only when it counted.** The list is compared with the one that habits alone would give. Only a dish that stands higher because of the time is named, in `daytime`.
 
-**What it does not know.** The menus have no field for a meal, so "suits breakfast" is a rule of this file over dish names. Availability is the catalogue's `is_open`. Its `open_hours` text is neither used nor quoted, because the two disagree at some hours and only `is_open` is the rule of the store.
+**What it does not know.** The menus have no field for a meal, so "suits breakfast" is a rule over dish names. Availability is the catalogue's `is_open`. Its `open_hours` text is neither used nor quoted, because the two disagree at some hours and only `is_open` is the rule of the store.
 
-It costs three more searches for an open question, about 50 ms together on this computer. Every one stands in `trace` with `timed: true`.
+It costs one or more extra searches for an open question. Every one stands in `trace` with `timed: true`.
+
+### What a reply looks like (8E.1B)
+
+`web/src/markdown.ts` reads a reply into plain data and `web/src/rich.tsx` draws it as React nodes. There is no HTML step, a link keeps only its words, and half a sign in a stream is not shown. The voice reads the same data. After a cart change the page shows the live cart and leaves the cart out of the text, so both cannot differ. The display name (`profiles.name`) is read by the site only: the controller drops it before anything reaches a model, MCP never returns it, and a change of it does not end an open preview.
 
 ### Voice (8D.2)
 
@@ -283,6 +430,7 @@ The browser turns speech into text (`web/src/voice.tsx`) and reads replies out (
 - When a part was not final, the browser gave a low confidence, or the recording broke off, the message carries `unsure: true`. The server then takes no yes from it: a waiting preview stays and asks again, another open question stays open, and "cancel my order" asks first. Words the person changed by hand count as typed.
 - The microphone closes after 30 seconds, when the page goes to the background and when the window closes. While it is open nothing is read out.
 - Only finished replies are read, never text that is still arriving.
+- A reply can be paused, resumed, started again and stopped, and any older reply can be read (9B). Pausing is done by Nivaala between sentences, because browsers disagree about their own pause: resuming begins the sentence again. Leaving the page ends it.
 
 ### Browser app (P7)
 
@@ -292,9 +440,9 @@ Search terms, filters and tabs live in the address. A change starts from the add
 
 A guest is an ordinary user without an email. Signing up adds the email and password to that user, which keeps the cart and orders, and ends the guest session. Access keys are stored as digests and are refused as browser sessions.
 
-## Planned engineering choices
+## Engineering choices
 
-Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, React Router, TanStack Query and plain CSS with tokens. Tailwind and Motion were planned and not needed. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Try Neon for PostgreSQL and one HTTPS Node service serving built assets, REST, SSE and /mcp. Host choice is open pending idle and streaming tests. No model training or vector database is needed.
+Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs utilities. React, Vite, React Router, TanStack Query and plain CSS with tokens. Tailwind and Motion were planned and not needed. PostgreSQL with Drizzle migrations, Zod runtime schemas, official MCP TypeScript SDK, native fetch and SSE. Node test runner, Playwright and GitHub Actions. Neon holds PostgreSQL. One Node service on Render serves built assets, REST, SSE and /mcp over HTTPS. No model training or vector database is needed.
 
 | Location | Responsibility |
 |---|---|
@@ -320,7 +468,7 @@ Signup and login share five attempts per normalized email per fixed minute and f
 
 **Evaluation users (P7.4A).** `users.evaluation_until` is set only by `POST /api/eval/token`, and a database constraint refuses it for anybody with an email. `server/auth/cleanup.ts` looks at no one else. It removes a user 7 days after the token ended (2 at least, because the daily count of model calls reads the turns of the last 24 hours) and only without a session, a personal key, a valid token, a running answer, or an order or message of the last 2 days. It locks 200 users at a time, skips those in use, and asks every condition again in the delete itself. Profile, cart, orders and conversations go with the user through foreign keys. `npm run db:cleanup` counts, and deletes only with `--delete --expect <count>`. Nothing starts it by itself. Guests and evaluation users from before migration 0007 cannot be told apart, so neither is ever removed.
 
-**Address and city (P7.4A).** One function in `server/auth/place.ts` serves the server and the page. A confirmation is a digest of city and address in `profiles.address_confirmed`, so it ends by itself when either changes. Saving asks, and checkout asks again for addresses that are older than the rule.
+**Address and city (P7.4A).** One function in `server/auth/place.ts` serves the server and the page. Since 9D no confirmation counts: an address that names another place is corrected before anything is saved or ordered, and `profiles.address_confirmed` is left empty. Saving asks, and checkout asks again for addresses that are older than the rule.
 
 ## Storage and future trust boundaries
 
@@ -331,6 +479,8 @@ erDiagram
   USERS ||--|| PROFILES : owns
   USERS ||--o{ SESSIONS : establishes
   USERS ||--o{ EVALUATION_TOKENS : authorizes
+  USERS ||--o{ ACCESS_TOKENS : "gives to assistants"
+  USERS ||--o| ORDER_LIMITS : "sets for one order"
   USERS ||--o{ CONVERSATIONS : holds
   CONVERSATIONS ||--o{ TURNS : contains
   USERS ||--o| PREFERENCE_MEMORY : decides
@@ -341,6 +491,14 @@ erDiagram
   CARTS ||--o| APPROVALS : previews
   USERS ||--o{ ORDERS : owns
   ORDERS ||--|{ ORDER_ITEMS : snapshots
+  USERS ||--o{ GROUP_ORDERS : hosts
+  RESTAURANTS ||--o{ GROUP_ORDERS : "cooks for"
+  GROUP_ORDERS ||--|{ GROUP_PEOPLE : gathers
+  USERS ||--o{ GROUP_PEOPLE : joins
+  GROUP_PEOPLE ||--o{ GROUP_ITEMS : chooses
+  DISHES ||--o{ GROUP_ITEMS : identifies
+  GROUP_ORDERS ||--o| CARTS : "is copied into"
+  GROUP_ORDERS ||--o| ORDERS : becomes
 ~~~
 
 Use one active cart per user, a unique cart/dish pair and a unique final confirmation per order. There is no events table: status is calculated from the placement time. Reconcile simulator milestones at elapsed 0, 15, 35, 60 and 90 seconds on reads and active streams, using persisted placement time. Show the accelerated demo separately from ETA. Permit cancellation only in PLACED or ACCEPTED after reconciling time under lock.

@@ -2,22 +2,25 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { api, type City, type Limits, type Profile } from './api.ts';
 import { useCart, useLimits, useProfile, useRefresh } from './state.tsx';
+import { AmountField } from './amount.tsx';
 import { Dialog, Icon, Loading, useUi } from './ui.tsx';
-import { allergen, ALLERGENS, capital, CITIES, DIETS, inr, otherCity, upTo } from './words.ts';
+import { allergen, ALLERGENS, capital, CITIES, DIETS, inr, otherCity, upTo, usable } from './words.ts';
 
 /* Always in words, always with where they came from. The saved budget is shown with the order, not on every page. */
-export function LimitsLine({ taste = [], onDrop, busy }: { taste?: { text: string, drop?: string }[], onDrop?: (words: string) => void, busy?: boolean }) {
+export function LimitsLine({ taste: all = [], onDrop, busy }: { taste?: { text: string, drop?: string, under?: number }[], onDrop?: (words: string) => void, busy?: boolean }) {
   const { data } = useLimits();
   const ui = useUi();
   const refresh = useRefresh();
   if (!data) return null;
   const { saved, order } = data;
+  // Once an amount is a limit of the order it is shown there, and not twice.
+  const taste = all.filter(t => t.under === undefined || Math.min(order.max_total ?? Infinity, order.max_dish_price ?? Infinity) > t.under);
   const change = async (patch: object, done: string, undo?: object) => {
     try { await api('limits', patch, 'PATCH'); await refresh('limits', 'cart', 'food'); ui.say(done, undo && (() => void change(undo, 'Back as it was.'))); }
     catch { ui.warn('That was not saved. Try again.'); }
   };
   const said: [string, object, object][] = [
-    ...(order.diet ? [[DIETS[order.diet], { diet: null }, { diet: order.diet }] as [string, object, object]] : []),
+    ...(order.diet && order.diet !== saved.diet ? [[DIETS[order.diet], { diet: null }, { diet: order.diet }] as [string, object, object]] : []),
     ...order.allergens.filter(a => !saved.allergens.includes(a)).map((a): [string, object, object] => [`No ${allergen(a)}`, { allergens: order.allergens.filter(x => x !== a) }, { allergens: order.allergens }]),
     ...(order.max_total !== undefined ? [[`${upTo(order.max_total)} in total`, { max_total: null }, { max_total: order.max_total }] as [string, object, object]] : []),
     ...(order.max_dish_price !== undefined ? [[`${upTo(order.max_dish_price)} a dish`, { max_dish_price: null }, { max_dish_price: order.max_dish_price }] as [string, object, object]] : [])];
@@ -50,23 +53,22 @@ export function LimitsDialog() {
       {order.max_total !== undefined && row('total', `${upTo(order.max_total)} in total`, { max_total: null })}
       {order.max_dish_price !== undefined && row('each', `${upTo(order.max_dish_price)} a dish`, { max_dish_price: null })}
       {order.allergens.filter(a => !saved.allergens.includes(a)).map(a => row(a, `No ${allergen(a)}`, { allergens: order.allergens.filter(x => x !== a) }, { allergens: [...profile.allergens, a] }))}
-      {order.diet && row('diet', DIETS[order.diet], { diet: null }, { diet: order.diet })}
+      {order.diet && order.diet !== saved.diet && row('diet', DIETS[order.diet], { diet: null }, { diet: order.diet })}
       <li><b>{saved.diet === 'nonveg' ? 'No diet set' : DIETS[saved.diet]}</b><span>From your profile</span></li>
       {!saved.allergens.length && !order.allergens.length && <li><b>No allergens set</b><span>From your profile</span></li>}
       {saved.allergens.map(a => <li key={a}><b>No {allergen(a)}</b><span>From your profile</span></li>)}
-      <li><b>{upTo(saved.budget)} an order</b><span>From your profile. No order can go above it, whatever you tell Genie.</span></li></ul>
+      <li><b>{upTo(saved.budget)} an order</b><span>{origin(saved)} No order can go above it, whatever you tell Genie.</span></li></ul>
     <Link className="btn line wide" to="/profile" onClick={ui.close}>Edit profile</Link></Dialog>;
 }
 
-export const Mismatch = ({ found, city, onSwitch, onChange, onKeep }: { found: { name: string, served: boolean }, city: string, onSwitch?: () => void, onChange?: () => void, onKeep: () => void }) => <div className="alert" role="alert"><b>This address mentions {found.name}, but the delivery city is {city}.</b>{' '}
-  <p>{found.served ? `Only kitchens in ${city} can deliver to this order.` : `Nivaala does not deliver in ${found.name}. It delivers in ${CITIES.slice(0, -1).join(', ')} and ${CITIES.at(-1)}.`} Please check it.</p>
-  <div className="fix">{found.served && onSwitch && <button type="button" onClick={onSwitch}>Deliver in {found.name} instead</button>}{onChange && <button type="button" onClick={onChange}>Change the address</button>}<button type="button" onClick={onKeep}>The address is in {city}</button></div></div>;
-/** The same question beside an order that waits for a yes in the conversation. */
+/** An address and a delivery city that contradict each other. There is no way to say that it is right as it is, because nobody can deliver to both (9D). */
+export const Mismatch = ({ found, city, onSwitch, onChange }: { found: { name: string, served: boolean }, city: string, onSwitch?: () => void, onChange?: () => void }) => <div className="alert wrongcity" role="alert"><b>This address names {found.name}, but the delivery city is {city}.</b>
+  <p>{found.served ? `Kitchens in ${city} do not deliver in ${found.name}.` : `Nivaala does not deliver in ${found.name}. It delivers in ${CITIES.slice(0, -1).join(', ')} and ${CITIES.at(-1)}.`} Write an address in {city}{found.served ? ` or deliver in ${found.name}` : ''}. A road named after a city is fine, for example “12 {found.name} Road”.</p>
+  {(found.served && onSwitch || onChange) && <div className="fix">{onChange && <button type="button" onClick={onChange}>Change the address</button>}{found.served && onSwitch && <button type="button" onClick={onSwitch}>Deliver in {found.name} instead</button>}</div>}</div>;
+/** The same beside an order that waits for a yes in the conversation. */
 export function PlaceNote() {
-  const { data: profile } = useProfile();
-  const ui = useUi();
-  const found = profile?.address_names;
-  return profile && found ? <p className="soft small">Your address mentions {found.name}, but this order is for {profile.city}. <button className="link" onClick={() => ui.show(<PlaceDialog />)}>Check the address</button></p> : null;
+  const { data: profile } = useProfile(), ui = useUi(), found = profile?.address_names;
+  return profile && found ? <Mismatch found={found} city={profile.city} onChange={() => ui.show(<PlaceDialog />)} /> : null;
 }
 
 export function PlaceDialog() {
@@ -74,7 +76,9 @@ export function PlaceDialog() {
   const ui = useUi();
   return <Dialog title="Where should we deliver?" onClose={ui.close}>{profile ? <PlaceForm profile={profile} /> : <Loading />}</Dialog>;
 }
-function PlaceForm({ profile }: { profile: Profile }) {
+/** Says what is missing while somebody types. Nothing is looked up. */
+export const askStreet = (el: HTMLInputElement) => el.setCustomValidity(!el.value.trim() || usable(el.value) ? '' : 'Write the house or building and the street or area, not only the city.');
+export function PlaceForm({ profile, needed }: { profile: Profile, /** An order waits for the address. */ needed?: boolean }) {
   const cart = useCart();
   const ui = useUi();
   const refresh = useRefresh();
@@ -82,15 +86,13 @@ function PlaceForm({ profile }: { profile: Profile }) {
   const [city, setCity] = useState<City>(profile.city);
   const [address, setAddress] = useState(profile.address ?? '');
   const [asked, setAsked] = useState(!!profile.address_names);
-  // What is saved and was confirmed is not asked about again.
-  const settled = city === profile.city && address.trim() === profile.address && !profile.address_names;
-  const moved = city !== profile.city, named = settled ? undefined : otherCity(address, city), found = asked ? named : undefined;
+  const moved = city !== profile.city, named = otherCity(address, city), found = asked ? named : undefined;
   // The saved address was written for the saved city, so it does not come along to another one.
   const move = (next: City) => { setCity(next); if (address === (profile.address ?? '') && next !== profile.city) setAddress(''); else if (!address && next === profile.city) setAddress(profile.address ?? ''); };
-  const save = async (confirmed = false) => {
+  const save = async () => {
     setBusy(true);
     try {
-      await api('profile', { city, ...(address.trim() ? { address: address.trim() } : {}), ...(confirmed ? { address_confirmed: true } : {}) }, 'PATCH');
+      await api('profile', { city, ...(address.trim() ? { address: address.trim() } : {}) }, 'PATCH');
       await refresh();
       ui.close();
       ui.say(moved && cart?.items.length ? `Delivering in ${city}. Your order is still from ${profile.city} and needs a change.` : `Delivering in ${city}.`);
@@ -98,25 +100,27 @@ function PlaceForm({ profile }: { profile: Profile }) {
   };
   return <form className="form" onSubmit={e => { e.preventDefault(); if (named) return setAsked(true); void save(); }}>
     <label className="fl">City<select name="city" value={city} onChange={e => move(e.target.value as City)}>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>
-    <label className="fl">Address{moved && ' (optional)'}<input name="address" required={!moved} maxLength={500} autoComplete="street-address" placeholder={moved ? `Your address in ${city}` : undefined} value={address} onChange={e => setAddress(e.target.value)} /></label>
-    {found && <Mismatch found={found} city={city} onSwitch={() => setCity(found.name as City)} onKeep={() => { void save(true); }} />}
+    <label className="fl">Address{moved && !needed && ' (optional)'}<input name="address" required={needed || !moved} maxLength={500} ref={el => { if (el) askStreet(el); }} autoComplete="street-address" placeholder={moved ? `Your address in ${city}` : 'House, street and area'} value={address} onChange={e => setAddress(e.target.value)} /></label>
+    {found && <Mismatch found={found} city={city} onSwitch={() => setCity(found.name as City)} />}
     {moved && !!cart?.items.length && <p className="alert">Your order is from a kitchen in {profile.city}, which cannot deliver to {city}. It stays in your order until you change it.</p>}
-    <p className="soft">Nivaala delivers in {CITIES.slice(0, -1).join(', ')} and {CITIES.at(-1)}. Times are measured from the city centre.</p><button className="btn go wide" disabled={busy}>Deliver here</button></form>;
+    <p className="soft">Nivaala delivers in {CITIES.slice(0, -1).join(', ')} and {CITIES.at(-1)}. Times are measured from the city centre. Nivaala cannot look an address up, so check it yourself.</p><button className="btn go wide" disabled={busy}>Deliver here</button></form>;
 }
 
+/** Where the order limit of a profile comes from. Nobody is told that they chose an amount that they did not. */
+export const origin = (saved: Pick<Limits['saved'], 'budget_from'>) => saved.budget_from === 'start' ? 'Our starting amount. You can change it in your profile.' : saved.budget_from === 'person' ? 'You set it in your profile.' : 'From your profile.';
 /** The ceiling a new person starts with. It is the same amount the server uses when an evaluator leaves the budget out. */
 export const START = 500;
-/** Typed, not stepped: a number field turned 500 into 500.01 on one arrow key or one turn of the mouse wheel. */
-const Amount = ({ value }: { value: number }) => <label className="fl">Most for one order<span className="rs"><span aria-hidden="true">₹</span><input name="budget" type="text" inputMode="decimal" autoComplete="off" required
-  pattern="\s*[0-9]{2,5}(\.[0-9]{1,2})?\s*" title="An amount in rupees from 50 to 20000" defaultValue={value} onInvalid={e => e.currentTarget.closest('details')?.setAttribute('open', '')} onInput={e => {
-    const n = Number(e.currentTarget.value); e.currentTarget.setCustomValidity(!Number.isFinite(n) || n < 50 || n > 20000 ? 'Enter an amount from ₹50 to ₹20,000.' : ''); }} /></span></label>;
+/** The saved maximum. It is moved in steps of ₹10 and ₹100 or typed: a number field turned 500 into 500.01 on one arrow key. */
+const Amount = ({ value }: { value: number }) => <AmountField label="Most for one order" value={value} min={50} max={20000} />;
 /** Diet and allergens are asked. The order limit starts at a stated amount and can be changed here or later. */
-export function LimitFields({ from, start }: { from?: Pick<Limits['saved'], 'diet' | 'allergens' | 'budget'>, start?: boolean }) {
+export function LimitFields({ from, start }: { from?: Pick<Limits['saved'], 'diet' | 'allergens' | 'budget' | 'budget_from'>, start?: boolean }) {
   const amount = from?.budget ?? START;
   return <><fieldset><legend>I eat</legend><div className="opts">{Object.entries(DIETS).map(([k, v]) => <label key={k}><input type="radio" name="diet" value={k} required defaultChecked={from?.diet === k} /><span>{v}</span></label>)}</div></fieldset>
     <fieldset><legend>Leave out anything that lists</legend><div className="opts">{Object.keys(ALLERGENS).map(k => <label key={k}><input type="checkbox" name="allergens" value={k} defaultChecked={from?.allergens.includes(k)} /><span>{capital(allergen(k))}</span></label>)}</div>
       <p className="soft small">These seven are all that kitchens list. Nivaala has no data on any other allergen.</p></fieldset>
-    {start ? <details className="cap"><summary><span><b>Order limit: {inr(amount)}</b>{from ? 'Kept from your visit.' : 'Our starting amount.'} No order can go above it. You can change it now or in your profile.</span><i>Change</i></summary><Amount value={amount} /></details>
-      : <div><Amount value={amount} /><p className="soft small">A firm ceiling for every order. In a conversation you can ask for less for one order, never for more.</p></div>}</>;
+    {start ? <details className="cap"><summary><span><b>Order limit: {inr(amount)}</b>{from && from.budget_from !== 'start' ? 'Kept from your visit.' : 'Our starting amount, not one you chose.'} No order can go above it. You can change it now or in your profile.</span><i>Change</i></summary><Amount value={amount} /></details>
+      : <div><Amount value={amount} /><p className="soft small">{from?.budget_from === 'start' ? 'Our starting amount, until you change it. ' : ''}It holds for every order, also through Genie. What one meal may cost is a separate amount that you say when you ask or plan, and it can only be lower.</p></div>}</>;
 }
 export const readLimits = (form: FormData) => ({ diet: form.get('diet') as Limits['saved']['diet'], allergens: form.getAll('allergens') as string[], budget: Number(form.get('budget')) });
+/** The same for a first visit, with whether the amount is still ours. */
+export const readStart = (form: FormData, kept?: Pick<Profile, 'budget' | 'budget_from'>) => { const all = readLimits(form); return { ...all, ...(kept && all.budget === kept.budget ? kept.budget_from ? { budget_from: kept.budget_from } : {} : { budget_from: all.budget === START ? 'start' : 'person' }) }; };

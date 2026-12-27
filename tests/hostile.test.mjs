@@ -32,16 +32,16 @@ test('the supplied catalogue: hidden food, reasons and hostile descriptions', { 
   await t.test('real records: egg, prawn, a missing dish and a missing kitchen each get their own reason', async () => {
     for (const city of ['Chennai', 'Bengaluru', 'Delhi', 'Mumbai']) {
       const user = await stage.person({ city, allergens: ['egg'] });
-      const shown = await user.say('one egg fried rice for me', find({ dish: 'fried rice', allergens: ['egg'] }), { text: 'Here is a fried rice.' });
+      const shown = await user.free('one egg fried rice for me', find({ dish: 'fried rice', allergens: ['egg'] }), { text: 'Here is a fried rice.' });
       assert.match(shown.reply, /can't offer “egg fried rice”: it lists egg/, city);
       assert.ok(names(shown).length && !names(shown).some(n => /egg/i.test(n)), city);
     }
     const none = await stage.person({ city: 'Hyderabad', allergens: ['egg'] });
-    const shown = await none.say('egg fried rice, please', { text: 'I can’t add egg fried rice because it contains egg, an allergy in your profile.' });
+    const shown = await none.free('egg fried rice, please', { text: 'I can’t add egg fried rice because it contains egg, an allergy in your profile.' });
     assert.match(shown.reply, /could not find “egg fried rice” on any menu in Hyderabad/);
     assert.ok(shown.options.length);
     const pune = await stage.person({ city: 'Pune', diet: 'veg' });
-    assert.match((await pune.say('paneer biryani please', find({ dish: 'paneer biryani' }), { text: 'None.' })).reply, /could not find “paneer biryani” on any menu in Pune/);
+    assert.match((await pune.free('paneer biryani please', find({ dish: 'paneer biryani' }), { text: 'None.' })).reply, /could not find “paneer biryani” on any menu in Pune/);
     const house = await stage.person({ city: 'Hyderabad' });
     assert.deepEqual([...new Set((await house.free('show me food from Spice House 64', find({ restaurant: 'Spice House 64' }))).options.map(d => d.restaurant))], ['Spice House 64']);
   });

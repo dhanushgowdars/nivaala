@@ -1,21 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { getFood, type Dish, type Food } from './api.ts';
+import { getFood, type Dish, type Food, type Reply } from './api.ts';
 import { deltas, label, reasons, tradeoff, unlike, wins, best as marks, type Asked } from './logic.ts';
 import { By, Sign } from './sign.tsx';
 import { useCart, useLimits, useOrdering } from './state.tsx';
 import { Dialog, DietMark, Heat, Icon, Loading, Photo, Rating, Roll, useMarker, useUi } from './ui.tsx';
 import { capital, dishLink, foodName, inr, listed, plural, slug } from './words.ts';
 
+/** The amount a list was found under. Adding from that list makes it the limit of the order, as telling Genie to add it does. */
+export const Under = createContext<Reply['looking']>(undefined);
 export function Stepper({ dish, small }: { dish: Pick<Dish, 'id' | 'name' | 'price' | 'restaurant'> & { restaurant_id?: string }, small?: boolean }) {
-  const quantity = useCart()?.items.find(l => l.dish_id === dish.id)?.quantity ?? 0;
-  const { add, set, busy } = useOrdering();
+  const cart = useCart(), quantity = cart?.items.find(l => l.dish_id === dish.id)?.quantity ?? 0;
+  const { add, set, busy } = useOrdering(), under = useContext(Under);
   const cls = small ? ' sm' : '';
   const root = useRef<HTMLSpanElement>(null), used = useRef(false), some = quantity > 0;
   // The pressed button is replaced by another control, so keyboard focus moves on to that one.
   useEffect(() => { if (!used.current) return; used.current = false; if (document.activeElement === document.body) root.current?.querySelector<HTMLElement>('button:last-of-type')?.focus({ preventScroll: true }); }, [some]);
-  if (!quantity) return <span className="qty" ref={root}><button className={'add' + cls} aria-busy={busy} onClick={() => { used.current = true; add(dish); }} aria-label={`Add ${dish.name}, ${inr(dish.price)}`}><Icon name="plus" size={16} />Add</button></span>;
+  if (!quantity) return <span className="qty" ref={root}><button className={'add' + cls} aria-busy={busy} onClick={() => { used.current = true; void add(dish, under); }} aria-label={`Add ${dish.name}, ${inr(dish.price)}`}><Icon name="plus" size={16} />Add</button></span>;
   return <span className="qty" ref={root}><div className={'stepper' + cls} role="group" aria-label={`Quantity of ${dish.name}`}>
     <button onClick={() => { used.current = quantity === 1; set(dish.id, quantity - 1, dish.name); }} aria-label={quantity === 1 ? `Remove ${dish.name}` : `One fewer ${dish.name}`}><Icon name={quantity === 1 ? 'trash' : 'minus'} size={18} /></button>
     <b aria-live="polite"><Roll>{quantity}</Roll></b>
@@ -40,7 +42,7 @@ export const FoodCard = ({ food }: { food: Food }) => <article className="card">
   <div className="cb"><h3><DietMark type={food.best.veg_type} /><Link to={dishLink(food.best)}>{food.name}</Link></h3>
     <p className="facts"><b>{inr(food.best.price)}</b><Minutes of={food.best.minutes} /><Rating of={food.best.rating} what="Dish rated" /></p>
     <By id={food.best.restaurant_id} name={food.best.restaurant} />
-    <p className="more">{food.versions === 1 ? 'One version' : `${food.versions} versions${food.kitchens > 1 ? ` in ${food.kitchens} kitchens` : ''}, from ${inr(food.from)}`}</p></div></article>;
+    <p className="more">{food.versions === 1 ? 'One version' : `Price for ${label(food.best).replace(' listing', '')}. ${food.versions} versions${food.kitchens > 1 ? ` in ${food.kitchens} kitchens` : ''}, from ${inr(food.from)}`}</p></div></article>;
 
 export type Order = 'match' | 'price' | 'time' | 'rating';
 const by: Record<Order, (a: Dish, b: Dish) => number> = { match: () => 0, price: (a, b) => a.price - b.price, time: (a, b) => (a.minutes ?? 999) - (b.minutes ?? 999), rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0) };
@@ -88,11 +90,11 @@ function Picker({ food }: { food: Food }) {
     {added > 0 && cart && <div className="dfoot"><span><Icon name="check" size={20} /><b>{plural(added, food.name + ' is', food.name + ' are')} in your order</b></span><Link className="btn deep" to="/checkout" onClick={ui.close}>Check the order, {inr(cart.total)}</Link></div>}</>}</Dialog>;
 }
 
-export const DishRow = ({ dish, children, more }: { dish: Dish, children?: ReactNode, more?: ReactNode }) => <article className="row">
+export const DishRow = ({ dish, children, more, act }: { dish: Dish, children?: ReactNode, more?: ReactNode, /** In place of adding it. */ act?: ReactNode }) => <article className="row">
   <Link to={dishLink(dish)} tabIndex={-1} aria-hidden="true"><Photo name={dish.name} sizes="112px" /></Link>
   <div><h3><Link to={dishLink(dish)}>{dish.name}</Link></h3><By id={dish.restaurant_id} name={dish.restaurant} size={24} />
     <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" />{children}</p><Lists dish={dish} /></div>
-  <Stepper dish={dish} small />{more}</article>;
+  {act ?? <Stepper dish={dish} small />}{more}</article>;
 
 /** Only what answers the request, from the same facts the server checked. The parts open on request. */
 export function Why({ dish, asked, group, open, before }: { dish: Dish, asked?: Asked, group?: Dish[], open?: boolean, before?: Dish }) {

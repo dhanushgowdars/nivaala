@@ -17,12 +17,12 @@ test('each way out is a card with its real cost, and only a press moves a limit'
   await expect(ways.locator('article').nth(0)).toContainText('₹20 over your ₹100');
   await expect(ways.locator('article').nth(1)).toContainText('Dosa Point');
   await expect(ways.locator('article').nth(1)).toContainText(/\d+ min over your 20/);
-  await expect(ways).toContainText(/Never changes here: Vegetarian, no peanuts? listed, ₹800 saved budget/);
+  await expect(ways).toContainText(/Never changes here: Vegetarian, no peanuts? listed, ₹800 order limit in your profile/);
   // A dish beyond a limit has no Add button. The text beside the cards does not repeat them.
   await expect(ways.getByRole('button', { name: /^Add/ })).toHaveCount(0);
   await expect(page.locator('.turn').last().locator('.say').first()).not.toContainText('A. ');
   await healthy(page);
-  expect((await call(page, 'limits')).body.order.max_total).toBe(99.99);
+  await expect(page.locator('.taste')).toContainText('Under ₹100');
 
   // The page can be reloaded without losing the question.
   await page.reload();
@@ -32,10 +32,11 @@ test('each way out is a card with its real cost, and only a press moves a limit'
   await expect(lead.locator('h3')).toContainText('Masala Dosa');
   await expect(lead).toContainText('₹120');
   await expect(chooser(page)).toHaveCount(0);
-  expect((await call(page, 'limits')).body.order.max_total).toBe(120);
+  await expect(page.locator('.taste')).toContainText('Up to ₹120');
   expect((await call(page, 'cart')).body.cart.items).toEqual([]);
   await lead.getByRole('button', { name: /^Add/ }).click();
   await expect.poll(async () => (await call(page, 'cart')).body.cart.items.map((i: { unit_price: number }) => i.unit_price)).toEqual([120]);
+  expect((await call(page, 'limits')).body.order.max_total, 'the amount chosen holds for the order').toBe(120);
   expect((await call(page, 'orders')).body.total).toBe(0);
 });
 

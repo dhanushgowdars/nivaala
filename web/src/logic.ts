@@ -1,5 +1,5 @@
-import type { Change, Dish, Limits, Order, Status } from './api.ts';
-import { allergen, DIETS, inr, listed, version, whole, within } from './words.ts';
+import type { Change, Dish, Limits, Order, Reply, Status } from './api.ts';
+import { allergen, capital, DIETS, foodName, inr, listed, version, whole, within } from './words.ts';
 
 /* Everything here is arithmetic on facts the server sent. Nothing is estimated, and a sentence is only written for a real difference. */
 
@@ -79,7 +79,9 @@ export function better(from: Dish, all: Dish[]) {
 }
 
 /** What a search looked for, read from the tool call itself. */
-export type Asked = { cuisine?: string, min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number };
+export type Asked = { cuisine?: string, min_spice?: number, max_spice?: number, max_price?: number, max_eta_minutes?: number, min_rating?: number, suits?: string[], category?: string };
+/** What was asked for and what this kind of dish usually is. A plain wish for food is not repeated. */
+const FITS: Record<string, string> = { filling: 'a main dish', light: 'a lighter dish', breakfast: 'suits breakfast', lunch: 'suits lunch', dinner: 'suits dinner', snacks: 'a snack', late: 'suits a late meal', dessert: 'a dessert' };
 export type Reason = { icon: 'rupee' | 'clock' | 'check' | 'chilli' | 'star', short: string, what: string, why: string };
 /** Why a dish fits what was asked for. Conditions nobody set are left out, so the card's own facts are not repeated. */
 export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: Dish[] = [], before?: Dish): Reason[] {
@@ -98,12 +100,15 @@ export function reasons(dish: Dish, limits?: Limits, asked: Asked = {}, group: D
     if (dish.spice < before.spice) out.push({ icon: 'chilli', short: `milder ${than}`, what: `Milder ${than}`, why: `Spice ${dish.spice} instead of ${before.spice}` });
     if (time > 0) out.push({ icon: 'clock', short: `${time} min sooner ${than}`, what: `${time} min sooner ${than}`, why: `${dish.minutes} minutes instead of ${before.minutes}` });
   }
-  if (Number.isFinite(most) && spare >= 0) out.push({ icon: 'rupee', short: spare ? `${inr(spare)} within your\u00a0${inr(whole(most))}` : `exactly your\u00a0${inr(whole(most))}`, what: `${inr(dish.price)}, ${within(most)}`, why: `${inr(spare)} below the amount you gave` });
   if (asked.max_eta_minutes && dish.minutes !== undefined && dish.minutes <= asked.max_eta_minutes) out.push({ icon: 'clock', short: dish.minutes < asked.max_eta_minutes ? `${asked.max_eta_minutes - dish.minutes}\u00a0min before your ${asked.max_eta_minutes}` : `in your ${asked.max_eta_minutes}\u00a0minutes`, what: `${dish.minutes} minutes, within your ${asked.max_eta_minutes}`, why: trip });
   if (asked.min_spice !== undefined && dish.spice >= asked.min_spice) out.push({ icon: 'chilli', short: `spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.min_spice} or more` });
   else if (asked.max_spice !== undefined && dish.spice <= asked.max_spice) out.push({ icon: 'chilli', short: `mild, spice\u00a0${dish.spice}\u00a0of\u00a05`, what: `Spice ${dish.spice} of 5`, why: `You asked for ${asked.max_spice} or less` });
-  if (asked.min_rating && dish.rating !== undefined && dish.rating >= asked.min_rating) out.push({ icon: 'star', short: `rated ${dish.rating.toFixed(1)}`, what: `Rated ${dish.rating.toFixed(1)}`, why: `You asked for ${asked.min_rating} or more` });
+  // The filter is about the kitchen, so the kitchen's rating is the one that is named.
+  if (asked.min_rating && dish.restaurant_rating !== undefined && dish.restaurant_rating >= asked.min_rating) out.push({ icon: 'star', short: `kitchen rated ${dish.restaurant_rating.toFixed(1)}`, what: `Kitchen rated ${dish.restaurant_rating.toFixed(1)}`, why: `You asked for ${asked.min_rating} or more` });
+  // After what was asked for. That it is affordable is the least of the reasons.
+  if (Number.isFinite(most) && spare >= 0) out.push({ icon: 'rupee', short: spare ? `leaves ${inr(spare)} of your\u00a0${inr(whole(most))}` : `exactly your\u00a0${inr(whole(most))}`, what: `${inr(dish.price)}, ${within(most)}`, why: spare ? `${inr(spare)} left with this dish alone` : 'Nothing left over' });
   if (avoided.length) out.push({ icon: 'check', short: `no ${none} listed`, what: `No ${none} listed`, why: dish.allergens.length ? `The kitchen lists ${listed(dish.allergens)}` : 'The kitchen lists no allergens' });
+  if (asked.suits?.length) { const said = asked.suits.map(s => FITS[s]).filter(Boolean); if (said.length) out.unshift({ icon: 'check', short: said.join(', '), what: capital(said.join(', ')), why: 'By the kind of dish. Portion sizes are not listed' }); }
   if (diet && diet !== 'nonveg') out.push({ icon: 'check', short: DIETS[diet].toLowerCase(), what: DIETS[diet], why: order?.diet ? 'You asked for this order' : 'From your profile' });
   if (group.length > 1) {
     const words: Record<string, [Reason['icon'], string]> = { 'Lowest price': ['rupee', 'cheapest'], Fastest: ['clock', 'fastest'], 'Highest rated': ['star', 'best rated'] };
@@ -131,11 +136,52 @@ export function opening(dishes: Dish[], hi: boolean) {
   const lead = hi ? `${first.name} sabse sahi match hai: ${inr(first.price)}${time(first)}.` : `${first.name} is the closest match at ${inr(first.price)}${time(first)}.`;
   const won = wins(dishes), other = (label: string) => won.get(first.id)?.includes(label) ? undefined : dishes.find(d => won.get(d.id)?.includes(label));
   const cheap = other('Lowest price'), quick = other('Fastest');
-  if (cheap && cheap === quick) return lead + (hi ? ` ${cheap.name} sabse sasta hai aur sabse jaldi aayega.` : ` ${cheap.name} is cheaper and faster.`);
-  const more = [cheap && (hi ? `${cheap.name} sabse sasta hai, ${inr(cheap.price)}` : `${cheap.name} is the cheapest at ${inr(cheap.price)}`), quick && (hi ? `${quick.name} sabse jaldi aayega, ${quick.minutes} minute mein` : `${quick.name} is the fastest at ${quick.minutes} minutes`)].filter(Boolean);
+  if (cheap && cheap === quick) return lead + (hi ? ` ${cheap.name} in sab mein sasta hai aur jaldi aayega.` : ` ${cheap.name} is cheaper and faster.`);
+  const more = [cheap && (hi ? `${cheap.name} in sab mein sabse sasta hai, ${inr(cheap.price)}` : `${cheap.name} is the cheapest of these at ${inr(cheap.price)}`), quick && (hi ? `${quick.name} in sab mein sabse jaldi aayega, ${quick.minutes} minute mein` : `${quick.name} is the fastest of these at ${quick.minutes} minutes`)].filter(Boolean);
   return more.length ? `${lead} ${more.join(hi ? ', aur ' : ', and ')}.` : lead;
 }
-export const label = (d: Pick<Dish, 'name'>) => version(d.name) ?? 'Standard';
+/** The same cart as in the card below, so the words leave it out and never contradict a later change. */
+export const withoutCart = (text: string) => text.replace(/(?:^|\s)(?:Your cart has|Aapke cart mein)\s[^\n]*?Total ₹[\d,]+(?:\.\d+)?\./g, '').trim();
+/** The first sentence of a reply where it can stand as its heading, and what follows it. Long ones and lists have none. */
+export function headline(text: string): [string, string] {
+  const all = text.trim(), end = all.indexOf('\n'), line = end < 0 ? all : all.slice(0, end), below = end < 0 ? '' : all.slice(end + 1);
+  if (/^\s*(?:[-*•|#]|\d+[.)]\s)/.test(line)) return ['', all];
+  // A point inside a number or before a small letter ends no sentence.
+  const cut = /[.!?](?=\s+[\p{Lu}₹“"'\d]|\s*$)/u.exec(line), first = (cut ? line.slice(0, cut.index + 1) : line).trim();
+  return first.length > 120 ? ['', all] : [first.replace(/:$/, ''), [line.slice(first.length).trim(), below].filter(Boolean).join('\n').trim()];
+}
+/** At most two sentences stand together. Lines that are lists or tables stay as they are. */
+export const airy = (text: string) => text.split('\n').flatMap(line => /^\s*(?:[-*•|#]|\d+[.)]\s)|\|/.test(line) ? [line] : (line.match(/.+?[.!?](?=\s+[\p{Lu}₹“"'\d])\s+|.+$/gu) ?? [line]).reduce<string[]>((out, s, i) => { if (i % 2) out[out.length - 1] += s; else out.push(s); return out; }, []).flatMap((p, i) => i ? ['', p.trim()] : [p.trim()])).join('\n');
+/** Words that change what was there before and say nothing by themselves. */
+const follows = /^(?:please\s+)?(?:(?:show me |give me )?something (?:else|cheaper|new)|(?:make it |thoda |aur )?(?:cheap|sast|fast|quick|jaldi|less|more|mild|spicier|kam)|another|others?\b|kuch aur|koi aur|aur dikha|compare|add\b|remove|replace|swap|order\b|surprise|yes\b|no\b|not now|haan|nahi|ok|the (?:first|second|third|cheap|fast)|why\b|meal \d|plan \d|kitchen \d|[a-d]\b)/i;
+/** The words that look for the same food again in another city: the last whole request before it, without the city it named. Where nobody made one,
+    it is put together from what the cards record. */
+export function similar(turns: { message: string, result?: Pick<Reply, 'city' | 'options' | 'meals' | 'plans' | 'looking'> }[], at: number, cities: readonly string[]) {
+  const now = turns[at]?.result;
+  if (!now) return '';
+  for (let i = at; i >= 0 && turns[i]!.result?.city === now.city; i--) {
+    const words = turns[i]!.message.trim(), r = turns[i]!.result!;
+    if ((r.options?.length || r.meals?.length || r.plans?.options.length) && words.split(/\s+/).length > 1 && !follows.test(words))
+      return cities.reduce((all, c) => all.replace(new RegExp(`\\s*\\b(?:in|at|near|from)\\s+${c}\\b|\\b${c}\\s+(?:mein|me|main)\\b\\s*`, 'gi'), ' '), words).replace(/\s+/g, ' ').trim();
+  }
+  const under = now.looking ? ` under ${inr(whole(now.looking.max_price))}` : '', parts = now.meals?.[0] ? [now.meals[0]] : now.plans?.options[0]?.parts ?? [];
+  if (parts.length) {
+    const items = parts.flatMap(p => p.items), mains = items.filter(i => i.role === 'whole' || i.role === 'curry').reduce((n, i) => n + i.quantity, 0);
+    return `${items.every(i => i.veg_type === 'veg') ? 'vegetarian ' : ''}meal for ${mains || 1}${items.some(i => i.role === 'sweet') ? ' with dessert' : ''}${under || ` under ${inr(Math.ceil(now.meals?.[0]?.limit ?? now.plans!.limit))}`}`;
+  }
+  return now.options?.[0] ? foodName(now.options[0].name) + under : '';
+}
+/** Steps one after the other with the same name are one line that counts. All of them stay in "What Genie did". */
+export function grouped<T extends { label: string, done: boolean, ok?: boolean, ms?: number }>(steps: T[]) {
+  const out: (T & { times: number })[] = [];
+  for (const s of steps) {
+    const last = out.at(-1);
+    if (last?.label === s.label && last.ok !== false && s.ok !== false) Object.assign(last, s, { times: last.times + 1, ms: s.ms === undefined ? undefined : (last.ms ?? 0) + s.ms });
+    else out.push({ ...s, times: 1 });
+  }
+  return out;
+}
+export const label = (d: Pick<Dish, 'name'>) => version(d.name) ?? 'Regular listing';
 
 export const ended = (s?: Status) => s === 'DELIVERED' || s === 'CANCELLED';
 /** An order only moves forward. Of two copies the one with more steps counts, so a slow answer never takes a step back, and a repeated one changes nothing. */
@@ -143,6 +189,6 @@ export const later = (known: Order | undefined, next: Order) => known && known.h
 /** A reply keeps the words it was given. Once the order has moved on, only the sentence that names its old state is left out. */
 export function current(text: string, then?: Order, now?: Order) {
   if (!then || !now || then.status === now.status) return text;
-  const line = [`Your order from ${then.restaurant.name} is ${then.status}.`, `${then.restaurant.name} ka order ${then.status} hai.`];
+  const line = [`Your order from ${then.restaurant.name} is `, `${then.restaurant.name} ka order `];
   return text.split('\n').filter(l => !line.some(start => l.startsWith(start))).join('\n').replace(` Status ${then.status}.`, '');
 }

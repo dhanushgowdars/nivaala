@@ -19,8 +19,8 @@ test('facts in model text must come from the tools', () => {
   for (const bad of ['Masala Dosa is ₹99.', 'It takes 5 minutes.', 'The minimum order is ₹500.', 'You get free delivery.', 'There is a 20% discount today.', 'It is completely safe for you.',
     '- Truffle Pizza: ₹500', 'Truffle Pizza costs Rs 120']) assert.equal(grounded(bad, facts()).text, '', bad);
   assert.equal(grounded('Masala Dosa is ₹120. The minimum order is ₹199. Want it?', facts()).text, 'Masala Dosa is ₹120. Want it?');
-  for (const lie of ['Your order has been placed!', 'I have added it to your cart.', 'Your order has been cancelled.', 'Maine cart mein daal diya.', 'Order place ho gaya.']) assert.ok(!honest(lie, facts()), lie);
-  for (const fine of ['Your order has not been placed.', 'Shall I add it?', 'Nothing was added.']) assert.ok(honest(fine, facts()), fine);
+  for (const lie of ['Your order has been placed!', 'Order placed.', 'I’ve placed your order.', 'Done, I just ordered it for you.', 'Order cancelled.', 'I have added it to your cart.', 'Your order has been cancelled.', 'Maine cart mein daal diya.', 'Order place ho gaya.']) assert.ok(!honest(lie, facts()), lie);
+  for (const fine of ['Your order has not been placed.', 'You can order this when you like.', 'Once the order is ready, say yes.', 'Shall I add it?', 'Nothing was added.']) assert.ok(honest(fine, facts()), fine);
   assert.ok(honest('I have added it.', facts({ edited: true })));
   for (const fake of ['Order preview\n1 × Dish', 'Reply "yes" to order', 'Order karne ke liye "haan" ya "yes" likho', 'Please approve to place your order']) assert.ok(imitatesPreview(fake), fake);
   const other = { ...dish, id: 'D2', name: 'Idli', restaurant: 'Dosa Hut' };
@@ -185,9 +185,13 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
   await t.test('another, cheaper, milder, faster, previous and ruled out restaurants', async () => {
     const user = await person();
     await user.say('show me dosas', dosas);
-    const another = await user.say('something else');
+    const another = await user.say('more options');
     assert.deepEqual(ids(another), ['D7002'], 'never repeats a dish');
     assert.match((await user.say('another one')).reply, /seen everything/);
+    // "Something else" is another kind of food, not the next dosa.
+    await user.say('show me dosas', dosas);
+    const else_ = await user.say('something else');
+    assert.ok(else_.options.length && else_.options.every(d => !/dosa/i.test(d.name)), else_.reply);
     await user.say('show me dosas', dosas);
     const cheaper = await user.say('kuch sasta dikhao');
     assert.ok(cheaper.options.every(d => d.price < 120));
@@ -252,11 +256,10 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.match((await veg.say('show me fish curry', find({ dish: 'fish curry' }))).reply, /saved veg diet/);
     assert.match((await veg.say('show me kulfi', find({ dish: 'kulfi' }))).reply, /closed now/);
     // Unknown food gets no invented reason. The model may try other words first.
-    const sushi = await veg.say('show me sushi', find({ dish: 'sushi' }), { text: 'We ran out of sushi because of low stock.' });
+    const sushi = await veg.say('show me sushi', find({ dish: 'sushi' }));
     assert.match(sushi.reply, /could not find “sushi” on any menu in Pune/);
-    assert.doesNotMatch(sushi.reply, /stock/);
-    // Found by official intent 5: a wider second search hid the first answer and its alternatives.
-    const twice = await veg.say('order 10 paneer biryanis for the office', find({ dish: 'paneer biryani' }), find({ cuisine: 'biryani' }));
+    // Found by official intent 5: a wider second search hid the first answer and its alternatives. The first one settles it now.
+    const twice = await veg.say('order 10 paneer biryanis for the office', find({ dish: 'paneer biryani' }));
     assert.match(twice.reply, /could not find “paneer biryani” on any menu/);
     assert.equal(twice.options[0].id, 'D7004');
     // Found by official intent 1: an English user got a Hinglish line above the list.
@@ -341,7 +344,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     await tight.say('show me dosas', dosas);
     const never = await tight.say('Add 3 plates of the second one');
     assert.deepEqual([never.kind, await tight.cart()], ['refusal', [['D7001', 1]]]);
-    assert.match(never.reply, /₹600, which is ₹100 over your ₹500 limit. Nothing changed. Up to 2 would fit/);
+    assert.match(never.reply, /₹600, which is ₹100 over your ₹500 limit. Nothing changed. Your order stays at ₹120. Up to 2 would fit/);
   });
 
   await t.test('a yes to "empty the cart and add it" keeps the cart when the new dish stopped fitting', async () => {
@@ -450,7 +453,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.ok(!swapped.trace.some(x => x.args?.operation === 'remove'));
     // A plain wish to empty the cart, in words code does not know, still works.
     user.accept(swapped);
-    await user.say('clear out the entire basket for me', use('add_to_cart', { operation: 'clear' }));
+    await user.say('please get rid of everything in the basket', use('add_to_cart', { operation: 'clear' }));
     assert.deepEqual(await user.cart(), []);
   });
 
@@ -492,7 +495,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.equal((await expired.say('make it one')).awaiting_approval, false);
     const elsewhere = await open();
     await elsewhere.edit({ dish_id: 'D7002' });
-    assert.equal((await elsewhere.say('make the masala dosa one', use('add_to_cart', { operation: 'set', dish_id: 'D7001', quantity: 1 }))).awaiting_approval, false);
+    assert.equal((await elsewhere.say('make the masala dosa one')).awaiting_approval, false);
     // Looking around during a preview does not order either.
     const looking = await open();
     assert.equal((await looking.say('show me dosas', dosas)).awaiting_approval, false);
@@ -544,7 +547,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.match((await user.say('cancel my order')).reply, /no order in this conversation/);
     const buy = async () => { await user.edit({ dish_id: 'D7001' }); await user.say('checkout'); return (await user.say('yes')).order.order_id; };
     const first = await buy();
-    assert.match((await user.say('Where is my order?')).reply, /from Dosa Hut is (PLACED|ACCEPTED)[\s\S]*still cancel/);
+    assert.match((await user.say('Where is my order?')).reply, /from Dosa Hut is (placed|accepted)[\s\S]*still cancel/);
     // Cancelling a preview leaves the placed order alone.
     await user.edit({ dish_id: 'D7002' });
     await user.say('checkout');
@@ -714,7 +717,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     // The browser leaves while the edit runs. The turn finishes, and the retry does not add twice.
     let release;
     steps = [async () => { await new Promise(r => { release = r; }); return use('add_to_cart', { dish_id: 'D7001' }); }];
-    const lost = user.body('please add that masala one for me');
+    const lost = user.body('please add whatever has masala in it for me');
     const req = open(base + '/api/chat', { method: 'POST', headers: { ...user.headers, ...stream } });
     req.on('error', () => {});
     req.end(JSON.stringify(lost));

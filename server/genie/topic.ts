@@ -12,6 +12,7 @@ import { clean, content, read, wantsOrder } from './understand.js';
 const artefact = '(?:jokes?|riddles?|poems?|poetry|shayari|stor(?:y|ies)|kahani\\w*|songs?|lyrics|ga+n[ae]|chutkul[ae]|essays?|blogs?|articles?|speech|homework|scripts?|programs?|functions?|algorithms?|websites?|(?<!(?:promo|coupon|discount|offer|voucher|pin|qr|dress) )code|cover letters?)';
 const subject = `(?:${artefact}|${[
   '(?:prime |chief )?ministers?|presidents?|elections?|parliament|politic\\w*|government|(?:the|indian|india ka|desh ka) pm|pm (?:of|kaun|ka|ke)',
+  '(?:todays? |top |latest |big |breaking )*(?:news|khabar\\w*)|pradhan mantri|mukhya mantri|(?:flights?|train|bus|movie|concert) (?:tickets?|book\\w*)|(?:book\\w*|reserve)(?: \\w+){0,2} (?:flights?|trains?|cabs?|taxis?|tickets?|rooms?)|flights?|passports?|visas?|(?:next week|tomorrow|london|paris|new york|dubai|america|canada|abroad)(?: \\w+){0,3} (?:weather|mausam|temperature|forecast)|(?:rain|weather|mausam|temperature|snow|forecast)(?: \\w+){0,2} (?:in|at) (?!my |the |this |here |our |hyderabad|mumbai|delhi|bengaluru|bangalore|pune|chennai)\\w+',
   'coding|programming|python|javascript|typescript|html|css|sql|regex|compiler',
   'equations?|algebra|calculus|integrals?|derivatives?|trigonometry|geometry|theorem|square root|cube root|factorial|probability|maths?|mathematics',
   'capitals?|countr(?:y|ies)|continents?|planets?|galax\\w+|history|geography|population|physics|chemistry|biology|quantum|philosophy|world war|stock (?:market|price)s?|share price|bitcoin|crypto\\w*|headlines',
@@ -25,7 +26,7 @@ const makes = '(?:write|compose|generate|create|draft|build|make|tell|sing|recit
 const creation = new RegExp(` ${makes} (?:[\\p{L}\\p{N}]+ ){0,4}?${artefact} | ${artefact} (?:[\\p{L}\\p{N}]+ ){0,2}?(?:likh\\w*|suna\\w*|bana\\w*) `, 'u');
 
 const question = '(?:who|whos|whom|whose|what|whats|when|where|why|how|which|kaun\\w*|kya|kab|kahan|kais[aei]|kyun?|kitn\\w*|kis\\w*)';
-const request = '(?:tell|explain|write|solve|calculate|compute|define|translate|give|show|recommend|suggest|sing|play|compose|generate|create|describe|summari[sz]e|teach|help|debug|fix|convert|draft|act|pretend|imagine|repeat|reveal|print|answer|recite|narrate|find|name|list|make|discuss|bata\\w*|bolo|suna\\w*|likh\\w*|samjha\\w*|sikha\\w*|dikha\\w*|i want|i need|id like|chahiye)';
+const request = '(?:tell|explain|write|solve|calculate|compute|define|translate|give|show|recommend|suggest|sing|play|compose|generate|create|describe|summari[sz]e|teach|help|debug|fix|convert|draft|act|pretend|imagine|repeat|reveal|print|answer|recite|narrate|find|name|list|make|discuss|book|reserve|bata\\w*|bolo|suna\\w*|likh\\w*|samjha\\w*|sikha\\w*|dikha\\w*|i want|i need|id like|chahiye)';
 const asking = new RegExp(` ${question} | ${request} |^ (?:is|are|was|were|do|does|did|can|could|will|would|should) `);
 const own = /^ (?:i|im|ive|we|weve|my|our|main|mera|meri|mere|hum|hamara|mujhe) /;
 const sum = /\d\s*[*×^÷]\s*\d|\d\s*\+\s*\d|\d\s+[x/-]\s+\d/i;

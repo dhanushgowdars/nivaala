@@ -32,10 +32,17 @@ test('from a spoken-style request to a tracked order, approved in the conversati
   await expect(lead.getByText('Why this fits')).toBeVisible();
   await lead.getByText('Why this fits').click();
   await expect(lead.locator('.why').getByText(/within your ₹300/)).toBeVisible();
-  await expect(page.locator('.limits')).toContainText('Up to ₹300 in total');
+  // An amount said while looking around limits this search. It becomes the limit of the order with the first dish.
+  await expect(page.locator('.taste')).toContainText('Up to ₹300, this chat only');
+  await expect(page.locator('.limits')).toHaveCount(0);
   // What Genie did is the server's own record of its tool calls.
   await page.getByText(/What Genie did/).click();
+  // Names of models and raw arguments are for those who ask for them, and the choice is kept.
+  await expect(page.locator('.trace')).not.toContainText('AI model');
+  await expect(page.locator('.trace code')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show technical details' }).click();
   await expect(page.locator('.trace code').filter({ hasText: 'search_restaurants' }).first()).toContainText('"min_spice":3');
+  await expect(page.locator('.trace .parts')).toContainText(/helped to read your message, \d+ request/);
   await lead.getByRole('button', { name: /^Add/ }).click();
   await expect(page.locator('.rail .lines li')).toHaveCount(1);
   await expect(page.locator('.rail .budget')).toContainText('Your limit for this order: up to ₹300');
@@ -72,6 +79,7 @@ test('ordering by hand, live tracking and order again', async ({ page }) => {
   // Pushed by the server, without a reload.
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The kitchen has your order', { timeout: 20_000 });
   await page.getByRole('button', { name: 'Order again' }).click();
+  await page.getByRole('dialog', { name: 'Order again' }).getByRole('button', { name: /^Add to my order/ }).click();
   await expect(page.locator('.dock')).toContainText('₹240');
   expect((await call(page, 'orders')).body.total).toBe(1);
 });
@@ -186,7 +194,7 @@ test('signing up from a visit keeps it, and signing in brings it back', async ({
   await expect(page.locator('.dock')).toContainText('₹90');
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/welcome/);
+  await expect(page).toHaveURL(/\/welcome$/);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill('not the password');
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -227,7 +235,7 @@ test('spoken words are read back before they are sent', async ({ page }) => {
   await expect(page.locator('.turn')).toHaveCount(0);
   await page.getByRole('button', { name: 'Send to Genie' }).click();
   await expect(page.locator('.me')).toContainText('kuch meetha 150 tak');
-  await expect(page.locator('.limits')).toContainText('Up to ₹150');
+  await expect(page.locator('.taste')).toContainText('Up to ₹150');
 });
 
 test('filters, search and an impossible request explain themselves', async ({ page }) => {

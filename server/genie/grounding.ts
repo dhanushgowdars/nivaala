@@ -1,4 +1,4 @@
-import { overstated } from './choice.js';
+import { overstated, type Record_ } from './choice.js';
 import { fair } from './claims.js';
 import { amounts, duration, fits, type Mention, type Money, type Said } from './figures.js';
 import type { Dish } from './types.js';
@@ -15,6 +15,8 @@ export type Facts = {
   minutes: number[],
   /** True when a dish keeps every limit the person gave. */
   meets?: (d: Dish) => boolean,
+  /** The best price, time or rating of the whole search, looked up when the text claims one. */
+  record?: Record_,
   edited: boolean, placed: boolean, cancelled: boolean
 };
 
@@ -24,8 +26,8 @@ const denial = /\b(no|nothing|none|not|never|cannot|don't|doesn't|isn't|haven't|
 // Things Twiggy has no data for. Saying they are unknown is fine. Stating them is not.
 const unknown = /\b(minimum order|min order|delivery (?:fee|charges?)|free delivery|discounts?|coupons?|promo\w*|cashback|refund\w*|cash on delivery|\bcod\b|\bupi\b|loyalty|gst|taxes|calories|\bkcal\b)\b/i;
 const edit = /\b(added|removed|updated|swapped|replaced|changed (?:it|the|your)|cart mein (?:daal|add)|(?:add|daal|hata|update) (?:kar )?(?:diya|di|diye|gaya))\b/i;
-const placement = /\border\b[^.!?]{0,30}\b(?:is|has been|was|ho gaya|successfully|kar diya)\b[^.!?]{0,20}\b(?:placed|confirmed|place)\b|\border (?:place|confirm) (?:ho gaya|kar diya|ho chuka)/i;
-const cancellation = /\b(?:order|it)\b[^.!?]{0,30}\b(?:is|has been|was)\b[^.!?]{0,12}\bcancell?ed\b|\bcancel (?:ho gaya|kar diya)/i;
+const placement = /\border\b[^.!?]{0,30}\b(?:is|has been|was|ho gaya|successfully|kar diya)\b[^.!?]{0,20}\b(?:placed|confirmed|place)\b|\border (?:place|confirm) (?:ho gaya|kar diya|ho chuka)|\border (?:successfully )?(?:placed|confirmed)\b|\b(?:i|we)(?:['’]ve| have)?(?: just| already| now)? (?:placed|ordered|booked)\b/i;
+const cancellation = /\b(?:order|it)\b[^.!?]{0,30}\b(?:is|has been|was)\b[^.!?]{0,12}\bcancell?ed\b|\bcancel (?:ho gaya|kar diya)|\border cancell?ed\b/i;
 
 /** "Fits all your limits", "within your time limit". */
 const keeping = /\b(?:fits?|meets?|match(?:es)?|respects?|satisf(?:y|ies)|keeps?|within|under)\b[^.!?]*\b(?:your|the|all|aapk[aei])\b[^.!?]*\b(?:limits?|constraints?|criteria|requirements?|conditions?|requests?|deadline|time)\b/i;
@@ -65,7 +67,7 @@ export function grounded(text: string, facts: Facts, before = '') {
     const masked = hidden ? s.replace(hidden, name => `${food.has(name.toLowerCase()) ? '\uE000' : '\uE002'}${kept.push(name) - 1}\uE001`) : s;
     const own = mentioned(s, about);
     const meant = own.length ? own : chosen.length === 1 ? chosen : [];
-    if (overstated(masked, meant, about) || facts.meets && !denial.test(masked) && !questioning.test(masked) && keeping.test(masked) && !(meant.length ? meant : about).every(facts.meets)) { dropped = true; return ''; }
+    if (overstated(masked, meant, about, facts.record) || facts.meets && !denial.test(masked) && !questioning.test(masked) && keeping.test(masked) && !(meant.length ? meant : about).every(facts.meets)) { dropped = true; return ''; }
     const result = fair(masked, own.length ? own : chosen.length ? chosen : about);
     if (result.promised) promised = true;
     if (result.text === undefined) { dropped = true; return ''; }
@@ -123,7 +125,8 @@ export function mentions(reply: string, dishes: Dish[], strict = false): Mention
     if (label.base === undefined) return;
     const next = labels.slice(i + 1).find(l => l.base !== undefined)?.at ?? text.length;
     const line = text.slice(label.end, next).split('\n')[0]!;
-    const size = /^ ?(\([^)\n]*\))/.exec(line)?.[1];
+    // "(₹231, 42 min)" is a price and a time, and no size.
+    const size = /^ ?(\((?![^)\n]*(?:₹|\brs\b|\binr\b|\d ?min))[^)\n]*\))/.exec(line)?.[1];
     const own = dishes.filter(d => flat(baseName(d.name)) === label.base);
     let left = own;
     if (size && own.some(d => variant(d.name))) left = own.filter(d => variant(d.name) === size);

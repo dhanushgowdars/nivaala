@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import { lastTime, useAgain } from './again.tsx';
 import { getFood, type Cart, type Dish, type Line } from './api.ts';
 import { Minutes, Stepper } from './food.tsx';
 import { useGenie } from './genie.tsx';
@@ -13,7 +14,7 @@ export const over = (cart: Pick<Cart, 'total' | 'budget'>) => strict(cart.budget
 export function Budget({ cart }: { cart: Cart }) {
   const said = cart.order_limits?.max_total !== undefined && cart.order_limits.max_total <= cart.budget;
   const used = Math.min(100, cart.total / Math.max(cart.budget, .01) * 100);
-  return <div className="budget"><p><span>{said ? 'Your limit for this order' : 'Your saved limit'}: {upTo(cart.budget).toLowerCase()}</span><b>{cart.excess ? over(cart) : <Roll>{room(cart.budget, cart.total)}</Roll>}</b></p>
+  return <div className="budget"><p><span>{said ? 'Your limit for this order' : 'Order limit in your profile'}: {upTo(cart.budget).toLowerCase()}</span><b>{cart.excess ? over(cart) : <Roll>{room(cart.budget, cart.total)}</Roll>}</b></p>
     <div className="track" role="img" aria-label={`${inr(cart.total)} used, ${upTo(cart.budget).toLowerCase()} allowed`}><i style={{ width: used + '%' }} className={cart.excess ? 'over' : ''} /></div></div>;
 }
 export const asDish = (l: Line) => ({ id: l.dish_id, name: l.name, price: l.unit_price, restaurant: l.restaurant_name, restaurant_id: l.restaurant_id });
@@ -47,11 +48,11 @@ export function OrderPanel({ onLeave, chat, onAsk }: { onLeave?: () => void, cha
 /** An empty order offers a way to start: something from before, if there is a before, or words for Genie. */
 function EmptyOrder({ onAsk }: { onAsk?: (words: string) => void }) {
   const { data } = useOrders();
-  const { replace } = useOrdering();
-  const last = data?.orders.find(o => o.status === 'DELIVERED');
+  const again = useAgain();
+  const last = lastTime(data?.orders);
   return <div className="empty"><Art of="plate" /><h3>Nothing here yet</h3><p className="soft">Add a dish, or tell Genie what you feel like.</p>
     {last && <div className="before"><h4>From {last.restaurant.name}, last time</h4><p className="soft">{last.items.map(l => `${l.quantity} × ${l.name}`).join(', ')}</p>
-      <button className="btn line wide" onClick={() => void replace(last.items.map(({ dish_id, quantity }) => ({ dish_id, quantity })), 'Added at today’s prices. Check it before you place it.')}><Icon name="repeat" size={18} /> Order again</button></div>}
+      <button className="btn line wide" onClick={() => again(last)}><Icon name="repeat" size={18} /> Order again</button></div>}
     {onAsk && <div className="before"><h4>Or start with words</h4>{['Something spicy under ₹300', 'Meetha kuch, 150 tak', 'What arrives fastest?'].map(q => <button className="say-it" key={q} onClick={() => onAsk(q)}>{q}<Icon name="send" size={16} /></button>)}</div>}</div>;
 }
 /** What is wrong with the order, and the changes that would put it right. Nothing is changed until one is pressed. */
@@ -91,4 +92,4 @@ export function SwapDialog({ line }: { line: Line }) {
       <p className="facts"><b>{inr(d.price)}</b><Minutes of={d.minutes} /><Heat level={d.spice} /></p></div><button className="btn line" disabled={busy} onClick={() => swap(line.dish_id, d)}>Replace</button></article></div>)}</>
     : <><p>No closer match fits this order right now.</p><Link className="btn line" to={`/restaurant/${line.restaurant_id}`} onClick={ui.close}>See the kitchen’s menu</Link></>}</Dialog>;
 }
-export const Bill = ({ items }: { items: Line[] }) => <ul className="bl">{items.map(l => <li key={l.dish_id}><span>{l.quantity} × {l.name}</span><b>{inr(l.line_total)}</b></li>)}</ul>;
+export const Bill = ({ items }: { items: Line[] }) => <ul className="bl">{items.map(l => <li key={l.dish_id}><span>{l.quantity} × {l.name}{l.quantity > 1 && <small>{inr(l.unit_price)} each</small>}</span><b>{inr(l.line_total)}</b></li>)}</ul>;

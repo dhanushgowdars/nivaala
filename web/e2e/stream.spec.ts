@@ -74,7 +74,7 @@ test('reading aloud says the finished answer once', async ({ page, browserName }
   await page.addInitScript(() => { (window as any).said = []; const s = window.speechSynthesis; if (s) s.speak = u => { (window as any).said.push(u.text); u.dispatchEvent(new Event('end')); }; });
   await visit(page);
   await page.goto('/genie');
-  await page.getByRole('button', { name: 'Read aloud' }).click();
+  await page.getByRole('button', { name: 'Read replies aloud' }).click();
   const words = 'which dosa would you have for breakfast and why';
   await plan(page, words, { dish: 'masala dosa' }, ['I would pick the Masala Dosa. It', 900, ' is a good breakfast.']);
   const said = () => page.evaluate(() => ((window as any).said as string[]).join(' '));

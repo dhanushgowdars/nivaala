@@ -12,4 +12,6 @@ test('accelerated milestones include exact boundaries and terminal cancellation'
     assert.deepEqual(state.history.map(x=>+x.at),[0,15000,35000,60000,90000].filter(x=>x<=ms));
   }
   assert.equal(timeline(new Date(0),new Date(90000),new Date(34999)).status,'CANCELLED');
+  // The application's clock may be a little behind the database's. The order is placed all the same.
+  assert.deepEqual([timeline(new Date(500),new Date(0),null).status,timeline(new Date(500),new Date(0),null).history.length],['PLACED',1]);
 });

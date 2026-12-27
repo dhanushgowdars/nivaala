@@ -101,15 +101,16 @@ test('the same defects through the whole product', { skip: !url && 'TEST_DATABAS
     const hurry = await (await stage.person({ diet: 'veg' })).say('A snack, and I am in a hurry', find({ cuisine: 'Street Food', max_eta_minutes: 30, max_price: 200, mode: 'fastest' }),
       { text: 'Here are quick veg snacks (≈20‑30 min delivery):\n\n1. **Vada Pav** – Spice 1, ₹136 – from *Snack Stop*  \n2. **Dabeli** – Spice 1, ₹143 – from *Slow Chaat*  \n3. **Paneer Tikka Salad** – ₹270, allergen: dairy – from *Green Bowl*  \n\nWhich one should I add to your cart?' });
     sorted(hurry.options, 'minutes');
-    assert.equal(hurry.options[0].name, 'Paneer Tikka Salad');
-    assert.match(hurry.reply, /^1\. Paneer Tikka Salad/m);
+    // A salad arrives sooner, and is no snack.
+    assert.equal(hurry.options[0].name, 'Vada Pav');
+    assert.ok(!names(hurry).includes('Paneer Tikka Salad'), hurry.reply);
     assert.deepEqual([searched(hurry).max_eta_minutes, searched(hurry).max_price], [undefined, undefined]);
     // The model's own list is kept when it is in order, and its wrong mode is not.
     const right = await (await stage.person()).say('Something quick and good', find({ mode: 'lowest_price' }), { text: '1. Paneer Tikka Salad from Green Bowl, ₹270\n2. Mysore Masala Dosa from Mysore Cafe, ₹210\n\nWhich one?' });
     assert.deepEqual(names(right), ['Paneer Tikka Salad', 'Mysore Masala Dosa']);
     const cheap = await (await stage.person({ diet: 'veg' })).say('Kuch sasta sa dinner', find({ cuisine: 'South Indian', max_price: 200, mode: 'lowest_price' }));
     sorted(cheap.options, 'price');
-    assert.equal(cheap.options[0].name, 'Bhel Puri');
+    assert.ok(!names(cheap).includes('Bhel Puri'), 'the cheapest dinner, not the cheapest snack');
     assert.match(cheap.reply, /sabse sasta pehle/);
     const loved = await (await stage.person()).say('best rated food please', find({ cuisine: 'Seafood', mode: 'best_match' }), { text: 'Try Fish Fry from Coast, ₹319. Shall I add it?' });
     sorted(loved.options, 'rating');
@@ -118,15 +119,15 @@ test('the same defects through the whole product', { skip: !url && 'TEST_DATABAS
 
   await t.test('food on no menu is said to be on no menu, also with a price limit, and relatives are described and not called similar', async () => {
     const user = await stage.person();
-    const none = await user.say('Fish curry, max 60', find({ dish: 'fish curry', max_price: 60 }), find({ cuisine: 'Seafood', max_price: 60 }));
+    const none = await user.free('Fish curry, max 60', find({ dish: 'fish curry', max_price: 60 }), find({ cuisine: 'Seafood', max_price: 60 }));
     assert.match(none.reply, /^I could not find “fish curry” on any menu in Pune\./);
     assert.match(none.reply, /Fish Fry at ₹319 with “fish” in its name[^\n]*₹259 over your ₹60 limit[^\n]*not added/);
     assert.doesNotMatch(none.reply, /closest|similar|close|saved budget/i);
     assert.deepEqual([(await user.cart()).items, none.options], [[], undefined]);
     // Within the limits the same dishes are offers, and never beyond an allergen or the diet.
-    const some = await (await stage.person()).say('fish curry', find({ dish: 'fish curry' }), find({ cuisine: 'Seafood' }));
+    const some = await (await stage.person()).free('fish curry', find({ dish: 'fish curry' }), find({ cuisine: 'Seafood' }));
     assert.match(some.reply, /could not find “fish curry”/);
-    const veg = await (await stage.person({ diet: 'veg' })).say('Fish curry, max 60', find({ dish: 'fish curry', max_price: 60 }), find({ max_price: 60 }));
+    const veg = await (await stage.person({ diet: 'veg' })).free('Fish curry, max 60', find({ dish: 'fish curry', max_price: 60 }), find({ max_price: 60 }));
     assert.doesNotMatch(veg.reply, /Fish Fry|Prawn/);
     const sweet = await (await stage.person({ diet: 'veg', allergens: ['dairy'] })).say('Mujhe rasmalai chahiye', find({ dish: 'rasmalai' }));
     assert.match(sweet.reply, /rasmalai” nahi de sakta: usmein dairy hai/);

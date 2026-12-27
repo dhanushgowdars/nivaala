@@ -55,29 +55,346 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8D-H (8D.1) | Hinglish through the whole order | Built and TESTED on this computer in 8D.1, accepted locally. Open: in the browser, and with the real model | Search, limits, changes, trade-offs, memory, consent and other subjects work in everyday Hinglish. An unclear yes never orders | 8C | 15–30 min |
 | 8D-V (8D.2) | Voice in and out | Built and TESTED with stand-ins in 8D.2, accepted locally on 25 December. **Open: the real device** | Works with a real microphone on a phone, words are read back, only Send sends | A real device | 20–40 min |
 | 8D-T (8D.3) | Time intelligence | Built and TESTED on this computer in 8D.3 with a fixed clock, accepted locally on 25 December. Open: with the real model | Genie's order follows IST with a fixed-clock test. Eligibility never changes | — | 10–20 min |
-| REL-1 (P7.4) | First grouped release | **Verified on this computer on 25 December**, see [RELEASE](RELEASE.md). Real-model check R1 done: 8 of 10, its four defects corrected, retest R1b 4 of 4, and "veg biryani" kept as a limit (391 server and 113 Chrome tests). Open, each with approval: push and CI, Neon, deployment, phones | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
-| 8E-W | Weather intelligence | Planned | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
-| 8E-M (F5) | Intelligent meal combinations and budget optimization | Planned | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
-| 8E-G | Shared group ordering | Planned, if time and safety allow | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
+| REL-1 (P7.4) | First grouped release | **Live and checked in production on 25 December**, `5afe9b9`, tag `release-1`, see [RELEASE](RELEASE.md#smoke-tests-on-the-public-address). Real-model check R1 done: 8 of 10, its four defects corrected, retest R1b 4 of 4, and "veg biryani" kept as a limit (391 server and 113 Chrome tests). Open: phones and the two findings of the smoke test | Both whole suites, migrations 0006 to 0008 rehearsed on data like production's, backup and way back, CI, `/ready`, streaming and an external MCP client | 8D | 2–4 h |
+| 8E.1 | Core product intelligence, from the owner's production test | **8E.1A and 8E.1B built, TESTED on this computer and accepted by the developer as local implementations at `1af92f7`.** Every open check stays open. Not deployed, not tried with the real model. Every finding is in [its own table](#owner-findings-from-production-8e1) | Each finding meets its row there, without a model call, migration on production or deployment | REL-1 | 1 day |
+| 8E-W, 8E.3 | Weather intelligence | **Built and TESTED on this computer, waiting for the developer's review**: weather.test.mjs, weatherchat.test.mjs (six cities), weather.spec.ts, outage-weather.spec.ts, and six real requests by hand. Not deployed. [Terms, rules and limits](WEATHER.md) | Open-Meteo by city, cached. Only ranks, and unknown weather changes nothing | 8D-T | 30–60 min |
+| 8E-M (F5), 8E.2 | Intelligent meal combinations and budget optimization | **Built, TESTED on this computer and accepted by the developer as a local implementation at `cf8d1e6`**, open checks unchanged. CI passed on the branch: meals.test.mjs (six cities), mealcart.test.mjs, mcp.mjs, meals.spec.ts. Not deployed, not tried with the real model | One kitchen, real dishes, the sum within every limit, no claim about servings. The budget part belongs to it and is no feature of its own | — | 45–90 min |
+| 8E.3A | Corrections from the independent audit, before group ordering | **Built, TESTED on this computer and accepted by the developer at `ec00e33`, with its documented limits.** CI passed on the branch. 16 findings fixed, one partly, nine open or deferred, each with its evidence: [every finding](#audit-corrections-8e3a). Not deployed, not tried with the real model | The audit's cases are regression tests in English and Hinglish, each finding is fixed or stays listed | [Audit](INDEPENDENT_AUDIT.md) accepted | 3–6 h |
+| 8E-G, 8E.4 | Shared group ordering | **Core built, TESTED on this computer and accepted by the developer as the foundation at `9449f01`**: groups.test.mjs, groups.spec.ts. Each requirement: [table](#group-ordering-8e4). Migration 0010 is new and not on Neon. Not deployed | Expiring link, everyone's restrictions and budget apply, the host approves. No payment splitting | REL-1 stable | 2.5–5 h |
+| 8E-G, 8E.4B | Group planning: a kitchen and a meal for everybody, suggestions, readiness, tighter privacy | **Built and TESTED on this computer, waiting for the developer's review**: group-planning.test.mjs, groups.test.mjs, groups.spec.ts. Each requirement: [table](#group-planning-8e4b). Migration 0011 is new and not on Neon. Not deployed, not tried with the real model, which takes no part | Plans keep every person's limits and the sum, nothing is chosen for anybody, readiness and approvals end with a change | 8E.4 | 4–8 h |
 | 9 | Independent testing: external MCP client, 15 additional scenarios, eight hostile kitchens, a rehearsal in the judges' way | Open | Each reported apart from the 40 | REL-1 | 45–90 min |
 | 10 | Final evaluation on the final candidate, reliability, devices, accessibility, final grouped deployment | Open | Own label and quota approval. Earlier scores stay as they are | 8E, 9 | 2–4 h |
 | 11 | README, architecture, evidence, demonstration, walkthrough, submission | Open | See [release and walkthrough](#release-and-walkthrough) | 10 | 1–3 h |
 
-**Next after the first grouped release**, as the developer listed it on 25 December: weather (8E-W), meal combinations with budget (8E-M), "Why Genie chose this" (X-01), group ordering (8E-G), smart repeat (X-02), safety receipt (X-03), surprise me (X-04), and multi-kitchen planning (X-05) as a stretch. X-06 and X-07 stay future work without explicit approval. Nothing of this was built during the release check.
+**Next after the first grouped release**, as the developer listed it on 25 December: weather (8E-W, built in 8E.3), meal combinations with budget (8E-M, built in 8E.2), "Why Genie chose this" (X-01), group ordering (8E-G, built in 8E.4 and 8E.4B), smart repeat (X-02), safety receipt (X-03), surprise me (X-04), and multi-kitchen planning (X-05) as a stretch. X-06 and X-07 stay future work without explicit approval. Nothing of this was built during the release check.
 
 **Proposed, stretch and deferred.** None of these is built or promised. A row moves up only when the developer says so.
 
 | ID | Idea | Status | It would be accepted when | Effort |
 |---|---|---|---|---|
 | X-01 | One "Why Genie chose this" explanation | Proposed, preferred | It names only signals that decided: the request, limits, price, time, memory, later the hour and weather. Allergens keep the catalogue's limit. Builds on F1 and 8C | 15–30 min |
-| X-02 | Smart repeat of a previous meal | Proposed | From a delivered order. Price, availability, quantity, profile and budget checked again, differences shown, never ordered by itself. "Order again" (G2) exists and would be extended | 15–30 min |
-| X-03 | Improved safety receipt | Proposed | Lists checks that ran, consent and the simulation. Says nothing about cross-contact. Extends the present receipt | 15–30 min |
-| X-04 | Surprise me | Proposed | A dish within every limit, cart untouched. Today "surprise me" asks one question and then lists the best matches | 10–20 min |
-| X-05 | Smart multi-kitchen meal planning | Stretch | Compares real plans from one and from several kitchens, with separate times and orders, marked as planning only. One cart, one kitchen, as now | 30–60 min |
-| X-06 | A cart for each kitchen | Deferred | Needs the developer's explicit approval and a design for budget, consent, tracking and failures | 2–4 h or more |
-| X-07 | One checkout for several kitchens | Deferred | Needs explicit approval. Must solve partial failure, approval and each kitchen's lifecycle | 4–8 h or more |
+| X-02 | Smart repeat of a previous meal (8F.1) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts. [8F](#advanced-intelligence-8f) | English and Hinglish, own orders only, never a group order, checked again today, differences said, a replacement only when asked, nothing added without a yes | Done |
+| X-03 | Safety receipt that lasts (8F.2) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts. Migration 0012, not on Neon | Records the checks and approvals of each order at checkout. Older orders say that there is no record | Done |
+| X-04 | Surprise me (8F.3) | **Built and TESTED on this computer, waiting for review**: tests/smart.test.mjs, web/e2e/smart.spec.ts | New food within every limit, reasons from real signals, cheaper and faster, nothing added | Done |
+| X-05 | Smart multi-kitchen meal planning (8G) | **Built and TESTED on this computer, waiting for review**: plan.test.mjs, plan-cities.test.mjs, plan.spec.ts. [8G](#multi-kitchen-planning-8g) | One kitchen compared with several, planning only, separate times and orders. One cart, one kitchen, as before. The last planned feature | Done |
+| X-06 | A cart for each kitchen | Replaced (9B) | A meal plan keeps the food of each kitchen instead. The personal cart still holds one kitchen | |
+| X-07 | One checkout for several kitchens | Built (9D) | One yes for all open kitchens of a plan, all or none, or one kitchen at a time. Each stays an order of its own | |
 
 What the addendum changed here: the grouped release now stands between 8D and 8E, a second one after the final evaluation, and meal combinations went from DEFERRED to planned. Its other release checks were already under [Outstanding checks](#outstanding-checks) or were added there. Freeze, submission and deadline are at the top of this page.
+
+## Group ordering (8E.4)
+
+TESTED means on this computer, with the scripted model, in Chrome. Whole suites after the last change of behaviour of 8E.4: 529 server tests and 140 in Chrome passed, none skipped. Server: `tests/groups.test.mjs`. Browser: `web/e2e/groups.spec.ts`.
+
+| Requirement | State | Evidence |
+|---|---|---|
+| Host with an account, isolated group, city, kitchen, combined budget | TESTED | "only an account hosts", "strangers, assistants and people who were removed see nothing" |
+| Secure, expiring, revocable invitation | TESTED | "an invitation is stored as a digest", browser: "a withdrawn link leads nowhere" |
+| Guests and accounts, optional names | TESTED | "a guest who signs up stays in the group", browser: joining on a phone |
+| Own diet, allergens and budget, enforced for own and for shared food | TESTED | "own food fits the person, shared food fits everybody" |
+| Add, edit and remove own food. Shared food, sums, parts, what is left | TESTED | "people choose for themselves", "split to the paisa" |
+| Meal builder for one person and for the table | TESTED | "the meal builder suggests food" |
+| Budget and people at the same moment | TESTED | "simultaneous choices never pass the budget", "room for twelve", "two people who host each other's groups" |
+| One kitchen | TESTED | "one kitchen, true prices" |
+| Host alone reviews, locks, checks out. Usual consent, second approval above INR 2,000 | TESTED | "the host reviews, locks and orders", "above INR 2,000", browser: both |
+| No stale approval, no second order | TESTED | same test, "ordering and reopening at the same time", "a price or kitchen that changes after the lock" |
+| Personal cart never given up unasked | TESTED | "a personal cart is given up only", browser: the question |
+| Updates by themselves | TESTED | "a page asks what changed", browser: two people |
+| Phone layout, Genie, meal cards, kitchen page | TESTED at 360 px, with axe | groups.spec.ts |
+| Eight MCP tools, older calls unchanged | TESTED | "an assistant still has eight tools", the whole server suite |
+
+**Not finished or not checked:**
+
+- Real phones, sharing through a phone's own menu, Firefox, WebKit, the live site, the real model. Migration 0010 on Neon.
+- No notice outside the page: a friend whose page is closed learns nothing of a lock or an order.
+- A host cannot hand the group to somebody else. A guest visit of 24 hours that ends takes the guest's access with it.
+- A reopened group needs a new link when the old one has expired. Removing somebody replaces the link since 8E.4B.
+- The limits in memory (requests per minute) belong to one process, as everywhere in Nivaala.
+
+## Group planning (8E.4B)
+
+TESTED as above: this computer, scripted model, Chrome at 1360 and 360 px, with axe. 553 server tests and all 142 in Chrome (140 in two parallel parts and the two outage tests after them). Planner and database: `tests/group-planning.test.mjs`. Browser: `web/e2e/groups.spec.ts`, "a plan for everybody", on a desktop and on a phone.
+
+| Requirement | State | Evidence |
+|---|---|---|
+| Kitchens that can feed everybody, compared by fit, cost, time and rating | TESTED | "the kitchen is one that has a meal for everybody", "only the host asks for plans" |
+| A meal for each person, from their own limits, wishes and past orders | TESTED | "wishes shape the meal and never stand above a limit" |
+| The whole group within the combined budget | TESTED | "people are put together for the most points", compared with trying everything. "the sum of a group is kept" |
+| Something to share that fits everybody and each purse | TESTED | "something to share is offered only when" |
+| Cheaper, faster and other plans | TESTED | "alternatives are really cheaper or faster" |
+| Reasons from facts, no invented portions, prices or times | TESTED | same tests. Every plan passes the checkout's own judgement before it is shown |
+| Bounded work | TESTED | "the work stays small": 12 people and 80 kitchens under 2 s. With the real menus 1 to 40 ms |
+| Suggestions that each person takes, declines or replaces. Nothing is chosen for anybody | TESTED | "a plan that is sent round offers food and chooses none" |
+| Food that was chosen stays. Another kitchen needs the host's word, and people read what they lost | TESTED | "a new plan leaves food alone", browser |
+| Readiness that ends with any change of the person's part or limits | TESTED | "ready means exactly this food", "the host can wait for everybody" |
+| Unfinished choices and conflicts are shown | TESTED | browser: the question before an early lock |
+| Old plans, old suggestions, changed prices | TESTED | "an old plan is never sent", "a price that changed is shown" |
+| A meal card starts a group with its dishes as a suggestion | TESTED | "a meal comes along as a suggestion", browser |
+| Removing somebody replaces the invitation | TESTED | "strangers, assistants and people who were removed", browser |
+| Less is told about limits of others | TESTED | "what members learn about each other’s limits" |
+| Limits hold from plan to order, approvals end with a change, one order | TESTED | "from plan to order", "answers and new plans at the same time" |
+| Genie tells how far the group is, without a model | TESTED | "Genie leads to a group order", browser |
+
+**Not finished or not checked:**
+
+- Everything open under 8E.4 above, and migration 0011 on Neon.
+- What can still be inferred about others is listed in [ARCHITECTURE](../ARCHITECTURE.md#group-planning-8e4b). It follows from enforcing private limits on shared money and food.
+- Plans are rules with weights that were set by hand and looked at on the real menus. Whether people like the proposals was not measured with people.
+- The planner looks at one meal per person and at most one shared dish. It works eight kitchens out in full, so with more a slightly better plan can be missed.
+- The menus state no portion sizes. The number of shared dishes is a count (one for two people, or for four), and the host decides.
+- No notice outside the page that a plan was sent.
+
+## Advanced intelligence (8F)
+
+Built on `a46b083`. TESTED on this computer: scripted model that is given no step for these features, Chrome, no request to a real model, nothing on Neon, nothing deployed. 367 server tests in 28 affected files and 12 Chrome tests (journeys and the new one) passed. The whole suites are left for the final check.
+
+| Requirement | State | Limits |
+|---|---|---|
+| Repeat, in English and Hinglish, whole or in part, in Genie, on Home, in the order list and on the order | TESTED | Wording the rules do not know goes to the model, which cannot repeat. The newest 50 orders are looked at |
+| Own orders only, never a group order, also after the group is gone | TESTED | |
+| Price, availability, city, diet, allergens, budget checked again, changes said, add only on a yes, checkout unchanged | TESTED | |
+| Replacements suggested, never taken unasked | TESTED | Same food or family. One of another kitchen is shown and cannot be added to this order |
+| Receipt written inside the checkout transaction, with price, budget, diet, allergens, kitchen, approvals and the second one above ₹2,000 | TESTED | Only for orders placed with 0012. Not offered over MCP. A record in the database, not signed |
+| Group receipt says nothing of what one person set | TESTED | |
+| Surprise: new dishes or a meal, other, cheaper, faster, reasons from orders, time, weather and rating, nothing added | TESTED | Rules with weights set by hand, not measured with people. Recent suggestions count within one conversation. With preference memory off, orders are not read for it |
+
+## Multi-kitchen planning (8G)
+
+Built on `ab952c6`. TESTED on this computer: scripted model that is given no step, Chrome, the official catalogue in all six cities, no request to a real model, nothing on Neon, nothing deployed. No migration, no ninth tool, no change to a published field.
+
+| Requirement | State | Limits |
+|---|---|---|
+| A dessert with a meal, foods or cuisines that need different kitchens, "from two restaurants", English and Hinglish | TESTED | Read by rules. Other wording goes to the model, which cannot plan |
+| One kitchen compared with several, one kitchen kept when it covers as much | TESTED | Each kitchen offers its best, cheapest and fastest, so the comparison is not exhaustive. At most 3 kitchens, 4 parts of a meal, 12 menus |
+| Cheaper (₹30 or a tenth less), faster (10 minutes) and one-kitchen alternatives | TESTED | |
+| Itemized prices, per-kitchen sums, total, what is left, a time for each delivery, reasons | TESTED | Totals are dish prices, as the simulated checkout charges. Times are estimates |
+| Diet, allergens, city, availability, budget on every part | TESTED | The preferences of the signed-in person. Diets of different eaters are not planned apart, group ordering stays one kitchen |
+| Nothing added by comparing, each kitchen looked up again and added on its own, no silent replacement | TESTED | |
+| One budget for all kitchens, orders placed since counted | TESTED | Held by Genie while the plan lasts (60 minutes, one conversation). Checkout itself limits each order, not the sum |
+| Preference memory and the weather count, and are named when they change the recommendation | TESTED in 9A, intent.test.mjs | Until 9A, naming "different kitchens" switched memory off, and weather was not counted. Surprise-me does not compare kitchens |
+
+## Owner review corrections (9B)
+
+Each finding of the owner's review, with its state and evidence, is in the [final acceptance register](FINAL_ACCEPTANCE_REGISTER.md). TESTED on this computer means a local database, the official catalogue and no real model. Nothing on Neon, nothing deployed.
+
+| Part | State | Evidence |
+|---|---|---|
+| A. Recommendations, choosing what was shown, limits of a repeat, reading place in Genie | TESTED | `tests/owner-review.test.mjs` (the owner's words, six cities), `web/e2e/owner.spec.ts`. No migration, no MCP tool |
+| B. Ordering from several kitchens, a group's own checkout and limit | TESTED | `tests/mealplans.test.mjs`, `tests/groups.test.mjs`, `web/e2e/mealplans.spec.ts`, `web/e2e/groups.spec.ts`. Migration 0013, additive except that `unique(user_id, version)` of orders now holds for cart orders only. A group that waits in a cart is taken out of it and stays locked. No MCP tool |
+| C. Navigation, meal planner, group orders page, cards for every feature, sections of a group | TESTED | `tests/planner.test.mjs` (six cities), `web/e2e/workspace.spec.ts`, `web/e2e/groups.spec.ts` (three browsers). No migration, no MCP tool, no model |
+| D. Group chat, order history and receipts, reading aloud, weather on Home, addresses that name another city, plans without repeats | TESTED | `tests/groupchat.test.mjs`, `web/e2e/orders.spec.ts`, `web/e2e/groups.spec.ts`, `web/e2e/voice.spec.ts`, `web/e2e/weather.spec.ts`. Migration 0014, one new table. No MCP tool. Real voices and microphones are not measured |
+| E. Pilot runner with a hard limit of 20, reconciliation, documents | TESTED | [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run), rehearsed with a stand-in. `tests/intent.test.mjs`: `plan_food` changes nothing. [Release order](RELEASE.md#the-next-release-migrations-0009-to-0012) of migrations 0009 to 0014. No request to a real model |
+
+### Second review (9B.2)
+
+| Part | State | Evidence |
+|---|---|---|
+| Meal planner: complete meals, exact reasons, explicit changes, new page | TESTED | `tests/planner.test.mjs`, `web/e2e/workspace.spec.ts` |
+| A group begins with the food | TESTED | `web/e2e/groups.spec.ts` |
+| Layout of every kind of answer, answers from another city, voice beside the answer | TESTED | `web/e2e/polish.spec.ts`, `web/e2e/intelligence.spec.ts`, `web/e2e/voice.spec.ts` |
+| Receipts open, group evidence recorded | TESTED | `tests/groups.test.mjs`, `tests/mealplans.test.mjs`, `web/e2e/orders.spec.ts` |
+
+Findings P-01 to P-14 are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1b-the-owners-second-review-phase-9b2). No migration, no MCP tool, no model, nothing deployed.
+
+### Third review (9C)
+
+| Part | State | Evidence |
+|---|---|---|
+| Requests read into parts, with words from the menus, the same with and without a provider | TESTED | `tests/interpret.test.mjs`, `scripts/evaluation/language/`: held-out 281 → 408 of 486 without a provider |
+| Relevant alternatives only, references, no old wishes with a new subject | TESTED | Same, `tests/tradeoffs.test.mjs`, `tests/conversation.test.mjs` |
+| An address before every order from the site | TESTED | `tests/release.test.mjs`, `web/e2e/corrections.spec.ts` |
+| Budgets, meal plans to finish, order details, profile, groups, chat, receipts, weather | TESTED | `web/e2e/corrections.spec.ts`, `web/e2e/mealplans.spec.ts`, `web/e2e/groups.spec.ts` |
+| 16 features in six cities | TESTED | `tests/six-cities.test.mjs`, [matrix](FINAL_ACCEPTANCE_REGISTER.md#every-feature-in-every-city) |
+
+Open from 9C:
+
+- [ ] The same evaluation with the genuine model, after the pilot and with approval.
+- [ ] The broader evaluation proposed before, with requests written by people who do not know the code. The present held-out part has the same author as the rules.
+- [ ] Images and dislikes in unusual words: 18 of 48 and 22 of 36 held-out answers right.
+
+Findings T-01 to T-21 are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1c-the-owners-third-review-phase-9c).
+
+### Final corrections (9D)
+
+| Part | State | Evidence |
+|---|---|---|
+| One reading of a message for every handler, unknown words said openly, a yes adds one dish | TESTED | `tests/interpret.test.mjs`, `tests/conversation.test.mjs`, [acceptance evaluation](EVALUATION.md#acceptance-evaluation-9d) |
+| Who set the order limit, and no confirmation of a wrong address | TESTED | `tests/accounts.test.mjs`, `web/e2e/orders.spec.ts` |
+| All open kitchens of a plan with one yes | TESTED | `tests/mealplans.test.mjs`, `web/e2e/mealplans.spec.ts` |
+| Groups: done, not involved, who eats, who pays, settlement, another city | TESTED | `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
+| Order and group history, checkout columns, weather shortcuts, voice in the middle | TESTED | `web/e2e/acceptance.spec.ts` |
+
+Open from 9D:
+
+- [ ] The owner's acceptance.
+- [ ] The genuine model with this build, after approval.
+- [ ] The target of 95% on a held-out set in its first run. It was 90.5%.
+- [ ] Requests written by people who do not know the code.
+- [ ] Real phones, a real microphone, voices of other devices.
+
+Findings U-01 and on are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1d-final-corrections-phase-9d).
+
+### Before the baseline (Stage A, 27 December)
+
+| Part | State | Evidence |
+|---|---|---|
+| The planner's amount is the limit of the order (C03) | TESTED | `tests/checkout.test.mjs`, `web/e2e/workspace.spec.ts` |
+| Dish, person, number and price stay together (C01, C02) | TESTED, the reported fault was not reproduced | `tests/checkout.test.mjs` |
+| An address in Mandya and about 60 more towns is noticed (C04) | TESTED | `tests/checkout.test.mjs` |
+| Backup of production, 0009 to 0015 and the way back on copies | TESTED on copies, Neon unchanged | [RELEASE](RELEASE.md#the-next-release-migrations-0009-to-0015) |
+| Diagnosis with the genuine model, 10 requests | Done, its faults are corrected in Stage B | [EVALUATION](EVALUATION.md#diagnosis-with-the-genuine-model-stage-a) |
+
+### Genie before the baseline (Stage B, 27 December)
+
+TESTED on this computer with recorded and scripted models and without any model. No request to a genuine model, nothing on Neon, nothing deployed, no migration, eight MCP tools as before. Numbers: [EVALUATION](EVALUATION.md#genie-before-the-baseline-stage-b).
+
+| Fault | Correction | Evidence |
+|---|---|---|
+| Genie refused "put two of it in my cart" although the model asked for exactly that | An add is judged by what the person said about adding and about the number. A number the person never said is asked about | `tests/reliability.test.mjs`, replay of D6 |
+| A price for one dish stopped two of it | "A biryani under 300, put two of it in" limits each biryani. A limit of the order still holds | `tests/reliability-off.test.mjs` |
+| "Skip desserts" searched for dessert, and "crunchy" deleted the dish | Refusals are read before wishes, and a taste is no dish | `tests/reliability.test.mjs`, replay of D1 |
+| Taste and texture unknown | One table of kinds of food in `server/commerce/taxonomy.ts`. Every answer that uses it says that menus do not record taste | Same |
+| Two cuisines in one meal | They become a plan of two kitchens, and a cuisine the city lacks is named | `tests/reliability-off.test.mjs`, replay of D7 |
+| A sentence was looked up as a dish | It is read again as a wish, or the person is asked | Same |
+| Hindi letters were not read without a model | `server/genie/script.ts` turns them into the words the rules know | Same, and measured apart |
+| Limits that slipped through: "twelve hundred", "200 each" for a group, "-2" plates, dairy in "jisme dairy ho wo mat dikhao" | All are heard | Same |
+| An expired approval was only refused by the server | The conversation refuses it too and previews again | The bank's `preview.expired` |
+| The grader looked for a tool that does not exist | Corrected before anything was measured | `scripts/evaluation/acceptance/judge.mjs` |
+
+Open:
+
+- [ ] The genuine model has not run with any of this.
+- [x] The held-out 200 of the independent bank, opened by the owner and run once on 27 December: [91/200 without a model](EVALUATION.md#final-evaluation-stage-e).
+- [ ] What still fails is listed in [EVALUATION](EVALUATION.md#genie-before-the-baseline-stage-b).
+- [x] The other [corrections of the owner](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december): Stage D below.
+
+### Release diagnostic (Stage C1, 27 December)
+
+Ten requests to the genuine model on a local database, [what they showed](EVALUATION.md#release-diagnostic-with-the-genuine-model-stage-c1). Nothing on Neon, nothing merged or deployed, no migration.
+
+| Fault | State | Evidence |
+|---|---|---|
+| "Yes" after a proposed exchange previewed the cart as it was | TESTED, corrected | `tests/reliability.test.mjs`, replay of R2 |
+| One unknown word in a hint lost the model's whole answer | TESTED, corrected | Same, replay of R3 |
+| A friend's allergy was taken for a private question (since Stage B) | TESTED, corrected | `tests/reliability.test.mjs`, `tests/reliability-off.test.mjs` |
+| A limit that stopped an add was not named | TESTED, corrected | `tests/reliability.test.mjs` |
+
+- [ ] The baseline: [commands](RELEASE.md#the-baseline-release-exact-commands), each with approval.
+- [ ] The official 40 with the genuine model on the final commit, about 60 requests.
+- [ ] After a list of dishes, a bare "yes" with food in the cart still means the cart, as decided before. It only opens a preview.
+
+### The owner's corrections (Stage D, 27 December)
+
+Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december). No migration, no MCP tool, no request to a genuine model, nothing on Neon, nothing merged or deployed.
+
+| Correction | State | Evidence |
+|---|---|---|
+| Everybody in a group follows its order live and reads its receipt, without the host's address, limits or actions | TESTED | `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
+| What a group ordered keeps its names and prices when the menu changes | TESTED | `tests/groups.test.mjs` |
+| The bar of readiness, the way to split the bill, affordable now, by how much something is over, the summary that stays | TESTED | `web/e2e/groups.spec.ts` |
+| Four meals, the version a price is for, an address without a dish | LOOKED AT | Screenshots with the official catalogue |
+| A group has My food and Menu apart (D-01) | TESTED | `web/e2e/groups.spec.ts` |
+| Choosing one's own dishes in the planner, customizing a suggestion (D-02) | TESTED | `web/e2e/workspace.spec.ts` |
+| What starts on Home is a conversation of its own (D-07) | TESTED | `web/e2e/fresh.spec.ts`, `web/e2e/voice.spec.ts` |
+| Deleting a conversation (D-08) | TESTED | `web/e2e/fresh.spec.ts`, `tests/final-corrections.test.mjs` |
+| Food for the weather from Home in every weather, Surprise me in the language asked and without repeats (D-09, D-10) | TESTED | Same |
+| One of several portions is replaced, the rest stays, and a replacement never becomes an addition (D-11) | TESTED | `tests/exchange.test.mjs`, `tests/cart.test.mjs`, `web/e2e/exchange.spec.ts` |
+| No request to the model that is certain to be refused, tokens known and not counted apart (D-12, D-14) | TESTED | `tests/exchange.test.mjs` |
+| The whole answer is read aloud, one piece after the other (D-13) | TESTED | `web/e2e/voice.spec.ts`, `tests/web-logic.test.mjs` |
+| Limits said in English, Hinglish and Hindi hold from the list to the order, unclear ones are asked about, the same with a model, without one and when it fails (E-01 to E-04) | TESTED | `tests/restrictions.test.mjs`, `tests/restrictions-off.test.mjs`, `tests/hindi-allergy.test.mjs` |
+| Dishes of the cart are changed by name, halved, doubled, one more of each, and the bill is shown on request (E-05) | TESTED | Same |
+
+- [x] The owner's first look at `f2e7ba2`: accepted but for D-01 and D-02, [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-owners-review-of-stage-d-27-december).
+- [x] The owner accepted D-01 and D-02 on `45776eb`, 27 December.
+- [x] The owner approved the homepage and D-03 to D-06 at `53d5ec2`, 27 December.
+- [x] D-07 to D-10, the [last corrections](FINAL_ACCEPTANCE_REGISTER.md#the-owners-last-corrections-before-the-freeze-27-december): accepted with the candidate `8ffb6b8`, 27 December.
+- [x] The owner's own test of Genie with the genuine model, on `182f936`: messages 1 to 4 of five passed, message 5 led to [D-11 to D-14](FINAL_ACCEPTANCE_REGISTER.md#the-owners-test-with-the-genuine-model-27-december). Accepted by hand on `8ffb6b8`, 27 December. 10 of 12 requests used. The features are frozen.
+- [x] The [final evaluation](EVALUATION.md#final-evaluation-stage-e) of `8ffb6b8`: official 40 with the genuine model 32/40 without a violation, MCP from outside 410 of 411, held-out 200 without a model 91/200.
+- [x] E-01, E-03, E-04 and the empty MCP batch (E-07): [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-corrections-of-stage-e2-27-december) with tests that read cart and orders, 27 December.
+- [ ] **E-02, limits said in words that no rule knows:** halved on unseen sentences, not closed ([numbers](EVALUATION.md#corrections-of-stage-e2)). The owner decides whether the release goes out with it. Since then asked about by default ([Stage E3](EVALUATION.md#final-safety-gate-stage-e3)): 2 of 18, then 0 of 16 unseen.
+- [ ] **Needless questions about a limit** in colourful ordinary requests, 4 of 14 at the last unseen run. More ordinary words in `restrictions.ts` lower it without risk.
+- [ ] Hindi and Hinglish with the genuine model: not measured, the official 40 are English.
+- [ ] Hindi speech recognition: deferred, it writes a script that Genie does not read.
+
+## Integration and quality (9A)
+
+On `ae1561d`. TESTED on this computer with a scripted model: `tests/intent.test.mjs`. No request to a real model, nothing on Neon, nothing deployed. No migration, no MCP tool.
+
+| Finding | Correction | Limit |
+|---|---|---|
+| Unfamiliar wording could reach no planner, only the dish search | A tool of Genie's own, `plan_food`, leads to the meal, multi-kitchen, surprise and repeat planners ([rules](../ARCHITECTURE.md#wording-no-rule-knows-9a)) | Real model not measured. The official grader reads listed dishes and not meals or plans |
+| Orders placed for one compared plan did not count when another plan was followed | All compared plans count | Food added to the cart beside a plan is not counted until it is ordered |
+| A plan could read as protecting its budget after it ended | The reply and the page say until when it is counted, and that checkout limits each order | Checkout itself holds no combined limit |
+| Weather did not count in plans | It does, and is named | |
+| "Different kitchens" switched preference memory off | It no longer does | |
+| A plan survived a move to another city | Dropped with the other lists | |
+| An amount in unfamiliar wording did not limit a planner | It limits the whole offer | |
+| "do alag kitchen se" was not read | Read | |
+| Could one dish sent to `plan_food` become a meal? | No: it is answered with a search | |
+| Incremental streaming | Already there, sentence by sentence. Nothing changed | In the real runs Groq sent no text before it had finished |
+
+Local review site without a model, official catalogue, migrations 0000 to 0012 on a disposable database: started on 26 December. [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run) and [release checks](RELEASE.md#release-verification-prepared-in-9a-not-run) prepared, none run.
+
+## Audit corrections (8E.3A)
+
+From the [independent audit](INDEPENDENT_AUDIT.md) of `26a8748`, accepted by the developer on 25 December. Its evidence and limits are there. A row changes only with evidence. Nothing planned was removed: group ordering (8E-G) followed in 8E.4, and every X row stays.
+
+| Finding | Priority | What was found | State and evidence |
+|---|---|---|---|
+| A-01 | P0 | A number of the list ("add number 2", "option 2") is read as a quantity, and "make it two" repeats the question | **Fixed**. "Number 2", "option two", "#3", "2 number wala" are places, "2 plates" and "make it two" quantities. A quantity said before the dish is kept while the dish is asked for once. plainwords.test.mjs |
+| A-02 | P0 | "order kar do" answers the question about the limit instead of asking for the order | **Fixed**. "Order kar do" and nine other commands open the preview and never answer the question about the limit. Nothing is ordered without its yes. plainwords.test.mjs |
+| A-03 | P0 | A list "under ₹300 each" and a refusal of three portions as "over ₹300": dish, person and order are mixed | **Fixed**. While it is open what an amount covers, the list no longer says "each", and going over it asks once. Dish, whole order and "per person for 3" each work. plainwords.test.mjs |
+| A-04 | P0 | Cheese, paneer, ghee and butter are not known as dairy. "Can't have", "don't eat" and Hindi forms are not read. Unknown allergies must be said | **Fixed** for the words in allergies.ts. Foods made of a declared allergen are enforced as that allergen, "can't have", "don't eat" and Hindi forms are read, and an allergy that no menu records is said at once and before the order, and kept out by name. No list of words is complete, and menus record seven allergens only. plainwords.test.mjs |
+| A-05 | P0 | Without a model 17 of 32 ordinary requests end in "unavailable" | **Fixed** for plain requests. The same 32 phrases in six cities: none ends in "unavailable" and none lists food that breaks the request (159 lists, 33 refusals with a true reason). 25 further phrases: 106 lists, 44 refusals, two rules were corrected after reading those. Every such reply says that no assistant took part. `scripts/evaluation/unaided.mjs`, unaided.test.mjs |
+| A-06 | P0 | README: live and MCP address, test access, feature status, results, AI log | **Fixed**: addresses, test access, what is live and what is only built, setup, results with their commit, AI log. Older checks moved to [DEVELOPMENT](DEVELOPMENT.md). To be read again after the deployment, when "Built" becomes "Live" |
+| A-07 | P0 | Rotate the database credential, and keep its state out of public notes | Open, for the developer. Its sentences were taken out of the present documents, the git history still has them |
+| A-08 | P0 | Migrations 0009, 0010, 0011 and 0012 on Neon, deployment of 8E and 8F, smoke tests | Deferred to the release, for the developer. 8E.4 adds 0010, 8E.4B adds 0011, 8F adds 0012 |
+| A-09 | P1 | The 40 intents have not run since `accd56d`. 8E never ran with a real model | Deferred to the final evaluation, which needs the developer's approval of the calls |
+| A-10 | P1 | Lists by the weather repeat one dish, up to four times of five | **Fixed**. 24 lists on the real catalogue, six cities by rainy, cool, hot and neutral: no dish twice. Where a city has only one or two fitting foods the usual ones join and are not called fitting. craving.test.mjs, weatherchat.test.mjs, [WEATHER](WEATHER.md#on-home-8e3a) |
+| A-11 | P1 | `HEAD /` and `GET /` without `text/html` answer 404 | **Fixed** on this computer, not deployed. The pages of the site answer HEAD, `*/*` and no Accept. Unknown addresses, `/api`, `/mcp` and requests for JSON alone stay 404 for them. access.test.mjs |
+| A-12 | P1 | One person can use the whole daily AI quota | **Fixed** on this computer, not deployed. One person gets a third, guests of one network two shares, a fifth is left for evaluation users. It is fair between people and no protection against many made-up identities. access.test.mjs, [API](API.md#fair-use-of-the-model-8e3a) |
+| A-13 | P1 | Keep-alive that asks `/health` and never `/ready` | Open, for the developer: an outside service has to ask `/health` |
+| A-14 | P1 | ARCHITECTURE calls the web app planned and misses tables | **Fixed**. The web app is no longer called planned, both missing tables are in the diagram, and the parts of 8E.3A are described |
+| A-15 | P1 | Voice on one real phone | Open, for the developer: needs a phone |
+| A-16 | P2 | Meal replies announce meals before naming one, and some reasons say nothing | **Fixed**. The question and what was checked follow the meals. A reason says what sets a meal apart, once, and repeats nothing the list shows. meals.test.mjs, web-logic.test.mjs, meals.spec.ts |
+| A-17 | P2 | Claude Desktop or Cursor as a client | Open, in step 9 of the [remaining work](#remaining-work) |
+| A-18 | P2 | MCP Inspector in its direct browser mode is refused by its origin | **Partly fixed**. `MCP_BROWSER_ORIGINS` lets exact origins in, empty by default, never a wildcard, token still needed. Whether production sets it is the developer's choice. Checked with requests, not with the Inspector itself. access.test.mjs |
+| A-19 | P2 | The weather never changes the food on Home | **Fixed**. The first tab of Home counts hour, weather and taste, in this order, after every limit, and names what the weather moved. site-search.test.mjs, weather.spec.ts |
+| A-20 | P2 | "Its pouring outside" and "I am freezing" are not read as weather | **Fixed** for these and similar words. "Pouring sauce", "I am hot" and "frozen food" stay food or nothing. weather.test.mjs |
+| A-21 | P2 | "Go for it" cancels a waiting preview | **Fixed**. It keeps the preview and asks for a clear yes. It is no approval. plainwords.test.mjs |
+| A-22 | P2 | The trace does not tell the model's part from what code checked | **Fixed**. "What Genie did" tells the model, MCP calls, checks by code and calculated meals apart, each from what the server recorded. journeys.spec.ts, meals.spec.ts |
+| A-23 | P2 | No quick start for a judge | **Fixed**, small: `/tour`, five steps for a guest whose buttons send real messages. Not deployed. meals.spec.ts |
+| A-24 | P3 | `controller.ts` is one function of 1,800 lines | Deferred until after the submission. No broad refactoring was ordered for 8E.3A |
+| A-25 | P3 | Only one of the 40 intents tests an injection. The 15 further scenarios and the eight hostile kitchens are open | Open, in step 9. A dish or kitchen name is still never obeyed as an instruction, checked by the older tests |
+| A-26 | P3 | No OAuth, so hosted assistants cannot connect | Deferred. OAuth is a feature of its own |
+
+## Owner findings from production (8E.1)
+
+The owner tested Release 1 by hand on 25 December. A: checkpoint 8E.1A, B: checkpoint 8E.1B. TESTED means on this computer with the scripted model. None of it has run with the real model or on the live site.
+
+| # | Finding | Cause | Accepted when | State |
+|---|---|---|---|---|
+| O-01 | A filling lunch under ₹300 gave Pav Bhaji, Pani Puri and desserts | No notion of a meal, and one best-rated dish per kitchen | Main dishes of several kinds in all six cities, or a plain "no match" with labelled alternatives | A, TESTED: craving.test.mjs |
+| O-02 | "Something else" repeated Pav Bhaji from another kitchen | Only shown IDs were left out, and the named dish was kept | Another kind of food, every limit kept. More, similar and different are three requests | A, TESTED: craving, conversation |
+| O-03 | From light to filling under ₹200 still gave desserts | As O-01, and the old wish stayed | The new wish and amount replace the old | A, TESTED: craving |
+| O-04 | "Meetha kuch, 150 tak" searched for a dish called Desserts | The model's word was taken as a name | Desserts, or "none here" where no kitchen makes any | A, TESTED: craving |
+| O-05 | Plain vegetarian requests were full of cheap sweets and snacks | As O-01 | Meals of several kinds, at tea time and at night snacks too | A, TESTED: craving |
+| O-06 | A ₹231 dosa was called the cheapest | Compared with the listed dishes only | "Cheapest", "fastest" and "best rated" need the whole search, or say "of these" | A, TESTED: craving, web-logic |
+| O-07 | Seafood showed Veg Thali, Street Food was empty in some cities | The filter used the kitchen's cuisine | Dishes by what they are, kitchens by what they are called. MCP's `cuisine` is unchanged | A, TESTED: taxonomy, intelligence.spec |
+| O-08 | Spice marks and thresholds in doubt | Checked: the dataset has 0 to 5, and database, filters and marks agree. No error found | 0 shows no active chilli, "spicy" is 3 or more and leaves desserts out | A, TESTED: taxonomy, craving, discovery.spec |
+| O-09 | Kitchen ratings above 4.5 | No such choice. A reason named the dish rating for a kitchen filter | 4.7+ and 4.9+, kitchen and dish rating named apart, nothing invented when empty (the best kitchen has 4.8) | A, TESTED: intelligence.spec, web-logic |
+| O-10 | An amount said to Genie narrowed Home, and an old ₹200 stayed when ₹250 was meant | Every amount became a limit of the order, and only the lower one counted, silently | An amount for looking stays in the conversation, the newest counts. With the first dish it is the limit of the order. A stricter one is named | A, TESTED: state.test.mjs, intelligence.spec |
+| O-11 | A cart of ₹280 "within ₹500" after a stricter limit | The order limit ends when an order is placed, as designed, and nothing said so | Refusals show now, then, limit and excess, with "Review budget". Only the person raises a limit | A, TESTED: state, intelligence.spec |
+| O-12 | "₹208 within your ₹300" | It meant the rest | "Leaves ₹92 of your ₹300" | A, TESTED: web-logic |
+| O-13 | Isolation of people | Records are scoped by user. Two gaps in the browser: ideas from viewed dishes were kept without an owner, and another tab kept the last person's page | A new person starts with nothing in any tab. Two at once share nothing | A, TESTED: state, intelligence.spec |
+| O-14 | After a change of city old lists could still be used | The conversation did not know its city | History stays and names its city. No pick, choice or approval from there counts. The cart is kept | A, TESTED: state, intelligence.spec |
+| O-15 | Display name | No field existed | Optional, validated, at sign-up and in the profile. Never from the email, never needed by evaluation accounts, a neutral greeting for guests | B, TESTED: accounts.test, presentation.spec. Needs migration 0009 |
+| O-16 | Raw Markdown in replies | Text was printed as it was | Bold, lists, tables and escapes as safe elements, never raw symbols | B, TESTED: web-logic.test, presentation.spec |
+| O-17 | Cart answers, too many cards, repeated chips and progress lines, delivered orders in the way | Presentation | Cart summary from the live cart with a way to checkout, three dishes and more on demand, no duplicates, a finished order takes one line once the talk goes on | A and B, TESTED: presentation.spec, tracking.spec, web-logic.test |
+| O-18 | Explanations say little more than the price | Reasons knew amounts only, and the price came first | They answer the request: a main dish, suits lunch, a dessert, in time, spice, rating. The price comes after them | A and B, TESTED: web-logic.test. One explanation across the whole product is still 8E |
+| O-19 | Voice quality varies | One saved voice read both languages, symbols were read | Voice by the language of the reply, clean text, another voice of the device when one fails, text only without voices | B, TESTED with stand-in voices: web-logic.test, final.spec. OPEN: how it sounds on real devices |
+| O-20 | Groq's 429 and a malformed repeat | With one provider its rest was ignored, the two failures shared one retry, and a turn had no ceiling | Waiting time respected, a ceiling with retries, no repeated change, search by code when the model is away. Simulated answers only | B, TESTED: fallback.test, genie.test. OPEN: with real Groq |
+| O-21 | A cleaner address for the site | — | Options and effects written down. No change without approval | B, done: [RELEASE](RELEASE.md#a-cleaner-address-o-21). The choice is the developer's |
 
 ## Scope and cut order
 
@@ -158,7 +475,7 @@ From the audit of `58f90ce` on 23 December. Evidence is in [CHANGELOG](CHANGELOG
 | N3 | Unexpected errors left no log | Fixed. Sanitized JSON lines and `X-Request-Id` | fallback.test.mjs, http.test.mjs |
 | N4 | A city change kept the old coordinates (ETA 2,522 minutes) | Fixed for all 30 city changes, and for rows saved before the fix | accounts.test.mjs |
 | N5 | Signup needed latitude and longitude | Fixed. Optional, approximate ETAs say so | accounts.test.mjs |
-| N6 | No personal MCP token | Built in P7, see [below](#personal-mcp-tokens-n6). Not deployed | limits.test.mjs, journeys.spec.ts |
+| N6 | No personal MCP token | Built in P7, see [below](#personal-mcp-tokens-n6). Live since 25 December | limits.test.mjs, journeys.spec.ts |
 | N7 | No order list, and a new chat could not find an order | Fixed. `GET /api/orders` and lookup across the user's chats | conversation.test.mjs |
 | N8 | `query: "spicy"` found nothing over MCP | Fixed | mcp.mjs, rehearsal task 4 |
 | N9 | An extra `restaurant_id` was refused | Accepted and checked. A wrong one is `restaurant_mismatch` | mcp.mjs, rehearsal task 2 |
@@ -192,7 +509,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Real model: change of kitchen with `replace_cart`, voice. Memory, a trade-off, a Hinglish order and scope were each seen once in R1 | Quota, and the features of phase 8 | P8, P9 |
 | Core benchmark scenarios on GPT-OSS 120B after P6c | About 15 Groq requests, on another day than the full run | P9 |
 | `@cf/openai/gpt-oss-120b` as fallback. Its data terms fit, its quality is unproven. Production fallback stays off until it passes and the developer approves | Cloudflare allowance, resets 05:30 IST | P9, optional |
-| **Rotate the Neon password.** Pending security maintenance, not done ([steps](RELEASE.md#old-start-up-log-and-credentials)) | The developer, in Neon and Render | P10 |
+| Rotation of the database credential ([how](RELEASE.md#old-start-up-log-and-credentials)) | The developer, in Neon and Render | P10 |
 | Zero data retention in the Groq console | A setting only the developer can change | P10 |
 | Hinglish refusal and one injected restaurant with the production model on Render | Quota | P9 |
 | The 15 additional scenarios and all eight injection restaurants, reported separately | Runner has S1 and S2 only | P9 |
@@ -200,20 +517,25 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Always-on hosting or keep-alive. An idle instance answered 502 or took 20 to 30 s | Developer's decision, may cost money | P10 |
 | Independent review of source and authenticated behaviour since P3 | A second reviewer | P10 |
 | Three of 12 smoke runs on `b6c2e71` failed while connecting, at the token or MCP initialization step. The next 193 requests to those endpoints and six more smoke runs passed. On 23 December 40 of 40 connections and two more smoke runs passed. Cause unknown, the script hid the error then and names it now | A repeat, or clean runs from another network | P10 |
+| Pilot of 9B with the real model, at most 20 requests | The owner's acceptance, then approval | P9 |
+| Pause, resume and voices on real devices, English and Hindi | A device | P10 |
+| Migrations 0009 to 0014 on a copy of production, then on Neon | Approval | P10 |
 | Safe demo logins for judges | P7 signup screens | P10 |
 | Answer text before the provider has finished. Not seen in P7.3D. Report buffering as it is and never weaken a check for it | A real run | P10 |
 | Whether an old credential was ever exposed in a log or in the history, without printing it | The release | REL-1 |
 | "Veg biryani" kept as a limit with the real model | Seen in R1d on 25 December: the model asked for "nonveg", the server searched with "veg" | Done |
 | A choice A, B or C was lost after a bare "yes", and the letter could put another dish into the cart ([R1c](EVALUATION.md#vegetarian-food-stays-vegetarian-gate-r1c-25-december)) | Corrected on 25 December: `tests/choices.test.mjs`, 403 server tests passed, none skipped, and 113 of 113 in Chrome. Real model: gate R1d | REL-1 |
-| A table by the model is shown as plain lines with bars (R1b) | A small change of the page | P10 |
+| A table by the model is shown as plain lines with bars (R1b) | Drawn as a table since 8E.1B | Done |
 | The model asks whether to include vegetarian dishes that were asked for (R1, case R7, not seen in R1b) | The developer's decision | P10 |
-| Migrations, build and all suites on the release candidate | Done on this computer, on GitHub and, for the migrations, on Neon on 25 December. Render is open | REL-1 |
+| Migrations, build and all suites on the release candidate | Done on this computer, on GitHub, Neon and Render on 25 December | Done |
+| **A false "cheapest" in a reason.** "The cheapest large dosa" at ₹231, while a large one costs ₹184 (live, 25 December) | A correction of the check of superlatives | P10 |
+| A Hinglish search with the model on the live site. Refused by Groq (429) on 25 December, probably its limit for a minute | A real-model run, with approval | P10 |
 
 ### Risks and deferred improvements (P7.1D)
 
 | Item | Kind |
 |---|---|
-| Migrations 0006, 0007 and 0008 and Render's build command must come before the push | Release blocker, steps in [RELEASE](RELEASE.md) |
+| Migrations 0006, 0007 and 0008 and Render's build command had to come before the push | Done on 25 December |
 | Since `b216713`, one order has run with a real model, on this computer | P7.2 once, and the 40 intents in P7.3 |
 | The four findings of P7.2 | Corrected and TESTED in correctness.test.mjs, conversation.test.mjs and correctness.spec.ts (P7.2B). A real model has not confirmed them |
 | The check on allergen wording knows many phrases, not all. A new one could pass | Accepted limit. P7.3 marked every reply with a separate pattern and found none. Two more families of wording were found and closed in the release check of 25 December |
@@ -250,7 +572,7 @@ One list of everything still open. A row leaves only with evidence in [CHANGELOG
 | Item | Where |
 |---|---|
 | Migrations 0006, 0007 and 0008 on Neon, done on 25 December | P7.4 |
-| Render's build command | P7.4 |
+| Render's build command, works since the deployment of 25 December | P7.4 |
 | Answer text streamed by Groq itself, and 13 real-model cases | Done in P7.3D. Text shown before the provider has finished was not seen |
 | Addresses are compared with the city in the browser only | Closed in P7.4A |
 | `POST /api/eval/token` has no rate limit and its users are never cleaned up | Closed in P7.4A |
@@ -289,7 +611,7 @@ Checked on 23 December. The code for every row is on branch `p7-web`. The rows m
 | Serving the site and security headers | Built: `server/web.ts` |
 | Browser checks in CI | Job `browser` passed at its first run on GitHub, 25 December ([pull request 1](https://github.com/dhanushgowdars/nivaala/pull/1)) |
 | Migrations 0006, 0007 and 0008 on Neon | **Done on 25 December**, 3.6 s, old rows identical, the old release works with them ([RELEASE](RELEASE.md#release-in-this-order)) |
-| Render build command | **Open.** `npm run build` now needs the development packages (Vite) at build time |
+| Render build command | **Works.** The deployed release has its pages |
 
 ## Agent and bonus decisions after P2
 
@@ -300,7 +622,7 @@ Support English and Hinglish only. Politely explain the supported languages for 
 3. Add voice ordering with speech input and output, retaining explicit confirmation.
 4. Consider simplified shared-link group orders only after all mandatory functionality is complete and time permits.
 
-Contextual rankers may reorder only the exact items from commerce eligibility. Keep alternatives separate and revalidate selections against availability, diet, allergens and spending limits. Weather, speech and group ordering remain future work.
+Contextual rankers may reorder only the exact items from commerce eligibility. Keep alternatives separate and revalidate selections against availability, diet, allergens and spending limits. Weather (8E.3), speech (8D.2) and group ordering (8E.4) follow this.
 
 ## Feature checklist
 
@@ -330,24 +652,29 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | The way back | Scoring, P7.2C | TESTED in discovery.spec.ts, also with slow lists | Same search, filters and place | Real phone |
 | Address and city | Scoring, P7.2C | TESTED in accounts.test.mjs, web-logic.test.mjs and discovery.spec.ts | A named other city is asked about, a move keeps no old street | — |
 | Same-dish comparison | Signature, P7 | TESTED. Lowest price, fastest and highest rated are marked, with the difference to each. Says that portion sizes are not listed | Prices, times and ratings side by side per kitchen. P7.1B: aligned cards, one row per fact, and the difference as marks such as "₹44 less", with its cost. P7.1C: links keep the chosen dish and going back keeps it, every tab tested in final.spec.ts | Portion sizes are not in the data |
-| F5 Meal combinations and budget optimization | Bonus, 8E-M | PLANNED. DEFERRED until 25 December | One kitchen, total within limits, no serving claims | All |
+| F5 Meal combinations and budget optimization | Bonus, 8E-M | TESTED: meals.test.mjs, mealcart.test.mjs, meals.spec.ts | One kitchen, total within limits, no serving claims | Real model, real devices |
 | Agent boundaries | Scoring, P6, P8 | TESTED in scope.test.mjs, scope.spec.ts, conversation, genie and consent tests | Off-topic, secrets and injected text redirected. Mixed messages keep their food part. An interruption approves and changes nothing | Off-topic and mixed messages, and injection kitchens, on the real model (P9) |
-| G1 Streaming and visible tools | Signature, P6c, P7 | API LIVE VERIFIED. Page TESTED | Steps shown are the server's own records, with real durations | Behind Render's proxy |
+| G1 Streaming and visible tools | Signature, P6c, P7 | API and page LIVE VERIFIED on 25 December | Steps shown are the server's own records, with real durations | Behind Render's proxy |
 | G2 Preference memory and "Your usual" | Signature, P7, 8C | TESTED: memory.test.mjs, memory.spec.ts. From delivered orders only, "Order again" TESTED | Absent for new users, explained when it counts, off and reset by the person, no limit loosened, nothing added or ordered | Real model (P9) |
-| G3 Live tracking | Signature, P7, 8B | TESTED on the order page and inside Genie: tracking.test.mjs, tracking.spec.ts | Changes appear without a reload or a question, once, for the owner only | Behind Render's proxy |
+| G3 Live tracking | Signature, P7, 8B | LIVE VERIFIED on 25 December on the order page and inside Genie: tracking.test.mjs, tracking.spec.ts | Changes appear without a reload or a question, once, for the owner only | Behind Render's proxy |
 | Persistent preferences | Signature, P7 | TESTED: profile lasts, order limits follow the user, not one chat | Survives sign-out and a new conversation | — |
 | Budget remaining | Signature, P7 | TESTED | Live, and shown once | — |
 | Hinglish | Bonus, P6 | Search, edit, preview and consent LIVE VERIFIED by API. 8D.1: whole order, spellings, limits, trade-offs, memory and consent TESTED through the API in hinglish-order.test.mjs | Whole order in Hinglish, in the browser | Browser test, real model (P9) |
 | Voice | Bonus, P7, 8D.2 | TESTED with a stand-in recogniser and stand-in voices: states, errors, editing, doubtful speech, stopping, no speech support (voice.spec.ts in Chrome, Firefox and WebKit, voice.test.mjs). Level bars TESTED with a real audio signal | Words are read back and sent only when the person presses Send. Doubtful speech is never a yes | Real microphone and phone, how each voice sounds |
 | Time of day | Bonus, P7, 8D.3 | TESTED: daytime.test.mjs with a fixed clock, voice.spec.ts on a device in another time zone. Home and Genie use the city's time | Order changes, eligibility does not, and it is explained only when it did | Real model (P9) |
-| Weather | Bonus, 8E-W | PLANNED | Open-Meteo by city, cached, falls back to time of day | All |
-| Group ordering by link | Bonus, 8E-G | PLANNED | Two people, expiring link, everyone's allergies apply, host checks out | All |
+| Kinds of food, meals and variety | Scoring, 8E.1A | TESTED: taxonomy.test.mjs, craving.test.mjs on the official catalogue in six cities | Relevant to the request, several kinds, no limit loosened | Real model (P9) |
+| Budget for looking and for the order | Scoring, 8E.1A | TESTED: state.test.mjs, intelligence.spec.ts | Looking never narrows the site, an order keeps its limit | Real model (P9) |
+| Names, safe replies, live cart card, voice by language | Scoring, 8E.1B | TESTED: presentation.spec.ts, web-logic.test.mjs, accounts.test.mjs | Nothing raw, nothing invented, checkout only on request | Real devices |
+| Provider limits | Reliability, 8E.1B | TESTED: fallback.test.mjs | No request while a pause runs, at most 9 in a message, no change made twice | Real Groq |
+| Weather | Bonus, 8E-W | TESTED: weather.test.mjs, weatherchat.test.mjs, weather.spec.ts | Open-Meteo by city, cached, falls back to time of day | From Render, real model, real devices |
+| Group ordering by link | Bonus, 8E-G | TESTED: groups.test.mjs, groups.spec.ts | Two people, expiring link, everyone's allergies apply, host checks out | Neon migration, live site, real devices |
+| Group planning | Bonus, 8E-G | TESTED: group-planning.test.mjs, groups.spec.ts | Three people with different limits, plans compared, suggestions answered, host approves | Neon migration, live site, real devices |
 | Unified "Why Genie chose this" | Signature, X-01 | PROPOSED | See [remaining work](#remaining-work), as for all X rows | Decision |
-| Smart repeat of a previous meal | Optional, X-02 | PROPOSED | | Decision |
-| Improved safety receipt | Optional, X-03 | PROPOSED | | Decision |
-| Surprise me | Optional, X-04 | PROPOSED | | Decision |
-| Multi-kitchen meal planning | Stretch, X-05 | PROPOSED, stretch | | Decision |
-| A cart for each kitchen | Future, X-06 | DEFERRED | | Explicit approval |
-| Checkout across kitchens | Future, X-07 | DEFERRED | | Explicit approval |
+| Smart repeat of a previous meal | Optional, X-02 | TESTED | tests/smart.test.mjs, smart.spec.ts, [8F](#advanced-intelligence-8f) | Review |
+| Safety receipt | Optional, X-03 | TESTED | The same. Migration 0012 on Neon at release | Review |
+| Surprise me | Optional, X-04 | TESTED | The same | Review |
+| Multi-kitchen meal planning | Stretch, X-05 | TESTED | tests/plan*.test.mjs, plan.spec.ts, [8G](#multi-kitchen-planning-8g) | Review |
+| A cart for each kitchen | X-06, replaced by meal plans in 9B | DONE differently | `tests/mealplans.test.mjs` | |
+| Checkout across kitchens | X-07, one plan with an order for each kitchen in 9B | TESTED | `tests/mealplans.test.mjs` | |
 
 Before closing P9, report official intent results separately from these feature checks. Keep optional cuts explicit and preserve mandatory M1–M6.

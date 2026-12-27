@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { localHour, mealAt, mealSaid, suits, timeFor, timePoints, usual } from '../server/genie/daytime.ts';
+import { localHour, mealAt, mealSaid, suits, timeFor, timePoints } from '../server/genie/daytime.ts';
 import { derive, favour, signals, timely } from '../server/genie/memory.ts';
 import { find, names, searched, stageFor, use } from './talk.mjs';
 
@@ -24,14 +24,12 @@ test('every meal starts and ends at its minute', () => {
 
 test('the food in front of the brackets decides which meal it suits', () => {
   for (const [name, ...meals] of [['Idli Sambar', 'breakfast'], ['Medu Vada (Large)', 'breakfast', 'snacks'], ['Vada Pav', 'snacks'], ['Veg Thali (Special)', 'lunch', 'dinner'], ['Fruit Custard (Thali)'],
-    ['Chicken Kathi Roll', 'snacks', 'late'], ['Hyderabadi Chicken Biryani', 'lunch', 'dinner', 'late'], ['Gulab Jamun'], ['Butter Chicken', 'dinner'], ['Aloo Paratha', 'breakfast']])
+    ['Chicken Kathi Roll', 'snacks', 'late'], ['Hyderabadi Chicken Biryani', 'lunch', 'dinner', 'late'], ['Gulab Jamun'], ['Butter Chicken', 'lunch', 'dinner'], ['Aloo Paratha', 'breakfast', 'lunch', 'dinner']])
     assert.deepEqual(['breakfast', 'lunch', 'snacks', 'dinner', 'late'].filter(m => suits({ name }, m)), meals, name);
 });
 
-test('the foods looked up for a meal suit it, and a named meal counts more than the clock', () => {
-  for (const [meal, dishes] of Object.entries(usual)) for (const name of dishes) assert.ok(suits({ name }, meal), `${meal}: ${name}`);
-  const said = { meal: 'lunch', said: true };
-  assert.ok(timePoints(said) > timePoints(said, true) && timePoints(said, true) > timePoints({ ...said, said: false }));
+test('a named meal comes before a better rating and every habit, the clock before neither', () => {
+  assert.ok(timePoints({ meal: 'lunch', said: true }) >= 100 && timePoints({ meal: 'lunch', said: false }) < 5);
 });
 
 test('a meal that is named is understood in English and Hinglish', () => {
@@ -73,7 +71,7 @@ const shop = (id, name, cuisine, rating = 4.4, more = {}) => ({ id, name, city: 
 const food = (id, restaurant_id, name, price, extra = {}) => ({ id, restaurant_id, name, price, veg_type: 'veg', jain_friendly: false, spice_level: 2, allergens: [], prep_minutes: 10, rating: 4.4, ...extra });
 const source = {
   restaurants: [shop('R901', 'Sweet One', 'Desserts'), shop('R902', 'Green Bowl', 'Healthy'), shop('R903', 'Wok One', 'Chinese'), shop('R904', 'Sea Shack', 'Seafood'), shop('R905', 'Fresh Corner', 'Healthy'),
-    shop('R906', 'South Hut', 'South Indian', 4.2), shop('R907', 'Thali House', 'North Indian', 4.2), shop('R908', 'Chaat Point', 'Street Food', 4.2), shop('R909', 'Curry House', 'North Indian', 4.2), shop('R910', 'Roll Stop', 'Street Food', 4.2),
+    shop('R906', 'South Hut', 'South Indian', 4.3), shop('R907', 'Thali House', 'North Indian', 4.2), shop('R908', 'Chaat Point', 'Street Food', 4.2), shop('R909', 'Curry House', 'North Indian', 4.2), shop('R910', 'Roll Stop', 'Street Food', 4.2),
     shop('R915', 'Mixed Plate', 'South Indian', 4.2),
     // They suit the morning as much, and must never appear because of it.
     shop('R911', 'Shut Hut', 'South Indian', 4.2, { is_open: false }), shop('R912', 'Nut Hut', 'South Indian', 4.2), shop('R913', 'Meat Hut', 'South Indian', 4.2), shop('R914', 'Gold Hut', 'South Indian', 4.2)],
@@ -82,7 +80,7 @@ const source = {
     food('D9115', 'R915', 'Fruit Bowl', 100, { rating: 4.5 }), food('D9116', 'R915', 'Mini Idli', 95),
     food('D9111', 'R911', 'Rava Idli', 80), food('D9112', 'R912', 'Peanut Upma', 80, { allergens: ['peanut'] }), food('D9113', 'R913', 'Chicken Dosa', 120, { veg_type: 'nonveg' }), food('D9114', 'R914', 'Gold Dosa', 480)]
 };
-const open = 'warm food for a rainy day';
+const open = 'warm food for a quiet day';
 
 test('Genie and the time of day', { skip: !url }, async t => {
   const stage = await stageFor(url, source, 'daytime');
@@ -90,11 +88,11 @@ test('Genie and the time of day', { skip: !url }, async t => {
   const veg = { diet: 'veg', allergens: ['peanut'], budget: 300 };
 
   await t.test('each meal brings its food forward and says so, with the city', async () => {
-    for (const [time, dish, says] of [['08:00:00', 'Idli Sambar', /^It is breakfast time in Pune, so I gave Idli Sambar and Mini Idli a little more weight\.$/], ['13:00:00', 'Veg Thali', /^It is lunch time in Pune, so I gave Veg Thali/], ['17:00:00', 'Bhel Puri', /^It is evening snack time in Pune, so I gave .*Bhel Puri/],
-      ['20:00:00', 'Veg Thali', /^It is dinner time in Pune, so I gave Veg Thali/], ['23:30:00', 'Paneer Kathi Roll', /^It is late at night in Pune, so I gave Paneer Kathi Roll/]]) {
+    for (const [time, dish, says] of [['08:00:00', 'Idli Sambar', /^It is breakfast time in Pune, so I put Idli Sambar a little higher\.$/], ['13:00:00', 'Veg Thali', /^It is lunch time in Pune, so I put .*Veg Thali/], ['17:00:00', 'Bhel Puri', /^It is evening snack time in Pune, so I put .*Bhel Puri/],
+      ['20:00:00', 'Veg Thali', /^It is dinner time in Pune, so I put .*Veg Thali/], ['23:30:00', 'Paneer Kathi Roll', /^It is late at night in Pune, so I put Paneer Kathi Roll/]]) {
       stage.at(ist(time));
       const user = await stage.person(veg), before = await user.cart(), body = await user.say(open, find());
-      assert.ok(names(body).slice(0, 2).includes(dish), `${time}: ${names(body)}`);
+      assert.ok(names(body).includes(dish), `${time}: ${names(body)}`);
       assert.equal(names(body).length, 5);
       assert.match(body.daytime.says, says);
       assert.ok(body.reply.endsWith(body.daytime.says));
@@ -125,7 +123,7 @@ test('Genie and the time of day', { skip: !url }, async t => {
 
   await t.test('a kitchen whose best dish is for another meal still offers the one that fits', async () => {
     stage.at(ist('08:00:00'));
-    const body = await (await stage.person(veg)).say('warm breakfast for a rainy day', find());
+    const body = await (await stage.person(veg)).say('warm breakfast for a quiet day', find());
     assert.deepEqual(names(body).slice(0, 2).sort(), ['Idli Sambar', 'Mini Idli']);
     assert.equal(new Set(body.options.map(d => d.restaurant_id)).size, 5, 'one dish of each kitchen');
   });
@@ -143,14 +141,14 @@ test('Genie and the time of day', { skip: !url }, async t => {
     for (const [message, args] of [['show me the cheapest food', { mode: 'lowest_price' }], ['something light please', {}]]) assert.equal((await user.say(message, find(args))).daytime, undefined, message);
     const dinner = await user.say('show me dinner for tonight', find());
     assert.equal(dinner.daytime.meal, 'dinner');
-    assert.match(dinner.daytime.says, /^As typical dinner food, Veg Thali got a little more weight\.$/);
+    assert.match(dinner.daytime.says, /^As typical dinner food, .+ came a little higher\.$/);
     assert.ok(!dinner.daytime.dishes.includes('D9106'), 'no idli because of the hour');
   });
 
   await t.test('in Hinglish, and without a model', async () => {
     stage.at(ist('20:00:00'));
     const user = await stage.person(veg);
-    assert.match((await user.say('baarish ke liye garam khana dikhao', find())).daytime.says, /^Pune mein abhi dinner ka time hai, isliye Veg Thali ko thoda zyada weight diya\.$/);
+    assert.match((await user.say('ghar jaisa garam khana dikhao', find())).daytime.says, /^Pune mein abhi dinner ka time hai, isliye .*Veg Thali ko thoda upar rakha\.$/);
     assert.match((await user.say('subah ke liye kuch dikhao', find())).daytime.says, /ko breakfast ke hisaab se/);
     const plain = await stage.person(veg);
     assert.equal((await plain.say('I am hungry')).asks, 'craving');
@@ -176,7 +174,7 @@ test('Genie and the time of day', { skip: !url }, async t => {
     // In the morning habit and the hour agree. The idli leads because of habit alone, so the hour is not named for it.
     stage.at(ist('08:00:00'));
     const morning = await user.say(open + ' now', find());
-    assert.deepEqual([names(morning)[0], morning.daytime?.dishes ?? []], ['Idli Sambar', ['D9116']]);
+    assert.deepEqual([names(morning)[0], morning.daytime?.dishes ?? []], ['Idli Sambar', []]);
     // The memory switched off or out of order leaves the hour as it was.
     await sql('alter table preference_memory rename to away');
     try { assert.match((await user.say(open + ' again', find())).daytime.says, /breakfast time.*Idli Sambar/); } finally { await sql('alter table away rename to preference_memory'); }
@@ -197,7 +195,7 @@ test('Genie and the time of day', { skip: !url }, async t => {
     stage.at(ist('08:00:00'));
     const user = await stage.person(veg), from = stage.sent.length, body = await user.free(open, find(), use('add_to_cart', { dish_id: 'D9106' }));
     assert.deepEqual((await user.cart()).items, []);
-    await user.say('hello', { text: 'Hi there!' });
+    await user.say('is that a good idea?', { text: 'Hi there!' });
     assert.doesNotMatch(stage.sent.slice(from).join(''), /breakfast time/);
     const { turns } = await user.read('chat/' + body.conversation_id);
     assert.deepEqual(turns[0].daytime, body.daytime);

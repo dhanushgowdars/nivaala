@@ -27,6 +27,9 @@ const recent = (db: NodePgDatabase, id: string, limit: number, food = false) => 
     What the hour did is left out too: at the next message it may be another. */
 const forget = ({ reply, memory, daytime }: TurnResult) => [memory, daytime].reduce((text, why) => why ? text.replace(why.says, '').trim() || 'Okay.' : text, reply);
 
+/** A deleted conversation is empty and belongs to nobody's list. Its row stays only while its calls to a model still count, see remove(). */
+const there = sql`not (${conversations.state} ? 'deleted')`;
+
 export function conversationStore(db: NodePgDatabase, userId: string) {
   async function begin(input: Incoming, keeps: boolean, retry = true): Promise<Begin> {
     try {
@@ -41,7 +44,7 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
         }
         const [row] = await tx.select({ state: conversations.state, pending: conversations.pending,
           lastTurn: conversations.lastTurn, busy: sql<boolean>`coalesce(${conversations.leaseUntil} > now(), false)` })
-          .from(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, userId))).for('update');
+          .from(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, userId), there)).for('update');
         if (!row) return { kind: 'not_found' };
         // Read again under the lock. A parallel copy of this turn may have finished meanwhile.
         const [turn] = await tx.select().from(turns).where(mine);
@@ -102,26 +105,53 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
     async read(id: string) {
       const [row] = await db.select({ lastTurn: conversations.lastTurn, pending: conversations.pending,
         busy: sql<boolean>`coalesce(${conversations.leaseUntil} > now(), false)` }).from(conversations)
-        .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
+        .where(and(eq(conversations.id, id), eq(conversations.userId, userId), there));
       if (!row) return;
       const items = (await recent(db, id, 50)).reverse();
       return { conversation_id: id, last_turn: row.lastTurn, busy: row.busy,
         awaiting_approval: !!row.pending && Date.parse(row.pending.expires) > Date.now(),
         turns: items.map(({ id, message, createdAt, result }) => {
-          const { reply, kind, asks, language, options, approval, order, tradeoff, memory, daytime } = result!;
-          return { turn_id: id, message, reply, at: createdAt, kind, asks, language, options, approval, order, tradeoff, memory, daytime };
+          // Everything a page draws, as it was then. What the server keeps for itself, the cart of that moment and the technical records stay out.
+          const { trace: _, usage: __, cart: ___, awaiting_approval: ____, ...shown } = result!;
+          return { turn_id: id, message, at: createdAt, ...shown };
         }) };
+    },
+    /** Deletes a conversation of this person with everything said in it, and nothing else: the cart, orders, profile and memory are not kept here.
+     * spend() counts the calls of the last 24 hours in these rows, so a deletion must not hand out calls that were already used. Rows
+     * that still count stay behind without a word of what was said, and go at the next deletion after that. */
+    async remove(id: string): Promise<'deleted' | 'not_found' | 'busy'> {
+      return db.transaction(async tx => {
+        const [row] = await tx.select({ busy: sql<boolean>`coalesce(${conversations.leaseUntil} > now(), false)` }).from(conversations)
+          .where(and(eq(conversations.id, id), eq(conversations.userId, userId), there)).for('update');
+        if (!row) return 'not_found';
+        // The turn that is running would lose its place to write to.
+        if (row.busy) return 'busy';
+        await tx.delete(turns).where(and(eq(turns.conversationId, id), sql`(${turns.modelCalls} = 0 or ${turns.createdAt} <= now() - interval '24 hours')`));
+        await tx.update(turns).set({ message: '', journal: [], result: null }).where(eq(turns.conversationId, id));
+        await tx.update(conversations).set({ state: sql`'{"deleted":true}'::jsonb`, pending: null, lastTurn: null, lease: null, leaseUntil: null }).where(eq(conversations.id, id));
+        await tx.delete(conversations).where(and(eq(conversations.userId, userId), sql`${conversations.state} ? 'deleted'`,
+          sql`not exists (select 1 from ${turns} where ${turns.conversationId} = ${conversations.id} and ${turns.createdAt} > now() - interval '24 hours')`));
+        return 'deleted';
+      });
     },
     /** Reserves one model call before it is made, so retries, crashes and other processes on this database all count.
      * The window rolls over 24 hours, which holds for providers that refill gradually and for those that reset daily.
-     * Calls recorded before providers were told apart count against every provider. */
-    async spend(turnId: string, ceiling: number, provider: string) {
+     * Calls recorded before providers were told apart count against every provider.
+     * fair: one person gets at most `share` of the calls, and the last `kept` ones are left for evaluation users, who have no share of
+     * their own because a run of the sample intents needs many calls. This makes use fair between people. It does not stop somebody who
+     * makes new identities, for which there are the limits by network in routes/chat.ts and the ceiling itself. */
+    async spend(turnId: string, ceiling: number, provider: string, fair?: { share: number, kept: number }): Promise<true | 'limit' | 'share'> {
       return db.transaction(async tx => {
         await tx.execute(sql`select pg_advisory_xact_lock(730100)`);
-        const [used] = await tx.select({ total: sql<number>`coalesce(sum(${turns.modelCalls} - coalesce((
-          select sum(c.value::int) from jsonb_each_text(${turns.providerCalls}) c where c.key <> ${provider}), 0)), 0)::int` }).from(turns)
+        const calls = sql`${turns.modelCalls} - coalesce((select sum(c.value::int) from jsonb_each_text(${turns.providerCalls}) c where c.key <> ${provider}), 0)`;
+        const [used] = await tx.select({ total: sql<number>`coalesce(sum(${calls}), 0)::int`, own: sql<number>`coalesce(sum(${calls}) filter (where ${turns.userId} = ${userId}), 0)::int`,
+          evaluation: sql<boolean>`exists(select 1 from users u where u.id = ${userId} and u.evaluation_until is not null)` }).from(turns)
           .where(sql`${turns.createdAt} > now() - interval '24 hours'`);
-        if (used!.total >= ceiling) return false;
+        if (used!.total >= ceiling) return 'limit';
+        if (fair && !used!.evaluation) {
+          if (used!.own >= fair.share) return 'share';
+          if (used!.total >= ceiling - fair.kept) return 'limit';
+        }
         await tx.update(turns).set({ modelCalls: sql`${turns.modelCalls} + 1`,
           providerCalls: sql`${turns.providerCalls} || jsonb_build_object(${provider}::text, coalesce((${turns.providerCalls} ->> ${provider})::int, 0) + 1)` }).where(and(eq(turns.userId, userId), eq(turns.id, turnId)));
         return true;
@@ -131,7 +161,7 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
     async list() {
       const first = sql<string>`(select t.message from turns t where t.conversation_id = conversations.id order by t.created_at limit 1)`;
       const rows = await db.select({ id: conversations.id, title: first, updated: conversations.updatedAt }).from(conversations)
-        .where(eq(conversations.userId, userId)).orderBy(desc(conversations.updatedAt)).limit(20);
+        .where(and(eq(conversations.userId, userId), there)).orderBy(desc(conversations.updatedAt)).limit(20);
       return rows.map(r => ({ conversation_id: r.id, title: (r.title ?? '').slice(0, 80), updated_at: r.updated }));
     }
   };

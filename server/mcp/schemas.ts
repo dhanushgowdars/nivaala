@@ -50,17 +50,20 @@ const line = z.strictObject({
   dish_id: dishId, name: text, restaurant_id: restaurantId, restaurant_name: text, quantity: count,
   unit_price: amount, line_total: amount, ...ingredients, conflicts: z.array(text)
 });
+const group = z.strictObject({ id: z.uuid(), people: count });
 const basket = z.strictObject({
   items: z.array(line), version: count, total: amount, budget: amount, remaining: amount,
   excess: amount, valid: flag, conflicts: z.array(text), additional_approval_required: flag,
   // Limits the person stated for this order, on top of the saved profile. Absent when there are none.
   order_limits: z.strictObject({ allergens: z.array(text), diet: evaluation.shape.diet.optional(),
-    max_total: amount.optional(), max_dish_price: amount.optional() }).optional()
+    max_total: amount.optional(), max_dish_price: amount.optional() }).optional(),
+  // Only for a cart that the host of a group order filled from the website. Its dishes were checked for the people who eat them.
+  group: group.optional()
 });
 export const cartResult = z.strictObject({ cart: basket });
 const summary = {
   restaurant: z.strictObject({ id: restaurantId, name: text }),
-  destination: z.strictObject({ city: evaluation.shape.city, source: eta.shape.origin }), eta
+  destination: z.strictObject({ city: evaluation.shape.city, source: eta.shape.origin }), eta, group: group.optional()
 };
 const status = z.enum(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']);
 const order = z.strictObject({

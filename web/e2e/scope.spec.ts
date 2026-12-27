@@ -16,6 +16,7 @@ test('a question about something else is turned down, and the order waits exactl
     await ask(page, question);
     const turn = page.locator('.turn').last();
     await expect(turn).toContainText(/only help with food and orders|sirf khane aur orders/);
+    if (await turn.locator('.trace').count()) { await turn.locator('.trace summary').click(); const more = turn.getByRole('button', { name: 'Show technical details' }); if (await more.count()) await more.click(); }
     await expect(turn.locator('.trace code').filter({ hasNotText: 'view_cart' })).toHaveCount(0);
     await expect(place).toHaveCount(1);
   }
@@ -40,7 +41,7 @@ test('the food in a mixed message is served, and the choice between limits survi
   await expect(page.locator('.turn').last()).toContainText('I can only help with food and orders here.');
   await expect(ways.locator('article')).toHaveCount(2);
   await expect(page.locator('.turn').last().locator('.say').first()).not.toContainText('A. ');
-  expect((await call(page, 'limits')).body.order.max_total).toBe(99.99);
+  await expect(page.locator('.taste')).toContainText('Under ₹100');
   await ways.getByRole('button', { name: 'Raise the price limit to ₹120' }).click();
   await expect(page.locator('.turn').last().locator('.lead')).toContainText('₹120');
   expect((await call(page, 'cart')).body.cart.items).toEqual([]);

@@ -4,9 +4,10 @@ import type { Dish } from './types.js';
 // Which dish Genie names when a person asks it to choose, and which order a list has to be in when they said what matters.
 // Every reason is a comparison of recorded prices, times and ratings, so it can be checked.
 
-export type Order = 'fastest' | 'lowest_price' | 'highest_rated';
+/** best_value: rating for each rupee, as the search tool counts it. The reply says that this is what it means. */
+export type Order = 'fastest' | 'lowest_price' | 'highest_rated' | 'best_value';
 const scores: Record<Order | 'spiciest' | 'mildest', (d: Dish) => number> = {
-  fastest: d => -(d.minutes ?? Infinity), lowest_price: d => -d.price, highest_rated: d => d.rating ?? 0, spiciest: d => d.spice, mildest: d => -d.spice
+  fastest: d => -(d.minutes ?? Infinity), lowest_price: d => -d.price, highest_rated: d => d.rating ?? 0, best_value: d => (d.rating ?? 0) / d.price, spiciest: d => d.spice, mildest: d => -d.spice
 };
 const best = (dishes: Dish[], order: keyof typeof scores) => Math.max(...dishes.map(scores[order]));
 
@@ -29,7 +30,7 @@ export function decide(dishes: Dish[], order?: Order, named?: Dish) {
 /** What this dish alone is best at among these, what matters to the person first. */
 export function strengths(dish: Dish, dishes: Dish[], order?: Order) {
   const others = dishes.filter(d => d.id !== dish.id);
-  return (['highest_rated', 'lowest_price', 'fastest'] as const).filter(o => others.length && others.every(d => scores[o](dish) > scores[o](d)))
+  return (['highest_rated', 'lowest_price', 'fastest', ...(order === 'best_value' ? ['best_value' as const] : [])] as const).filter(o => others.length && others.every(d => scores[o](dish) > scores[o](d)))
     .sort((a, b) => Number(b === order) - Number(a === order));
 }
 
@@ -46,8 +47,16 @@ const city = Object.keys(origins).join('|');
 /** Places and amounts no answer has compared: a search sees some dishes, within this person's limits. */
 const everywhere = new RegExp(`\\b(?:in|across|around|throughout|all over) (?:the |all |all of )?(?:${city}|city|town|area|neighbou?rhood|menus?|catalogue|country|india)\\b|\\b(?:anywhere|available|nearby|around here|on offer)\\b|\\b(?:${city}|sheher|shehar) (?:mein|me|ka|ki|ke|bhar)\\b`, 'i');
 const beyond = /\b(?:cheaper|less expensive|faster|quicker|sooner|milder|spicier|(?:better|higher)[- ]rated) than (?:most|many|any|all|every\w*|(?:the )?(?:usual|average|other\w*|rest))\b/i;
+/** The best value there is for the whole search, not only among the listed dishes. A list holds one dish of a kitchen, so its cheapest is
+ * rarely the cheapest there is. */
+export type Record_ = Partial<Record<keyof typeof scores, number>>;
+/** "The cheapest of these" compares only what is on the list. */
+const among = /\b(?:of|among|from) (?:these|them|those|the (?:\w+ )?(?:listed|shown|options?|choices?|dishes|two|three|four|five|\d))\b|\b(?:in|inn?) ?(?:me|mein|sab)\b|\bon (?:the|this) list\b/i;
+/** What a text calls the most or the least of all, so it can be looked up. */
+export const ranked = (text: string) => superlatives.filter(([said]) => said.test(text)).map(([, by]) => by);
+export const scoreOf = (dish: Dish, by: keyof typeof scores) => scores[by](dish);
 /** The sentence ranks a dish higher than the recorded prices, times and ratings of `about` allow. own: the dishes it is about. */
-export function overstated(text: string, own: Dish[], about: Dish[]) {
+export function overstated(text: string, own: Dish[], about: Dish[], record?: Record_) {
   const claims = superlatives.flatMap(([said, by]) => {
     const m = said.exec(text), before = text.slice(0, m?.index);
     // "Not the cheapest" and "you asked for the cheapest" rank nothing.
@@ -55,7 +64,7 @@ export function overstated(text: string, own: Dish[], about: Dish[]) {
   });
   if (beyond.test(text)) return true;
   if (!claims.length || !own.length && /\?\W*$/.test(text)) return false;
-  return everywhere.test(text) || own.length > 0 && claims.some(by => about.length < 2 || !own.some(d => scores[by](d) >= best(about, by)));
+  return everywhere.test(text) || own.length > 0 && claims.some(by => about.length < 2 || !own.some(d => scores[by](d) >= best(about, by) && (among.test(text) || record?.[by] === undefined || scores[by](d) >= record[by])));
 }
 /** The text says something recorded about the dish that can stand as a reason. */
 export const reasoned = (text: string) => {

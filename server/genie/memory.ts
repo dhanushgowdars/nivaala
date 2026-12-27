@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { includesWords, words } from '../commerce/text.js';
 import { foodName } from '../commerce/search.js';
 import { orderItems, orders, preferenceMemory, restaurants } from '../db/schema.js';
 import { deliveredAfter } from '../orders/service.js';
+import { varied } from './craving.js';
 import type { Dish } from './types.js';
 import { clean } from './understand.js';
 
@@ -42,25 +43,33 @@ export function derive(all: Past[]): Learned {
 }
 export const knows = (l: Learned) => !!(l.cuisines.length || l.spice || l.dishes.length);
 
+/** The memory of several people at once, each worked out from their own orders only. A group plan asks for up to twelve, and always in three queries. */
+export async function memories(db: NodePgDatabase, users: string[]): Promise<Map<string, Memory>> {
+  const rows = new Map((await db.select().from(preferenceMemory).where(inArray(preferenceMemory.userId, users))).map(r => [r.userId, r]));
+  // Switched off, the orders are not even read.
+  const on = users.filter(id => rows.get(id)?.enabled ?? true);
+  // An order is delivered when its time has passed and nobody cancelled it, whether or not someone looked at it since.
+  const newest = db.$with('newest').as(db.select({ id: orders.id, user: orders.userId, cuisine: restaurants.cuisine,
+    place: sql<number>`(row_number() over (partition by ${orders.userId} order by ${orders.placed} desc, ${orders.id} desc))::int`.as('place') }).from(orders)
+    .leftJoin(preferenceMemory, eq(preferenceMemory.userId, orders.userId)).leftJoin(restaurants, sql`${restaurants.id} = ${orders.summary} -> 'restaurant' ->> 'id'`)
+    // What friends chose together says little about this person.
+    .where(and(inArray(orders.userId, on), isNull(orders.cancelled), isNull(orders.groupId), sql`${orders.placed} + make_interval(secs => ${deliveredAfter}) <= clock_timestamp()`,
+      sql`${orders.placed} > coalesce(${preferenceMemory.since}, '-infinity'::timestamptz)`)));
+  const past = on.length ? await db.with(newest).select().from(newest).where(lte(newest.place, span)).orderBy(newest.user, newest.place) : [];
+  const lines = past.length ? await db.select({ order: orderItems.orderId, detail: orderItems.detail }).from(orderItems).where(inArray(orderItems.orderId, past.map(o => o.id))) : [];
+  return new Map(users.map(id => {
+    const setting = { enabled: rows.get(id)?.enabled ?? true, since: rows.get(id)?.since ?? null };
+    if (!setting.enabled) return [id, { ...setting, ...nothing() }];
+    return [id, { ...setting, ...derive(past.filter(o => o.user === id).map(o => ({ cuisine: o.cuisine ?? undefined,
+      dishes: lines.filter(l => l.order === o.id).map(({ detail }) => ({ name: detail.name, spice: detail.spice_level })) }))) }];
+  }));
+}
+
 export function memoryService(db: NodePgDatabase, userId: string) {
   const mine = eq(preferenceMemory.userId, userId);
   const save = (data: { enabled?: boolean, since?: any }) => db.insert(preferenceMemory).values({ userId, ...data })
     .onConflictDoUpdate({ target: preferenceMemory.userId, set: { ...data, updatedAt: sql`now()` } });
-  async function read(): Promise<Memory> {
-    const [row] = await db.select().from(preferenceMemory).where(mine);
-    const setting = { enabled: row?.enabled ?? true, since: row?.since ?? null };
-    // Switched off, the orders are not even read.
-    if (!setting.enabled) return { ...setting, ...nothing() };
-    // An order is delivered when its time has passed and nobody cancelled it, whether or not someone looked at it since.
-    const past = await db.select({ id: orders.id, cuisine: restaurants.cuisine }).from(orders)
-      .leftJoin(restaurants, sql`${restaurants.id} = ${orders.summary} -> 'restaurant' ->> 'id'`)
-      .where(and(eq(orders.userId, userId), isNull(orders.cancelled), sql`${orders.placed} + make_interval(secs => ${deliveredAfter}) <= clock_timestamp()`,
-        sql`${orders.placed} > coalesce((select ${preferenceMemory.since} from ${preferenceMemory} where ${mine}), '-infinity'::timestamptz)`))
-      .orderBy(desc(orders.placed), desc(orders.id)).limit(span);
-    const lines = past.length ? await db.select({ order: orderItems.orderId, detail: orderItems.detail }).from(orderItems).where(inArray(orderItems.orderId, past.map(o => o.id))) : [];
-    return { ...setting, ...derive(past.map(o => ({ cuisine: o.cuisine ?? undefined,
-      dishes: lines.filter(l => l.order === o.id).map(({ detail }) => ({ name: detail.name, spice: detail.spice_level })) }))) };
-  }
+  const read = async (): Promise<Memory> => (await memories(db, [userId])).get(userId)!;
   return {
     read,
     async enable(enabled: boolean) { await save({ enabled }); return read(); },
@@ -74,11 +83,13 @@ const feel = / (?:spic\w*|mild\w*|hot|chill?i\w*|bland|teekh\w*|tikh\w*|mirch\w*
 
 export type Signals = Pick<Learned, 'cuisines' | 'spice' | 'dishes'>;
 /** What of the memory may count for this search. Whatever the person says now replaces what they usually do. */
+/** Food from several kitchens is about where it comes from. It asks for nothing new. */
+const apart = / (?:(?:two|three|2|3|several|multiple) (?:different |separate )?|different |separate |alag alag |do alag )(?:kitchens|restaurants|places|shops)(?: se)? | alag alag (?:kitchen|restaurant|jagah|dukaan\w*)(?: se)? /g;
 export function signals(l: Learned, query: Record<string, any>, message: string): Signals | undefined {
-  const text = ` ${clean(message)} `;
+  const text = ` ${clean(message)} `.replace(apart, ' ');
   if (fresh.test(text) || query.mode && query.mode !== 'best_match' || query.restaurant || query.restaurant_id) return;
   const heat = ['spice', 'min_spice', 'max_spice'].some(key => query[key] !== undefined) || feel.test(text);
-  const use: Signals = { cuisines: query.cuisine ? [] : l.cuisines, ...(l.spice && !heat ? { spice: l.spice } : {}),
+  const use: Signals = { cuisines: query.cuisine || query.category ? [] : l.cuisines, ...(l.spice && !heat ? { spice: l.spice } : {}),
     dishes: l.dishes.filter(d => !query.dish || includesWords(d.name, words(query.dish))) };
   return use.cuisines.length || use.spice || use.dishes.length ? use : undefined;
 }
@@ -91,14 +102,15 @@ export const matching = (d: Dish, use: Signals): Why => {
   return { ...(cuisine ? { cuisine } : {}), ...(spice ? { spice } : {}), ...(dish ? { dish } : {}) };
 };
 /** In the points of best_match, where ten are one star. All three together are less than a star and a half of ten, so a clearly better kitchen stays ahead. */
-const points = (w: Why) => (w.cuisine ? 6 : 0) + (w.spice ? 3 : 0) + (w.dish ? 5 : 0);
+export const points = (w: Why) => (w.cuisine ? 6 : 0) + (w.spice ? 3 : 0) + (w.dish ? 5 : 0);
 
-/** The order of best_match with extra points, one dish for each kitchen. */
-function ranked(pool: Dish[], extra: (d: Dish) => number, limit: number) {
+/** The order of best_match with extra points, with other kinds of food and other kitchens before the same again. */
+function ranked(pool: Dish[], extra: (d: Dish) => number, limit: number, first?: (d: Dish) => boolean) {
   const score = (d: Dish) => Math.round(10 * ((d.rating ?? 0) + (d.restaurant_rating ?? 0))) + extra(d);
-  const kitchens = new Set<string>();
-  return [...pool].sort((a, b) => score(b) - score(a) || (b.restaurant_rating ?? 0) - (a.restaurant_rating ?? 0) || (a.minutes ?? 0) - (b.minutes ?? 0) || a.price - b.price || a.id.localeCompare(b.id))
-    .filter(d => !kitchens.has(d.restaurant_id) && !!kitchens.add(d.restaurant_id)).slice(0, limit);
+  const all = [...pool].sort((a, b) => score(b) - score(a) || (b.restaurant_rating ?? 0) - (a.restaurant_rating ?? 0) || (a.minutes ?? 0) - (b.minutes ?? 0) || a.price - b.price || a.id.localeCompare(b.id));
+  // Food for the meal that was named fills the list. Anything else only joins when there is too little of it.
+  const own = first ? varied(all.filter(first), limit, false, true) : [];
+  return own.length > 2 ? own : [...own, ...varied(all.filter(d => !own.some(o => o.restaurant_id === d.restaurant_id || foodName(o.name) === foodName(d.name))), limit - own.length, false)];
 }
 /** The best of `pool` with that weight, and which of them are higher than in `usual`, the order without it. */
 export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number) {
@@ -109,8 +121,9 @@ export function favour(usual: Dish[], pool: Dish[], use: Signals, limit: number)
 }
 
 /** The time of day on top of that. `before` is the list without it, so a dish counts as moved by the time only when nothing else explains its place. */
-export function timely(before: Dish[], pool: Dish[], use: Signals | undefined, fits: (d: Dish) => boolean, weight: number, limit: number) {
-  const dishes = ranked(pool, d => (use ? points(matching(d, use)) : 0) + (fits(d) ? weight : 0), limit);
+export function timely(before: Dish[], pool: Dish[], use: Signals | undefined, fits: (d: Dish) => boolean, weight: number, limit: number,
+  /** What counts besides, for the weather on top of the time: its points, and what comes first in any case. */ also?: { extra: (d: Dish) => number, first?: (d: Dish) => boolean }) {
+  const dishes = ranked(pool, d => (use ? points(matching(d, use)) : 0) + (fits(d) ? weight : 0) + (also?.extra(d) ?? 0), limit, also?.first ?? (weight > 20 ? fits : undefined));
   const raised = dishes.filter((d, i) => { const was = before.findIndex(b => b.id === d.id); return fits(d) && (was < 0 || i < was); }).map(d => d.id);
   return raised.length ? { dishes, raised } : undefined;
 }

@@ -18,6 +18,8 @@ Signup returns 201 with id and normalized email. POST /api/auth/login takes only
 
 Latitude and longitude are optional at signup, but must be sent together. Without them the city's reference point is used and every ETA says `origin: city_reference`, which means approximate. With them the ETA says `profile`. A point that is nearer to another supported city, or more than about 130 km from this one, returns 400. Changing the city or the address without a new point returns to the reference point, so a location never stays behind in the old city. Changing the city without an address also clears the address (P7.2C), so an old street is never shown under a new city. An address sent in the same request is kept.
 
+`name` is an optional display name in the signup profile and in PATCH (8E.1B): 1 to 40 letters of any script, digits, spaces, dots, hyphens and apostrophes, beginning with a letter. `null` removes it, and GET leaves it out when there is none. `/api/eval/token` and MCP do not know it.
+
 GET /api/profile returns the profile shape above. PATCH /api/profile accepts a nonempty subset and returns the updated profile. Address is 1–500 trimmed characters. Latitude and longitude use signed degrees within ±90 and ±180. Budget is positive INR up to 21474836.47 with at most two decimals. Unknown fields and unsupported allergens fail validation. Moongfali and peanuts map to peanut. Tree nuts maps to tree_nut.
 
 **An address that names another city (P7.4A).** Signup and PATCH /api/profile answer 409 and save nothing when the address names a city other than the delivery city:
@@ -26,9 +28,13 @@ GET /api/profile returns the profile shape above. PATCH /api/profile accepts a n
 {"code":"address_city","names":"Mumbai","served":true,"error":"Nothing was saved. The address names Mumbai, and the delivery city is Pune. …"}
 ~~~
 
-If the person says the address is right, send the same body with `address_confirmed: true`. The yes is stored for exactly that address in that city, so a later change asks again. `{"address_confirmed":true}` alone confirms the saved address. Only the website session can do this, never an MCP token. A profile saved before this rule carries `address_names: {name, served}` until it is confirmed or corrected, and its previews and orders answer 409 `address_city` in REST, MCP and Genie. Other profile changes are not blocked. The check compares names in the text with a short list (`server/auth/place.ts`). It does not show that an address exists or lies in the city, and it misses places that are not in the list, streets, areas and PIN codes.
+No confirmation gets past this (9D). `address_confirmed` is still accepted, so older clients do not break, and it changes nothing: the address is corrected, or another delivery city is chosen. An address that was saved before that rule answers `address_city` at every preview and order, in REST, MCP and Genie, until it is corrected, and its profile carries `address_names: {name, served}`. Other profile changes are not blocked. The check compares names in the text with a short list (`server/auth/place.ts`). It does not show that an address exists or lies in the city, and it misses places that are not in the list, streets, areas and PIN codes.
+
+**Website and evaluator.** The site, its REST routes for an ordinary session and Genie also need a usable street address, else `address_missing`. A user of `POST /api/eval/token` and an assistant with a personal access key work with the city alone. No MCP tool has a new or required argument for an address.
 
 Errors use an error string with 400 invalid input, 401 invalid credentials or session, 403 missing mutation header, 409 duplicate email or address_city, 413 oversized body, 415 unsupported media, 429 throttled or 503 unconfigured database.
+
+**An order from the site needs a street (9C).** `POST /api/orders/preview`, `POST /api/orders`, and those of groups and plans answer 409 `address_missing` in a browser session while the profile has no usable address. A city name, a postcode or a few letters are none. Evaluation tokens and personal access keys are not asked for one.
 
 ### Guests, limits and access keys (P7)
 
@@ -82,9 +88,22 @@ A misspelled field such as `allergies` is reported, not ignored, because it may 
 
 Use veg, jain, eggetarian or nonveg. Support Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. Allergen vocabulary includes dairy, gluten, soy, peanut, tree_nut, egg and shellfish. Normalize known synonyms. Clarify unsupported exclusions. The evaluation profile omits coordinates, so use documented deterministic city reference points and include the origin in ETA metadata. For normal profiles store address and chosen coordinates. Never derive identity from a tool argument.
 
+### Fair use of the model (8E.3A)
+
+In any 24 hours, for each provider, counted in PostgreSQL before a request is sent, retries included:
+
+| Limit | Default | Setting |
+|---|---|---|
+| All calls | 500, in production 90 | `AI_DAILY_CALLS` |
+| One guest or account | A third of all | `AI_PERSON_DAILY_CALLS` |
+| Left for evaluation users, who have no share of their own | A fifth of all | `AI_EVALUATION_CALLS` |
+| Guests of one network together | Twice the share of one person | In memory only, no address is stored, a restart forgets it |
+
+Who reaches a limit is told which one, and Genie goes on without the model. This keeps one person from using up the day. It is no protection against somebody who makes many identities from many networks: `/api/eval/token` is open to everybody, as the challenge asks. The ceiling for all is what holds then.
+
 ## Mandatory MCP interface
 
-Connect to the [public MCP endpoint](https://nivaala-ojmd.onrender.com/mcp) over Streamable HTTP. Send `Authorization: Bearer <fresh-token>`, `Content-Type: application/json` and `Accept: application/json, text/event-stream` on POST. The official SDK 1.32.3 uses initialization and JSON responses, with HTTP 202 for accepted notifications. The newest supported revision is `2025-11-25`. The tests also negotiate `2025-03-26`. No session identifier is issued. Authenticated GET and DELETE return 405. Invalid credentials return 401 with a Bearer challenge. An invalid Origin returns 403. The POST JSON limit is 64 KiB. Obtain the challenge-specific credential from the evaluation endpoint above.
+Connect to the [public MCP endpoint](https://nivaala-ojmd.onrender.com/mcp) over Streamable HTTP. Send `Authorization: Bearer <fresh-token>`, `Content-Type: application/json` and `Accept: application/json, text/event-stream` on POST. The official SDK 1.32.3 uses initialization and JSON responses, with HTTP 202 for accepted notifications. The newest supported revision is `2025-11-25`. The tests also negotiate `2025-03-26`. No session identifier is issued. Authenticated GET and DELETE return 405. Invalid credentials return 401 with a Bearer challenge. An invalid Origin returns 403. Browser pages of other origins can call it only when `MCP_BROWSER_ORIGINS` names them exactly, for example `http://localhost:6274` for the MCP Inspector in its direct mode (8E.3A). It is empty by default, takes no wildcard, and every call still needs the token. In its proxy mode the Inspector needs no setting. The POST JSON limit is 64 KiB. Obtain the challenge-specific credential from the evaluation endpoint above. An empty batch is answered with HTTP 400 and the JSON-RPC error `-32600`.
 
 | Tool | Arguments | Structured result |
 |---|---|---|
@@ -159,7 +178,7 @@ POST /api/chat uses the browser cookie with X-Nivaala set to 1, or an evaluation
 
 Omit `conversation_id` and `reply_to` only on the first message. A message is 1 to 500 characters. `reply_to` proves the client has seen the newest reply, so two approvals sent together can never pass two stages.
 
-200 returns `conversation_id`, `turn_id`, `reply`, `awaiting_approval`, `cart`, `trace` (tool, arguments, outcome, milliseconds), `usage` (provider, model, calls, tokens, argument quality, failures) and, when relevant, `approval` {stage, expires_at, total} and `order`. Confirmation references are never returned. Repeating a `turn_id` returns the saved reply.
+200 returns `conversation_id`, `turn_id`, `reply`, `awaiting_approval`, `cart`, `trace` (tool, arguments, outcome, milliseconds), `usage` (provider, model, calls, tokens, argument quality, failures, `unaided` when the code read the wish without a model, `combined` for the number of dishes that meals were calculated from) and, when relevant, `approval` {stage, expires_at, total} and `order`. Confirmation references are never returned. Repeating a `turn_id` returns the saved reply.
 
 A search made by Genie uses a price, time or rating only when the person gave that number, in this message or earlier for the same order. "Quick", "cheap" and "well rated" set the order of the list. `trace` shows the arguments that were really used (P7.3B).
 
@@ -176,17 +195,31 @@ A search made by Genie uses a price, time or rating only when the person gave th
 
 A preview ends the turn. Only a whole-message yes such as "yes", "haan ji" or "confirm" approves it. A friendly but unclear reply such as "ok", "looks good" or "theek hai" orders nothing: Genie asks again and the same preview stays open until its original expiry. Anything else cancels it. Above ₹2,000 the first yes returns stage 2 and orders nothing. Model outages and wrong provider settings return 200 with a plain explanation and the current cart. `usage.switched` {from, reason} appears when the second provider answered.
 
-GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting_approval`. Each turn has its message, reply, time, `kind`, `language`, `options`, `approval` and `order`, so a reloaded page can redraw it. GET /api/chat lists the 20 newest conversations with a title.
+GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting_approval`. Each turn has its message, reply, time, `kind`, `language`, `options`, `approval` and `order`, so a reloaded page can redraw it. Since 9B.2 it has all other parts of the reply too, for example `meals`, `plans`, `repeat`, `receipt`, `said` and `city`, without `cart`, `trace` and `usage`. `said` holds the parts of the text around cards: `lead`, `reason`, `notes`, `checked`, `ask`. GET /api/chat lists the 20 newest conversations with a title.
+
+DELETE /api/chat/:id deletes the owner's conversation with everything said in it and answers 204. The browser cookie needs X-Nivaala set to 1. Somebody else's, an unknown and an already deleted one answer 404, one that is being answered 409 `busy`. The cart, orders, profile and memory are untouched. Calls to the model of the last 24 hours stay counted, in rows that keep nothing of the text, and a deleted `turn_id` is not answered again.
 
 ### Reply kinds and streaming (P6c)
 
-`kind` tells a client how to show a reply without reading its text: `options`, `question`, `refusal`, `cart`, `preview`, `order`, `cancelled`, `unavailable` or `answer`. `options` holds the listed dishes in the order shown, so "the first one" and a tapped card mean the same dish. `language` is `en` or `hi`. On a question, `asks` names the subject, such as `scope` (one dish or the whole order) or `replace` (another kitchen), so a client can offer the answers as buttons.
+`kind` tells a client how to show a reply without reading its text: `options`, `question`, `refusal`, `cart`, `preview`, `order`, `cancelled`, `unavailable` or `answer`. `options` holds the listed dishes in the order shown, so "the first one" and a tapped card mean the same dish. `language` is `en` or `hi`. On a question, `asks` names the subject, such as `scope` (one dish or the whole order) or `replace` (another kitchen), so a client can offer the answers as buttons. With `asks` `avoid` the question is whether a food has to be left out. Food is chosen after the answer, and any other message leaves it out.
 
 `tradeoff` is present when limits hide the food that was named and a person may move one of them (Phase 8A). `choices` holds `id` (A to D), `say`, the `dish` and its `changes`: `limit` (price, time, rating or spice), `kind` (`order` for a limit of this order, `taste` for this search only), `from`, `to`, `by`, and `scope` when an amount is known to be for a dish or the order. `fixed` names what no choice moves: `diet`, `allergens` and the saved `budget`. To choose, send `say` as the next message. Any other message leaves the limits as they are. A search made only for this comparison has `compared: true` in `trace`.
+
+`exchange` is present when the listed dishes are offered in place of one in the cart (D-11): `dish_id`, `name`, `quantity` to be replaced and `left` that stays. Nothing has changed yet. "yes" takes an only offer, "option 2" one of several.
+
+`usage.input` and `usage.output` are null when a request of the message brought no count. `known` then has what was counted and `uncounted` the number of requests without one. `held` counts requests that were not sent because too few tokens were left, `waited_ms` the time spent waiting for them (D-12, D-14).
 
 `memory` is present when past orders moved listed dishes up, or were asked about (8C). `says` is the sentence of `reply` that explains it, `dishes` the IDs that moved. Searches made for it have `remembered: true` in `trace`.
 
 `daytime` is present when the time of day, or a meal the person named, moved listed dishes up (8D.3). `meal` is `breakfast`, `lunch`, `snacks`, `dinner` or `late`, `says` the sentence of `reply` that explains it, `dishes` the IDs that moved. Searches made for it have `timed: true` in `trace`.
+
+`city` is where the person ordered when the reply was written (8E.1A). `looking` is an amount that limits this conversation's searches only, with `max_price` and the order limit it would become. `over` is present when money refused a change: `total`, `proposed`, `limit`, `excess` and `source` (`order` or `saved`).
+
+`weather` is present when the weather moved listed food up, or food was asked for by it (8E.3). `by` is `provider` or `person`, `sky` is `rainy`, `cool` or `hot` and missing when nothing special is known, `says` the sentence of `reply` that explains it, `dishes` the IDs that moved. `report` holds the provider's values with `observed_at`, `valid_until` and `source`, only when they were used. Searches made for it have `weather: true` in `trace`. Show the link in `source` beside the values.
+
+`GET /api/weather` (signed in, no parameters) returns `city` and `weather`, the report for the delivery city of the profile, or `null` when it is not known.
+
+`meals` is present when whole meals are offered (8E.2), with `asks` `meal`, or `meal_replace` when the cart holds food of another kitchen. Each has `restaurant_id`, `restaurant`, `cuisine`, `items` (dishes with `quantity` and `role`), `total`, `minutes`, `limit`, `left` and `why`. Answer in words, such as "Add meal 2" or "Replace Jeera Rice in meal 1".
 
 A request may carry `unsure: true` for words from speech that were not heard clearly (8D.2). They search and set limits like any others, and are never a yes. Any other value is refused with 400.
 
@@ -231,8 +264,11 @@ Browse anonymously or send a session cookie or evaluation bearer. A supplied bea
 |---|---|
 | city, diet | Same vocabulary as evaluation |
 | restaurant | Case-insensitive name substring |
-| dish, exclude_dish | Case-insensitive name substring or words |
+| dish, exclude_dish | Case-insensitive name substring or words. `exclude_dish` takes several with commas between them, up to 300 characters (8E.3A) |
 | cuisine, exclude_cuisine | Case-insensitive whole cuisine, singular or plural |
+| category | Kind of the dish, whatever the kitchen: the eight cuisines or Thali (8E.1A) |
+| suits | Comma-separated, all must hold: breakfast, lunch, dinner, snacks, late, dessert, filling, light, meal, savoury. From the kind of dish, not from portions or nutrition |
+| exclude_families | Comma-separated kinds of food to leave out, e.g. dosa,biryani |
 | allergens, exclude_restaurants, exclude_dishes | Comma-separated exclusions, e.g. peanut,soy or D0001,D0002 |
 | max_price, max_eta_minutes | Inclusive INR with up to two decimals and whole minutes |
 | min_rating, min_dish_rating | Inclusive restaurant and dish ratings from 0 to 5 |
@@ -245,6 +281,8 @@ Example GET /api/dishes?city=Bengaluru&diet=veg&allergens=peanut&max_price=300&m
 Text matching for `query` and `dish` first looks for the literal substring among open restaurants in scope. If any row contains it, only literal matches count. Otherwise every remaining word must appear as a whole word in the dish name (or its cuisine, for `query`), in any order. Plurals, a short list of filler words such as food and dish, and spellings such as biriyani and shrimp are normalized. The words veg, vegetarian and jain narrow results by declared dish fields. Any other unmatched word gives no match, so "no peanuts" or "non veg biryani" never returns the opposite. Use the dedicated filters for exclusions, spice, price and time. Exclusions use the literal and word forms together.
 
 Pages contain status (matches or no_match), total before paging, items and alternatives. Each item contains restaurant, dish and evidence with compatible diets, exclusions, remaining INR, match flags and ETA breakdown. Null flags mean no preference. Declared allergens provide no cross-contact guarantee. With no exact matches, an alternative may exceed one explicit price or ETA limit. Its conflict and actionable=false require a new search before selection. Stored caps remain binding.
+
+`GET /api/restaurants` also returns `kinds` (9C): for each kind of food the number of open kitchens with a dish the person can eat, and `Light` for lighter dishes. `GET /api/groups` gives `created_at` and `total` for each group. `POST /api/plans/find` gives `weather` and names it in `why` when it moved a meal.
 
 ### Dishes by name (P7)
 
@@ -268,10 +306,12 @@ GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. 
 | add (default) | dish_id | quantity (delta, default 1), cap, restaurant_id |
 | set | dish_id, quantity (absolute, existing line) | cap, restaurant_id |
 | remove | dish_id (existing) | none |
-| swap | dish_id (existing), replacement_dish_id (absent from basket) | less_spicy boolean, cap |
+| swap | dish_id (existing), replacement_dish_id (absent from basket, unless quantity is given) | quantity (how many portions change, all when omitted), less_spicy boolean, cap |
 | clear | none | none |
 | set_limit | none | cap |
 | replace_cart | dish_id, quantity, expected_version, expected_price | restaurant_id, cap |
+| add_meal | restaurant_id, items, expected_version | cap |
+| replace_with_meal | restaurant_id, items, expected_version | cap |
 | replace (site only, not in MCP) | lines, 1 to 50 of {dish_id, quantity} with unique dish IDs | none |
 
 Replace exchanges the whole cart in one transaction, for "Replace order and add" and for undo. The site sends the version it last saw, so an order that changed elsewhere is not replaced, and an undo after a later change returns `stale_version`. Every rule is checked on the new cart first. A refusal of any line keeps the old cart as it was. It touches no placed order, and it raises the version, so an open preview becomes invalid.
@@ -280,9 +320,11 @@ Replace exchanges the whole cart in one transaction, for "Replace order and add"
 
 **Consent.** The server requires a version and a price, not a yes. A version protects against a cart that changed. Neither it nor a flag could prove that a person agreed, so there is no such flag. The tool's text tells a client to name what would be lost and to call only after the user agrees. An external client must do that itself. See [who guarantees consent](../ARCHITECTURE.md#who-guarantees-consent-p71d).
 
+`add_meal` and `replace_with_meal` (8E.2) take 1 to 8 different dishes of one restaurant in `items`, each with `dish_id`, `quantity` and the `expected_price` the user saw. They happen fully or not at all, with the refusals of `replace_cart`. `add_meal` keeps the cart and is refused with `restaurant_conflict` when it holds food of another restaurant. `replace_with_meal` deletes it first, so the client must have asked. Both are additions: no existing call changes.
+
 **Compatibility.** Still eight tools, and no change to any published one in production, which does not have `replace_cart` yet. Since P7.2C `expected_price` is required for `replace_cart`: without it the call returns `invalid_input` and changes nothing. In the published flat schema the field stays optional, because no other operation uses it. Every other call is as before.
 
-All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
+All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. With `quantity` only that many portions change and the rest stays, in one transaction (D-11). More than there are is refused with `missing_line`, and the new portions join a line that already has that dish. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
 
 Example body for a synthetic Bengaluru profile
 
@@ -311,6 +353,8 @@ Use the same authenticated session or evaluation bearer as the cart. Browser POS
 | POST /api/orders | place_order | {"confirmation_id":"<64 lowercase hex characters>"} returns {order} or the preview envelope with stage 2 and code additional_confirmation_required |
 | GET /api/orders/:id | track_order | UUID path, no body. Returns {order} |
 | POST /api/orders/:id/cancel | cancel_order | UUID path and {}. Returns {order} including on repeated cancellation |
+| GET /api/orders/:id/repeat | none | [Repeat](#repeat-and-safety-receipt-8f). Returns {plan}, changes nothing |
+| GET /api/orders/:id/receipt | none | [Safety receipt](#repeat-and-safety-receipt-8f) of one own order |
 
 Preview extends the cart fields above with profile_revision, restaurant {id,name}, destination {city,source} and eta {origin,distance_km,prep_minutes,travel_minutes,minutes}. Source is profile or city_reference. Evaluation needs no street address. ETA combines maximum preparation with one trip. Order includes restaurant, destination, eta, items and total from preview plus order_id, placed_at, cancelled_at (nullable), status, history [{status,at}] and can_cancel. Timestamps use ISO UTC.
 
@@ -319,3 +363,84 @@ Show the exact preview before a deliberate approval. Never put IDs for approval 
 At elapsed seconds 0/15/35/60/90 the demo reaches PLACED/ACCEPTED/PREPARING/OUT_FOR_DELIVERY/DELIVERED. Cancel strictly before 35 seconds. CANCELLED is terminal and leaves the cart alone. ETA is independent.
 
 Errors carry error and normally code. Expect 400 invalid_input, 401 unauthorized, 403 missing_header, 415 media_type, 404 not_found for absent or inaccessible orders, 503 unavailable for connection failures and generic 500 for unexpected errors. Resolve 409 empty_cart or cart conflicts (closed, wrong_city, diet, allergen, quantity_limit, restaurant_conflict, budget_exceeded) before retry. Request a new preview after invalid_confirmation, expired_confirmation, changed_cart, changed_profile or changed_snapshot. A late cancel returns 409 cancellation_unavailable with the reconciled order.
+
+## Group orders (8E.4)
+
+For people in a browser: only the session cookie counts, and a request with `Authorization` gets 401. Writes need `X-Nivaala: 1` and JSON. Amounts are INR. Rules and privacy are in [ARCHITECTURE](../ARCHITECTURE.md#group-orders-8e4).
+
+| Route | Who | Body | Does |
+|---|---|---|---|
+| GET `/api/groups` | Member | | The last 50 groups: id, title, status, city, kitchen, host, people, and `order_status` once ordered |
+| POST `/api/groups` | Account | `restaurant_id`, `city`, `budget`, optional `title`, `name`, `hours` (1–24, 6), `meal` with `for` (`me`, `everyone`) and `items` as for `add` | 201 with `group` and `invitation`. The invitation is shown only here, by `invite` and by `remove`. The meal becomes a suggestion, or the whole request is refused |
+| POST `/api/groups/invitation` | Anyone | `invitation` | Title, city, kitchen and end of the link. `group_id` for a member. Works without a session |
+| POST `/api/groups/join` | Session | `invitation`, optional `name`, `diet`, `allergens`, `budget` | `group`. Repeating it changes nothing |
+| GET `/api/groups/:id?since=` | Member | | `group`, or 204 when its `stamp` is still the one given. Once ordered, `group.order` has `status`, `history` with the time of each step, `number`, `placed_at`, `city` and `total` for everybody, and `order_id` for the host alone |
+| GET `/api/groups/:id/receipt` | Member | | `placed_at`, `cancelled_at` and `receipt`, or `null` for an order from before receipts. What was checked, without the full order number, an address or anybody's limits. 404 before the order, and for whoever left or was removed |
+| GET `/api/groups/:id/menu` | Member | | Dishes that fit this person, for the host `table` when they fit everybody, and `meals` for `mine` and, for the host, `table` |
+| POST `/api/groups/:id/items` | Member | `operation` `add` with `items` of `{dish_id, quantity, expected_price}`, `set` with `dish_id` and `quantity`, or `remove`. `shared: true` for the table, host only | Changes the person's own choice, fully or not at all |
+| POST `/api/groups/:id/me` | Member | `name`, `diet`, `allergens`, `budget`, and the wishes `heat` (`hot`, `mild`) and `appetite` (`light`, `filling`) | The person's name, what they add to their limits for this group, and what suggestions should look like |
+| POST `/api/groups/:id/leave` | Guest of the group | `{}` | Leaves and takes their food along |
+| POST `/api/groups/:id/remove` | Host | `person` | Takes a person out for good. A working link is replaced: `invitation` |
+| POST `/api/groups/:id/invite`, `/revoke` | Host | `hours`, `{}` | A new link that ends the old one, or none |
+| POST `/api/groups/:id/budget` | Host | `budget` | Up to the saved budget |
+| POST `/api/groups/:id/lock` | Host | `expected_version`, optional `everyone_ready: true` | Ends the choosing, only when everything fits. With the option also only when every guest is ready, else `not_ready` with `details.waiting` |
+| POST `/api/groups/:id/plans` | Host | `{}` | Works plans out and changes nothing. `version`, `checked`, `fitting`, up to five `plans` with `key`, `kind`, `kitchen`, `total`, `minutes`, counts, `shared`, `mine`, `why`, and a `problem` (`group_budget` with `least`, or `limits`) |
+| POST `/api/groups/:id/plan` | Host | `expected_version`, `plan` (a `key`), optional `give_up_choices: true` | Sends suggestions to everybody without food. Another kitchen needs the option once food was chosen, else `choices_lost` with `details` |
+| POST `/api/groups/:id/proposal` | Member | `operation` `accept` with `expected_total`, or `dismiss`, and `proposal` | Answers the own suggestion (`mine.proposal`), or for the host the one for everyone (`suggested`) |
+| POST `/api/groups/:id/ready` | Member | `ready: true` with `review` from `mine.review`, or `ready: false` | Says that the person is done with exactly what they saw |
+| POST `/api/groups/:id/unlock`, `/cancel` | Host | `{}` | Also takes the food out of the cart, which ends an approval |
+| POST `/api/groups/:id/checkout` | Host | `expected_version`, optional `replace_cart` | Copies the food into the cart. Then `POST /api/orders/preview` and `POST /api/orders` as always |
+
+A refusal has `code` and `error`, sometimes `details` and the `group` as it is now. 400 `invalid_input`. 401 `unauthorized`. 403 `account_needed`, `host_only`, `missing_header`. 404 `not_found` (also for other people's groups) and `invitation_invalid`. 429 `rate_limited` with `Retry-After`: 240 requests a minute for a person, 60 tries of invitations a minute for an address, 12 plans a minute for a person. 409 for the rest: `stale_version`, `group_closed`, `group_full`, `not_locked`, `empty_group`, `cart_not_empty` with `details.version`, `over_saved_budget`, `wrong_city`, `closed`, `restaurant_conflict`, `changed_price`, `diet`, `allergen`, `dish_limit`, `budget_exceeded`, `personal_budget`, `quantity_limit`, `missing_line`, `too_many_groups`, `host_stays`, `member_limits`, `stale_plan`, `choices_lost`, `stale_proposal`, `stale_review`, `not_fitting`, `not_ready`.
+
+`member_limits` stands for any limit of somebody else and has no details. It replaces `personal_budget` and `dish_limit` where they were about another person. In a group, `table` and other people's `attention` are sent to the host only. `people[].state` is `ready`, `chosen`, `proposed` or `choosing`. A suggestion has its `items` at today's prices, `was` when one changed, `total`, `why`, and `problem` when it cannot be taken now.
+
+Additions elsewhere, all optional: `cart.group` and `order.group` with `id` and `people`, on REST and MCP. A Genie reply has `group: true` when the person asks to order together or about their group, and `group_id` when one is going on. Cart edits other than `clear` answer `group_cart` while the cart holds a group. `group_changed` and `personal_budget` can appear in `conflicts`.
+
+### Who eats, who pays, who is done (9D)
+
+| Route | Who | Body | Does |
+|---|---|---|---|
+| POST `/api/groups/join` | Session | also `accept_city` | Needed, with the group's city, when the person's own city is another one. Without it 409 `other_city`. Their own profile stays as it is, and only the host needs an address |
+| POST `/api/groups/:id/items` | Host | `shared: true` with `split`, or `operation` `share` with `dish_id` and `split` | `split.eat`: the people who eat it, `null` for everybody. `split.pay`: `equal`, `host` or `custom`, the last with `parts` as portions for each person. The dish has to fit everybody who eats it, whoever pays |
+| POST `/api/groups/:id/involve` | Member | `dish_id`, `in` | Takes oneself off a shared dish, or back on |
+| POST `/api/groups/:id/settle` | Host | `expected_version`, `mode` `individual`, `equal`, `host` or `custom`, the last with `parts` | How the bill of the whole order is divided |
+| POST `/api/groups/:id/lock` | Host | also `leave_unfinished`: how many are not done | Without it, and with somebody not done, 409 `not_ready`. 409 `unreviewed_share` when one of them would pay for shared food or a part of a common bill, which nobody can say yes to for them |
+
+Parts are worked out on the server in paise and always add up to the order. `people[].total` is what each of them pays. A change of somebody's amount ends their "done". `profile.budget_from` is `start`, `person` or `null` (before this was kept): who set the order limit.
+
+### A group ordered from itself, and its messages (9B)
+
+| Route | Who | Body | Does |
+|---|---|---|---|
+| POST `/api/groups/:id/preview`, `/order` | Host | `{}`, `confirmation_id` | The preview and approval of every order, for a locked group. The host's own cart is neither read nor changed. Above ₹2,000 the first approval answers with a second `confirmation_id` |
+| GET `/api/groups/:id/messages?after=` | Member | | `messages` with `seq` above `after`: `id`, `seq`, `name`, `host`, `mine`, `text`, `at`. `open: false` once the group was cancelled |
+| POST `/api/groups/:id/messages` | Member | `id` (a new UUID, so a repeat writes nothing twice), `text` of 1 to 500 characters | 201. 429 `rate_limited` above 12 a minute, 409 `group_closed` |
+
+Everybody else, somebody who left and somebody who was removed get 404. The newest 200 messages of a group are kept. Text is plain, control and direction marks are taken out. No message is read by Genie, reaches a model or an MCP client, or changes food.
+
+## Meal plans of several kitchens (9B)
+
+For the session of the site only. Answers only for the person's own plans, 404 otherwise. No MCP tool.
+
+| Route | Body | Does |
+|---|---|---|
+| POST `/api/plans/find` | See `planQuery` in `server/genie/planner.ts`: people, budget, food, sides, dessert, time, one or several kitchens | The planner of Genie without words and without a model. Saves nothing. `mode` is `one`, `several` or `both`, `match` is `either` or `both` for two cuisines. Returns `{limit,limited_by,checked,kept,asked,reason?,also?,note?,changes,options}`: `options` are all complete, or at most two that say what is `missing`. `changes` are requests that were tried and work |
+| GET `/api/plans`, `/api/plans/:id` | | The person's plans, or one with today's prices, problems, orders and what was spent |
+| POST `/api/plans` | `people`, `budget`, `parts` of two to four kitchens with `items` of `{dish_id, quantity, expected_price}` | 201. Changes no cart |
+| POST `/api/plans/:id/budget`, `/close`, `/reopen` | `expected_version` and `budget`, or `{}` | |
+| POST `/api/plans/:id/parts/:part/items`, `/skip` | `expected_version` and `items` or `skipped` | Changes one kitchen |
+| POST `/api/plans/:id/parts/:part/preview`, `/order` | `{}`, `confirmation_id` | One order. What the plan has ordered and still wants stays within its amount and the saved budget, and a plan above ₹2,000 needs the second approval at each kitchen |
+| POST `/api/plans/:id/preview`, `/order` | `{}`, `confirmation_id` | Every kitchen that is still to be ordered, together (9D). The preview has `kitchens` with items, estimate and total, `total` of what is ordered now, `spent` before, `combined`, `limit` and `remaining`. All orders are placed in one transaction or none is: `orders`. The same `confirmation_id` again returns the same orders with `replayed: true`. A combined sum above ₹2,000 answers with a second `confirmation_id`. When one kitchen cannot be ordered nothing is, and `parts` names it with a `code` |
+
+## Repeat and safety receipt (8F)
+
+Both routes take the sign-in of the other order routes, answer only for the caller's own order, and are not MCP tools.
+
+`GET /api/orders/:id/repeat` returns `{plan:{order_id,placed_at,restaurant,items,budget,beside,cart_version,cart_from?}}`. Each item has `dish_id,name,quantity,was,price?,in_cart`, `problems` (`gone`, `closed`, `city`, `diet`, `allergen`, `dish_limit`) and sometimes `replacement {dish_id,name,price,restaurant_id,restaurant}`. 404 for a group order, an unknown order and another person's. The cart is then changed with `POST /api/cart/items`, operation `add_meal` or `replace_with_meal`, with the expected prices and version.
+
+`GET /api/orders/:id/receipt` returns `{order_id,placed_at,cancelled_at,restaurant,receipt}`. `receipt` is null for an order placed before receipts were kept. Otherwise: `checked_at,kitchen,diet?,allergens?,budget{total,limit,from,each?},prices,listed_allergens,nothing_listed,approvals,source?,group?`. `source` is `cart`, `group` or `plan`. `group` is `{people,checked?}`, where `checked` names what was held for every person (`diet`, `allergens`, `own_limits`), without whose or what. Receipts from before 9B.2 have neither `source` nor `checked`. A group order has no `diet`, `allergens` or `each`. No other order response changed.
+
+## Compared plans in chat (8G)
+
+A reply of `POST /api/chat` may carry `plans:{text,limit,spent,until,options}`. `until` is when Genie stops counting the kitchens together. Checkout limits each order by itself, before and after. Each option has `kind` (`recommended`, `one`, `cheaper`, `faster`), `total`, `left`, `minutes`, `covers`, `missing`, `why` and `parts`, one for a kitchen, in the shape of an offered meal. `text` is the part of `reply` that says the same, and the page shows cards in its place. `plan_id` appears when Genie has saved a plan for review (9B).

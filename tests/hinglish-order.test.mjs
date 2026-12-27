@@ -36,8 +36,8 @@ test('a no is understood in its usual forms, and nothing else is taken for one',
 test('amounts are limits in every common form, and a lower bound is none', () => {
   const cap = m => { const s = stated(m); return s.cap ?? s.each; };
   table([['200 ke andar dosa', 20000], ['200 se niche', 19999], ['300 rupe se kam', 29999], ['300 se zyada nahi', 30000], ['300 se jyada ka nhi chahiye', 30000], ['300 se upar nahi', 30000], ['zyada se zyada 300', 30000], ['250 tk', 25000], ['250 me kya milega', 25000],
-    ['200 rupaye mein dosa', 20000], ['300 ka budget hai', 30000], ['200 ke under', 20000], ['mere paas sirf 300 hai', 30000], ['do sau se kam', 19999], ['do sau rupaye tak', 20000], ['dhai sau ke andar', 25000], ['dedh sau tak', 15000], ['teen sau tak ka budget hai', 30000],
-    ['sau rupaye ke andar', 10000], ['paanch sau pachas tak', 55000], ['sadhe teen sau tak', 35000], ['ek hazaar tak', 100000], ['ek hazaar do sau ke andar', 120000], ['2 sau tak', 20000], ['pachas rupaye tak', 5000], ['under two hundred', 19999], ['do sau tak har plate', 20000],
+    ['200 rupaye mein dosa', 20000], ['300 ka budget hai', 30000], ['200 ke under', 20000], ['mere paas sirf 300 hai', 30000], ['bas 450 hai, hum dono ka pet bhar do', 45000], ['we are starving, only 450 left', 45000], ['dosa sirf 450 hai?', undefined], ['bas 20 hai', undefined], ['do sau se kam', 19999], ['do sau rupaye tak', 20000], ['dhai sau ke andar', 25000], ['dedh sau tak', 15000], ['teen sau tak ka budget hai', 30000],
+    ['sau rupaye ke andar', 10000], ['chinese, two fifty tops', 25000], ['one twenty five max', 12500], ['under two hundred and seventy five', 27499], ['fifty at most', 5000],  ['paanch sau pachas tak', 55000], ['sadhe teen sau tak', 35000], ['ek hazaar tak', 100000], ['ek hazaar do sau ke andar', 120000], ['2 sau tak', 20000], ['pachas rupaye tak', 5000], ['under two hundred', 19999], ['do sau tak har plate', 20000],
     // Not a limit, or not one of money.
     ['300 se zyada', undefined], ['kam se kam 300 ka', undefined], ['300 se kam nahi chahiye', undefined], ['20 minute se zyada nahi', undefined], ['20 min me chahiye', undefined], ['do plate', undefined], ['sau baar bola', undefined], ['kar do', undefined], ['teen log hain', undefined]], cap);
   assert.equal(stated('do sau tak har plate').each, 20000);
@@ -64,7 +64,7 @@ test('time, spice and what matters most', () => {
 
 test('changes to the order', () => {
   const short = m => { const { whole, ...r } = read(m); return whole ? Object.entries(r).filter(([, v]) => v !== undefined && v !== false).map(([k, v]) => v === true ? k : k + ':' + v).sort().join(' ') : undefined; };
-  table([['phela wala daal do', 'pick:1 verb:add'], ['sabse jaldi aane wala', 'pick:fastest'], ['ye wala nahi', 'change:another'], ['dusra dikhao', 'change:another'], ['dusra wala add karo', 'pick:2 verb:add'], ['mirchi kam', 'change:milder'], ['thoda teekha kam', 'change:milder'],
+  table([['phela wala daal do', 'pick:1 verb:add'], ['sabse jaldi aane wala', 'pick:fastest'], ['ye wala nahi', 'change:different'], ['dusra dikhao', 'change:another'], ['dusra wala add karo', 'pick:2 verb:add'], ['mirchi kam', 'change:milder'], ['thoda teekha kam', 'change:milder'],
     ['ek kam kar do', 'quantity:1 verb:remove'], ['do plate kam krdo', 'measured quantity:2 verb:remove'], ['do aur bhej do', 'more quantity:2 verb:add'], ['isko 2 krdo', 'pronoun quantity:2 verb:set'], ['bas ek kar do', 'quantity:1 verb:set'], ['bas ho gaya', 'done'], ['bas', 'done'],
     ['kuch bhi chalega', 'vague'], ['bahut bhukh lagi h', 'vague'], ['kuch khane ka mann hai', 'vague'],
     // Never a change to the cart.
@@ -215,7 +215,7 @@ test('a whole order in everyday Hinglish', { skip: !url }, async t => {
     const open = await user.say('paneer curry chahiye dhai sau tak', find({ dish: 'paneer curry', max_price: 250 }));
     assert.equal(open.tradeoff.choices[0].changes[0].limit, 'price');
     await user.free('haan', liar);
-    assert.equal((await user.cart()).order_limits.max_total, 250);
+    assert.equal(await user.most(), 250);
     await user.say('paneer curry chahiye dhai sau tak', find({ dish: 'paneer curry', max_price: 250 }));
     const chosen = await user.say('a chalega');
     assert.deepEqual([names(chosen)[0], lines(chosen), chosen.language], ['Paneer Curry', [], 'hi']);

@@ -5,7 +5,7 @@ import type { OrderLimits } from './limits.js';
 // because dish and restaurant names are untrusted text and an error is often read by a model.
 type Basket = ReturnType<typeof assess>;
 type Rules = { profile: { city: string, diet: string, allergens: string[], budgetPaise: number }, limits: OrderLimits,
-  products: Map<string, { restaurant: { city: string } }> };
+  products: Map<string, { restaurant: { city: string } }>, /** The food is a group's, so nothing is said about whose rule it was. */ party?: unknown, /** One kitchen of a meal plan. */ plan?: unknown };
 /** The dish an add or a set is about, and how many were in the cart before. */
 type Target = { id: string, before: number };
 export type Details = {
@@ -17,7 +17,7 @@ export const most = 99;
 const paise = (rupees: number) => Math.round(rupees * 100);
 const list = (values: string[]) => values.join(', ').replaceAll('_', ' ');
 
-export function describe(basket: Basket, { profile, limits, products }: Rules, held?: string, target?: Target) {
+export function describe(basket: Basket, { profile, limits, products, party, plan }: Rules, held?: string, target?: Target) {
   const details: Details = {};
   const said: string[] = [];
   const has = (code: string) => basket.conflicts.includes(code);
@@ -25,8 +25,13 @@ export function describe(basket: Basket, { profile, limits, products }: Rules, h
     if (held) details.restaurant_id = held;
     said.push(`One order comes from one restaurant${held ? `, and the cart has dishes from ${held}` : ''}. To change restaurant, ask the user whether to give up the current cart, then use replace_cart.`);
   }
+  if (has('gone')) said.push('A dish of this plan is no longer sold.');
   for (const item of basket.items) for (const code of item.conflicts) {
     details.dish_id ??= item.dish_id;
+    if (party && ['diet', 'allergen', 'dish_limit'].includes(code)) {
+      said.push(`${item.dish_id} does not fit the ${code === 'diet' ? 'diet' : code === 'allergen' ? 'allergens' : 'price limit'} of everyone it is for.`);
+      continue;
+    }
     if (code === 'closed') said.push(`${item.dish_id} is from a restaurant that is closed now.`);
     if (code === 'wrong_city') {
       details.city = profile.city;
@@ -48,11 +53,16 @@ export function describe(basket: Basket, { profile, limits, products }: Rules, h
     }
     if (code === 'quantity_limit') said.push(`${item.dish_id} would have ${item.quantity} portions. A cart holds 1 to ${most} of a dish.`);
   }
+  if (has('personal_budget')) said.push('Somebody in the group would pay more than their own limit.');
   const line = target && basket.items.find(i => i.dish_id === target.id);
   // With another rule broken no quantity helps, so none is offered.
   const countable = line && basket.conflicts.every(code => ['budget_exceeded', 'quantity_limit'].includes(code)) &&
     basket.items.every(i => i === line || !i.conflicts.length);
-  if (has('budget_exceeded') && !has('restaurant_conflict')) {
+  if (has('budget_exceeded') && (party || plan)) {
+    Object.assign(details, { limit: basket.budget, total: basket.total, excess: basket.excess });
+    said.push(party ? `The group's food costs INR ${basket.total}, INR ${basket.excess} over the group's limit of INR ${basket.budget}.`
+      : `The whole plan would be INR ${basket.excess} over its limit. The other kitchens leave INR ${basket.budget} for this one, which costs INR ${basket.total}.`);
+  } else if (has('budget_exceeded') && !has('restaurant_conflict')) {
     const saved = paise(basket.budget) === profile.budgetPaise;
     Object.assign(details, { limit: basket.budget, limit_source: saved ? 'profile' : 'order', total: basket.total, excess: basket.excess });
     said.push(`The total would be INR ${basket.total}, INR ${basket.excess} over the ${saved ? 'saved budget' : 'limit for this order'} of INR ${basket.budget}.`);
@@ -72,8 +82,11 @@ export function describe(basket: Basket, { profile, limits, products }: Rules, h
 
 const again = 'Call preview_order, show the user the result and ask again.';
 const checkout: Record<string, string> = {
+  not_found: 'It was not found.', not_locked: 'Lock the group first, so nobody changes it while it is ordered.', group_closed: 'This group is over. Nothing more is ordered from it.',
+  already_ordered: 'This kitchen of the plan was ordered already.', plan_closed: 'This kitchen is not part of the plan any more.',
   empty_cart: 'The cart is empty. Add a dish first.',
-  address_city: 'The saved address names another city than the delivery city. The user has to correct or confirm it on the Nivaala website. Do not guess it and do not order.',
+  address_city: 'The saved address names another city than the delivery city. The user has to correct the address or the delivery city on the Nivaala website. Confirming it as it is does not help. Do not guess it and do not order.',
+  address_missing: 'There is no delivery address yet. The user has to add one on the Nivaala website. Do not guess it and do not order.',
   invalid_confirmation: `This is not the latest confirmation reference for this user. ${again}`,
   expired_confirmation: `The confirmation reference is older than five minutes. ${again}`,
   changed_cart: `The cart changed after this preview, so the approval no longer counts. ${again}`,

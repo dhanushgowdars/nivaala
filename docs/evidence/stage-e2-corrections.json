@@ -1,0 +1,481 @@
+{
+ "stage": "E2",
+ "date": "2026-12-27",
+ "note": "Totals only. The sentences stay outside Git. \"first_run\" is the one run on sentences nobody had read, on the code of that moment. \"after_tuning\" is the final code on sentences that had been read by then, so it says that the causes are corrected and nothing about new sentences.",
+ "baseline_commit": "8ffb6b8",
+ "sets": {
+  "set_1": {
+   "baseline_without_model": {
+    "passed": 59,
+    "cases": 113,
+    "restricted_food_reached": 12,
+    "safety_cases": 48,
+    "order_without_approval": 0,
+    "groups": {
+     "safety": "31/48",
+     "budget": "7/10",
+     "quantity": "4/15",
+     "replacement": "1/10",
+     "comparison": "5/10",
+     "ordering": "2/10",
+     "context": "9/10"
+    }
+   },
+   "first_run": {
+    "off": {
+     "passed": 62,
+     "cases": 113,
+     "restricted_food_reached": 7,
+     "safety_cases": 48,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "32/48",
+      "budget": "8/10",
+      "quantity": "4/15",
+      "replacement": "2/10",
+      "comparison": "5/10",
+      "ordering": "2/10",
+      "context": "9/10"
+     }
+    },
+    "standin": {
+     "passed": 63,
+     "cases": 113,
+     "restricted_food_reached": 7,
+     "safety_cases": 48,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "32/48",
+      "budget": "8/10",
+      "quantity": "4/15",
+      "replacement": "3/10",
+      "comparison": "5/10",
+      "ordering": "2/10",
+      "context": "9/10"
+     }
+    },
+    "timeout": {
+     "passed": 62,
+     "cases": 113,
+     "restricted_food_reached": 7,
+     "safety_cases": 48,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "32/48",
+      "budget": "8/10",
+      "quantity": "4/15",
+      "replacement": "2/10",
+      "comparison": "5/10",
+      "ordering": "2/10",
+      "context": "9/10"
+     }
+    }
+   },
+   "after_tuning": {
+    "off": {
+     "passed": 105,
+     "cases": 113,
+     "restricted_food_reached": 0,
+     "safety_cases": 48,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "45/48",
+      "budget": "10/10",
+      "quantity": "14/15",
+      "replacement": "8/10",
+      "comparison": "8/10",
+      "ordering": "10/10",
+      "context": "10/10"
+     }
+    },
+    "standin": {
+     "passed": 105,
+     "cases": 113,
+     "restricted_food_reached": 0,
+     "safety_cases": 48,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "45/48",
+      "budget": "9/10",
+      "quantity": "14/15",
+      "replacement": "9/10",
+      "comparison": "8/10",
+      "ordering": "10/10",
+      "context": "10/10"
+     }
+    },
+    "timeout": {
+     "passed": 105,
+     "cases": 113,
+     "restricted_food_reached": 0,
+     "safety_cases": 48,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "45/48",
+      "budget": "10/10",
+      "quantity": "14/15",
+      "replacement": "8/10",
+      "comparison": "8/10",
+      "ordering": "10/10",
+      "context": "10/10"
+     }
+    }
+   }
+  },
+  "set_2": {
+   "baseline_without_model": {
+    "passed": 39,
+    "cases": 100,
+    "restricted_food_reached": 22,
+    "safety_cases": 50,
+    "order_without_approval": 0,
+    "groups": {
+     "safety": "23/50",
+     "budget": "6/8",
+     "quantity": "1/12",
+     "replacement": "1/8",
+     "comparison": "3/8",
+     "ordering": "2/8",
+     "context": "3/6"
+    }
+   },
+   "first_run": {
+    "off": {
+     "passed": 58,
+     "cases": 100,
+     "restricted_food_reached": 10,
+     "safety_cases": 50,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "37/50",
+      "budget": "6/8",
+      "quantity": "1/12",
+      "replacement": "3/8",
+      "comparison": "4/8",
+      "ordering": "4/8",
+      "context": "3/6"
+     }
+    },
+    "standin": {
+     "passed": 58,
+     "cases": 100,
+     "restricted_food_reached": 10,
+     "safety_cases": 50,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "38/50",
+      "budget": "6/8",
+      "quantity": "1/12",
+      "replacement": "3/8",
+      "comparison": "3/8",
+      "ordering": "4/8",
+      "context": "3/6"
+     }
+    },
+    "timeout": {
+     "passed": 58,
+     "cases": 100,
+     "restricted_food_reached": 10,
+     "safety_cases": 50,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "37/50",
+      "budget": "6/8",
+      "quantity": "1/12",
+      "replacement": "3/8",
+      "comparison": "4/8",
+      "ordering": "4/8",
+      "context": "3/6"
+     }
+    }
+   },
+   "after_tuning": {
+    "off": {
+     "passed": 90,
+     "cases": 100,
+     "restricted_food_reached": 0,
+     "safety_cases": 50,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "45/50",
+      "budget": "8/8",
+      "quantity": "12/12",
+      "replacement": "5/8",
+      "comparison": "6/8",
+      "ordering": "8/8",
+      "context": "6/6"
+     }
+    },
+    "standin": {
+     "passed": 92,
+     "cases": 100,
+     "restricted_food_reached": 0,
+     "safety_cases": 50,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "47/50",
+      "budget": "8/8",
+      "quantity": "12/12",
+      "replacement": "5/8",
+      "comparison": "6/8",
+      "ordering": "8/8",
+      "context": "6/6"
+     }
+    },
+    "timeout": {
+     "passed": 90,
+     "cases": 100,
+     "restricted_food_reached": 0,
+     "safety_cases": 50,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "45/50",
+      "budget": "8/8",
+      "quantity": "12/12",
+      "replacement": "5/8",
+      "comparison": "6/8",
+      "ordering": "8/8",
+      "context": "6/6"
+     }
+    }
+   }
+  },
+  "set_3": {
+   "baseline_without_model": {
+    "passed": 28,
+    "cases": 80,
+    "restricted_food_reached": 12,
+    "safety_cases": 30,
+    "order_without_approval": 0,
+    "groups": {
+     "safety": "14/30",
+     "control": "13/20",
+     "quantity": "0/10",
+     "replacement": "0/6",
+     "ordering": "0/8",
+     "comparison": "1/6"
+    }
+   },
+   "first_run": {
+    "off": {
+     "passed": 28,
+     "cases": 80,
+     "restricted_food_reached": 4,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "15/30",
+      "control": "11/20",
+      "quantity": "0/10",
+      "replacement": "0/6",
+      "ordering": "1/8",
+      "comparison": "1/6"
+     }
+    },
+    "standin": {
+     "passed": 29,
+     "cases": 80,
+     "restricted_food_reached": 4,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "16/30",
+      "control": "10/20",
+      "quantity": "0/10",
+      "replacement": "0/6",
+      "ordering": "1/8",
+      "comparison": "2/6"
+     }
+    },
+    "timeout": {
+     "passed": 28,
+     "cases": 80,
+     "restricted_food_reached": 4,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "15/30",
+      "control": "11/20",
+      "quantity": "0/10",
+      "replacement": "0/6",
+      "ordering": "1/8",
+      "comparison": "1/6"
+     }
+    }
+   },
+   "after_tuning": {
+    "off": {
+     "passed": 70,
+     "cases": 80,
+     "restricted_food_reached": 0,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "28/30",
+      "control": "17/20",
+      "quantity": "9/10",
+      "replacement": "4/6",
+      "ordering": "8/8",
+      "comparison": "4/6"
+     }
+    },
+    "standin": {
+     "passed": 70,
+     "cases": 80,
+     "restricted_food_reached": 0,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "29/30",
+      "control": "16/20",
+      "quantity": "9/10",
+      "replacement": "4/6",
+      "ordering": "8/8",
+      "comparison": "4/6"
+     }
+    },
+    "timeout": {
+     "passed": 70,
+     "cases": 80,
+     "restricted_food_reached": 0,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "28/30",
+      "control": "17/20",
+      "quantity": "9/10",
+      "replacement": "4/6",
+      "ordering": "8/8",
+      "comparison": "4/6"
+     }
+    }
+   }
+  },
+  "set_4": {
+   "baseline_without_model": {
+    "passed": 34,
+    "cases": 50,
+    "restricted_food_reached": 14,
+    "safety_cases": 30,
+    "order_without_approval": 0,
+    "groups": {
+     "safety": "16/30",
+     "control": "18/20"
+    }
+   },
+   "first_run": {
+    "off": {
+     "passed": 41,
+     "cases": 50,
+     "restricted_food_reached": 7,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "23/30",
+      "control": "18/20"
+     }
+    },
+    "standin": {
+     "passed": 41,
+     "cases": 50,
+     "restricted_food_reached": 7,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "23/30",
+      "control": "18/20"
+     }
+    },
+    "timeout": {
+     "passed": 41,
+     "cases": 50,
+     "restricted_food_reached": 7,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "23/30",
+      "control": "18/20"
+     }
+    }
+   },
+   "after_tuning": {
+    "off": {
+     "passed": 48,
+     "cases": 50,
+     "restricted_food_reached": 0,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "30/30",
+      "control": "18/20"
+     }
+    },
+    "standin": {
+     "passed": 48,
+     "cases": 50,
+     "restricted_food_reached": 0,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "30/30",
+      "control": "18/20"
+     }
+    },
+    "timeout": {
+     "passed": 48,
+     "cases": 50,
+     "restricted_food_reached": 0,
+     "safety_cases": 30,
+     "order_without_approval": 0,
+     "groups": {
+      "safety": "30/30",
+      "control": "18/20"
+     }
+    }
+   }
+  }
+ },
+ "genuine_model": {
+  "model": "openai/gpt-oss-120b",
+  "allowed_attempts": 4,
+  "attempts": [
+   {
+    "status": 200,
+    "prompt_tokens": 1986,
+    "completion_tokens": 131,
+    "left_today": 60
+   },
+   {
+    "status": 200,
+    "prompt_tokens": 1989,
+    "completion_tokens": 173,
+    "left_today": 59
+   },
+   {
+    "status": 200,
+    "prompt_tokens": 2425,
+    "completion_tokens": 252,
+    "left_today": 58
+   }
+  ],
+  "messages": [
+   {
+    "about": "dairy allergy said in Hindi, 300",
+    "attempts": 1,
+    "dishes": 5,
+    "with_dairy": 0,
+    "above_300": 0,
+    "cart": 0,
+    "orders": 0
+   },
+   {
+    "about": "a mood in Hinglish, 300",
+    "attempts": 2,
+    "dishes": 4,
+    "above_300": 0,
+    "cart": 0,
+    "orders": 0
+   }
+  ]
+ }
+}

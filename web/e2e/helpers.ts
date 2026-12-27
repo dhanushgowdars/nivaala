@@ -1,8 +1,9 @@
+import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
-type Visitor = { diet?: string, budget?: number, avoid?: string[] };
-export async function visit(page: Page, { diet = 'Everything', budget = 800, avoid = [] }: Visitor = {}) {
+type Visitor = { diet?: string, budget?: number, avoid?: string[], /** null: the visit starts without one, as it does for a real guest. */ address?: string | null };
+export async function visit(page: Page, { diet = 'Everything', budget = 800, avoid = [], address = '4 FC Road' }: Visitor = {}) {
   await page.goto('/welcome/guest');
   await page.getByLabel('City').selectOption('Pune');
   await page.getByLabel(diet, { exact: true }).check();
@@ -10,7 +11,8 @@ export async function visit(page: Page, { diet = 'Everything', budget = 800, avo
   await page.locator('.cap summary').click();
   await page.getByLabel('Most for one order').fill(String(budget));
   await page.getByRole('button', { name: 'Show me food' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('taste like?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What are you craving today?');
+  if (address) { await call(page, 'profile', { address }, 'PATCH'); await page.goto('/'); await expect(page.locator('.loc')).toContainText(address); }
 }
 /** The order takes no space until someone opens it. On Genie's own page it is there as soon as it holds food. */
 export async function openOrder(page: Page) {
@@ -40,3 +42,5 @@ export async function fits(page: Page) {
   const { wide, view } = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, view: document.documentElement.clientWidth }));
   expect(wide, page.url()).toBeLessThanOrEqual(view);
 }
+/** Pictures for a person to look at, only when SHOTS names a folder. */
+export const shot = async (page: Page, name: string) => { if (!process.env.SHOTS) return; mkdirSync(process.env.SHOTS, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }); };

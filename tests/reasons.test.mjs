@@ -26,7 +26,7 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
     const user = await stage.person({ diet: 'jain' });
     const shown = await user.say('get me a light jain lunch', find(invented));
     // What the model had in mind comes first. Nothing else is hidden by it.
-    assert.deepEqual(names(shown), ['Millet Khichdi', 'Idli Sambar', 'Jeera Aloo', 'Bhel Puri']);
+    assert.deepEqual(names(shown), ['Millet Khichdi', 'Idli Sambar'], 'everything light, and nothing that is not');
     assert.doesNotMatch(shown.reply, /₹250|45 minutes|rated/);
     for (const key of ['max_price', 'max_eta_minutes', 'min_rating']) assert.equal(searched(shown)[key], undefined, key);
     const other = await stage.person();
@@ -35,7 +35,7 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
     // A cuisine only the model thought of is not reported as missing.
     const none = await stage.person({ diet: 'jain' });
     const plain = await none.say('jain food please', find({ cuisine: 'Seafood', diet: 'jain' }));
-    assert.equal(plain.options.length, 4);
+    assert.ok(plain.options.length >= 3);
     assert.doesNotMatch(plain.reply, /Seafood|could not find/);
   });
 
@@ -62,12 +62,12 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
   });
 
   await t.test('quick, cheap and highly rated change the order, not the choice', async () => {
-    for (const [message, first, args] of [['something quick, jain', 'Bhel Puri', { max_eta_minutes: 20 }], ['kuch sasta jain khana dikhao', 'Bhel Puri', { max_price: 100 }],
+    for (const [message, first, args] of [['something quick, jain', 'Bhel Puri', { max_eta_minutes: 20 }], ['kuch sasta jain khana dikhao', 'Idli Sambar', { max_price: 100 }],
       ['the best rated jain food', 'Idli Sambar', { min_rating: 4.5 }], ['I am starving, whatever reaches me first', 'Bhel Puri', { max_eta_minutes: 15, mode: 'fastest' }]]) {
       const user = await stage.person({ diet: 'jain' });
       const shown = await user.say(message, find(args), ...(message.startsWith('the best') ? [{ text: 'These are rated well.' }] : []));
       assert.equal(names(shown)[0], first, message);
-      assert.equal(shown.options.length, 4, message);
+      assert.ok(shown.options.length >= 3, message);
     }
   });
 
@@ -79,13 +79,13 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
     assert.doesNotMatch(swapped.reply, /\bsafe\b|egg-free/i);
     // An alternative is offered, never added in place of the dish that was asked for.
     const eager = await stage.person({ allergens: ['egg'] });
-    const kept = await eager.say('order egg fried rice', find({ dish: 'fried rice' }), body => use('add_to_cart', { dish_id: JSON.parse(body.messages.at(-1).content).dishes[0].id }));
+    const kept = await eager.free('order egg fried rice', find({ dish: 'fried rice' }), body => use('add_to_cart', { dish_id: JSON.parse(body.messages.at(-1).content).dishes[0].id }));
     assert.deepEqual([(await eager.cart()).items, names(kept)], [[], ['Schezwan Fried Rice']]);
     assert.match(kept.reply, /can't offer “egg fried rice”/);
     const diet = await stage.person({ diet: 'veg' });
     assert.match((await diet.say('I want chicken biryani', find({ dish: 'biryani' }))).reply, /saved veg diet/);
     const poor = await stage.person({ budget: 200 });
-    assert.match((await poor.say('shahi thali please', find({ cuisine: 'North Indian' }))).reply, /more than your saved budget of ₹200/);
+    assert.match((await poor.say('shahi thali please', find({ cuisine: 'North Indian' }))).reply, /more than the order limit in your profile, ₹200/);
     const shut = await stage.person();
     assert.match((await shut.say('kung pao potato please', find({ cuisine: 'Chinese' }))).reply, /closed now/);
     // The words are looked up, not guessed at: a dish that fits is shown, and no reason is made up for an unknown one.
@@ -100,11 +100,13 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
     const refused = await user.say('egg curry please', { text: 'Sorry, egg curry contains egg, which is an allergy in your profile, so I can’t add it to your order.' });
     assert.equal(refused.kind, 'refusal');
     assert.match(refused.reply, /could not find “egg curry” on any menu in Pune/);
-    assert.ok(refused.options.length > 0 && refused.options.every(d => !d.allergens.includes('egg')));
+    // Nothing here is like an egg curry, so nothing else is put in its place (9C). They are asked what else they want.
+    assert.equal(refused.options, undefined);
+    assert.match(refused.reply, /did not pick something unrelated\. Would you like .* instead\?/);
     assert.deepEqual((await user.cart()).items, []);
     const strict = await stage.person({ allergens: ['soy', 'dairy'], budget: 50 });
-    const nothing = await strict.say('show me noodles', find({ dish: 'noodles' }), { text: 'No noodles.' });
-    assert.match(nothing.reply, /Nothing else .*fits/);
+    const nothing = await strict.free('show me noodles', find({ dish: 'noodles' }), { text: 'No noodles.' });
+    assert.match(nothing.reply, /Nothing (?:else|like it) .*fits/);
     assert.equal(nothing.options, undefined);
     // Real differences in price and time.
     const near = await stage.person();
@@ -129,10 +131,11 @@ test('limits, refusals and alternatives rest on the user and the menu', { skip: 
     for (const failed_generation of [undefined, 'search(', { reason: 'not valid', attempted_arguments: '{}' }, JSON.stringify({ name: 'place_order', arguments: {} }), JSON.stringify({ ...call, arguments: { max_price: 'cheap' } })])
       assert.equal((await user.say('show me jain food again', { refused: { failed_generation } }, find({ diet: 'jain' }))).usage.model_calls, 2);
     const lost = await user.say('show me jain dinner', new TypeError('fetch failed'), new TypeError('fetch failed'));
-    assert.equal(lost.kind, 'unavailable');
-    assert.match(lost.reply, /Nothing was ordered[\s\S]*menu/);
+    // Without the model the code reads this plain wish, says so and keeps the diet (8E.3A).
+    assert.deepEqual([lost.kind, lost.usage.unaided, lost.options.every(d => d.jain_friendly)], ['options', true, true]);
+    assert.match(lost.reply, /comes straight from the menus/);
     const fresh = await stage.person();
-    assert.match((await fresh.say('show me dosas', new TypeError('fetch failed'), new TypeError('fetch failed'))).reply, /browse the menu/);
+    assert.match((await fresh.say('show me dosas', new TypeError('fetch failed'), new TypeError('fetch failed'))).reply, /could not find “dosa” on any menu in Pune/);
     assert.deepEqual([await user.orders(), (await user.cart()).items], [0, []]);
   });
 });

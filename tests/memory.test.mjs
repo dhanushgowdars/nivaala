@@ -108,14 +108,14 @@ test('Genie and the memory of delivered orders', { skip: !url }, async t => {
     const body = await user.say(anything, dinner);
     assert.equal(names(body)[0], 'Masala Dosa');
     assert.equal(names(body).length, 5);
-    assert.match(body.memory.says, /^Of your last 3 delivered orders, 3 were South Indian, 3 were mild and 2 had Masala Dosa, so I gave .*Masala Dosa.* a little more weight/);
+    assert.match(body.memory.says, /^Of your last 3 delivered orders, 3 were South Indian, 3 were mild and 2 had Masala Dosa, so I put .*Masala Dosa.* a little higher/);
     assert.ok(body.reply.includes('\n\n' + body.memory.says), 'before what the time of day did');
     assert.ok(body.memory.dishes.includes('D8007'));
     assert.deepEqual([await user.cart(), await user.orders(), body.awaiting_approval], [before, 3, false], 'nothing was added or ordered');
     assert.ok(body.trace.every(x => ['search_restaurants', 'view_cart'].includes(x.tool)));
     // The model is not told what was learned, now or in the history of the conversation.
     const from = stage.sent.length;
-    await user.say('hello', { text: 'Hi there!' });
+    await user.say('is that a good idea?', { text: 'Hi there!' });
     assert.doesNotMatch(stage.sent.slice(from).join(''), /delivered orders|little more weight/);
     const hindi = await (await usual()).say('kuch khana dikhao raat ke liye', dinner);
     assert.match(hindi.memory.says, /pichle 3 delivered orders/);
@@ -176,7 +176,7 @@ test('Genie and the memory of delivered orders', { skip: !url }, async t => {
     const curry = await user.say('show me paneer', find({ dish: 'paneer' }));
     assert.deepEqual([names(curry), curry.memory], [['Paneer Curry'], undefined]);
     // The model read a cuisine out of the message. That is about now, so habit steps back.
-    assert.equal((await user.say('warm food for a rainy evening', find({ cuisine: 'north indian' }))).memory, undefined);
+    assert.equal((await user.say('warm food for a quiet evening', find({ cuisine: 'north indian' }))).memory, undefined);
   });
 
   await t.test('diet, allergens, budget and limits of the order hold for what the memory looks up', async () => {
