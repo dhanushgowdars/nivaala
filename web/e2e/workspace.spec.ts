@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { call, fits, healthy, shot, visit } from './helpers.ts';
 
 test('N-01, N-03: every feature is one press away, on a desktop and on a phone', async ({ page }) => {
@@ -115,4 +115,83 @@ test('N-02: two foods from two kitchens become a plan to review, and the cart st
   expect((await call(page, 'cart')).body.cart.items).toEqual([]);
   await page.goto('/planner');
   await expect(page.getByRole('region', { name: 'Meals from several kitchens' })).toBeVisible();
+});
+
+const pick = (page: Page, name: string) => page.locator('.own .gmenu article').filter({ has: page.getByRole('heading', { name, exact: true }) });
+const own = (page: Page) => page.getByRole('complementary', { name: 'My meal' });
+test('D-02: a person chooses their own dishes, how many of each and the budget, and orders exactly that', async ({ page }) => {
+  await visit(page);
+  await page.goto('/planner');
+  await page.getByRole('button', { name: 'Choose my own dishes' }).click();
+  await expect(own(page)).toContainText('Nothing chosen yet');
+  await healthy(page);
+  await page.getByLabel('Budget for this meal').fill('300');
+  await page.getByLabel('Search dishes for your meal').fill('idli');
+  await pick(page, 'Idli Sambar').getByRole('button', { name: /^Add Idli Sambar from Udupi Corner/ }).click();
+  await pick(page, 'Idli Sambar').getByRole('button', { name: /^One more/ }).click();
+  await expect(own(page)).toContainText('₹120 left');
+  // One kitchen, and there another version than the best match.
+  await own(page).getByRole('button', { name: 'More from Udupi Corner' }).click();
+  await expect(pick(page, 'Masala Dosa (Large)')).toContainText('₹50 over what is left');
+  await expect(pick(page, 'Masala Dosa (Large)').getByRole('button', { name: /^Add / })).toBeDisabled();
+  await pick(page, 'Masala Dosa').getByRole('button', { name: /^Add / }).click();
+  await expect(own(page)).toContainText('₹0 left');
+  await healthy(page);
+  await shot(page, 'own-meal');
+  // Kept through a reload, and a lower budget stops the order and changes no dish.
+  await page.reload();
+  await expect(own(page)).toContainText('Masala Dosa');
+  await page.getByRole('button', { name: '₹10 less' }).click();
+  await expect(own(page)).toContainText('₹10 over your budget');
+  await expect(own(page).getByRole('button', { name: /^Add to my order/ })).toBeDisabled();
+  await page.getByRole('button', { name: '₹10 more' }).click();
+  expect((await call(page, 'cart')).body.cart.items).toEqual([]);
+  await own(page).getByRole('button', { name: 'Add to my order, ₹300' }).click();
+  await own(page).getByRole('link', { name: 'Review and check out' }).click();
+  const { cart } = (await call(page, 'cart')).body;
+  expect([cart.total, cart.budget, cart.items.map((i: { name: string, quantity: number, unit_price: number }) => [i.name, i.quantity, i.unit_price]).sort()]).toEqual([300, 300, [['Idli Sambar', 2, 90], ['Masala Dosa', 1, 120]]]);
+  await page.getByRole('button', { name: /^Place/ }).click();
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]+$/);
+  const { receipt } = (await call(page, `orders/${page.url().split('/').at(-1)}/receipt`)).body;
+  expect(receipt.budget.limit).toBe(300);
+});
+
+test('D-02: a suggested meal is only a beginning, and one’s own meal may come from two kitchens', async ({ page }) => {
+  await visit(page, { diet: 'Vegetarian', avoid: ['Peanut'] });
+  // Where no whole meal is found, one's own is still a press away.
+  await page.goto('/planner?people=2&budget=700&mode=one&meal=meal&food=butter+chicken');
+  await page.getByRole('button', { name: 'Choose the dishes myself' }).click();
+  await expect(own(page)).toContainText('Nothing chosen yet');
+  await page.goto('/planner?people=2&budget=700&mode=one&meal=meal');
+  const first = page.locator('.pcard').first(), dish = (await first.locator('li h4').first().innerText()).replace(/^\d+ × /, '');
+  // The dishes that are wanted can be named beside the results.
+  await expect(page.getByLabel('Dishes you want in it')).toBeVisible();
+  await first.getByRole('button', { name: /^Customize this meal/ }).click();
+  await expect(own(page)).toContainText(dish);
+  await expect(own(page)).toContainText('Budget: ₹700');
+  // What this person cannot eat is not there to choose.
+  await expect(page.locator('.own .gmenu article').first()).toBeVisible();
+  for (const name of ['Butter Chicken', 'Bhel Puri', 'Lemon Rice']) await expect(pick(page, name)).toHaveCount(0);
+  await own(page).getByRole('button', { name: 'Start again' }).click();
+  await pick(page, 'Vada Pav').getByRole('button', { name: /^Add / }).click();
+  await pick(page, 'Masala Dosa').getByRole('button', { name: /^All 3 versions/ }).click();
+  const box = page.getByRole('dialog', { name: 'Masala Dosa in Pune' });
+  await healthy(page);
+  await box.getByRole('button', { name: 'Add Masala Dosa from Dosa Point, ₹95' }).click();
+  await expect(own(page)).toContainText('2 separate orders and deliveries');
+  await expect(own(page)).toContainText('₹155');
+  // Another suggestion takes its place only on a yes.
+  await page.getByRole('button', { name: 'Suggested meals' }).click();
+  await first.getByRole('button', { name: /^Customize this meal/ }).click();
+  await page.getByRole('dialog', { name: 'Start from this meal?' }).getByRole('button', { name: 'Keep mine' }).click();
+  await page.getByRole('button', { name: /^Choose my own dishes/ }).click();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await fits(page);
+  await healthy(page);
+  await shot(page, 'own-meal-phone');
+  await own(page).getByRole('button', { name: 'Review and order, ₹155' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A meal from 2 kitchens');
+  const { plan } = (await call(page, 'plans/' + page.url().split('/').at(-1))).body;
+  expect([plan.total, plan.budget, plan.parts.flatMap((p: { items: { name: string, quantity: number }[] }) => p.items.map(i => [i.name, i.quantity]))]).toEqual([155, 700, [['Vada Pav', 1], ['Masala Dosa', 1]]]);
+  expect((await call(page, 'cart')).body.cart.items).toEqual([]);
 });

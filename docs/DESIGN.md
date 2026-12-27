@@ -136,7 +136,7 @@ Left out on purpose: section fade-ins while scrolling, page transitions, paralla
 | 14 | Past conversations | `/genie`, list | Beside the chat, button on phones |
 | 15 | Connect an AI assistant | `/connect` | Profile, footer |
 | 16 | Start a group order | `/group/new` | Orders, a kitchen, a meal by Genie, "order with friends" in the chat |
-| 17 | A group | `/group/:id` | Orders, after joining. For the host the plan first: one card with the best plan, the others as lines with their difference to it. Then own food with the own suggestion, food for everyone, the menu. The whole table and who is done beside it, below it on phones |
+| 17 | A group | `/group/:id` | Orders, after joining. For the host the plan first: one card with the best plan, the others as lines with their difference to it. Own food with the own suggestion, food for everyone and Genie's ideas are one section, the menu another. The whole table and who is done beside it, below it on phones |
 | 18 | An invitation | `/join` | The host's link. Says before joining what everybody, only the host and nobody sees |
 | 19 | Meal planner | `/planner` | Navigation, a card on Home |
 | 20 | Group orders | `/groups` | Navigation, a card on Home |
@@ -145,7 +145,7 @@ Left out on purpose: section fade-ins while scrolling, page transitions, paralla
 
 Since 9D: a list of past orders gives each a place in the list, which is not its number, and the two times that are recorded. A plan that is not finished stands above everything else in Orders and in the planner. On a desktop the receipt and the delivery share the right column of a checkout and stay in view. A check that was not set is grey and says so.
 
-Navigation since 9B: Home, Explore, Meal Planner, Group Orders, Genie, Orders. A group has the sections People, My food and menu, Genie's plans, Final review and Chat. An amount says what it is of: Item total, Order total, Kitchen subtotal, Combined total. What cards show is not written above them again.
+Navigation since 9B: Home, Explore, Meal Planner, Group Orders, Genie, Orders. A group has the sections People, My food, Menu, Genie's plans, Final review and Chat. The Meal Planner has two ways: Suggested meals and Choose my own dishes, and every suggestion can be customized in the second. An amount says what it is of: Item total, Order total, Kitchen subtotal, Combined total. What cards show is not written above them again.
 
 **An answer of Genie (9B.2).** One heading, which is its first sentence. Then at most two sentences to a paragraph, amounts and names in bold. Then the cards, then small notes, then one question and the buttons. A comparison table comes before several meals or plans. "Recommended", "Lowest total" and "Arrives soonest" stand only on complete meals and only when true. "Arrives soonest" needs five minutes. The parts are in `web/src/replyview.tsx`, `planview.tsx` (shared with the planner) and `rich.tsx`. Listen, pause, start again and stop stand beside the heading. An answer from another city has the same cards without links or buttons.
 

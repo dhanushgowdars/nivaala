@@ -29,7 +29,7 @@ export function Planner({ g, act, busy }: { g: Group, act: Act, busy: boolean })
       if (!done?.group) return;
       // What happened is read from the group's answer, and said also when it was little.
       const now = done.group, out_ = now.people.filter(x => !x.host && x.state === 'proposed').length, mine = !!now.mine.proposal?.items.length, kept = now.people.filter(x => x.items.length).length;
-      ui.say([out_ && `${plural(out_, 'friend has', 'friends have')} a suggestion now.`, mine && 'Yours is under “My food and menu”.', kept && `${plural(kept, 'person keeps', 'people keep')} the food they chose.`, !p.here && `The kitchen is now ${p.kitchen.name}.`].filter(Boolean).join(' ') || 'Nothing changed.');
+      ui.say([out_ && `${plural(out_, 'friend has', 'friends have')} a suggestion now.`, mine && 'Yours is under “My food”.', kept && `${plural(kept, 'person keeps', 'people keep')} the food they chose.`, !p.here && `The kitchen is now ${p.kitchen.name}.`].filter(Boolean).join(' ') || 'Nothing changed.');
       setOut(undefined);
       document.querySelector('.gprop')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });

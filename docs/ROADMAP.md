@@ -293,8 +293,11 @@ Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANC
 | What a group ordered keeps its names and prices when the menu changes | TESTED | `tests/groups.test.mjs` |
 | The bar of readiness, the way to split the bill, affordable now, by how much something is over, the summary that stays | TESTED | `web/e2e/groups.spec.ts` |
 | Four meals, the version a price is for, an address without a dish | LOOKED AT | Screenshots with the official catalogue |
+| A group has My food and Menu apart (D-01) | TESTED | `web/e2e/groups.spec.ts` |
+| Choosing one's own dishes in the planner, customizing a suggestion (D-02) | TESTED | `web/e2e/workspace.spec.ts` |
 
-- [ ] The owner's acceptance on `http://127.0.0.1:3311`.
+- [x] The owner's first look at `f2e7ba2`: accepted but for D-01 and D-02, [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-owners-review-of-stage-d-27-december).
+- [ ] The owner's acceptance of D-01 and D-02 on `http://127.0.0.1:3311`. The release candidate is not frozen before it.
 - [ ] Hindi speech recognition: deferred, it writes a script that Genie does not read.
 
 ## Integration and quality (9A)

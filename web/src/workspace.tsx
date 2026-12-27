@@ -57,6 +57,6 @@ export function FinalReview({ g, open, act, busy }: { g: Group, open: (tab: stri
 export function Answers({ g }: { g: Group }) {
   const friends = g.people.filter(p => !p.host), waiting = friends.filter(p => p.state === 'proposed'), mine = !!g.mine.proposal?.items.length;
   if (!waiting.length && !mine) return null;
-  return <div className="ganswers" role="status"><h3>Suggestions are out</h3><p>{waiting.length ? `${plural(waiting.length, 'friend has', 'friends have')} a meal to look at. It is their choice, and nothing is added before they take it.` : 'Your friends have answered. Yours still waits under “My food and menu”.'}</p>
-    <ul>{g.people.map(p => <li key={p.id}><Face of={p} /><span>{p.name}</span><span className={'gstate ' + (p.state ?? '')}>{p.id === g.me && mine ? 'Yours waits under “My food and menu”' : p.state === 'proposed' ? 'Waiting for an answer' : p.state === 'ready' ? 'Done' : p.items.length ? 'Has food' : 'No food, and nothing to look at'}</span></li>)}</ul></div>;
+  return <div className="ganswers" role="status"><h3>Suggestions are out</h3><p>{waiting.length ? `${plural(waiting.length, 'friend has', 'friends have')} a meal to look at. It is their choice, and nothing is added before they take it.` : 'Your friends have answered. Yours still waits under “My food”.'}</p>
+    <ul>{g.people.map(p => <li key={p.id}><Face of={p} /><span>{p.name}</span><span className={'gstate ' + (p.state ?? '')}>{p.id === g.me && mine ? 'Yours waits under “My food”' : p.state === 'proposed' ? 'Waiting for an answer' : p.state === 'ready' ? 'Done' : p.items.length ? 'Has food' : 'No food, and nothing to look at'}</span></li>)}</ul></div>;
 }

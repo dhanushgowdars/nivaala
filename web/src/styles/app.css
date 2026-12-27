@@ -1957,3 +1957,52 @@ p#heard{display:grid;align-content:center;width:100%}
 .hwhen .yes,.hwhen .no{color:inherit}
 .hwhen .no dt{color:var(--rani-d)}
 @media(min-width:1021px){.coside,.tside{position:sticky;top:96px}.coside .rcpt{position:static}}
+.gbrowse{display:inline-flex;gap:8px;align-items:center;margin-top:14px}
+.gleft .link{font-size:15px;margin-left:8px}
+.pways{width:fit-content;max-width:100%}
+.pways button{display:inline-flex;gap:8px;align-items:center;justify-content:center}
+.brief{flex-wrap:wrap}
+.brief ul{flex:1;min-width:0}
+.bfood{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+.bfood .fl{flex:none;width:auto}
+.bfood input{flex:1 1 220px;min-width:0;height:44px;border:1.5px solid var(--field);border-radius:10px;padding:0 14px;background:#fff}
+.pdo .btn .ic{margin-right:8px}
+.ownset{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-start;background:#fff;border-radius:14px;box-shadow:var(--lift);padding:16px 18px 6px}
+.ownset .fl{max-width:150px}
+.ownbar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin-top:12px}
+.ownbar .msearch{margin-top:0;flex:1 1 240px}
+.ownbar .ksort{flex:1 1 220px;min-width:0}
+.ownbar select{width:100%;height:49px}
+.own .gmenu .old{opacity:.6}
+.ownk{border-top:1px solid var(--ledge);padding:12px 0 6px}
+.ownk header{display:flex;gap:10px;align-items:center}
+.ownk header div{flex:1;min-width:0}
+.ownk h3{font-size:16px;font-weight:650}
+.ownk header p{margin:0;text-align:left}
+.ownk ul{list-style:none;margin:6px 0 0;padding:0}
+.ownk li{display:grid;grid-template-columns:minmax(0,1fr) auto 62px;gap:2px 10px;padding:8px 0;align-items:center}
+.ownk li>div>*{display:block}
+.ownk li .soft{font-size:14px}
+.ownk li>.lp{text-align:right;font-variant-numeric:tabular-nums}
+.ownk .stepper{grid-template-columns:36px 22px 36px}
+.own .stepper button:disabled{opacity:.4;cursor:default}
+.rcpt .ownk header p.small{margin:0;text-align:left}
+.own .rcpt .budget{margin:8px 0 12px}
+.own .rcpt .link{display:block;margin-top:8px}
+.own .rcpt .btn.go.wide:not(:disabled){box-shadow:0 22px 0 var(--mint)}
+.gmenu .no{display:block;width:100%}
+.gmenu .lists{display:flex}
+.ptop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px 28px;margin-bottom:18px}
+.ptop .phead{margin:0;flex:1 1 420px}
+.ptop .pways{margin:0}
+.ownset .amt{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.ownset .amt .fl{width:auto;max-width:none;white-space:nowrap}
+.ownset .amt .rs,.ownset .fl:first-child input{width:120px}
+.ownset .amt .asteps{margin:0}
+.ownset .amt .anote{flex-basis:100%;margin:0}
+.own .gparts span{padding:8px 13px}
+@media(min-width:601px){.presults .pdo{grid-template-columns:1fr 1fr}.presults .pdo>*{grid-column:1/-1}.presults .pdo>.btn.go+.btn.line,.presults .pdo>.btn.go+.btn.line+.btn.line{grid-column:auto}}
+@media(max-width:600px){.pways{width:100%}.pways button{flex:1;padding:0 8px}.pways .long{display:none}.own .rcpt .btn.go.wide:not(:disabled){box-shadow:none}}
+#mymeal{scroll-margin-top:90px;outline:0}
+.own .gparts+.small{margin-top:14px}
+.own .gmenu+.btn{margin-top:4px}

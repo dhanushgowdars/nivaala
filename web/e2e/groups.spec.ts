@@ -25,7 +25,7 @@ async function friend(browser: Browser, link: string, { name = 'Asha', diet = 'V
   for (const a of avoid) await page.getByLabel(a, { exact: true }).check();
   return page;
 }
-const join = async (page: Page) => { await page.getByRole('button', { name: 'Join the group' }).click(); await expect(page.getByRole('heading', { name: 'Your food' })).toBeVisible(); };
+const join = async (page: Page) => { await page.getByRole('button', { name: 'Join the group' }).click(); await expect(page.getByRole('heading', { name: 'Menu for you' })).toBeVisible(); };
 const tab = async (page: Page, name: string) => { await page.getByRole('tab', { name }).click(); await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'); };
 const row = (page: Page, name: string) => page.locator('.gmenu article').filter({ has: page.getByRole('heading', { name, exact: true }) });
 
@@ -61,6 +61,9 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await join(asha);
   await expect(row(asha, 'Lemon Rice')).toHaveCount(0);
   await row(asha, 'Masala Dosa').getByRole('button', { name: /^Add Masala Dosa/ }).click();
+  // Adding the first dish does not turn the page over. What was chosen is one press away.
+  await expect(asha.locator('.gleft')).toContainText('1 dish');
+  await tab(asha, 'My food');
   await expect(asha.locator('section[aria-labelledby=hmine]')).toContainText('Masala Dosa');
   // A button that passes under a bar in its place is half covered for a moment, which is no small target.
   await asha.evaluate(() => document.querySelectorAll<HTMLElement>('.gbar,.tabbar,.top,.gtabs').forEach(e => { e.style.visibility = 'hidden'; }));
@@ -70,9 +73,10 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   // The host's page brings it by itself.
   await expect(page.locator('.gpeople')).toContainText('1 × Masala Dosa', { timeout: 20_000 });
   await expect(page.locator('.gpeople')).toContainText('Asha');
-  await tab(page, 'My food and menu');
+  await tab(page, 'Menu');
   await expect(row(page, 'Lemon Rice').getByRole('button', { name: /^Add for everyone/ })).toHaveCount(0);
   await row(page, 'Idli Sambar').getByRole('button', { name: /^Add for everyone/ }).click();
+  await tab(page, 'My food');
   await expect(page.locator('section[aria-labelledby=hshared]')).toContainText('Idli Sambar');
   await expect(asha.locator('section[aria-labelledby=hshared]')).toContainText('Idli Sambar', { timeout: 20_000 });
   await expect(asha.locator('section[aria-labelledby=hmine] .sum')).toContainText('₹165');
@@ -90,6 +94,8 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await asha.getByRole('button', { name: 'I am done, ₹165' }).click();
   await expect(page.locator('.segs i.ready')).toHaveCount(1, { timeout: 20_000 });
   await expect(asha.getByText('You are done.', { exact: true })).toBeVisible();
+  // From the top: a link that is half under the fixed header after a scroll is no small target.
+  await asha.evaluate(() => scrollTo(0, 0));
   await healthy(asha);
   await expect(page.getByText('Everybody is done', { exact: true })).toBeVisible({ timeout: 20_000 });
   // C12, C13: the way to split stands over the amounts it leads to, and each way says what it comes to.
@@ -103,6 +109,7 @@ test('friends choose on their phones, the host sees it, locks, checks out and ap
   await page.getByRole('button', { name: 'Lock and review' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(asha.getByText('The host has locked the group')).toBeVisible({ timeout: 20_000 });
+  await expect(asha.getByRole('tab', { name: 'Final review' })).toHaveAttribute('aria-selected', 'true');
   await expect(asha.getByRole('button', { name: /^(?:Add|Remove|One )/ })).toHaveCount(0);
   await expect(asha.getByRole('button', { name: /Lock|Check out|Reopen/ })).toHaveCount(0);
   await page.getByRole('link', { name: /^Check out/ }).click();
@@ -164,7 +171,7 @@ test('a withdrawn link leads nowhere, and Genie’s ideas can be added for every
   const asha = await friend(browser, link, { avoid: [] });
   await join(asha);
   await expect(page.locator('.gpeople')).toContainText('Asha', { timeout: 20_000 });
-  await tab(page, 'My food and menu');
+  await tab(page, 'My food');
   const ideas = page.getByRole('region', { name: 'For everyone to share', exact: true });
   await expect(ideas).toBeVisible();
   await ideas.getByRole('button', { name: /^Add for everyone/ }).first().click();
@@ -178,10 +185,13 @@ test('a withdrawn link leads nowhere, and Genie’s ideas can be added for every
   await expect(late.getByRole('heading', { name: 'This invitation does not work' })).toBeVisible();
   await healthy(late);
   // Only a narrower limit can be said for a group, and it takes food off the menu at once.
+  await tab(asha, 'My food');
   await asha.getByRole('button', { name: 'My limits and wishes' }).click();
   await asha.getByLabel('Dairy').check();
   await asha.getByRole('button', { name: 'Save' }).click();
   await expect(asha.getByRole('dialog')).toHaveCount(0);
+  await asha.getByRole('button', { name: 'Browse menu' }).click();
+  await expect(asha.getByRole('heading', { name: 'Menu for you' })).toBeVisible();
   await expect(row(asha, 'Masala Dosa')).toHaveCount(0);
   await healthy(asha);
   await fits(asha);
@@ -229,7 +239,7 @@ test('Genie, meals and kitchens lead to a group order, and a guest is asked for 
   await ask(page, 'how is my group order');
   await expect(page.locator('.turn').last()).toContainText('1 of 1 person has food in it');
   await page.locator('.turn').last().getByRole('link', { name: 'Open the group' }).click();
-  await tab(page, 'My food and menu');
+  await tab(page, 'My food');
   await expect(page.locator('section[aria-labelledby=hmine] .lines')).toContainText(dish);
 });
 
@@ -261,6 +271,7 @@ for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a pho
   await expect(plan.locator('.ganswers li').filter({ hasText: 'Asha' })).toContainText('Waiting for an answer');
   // Nothing is in the order yet. Each person answers for themselves.
   const mine = asha.getByRole('region', { name: 'Suggested for you' });
+  for (const p of [asha, ravi]) await p.getByRole('button', { name: 'Look at it' }).click({ timeout: 20_000 });
   await expect(mine).toBeVisible({ timeout: 20_000 });
   await expect(mine).toContainText('Lists dairy');
   await healthy(asha);
@@ -269,13 +280,16 @@ for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a pho
   await mine.getByRole('button', { name: /^Take this meal/ }).click();
   await asha.getByRole('button', { name: /^I am done/ }).click();
   await ravi.getByRole('region', { name: 'Suggested for you' }).getByRole('button', { name: 'No thanks' }).click({ timeout: 20_000 });
+  await tab(ravi, 'Menu');
   await row(ravi, 'Lemon Rice').getByRole('button', { name: /^Add Lemon/ }).click();
   await expect(page.getByText('1 of 2 friends are done')).toBeVisible({ timeout: 20_000 });
   // Shared food changes everybody's part, so whoever was done is asked again.
   const shared = page.getByRole('region', { name: 'Suggested for everyone' });
-  await tab(page, 'My food and menu');
+  await tab(page, 'My food');
   await shared.getByRole('button', { name: /^Add for everyone/ }).click();
   await expect(asha.getByText('Something in your part changed.')).toBeVisible({ timeout: 20_000 });
+  // From the top: a link that is half under the fixed header after a scroll is no small target.
+  await asha.evaluate(() => scrollTo(0, 0));
   await healthy(asha);
   await fits(asha);
   // Another kitchen gives up food that was chosen. The host has to say so, and the people read what happened.
@@ -291,6 +305,7 @@ for (const [size, view] of [['a desktop', { width: 1360, height: 900 }], ['a pho
   await other.getByRole('button', { name: /^(?:Suggest this to|Move to)/ }).click();
   await sure.getByRole('button', { name: 'Change the kitchen' }).click();
   await expect(page.locator('.ghead')).toContainText('Dosa Point');
+  await tab(ravi, 'My food');
   await expect(ravi.getByText('Your earlier food was taken out.')).toBeVisible({ timeout: 20_000 });
   await expect(ravi.getByRole('region', { name: 'Suggested for you' })).toContainText('1 × Lemon Rice');
   await healthy(ravi);
@@ -325,7 +340,7 @@ test('G-04: a group may cost more than the host’s saved limit only when the ho
 test('Genie neither shows nor approves the order of a locked group', async ({ page }) => {
   await host(page);
   const { id } = await start(page);
-  await tab(page, 'My food and menu');
+  await tab(page, 'Menu');
   await row(page, 'Idli Sambar').getByRole('button', { name: /^Add Idli/ }).click();
   await page.getByRole('button', { name: 'Lock and review' }).click();
   await expect(page.getByRole('link', { name: /^Check out/ })).toBeVisible();
@@ -340,7 +355,6 @@ test('G-01, G-02, G-07, G-08: three people in three browsers see who chose what,
   await host(page);
   const { link, id } = await start(page), asha = await friend(browser, link), ravi = await (async () => { await join(asha); const p = await friend(browser, link, { name: 'Ravi', diet: 'Everything', avoid: ['Soy'] }); await join(p); return p; })();
   await row(asha, 'Masala Dosa').getByRole('button', { name: /^Add Masala/ }).click();
-  await expect(asha.locator('section[aria-labelledby=hmine] .lines')).toContainText('Masala Dosa');
   await row(asha, 'Masala Dosa').getByRole('button', { name: /^One more/ }).click();
   await row(ravi, 'Lemon Rice').getByRole('button', { name: /^Add Lemon/ }).click();
   await expect(page.locator('.groster')).toContainText('2 × Masala Dosa', { timeout: 20_000 });
@@ -352,6 +366,8 @@ test('G-01, G-02, G-07, G-08: three people in three browsers see who chose what,
   await expect(ravi.locator('.groster')).not.toContainText(/peanut|vegetarian|limit/i);
   const seen = JSON.stringify((await call(ravi, 'groups/' + id)).body.group.people);
   expect(seen).not.toMatch(/budget|allergen"?:\s*\["peanut|diet|proposal/i);
+  await asha.getByRole('button', { name: 'See my food and say I am done' }).click();
+  await expect(asha.locator('section[aria-labelledby=hmine] .lines')).toContainText('Masala Dosa');
   await asha.getByRole('button', { name: /^I am done/ }).click();
   await expect(page.locator('.groster li').filter({ hasText: 'Asha' })).toContainText('Done', { timeout: 20_000 });
   await tab(page, 'Final review');
@@ -360,7 +376,7 @@ test('G-01, G-02, G-07, G-08: three people in three browsers see who chose what,
   await healthy(page);
   await shot(page, 'group-review');
   // Plans keep what was chosen. With food in front of everybody there is nothing to send, and no button pretends otherwise.
-  await tab(page, 'My food and menu');
+  await tab(page, 'Menu');
   await row(page, 'Idli Sambar').getByRole('button', { name: /^Add Idli/ }).click();
   await tab(page, 'Genie’s plans');
   await page.getByRole('button', { name: 'Work out a plan' }).click();
@@ -441,13 +457,15 @@ test('9D: a friend from another city says that they know where the food goes, an
   await aware.check();
   await join(far);
   await expect(page.locator('.gpeople li')).toHaveCount(2, { timeout: 20_000 });
-  await tab(page, 'My food and menu');
+  await tab(page, 'Menu');
   await row(page, 'Idli Sambar').getByRole('button', { name: /^Share with some/ }).click();
   const share = page.getByRole('dialog');
   await healthy(page);
   await share.getByRole('radio', { name: /^I pay|^I cover|cover/i }).check();
   await share.getByRole('button', { name: 'Put it on the table' }).click();
+  await tab(page, 'My food');
   await expect(page.locator('.gsharedl')).toContainText('Idli Sambar');
+  await tab(far, 'My food');
   await expect(far.locator('.gsharedl')).toContainText('Idli Sambar', { timeout: 20_000 });
   await expect(far.locator('section[aria-labelledby=hmine] .sum')).toContainText('₹0');
   await healthy(page);
@@ -475,4 +493,33 @@ test('C18, C21, C22: the menu tells what fits from what is affordable now, by ho
   await page.mouse.wheel(0, 500);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
   await expect(page.getByRole('heading', { name: 'Group total' })).toBeInViewport();
+});
+
+test('D-01: a group has My food and Menu apart, the menu begins at once, and the summary stays beside both', async ({ page }) => {
+  await page.setViewportSize({ width: 1534, height: 729 });
+  await host(page);
+  const { id } = await start(page), total = page.getByRole('heading', { name: 'Group total' });
+  await expect(page.getByRole('tab')).toHaveText(['People', 'My food', 'Menu', 'Genie’s plans', 'Final review', 'Chat']);
+  await tab(page, 'My food');
+  await expect(page.locator('.gmenu')).toHaveCount(0);
+  await expect(total).toBeInViewport();
+  await healthy(page);
+  await page.getByRole('button', { name: 'Browse menu' }).click();
+  await expect(page.getByRole('tab', { name: 'Menu' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: 'Your food', exact: true })).toHaveCount(0);
+  await expect(page.locator('.gmenu article').first()).toBeInViewport();
+  await expect(total).toBeInViewport();
+  await row(page, 'Idli Sambar').getByRole('button', { name: /^Add Idli/ }).click();
+  await row(page, 'Idli Sambar').getByRole('button', { name: /^One more/ }).click();
+  await expect(page.locator('.gleft')).toContainText('2 dishes');
+  // From the end of the menu, the other part begins at its top.
+  await page.mouse.move(500, 500);
+  await page.mouse.wheel(0, 1500);
+  await tab(page, 'My food');
+  await expect(page.getByRole('heading', { name: 'Your food', exact: true })).toBeInViewport();
+  await expect(page.locator('section[aria-labelledby=hmine] .lines')).toContainText('Idli Sambar');
+  await expect(page.locator('section[aria-labelledby=hmine] .sum')).toContainText('₹180');
+  expect((await call(page, 'groups/' + id)).body.group.total).toBe(180);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await fits(page);
 });
