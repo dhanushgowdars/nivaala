@@ -27,6 +27,9 @@ const recent = (db: NodePgDatabase, id: string, limit: number, food = false) => 
     What the hour did is left out too: at the next message it may be another. */
 const forget = ({ reply, memory, daytime }: TurnResult) => [memory, daytime].reduce((text, why) => why ? text.replace(why.says, '').trim() || 'Okay.' : text, reply);
 
+/** A deleted conversation is empty and belongs to nobody's list. Its row stays only while its calls to a model still count, see remove(). */
+const there = sql`not (${conversations.state} ? 'deleted')`;
+
 export function conversationStore(db: NodePgDatabase, userId: string) {
   async function begin(input: Incoming, keeps: boolean, retry = true): Promise<Begin> {
     try {
@@ -41,7 +44,7 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
         }
         const [row] = await tx.select({ state: conversations.state, pending: conversations.pending,
           lastTurn: conversations.lastTurn, busy: sql<boolean>`coalesce(${conversations.leaseUntil} > now(), false)` })
-          .from(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, userId))).for('update');
+          .from(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, userId), there)).for('update');
         if (!row) return { kind: 'not_found' };
         // Read again under the lock. A parallel copy of this turn may have finished meanwhile.
         const [turn] = await tx.select().from(turns).where(mine);
@@ -102,7 +105,7 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
     async read(id: string) {
       const [row] = await db.select({ lastTurn: conversations.lastTurn, pending: conversations.pending,
         busy: sql<boolean>`coalesce(${conversations.leaseUntil} > now(), false)` }).from(conversations)
-        .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
+        .where(and(eq(conversations.id, id), eq(conversations.userId, userId), there));
       if (!row) return;
       const items = (await recent(db, id, 50)).reverse();
       return { conversation_id: id, last_turn: row.lastTurn, busy: row.busy,
@@ -112,6 +115,24 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
           const { trace: _, usage: __, cart: ___, awaiting_approval: ____, ...shown } = result!;
           return { turn_id: id, message, at: createdAt, ...shown };
         }) };
+    },
+    /** Deletes a conversation of this person with everything said in it, and nothing else: the cart, orders, profile and memory are not kept here.
+     * spend() counts the calls of the last 24 hours in these rows, so a deletion must not hand out calls that were already used. Rows
+     * that still count stay behind without a word of what was said, and go at the next deletion after that. */
+    async remove(id: string): Promise<'deleted' | 'not_found' | 'busy'> {
+      return db.transaction(async tx => {
+        const [row] = await tx.select({ busy: sql<boolean>`coalesce(${conversations.leaseUntil} > now(), false)` }).from(conversations)
+          .where(and(eq(conversations.id, id), eq(conversations.userId, userId), there)).for('update');
+        if (!row) return 'not_found';
+        // The turn that is running would lose its place to write to.
+        if (row.busy) return 'busy';
+        await tx.delete(turns).where(and(eq(turns.conversationId, id), sql`(${turns.modelCalls} = 0 or ${turns.createdAt} <= now() - interval '24 hours')`));
+        await tx.update(turns).set({ message: '', journal: [], result: null }).where(eq(turns.conversationId, id));
+        await tx.update(conversations).set({ state: sql`'{"deleted":true}'::jsonb`, pending: null, lastTurn: null, lease: null, leaseUntil: null }).where(eq(conversations.id, id));
+        await tx.delete(conversations).where(and(eq(conversations.userId, userId), sql`${conversations.state} ? 'deleted'`,
+          sql`not exists (select 1 from ${turns} where ${turns.conversationId} = ${conversations.id} and ${turns.createdAt} > now() - interval '24 hours')`));
+        return 'deleted';
+      });
     },
     /** Reserves one model call before it is made, so retries, crashes and other processes on this database all count.
      * The window rolls over 24 hours, which holds for providers that refill gradually and for those that reset daily.
@@ -140,7 +161,7 @@ export function conversationStore(db: NodePgDatabase, userId: string) {
     async list() {
       const first = sql<string>`(select t.message from turns t where t.conversation_id = conversations.id order by t.created_at limit 1)`;
       const rows = await db.select({ id: conversations.id, title: first, updated: conversations.updatedAt }).from(conversations)
-        .where(eq(conversations.userId, userId)).orderBy(desc(conversations.updatedAt)).limit(20);
+        .where(and(eq(conversations.userId, userId), there)).orderBy(desc(conversations.updatedAt)).limit(20);
       return rows.map(r => ({ conversation_id: r.id, title: (r.title ?? '').slice(0, 80), updated_at: r.updated }));
     }
   };

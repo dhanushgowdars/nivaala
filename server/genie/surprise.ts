@@ -50,6 +50,13 @@ export function weigh(d: Dish, taste: Taste) {
   if (!why.some(e => e.why === 'new_food' || e.why === 'new_kind') && d.rating !== undefined) why.push({ why: 'rated', value: String(d.rating) });
   return { points, why, fresh };
 }
+/** The kinds of food most of the earlier orders held, at most two. One order says nothing of what is usual. */
+export function mostly(past: Past[] = []) {
+  if (past.length < 2) return [];
+  const orders = past.map(o => new Set(o.items.map(i => kindOf(i.name).family))), times = (f: string) => orders.filter(o => o.has(f)).length;
+  const top = [...new Set(orders.flatMap(o => [...o]))].filter(f => times(f) > 1).sort((a, b) => times(b) - times(a) || a.localeCompare(b)).slice(0, 2);
+  return orders.filter(o => top.some(f => o.has(f))).length * 2 > orders.length ? top : [];
+}
 /** The best `most`, each of another kind of food. Food they ordered before only fills in when nothing new is left. */
 export function pick(pool: Dish[], taste: Taste, most = 3) {
   const weighed = pool.map(d => ({ d, ...weigh(d, taste) })).sort((a, b) => b.points - a.points || a.d.price - b.d.price || a.d.id.localeCompare(b.d.id));

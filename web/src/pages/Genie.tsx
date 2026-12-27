@@ -23,18 +23,21 @@ import { allergen, CITIES, cityHour, day, DIETS, dishLink, foodName, inr, listed
 import { OrderStrip } from './Orders.tsx';
 import { Away, Voice } from '../player.tsx';
 import { besides, Earlier, MealChoices, Missing, namesOf, Notes, PlanChoices, ReceiptView, RepeatView } from '../replyview.tsx';
+import { Sure } from '../planning.tsx';
 import { canListen, VoiceDialog } from '../voice.tsx';
 import { forgetTalk, leftTalk } from '../trail.tsx';
 
-export function Composer({ big, placeholder = 'Ask Genie for food', onSent }: { big?: boolean, placeholder?: string, onSent?: () => void }) {
-  const { ask, working } = useGenie();
+export function Composer({ big, placeholder = 'Ask Genie for food', anew, onSent }: { big?: boolean, placeholder?: string, /** What is sent here opens a conversation of its own. */ anew?: boolean, onSent?: () => void }) {
+  const { ask, working: writing, loading } = useGenie();
+  // A message to a conversation waits until that one is on the page.
+  const working = writing || loading && !anew;
   const ui = useUi();
   const [text, setText] = useState('');
   const box = useRef<HTMLTextAreaElement>(null), long = useId();
   const over = text.trim().length - LONGEST;
   const waiting = useWaiting();
   const type = (words: string) => { setText(words); box.current?.focus(); };
-  const send = (words: string, unsure = false) => { if (!words.trim() || words.trim().length > LONGEST || working) return box.current?.focus(); ask(words, unsure); setText(''); onSent?.(); };
+  const send = (words: string, unsure = false) => { if (!words.trim() || words.trim().length > LONGEST || working) return box.current?.focus(); if (anew) forgetTalk(); ask(words, unsure, anew); setText(''); onSent?.(); };
   // Grows with the message. Browsers with field-sizing do this in CSS.
   useLayoutEffect(() => { const b = box.current!; if (CSS.supports('field-sizing', 'content')) return; b.style.height = 'auto'; b.style.height = Math.min(b.scrollHeight, 132) + 'px'; }, [text]);
   return <form className={'composer' + (big ? ' big' : '')} onSubmit={e => { e.preventDefault(); send(text); }}>
@@ -338,12 +341,32 @@ function Latest() {
   return away ? <button className="latest" onClick={() => newest()?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><Icon name="down" size={18} />Latest message</button> : null;
 }
 
+/** What can be done with one earlier conversation, behind three dots so the list stays a list. */
+function Options({ of: c }: { of: Conversation }) {
+  const { remove, working } = useGenie(), ui = useUi(), [open, setOpen] = useState(false), box = useRef<HTMLSpanElement>(null), title = c.title || 'Conversation';
+  useEffect(() => {
+    if (!open) return;
+    box.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus();
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    addEventListener('pointerdown', away); addEventListener('focusin', away);
+    return () => { removeEventListener('pointerdown', away); removeEventListener('focusin', away); };
+  }, [open]);
+  const sure = () => { setOpen(false); ui.show(<Sure title="Delete this conversation?" yes="Delete" no="Keep it" onYes={async () => {
+    if (!await remove(c.conversation_id)) return ui.warn('That was not deleted. Try again in a moment.');
+    forgetTalk();
+    ui.say('Conversation deleted.');
+    document.querySelector<HTMLElement>('.chats .btn')?.focus();
+  }}><p className="quoted">{title}</p><p>Its messages are gone for good. Your order, past orders, profile and what Genie remembers about your taste stay as they are.</p></Sure>); };
+  return <span className="copt" ref={box} onKeyDown={e => { if (open && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); box.current?.querySelector<HTMLElement>('.dots')?.focus(); } }}>
+    <button className="dots" aria-label={`Options for ${title}`} aria-haspopup="menu" aria-expanded={open} disabled={working} onClick={() => setOpen(!open)}><Icon name="dots" size={20} /></button>
+    {open && <span role="menu" aria-label={`Options for ${title}`}><button role="menuitem" onClick={sure}><Icon name="trash" size={18} />Delete conversation</button></span>}</span>;
+}
 export function Conversations({ onOpen }: { onOpen?: () => void }) {
   const { id, open, fresh, working } = useGenie();
   const { data } = useQuery({ queryKey: ['chats'], queryFn: () => api<{ conversations: Conversation[] }>('chat') });
   return <div className="chats"><button className="btn line wide" disabled={working} onClick={() => { forgetTalk(); fresh(); onOpen?.(); }}><Icon name="plus" size={18} /> New conversation</button>
-    {data?.conversations.length ? <><h2>Earlier</h2><ul>{data.conversations.map(c => <li key={c.conversation_id}><button disabled={working} aria-current={c.conversation_id === id ? 'true' : undefined}
-      onClick={() => { forgetTalk(); void open(c.conversation_id); onOpen?.(); }}>{c.title || 'Conversation'}<small>{day(c.updated_at)}</small></button></li>)}</ul></> : <p className="soft">Your conversations will be listed here.</p>}</div>;
+    {data?.conversations.length ? <><h2>Earlier</h2><ul>{data.conversations.map(c => <li key={c.conversation_id}><button className="ctitle" disabled={working} aria-current={c.conversation_id === id ? 'true' : undefined}
+      onClick={() => { forgetTalk(); void open(c.conversation_id); onOpen?.(); }}>{c.title || 'Conversation'}<small>{day(c.updated_at)}</small></button><Options of={c} /></li>)}</ul></> : <p className="soft">Your conversations will be listed here.</p>}</div>;
 }
 
 export function GeniePage() {
@@ -358,4 +381,5 @@ export function GeniePage() {
     {'speechSynthesis' in window && <button className="tool" aria-pressed={speak} onClick={() => setSpeak(!speak)}><Icon name={speak ? 'sound' : 'mute'} size={20} /><span>Read replies aloud</span></button>}</div>
     {turns.length > 0 && <LimitsLine taste={tastes(turns)} onDrop={ask} busy={working} />}<Thread /><div className="cbar"><Latest /><Away />{count > 0 && !waiting && <button className="slim" onClick={() => ui.show(<OrderDialog chat />)}><Icon name="bag" size={18} /><b><Roll>{`${plural(count, 'dish', 'dishes')}, ${inr(cart!.total)}`}</Roll></b><span>View order</span></button>}<Composer placeholder={turns.length ? 'Ask for a change' : 'Ask Genie for food'} /></div></>;
 }
-export const useAskAnd = () => { const { ask } = useGenie(); const go = useNavigate(); return (words: string) => { ask(words); void go('/genie'); }; };
+/** Asks Genie from another page and goes there. anew: a request of its own, which nothing said before belongs to. */
+export const useAskAnd = (anew?: boolean) => { const { ask } = useGenie(); const go = useNavigate(); return (words: string) => { if (anew) forgetTalk(); ask(words, undefined, anew); void go('/genie'); }; };

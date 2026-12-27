@@ -22,7 +22,7 @@ export function prompts({ hour, sky, foods, limits, cart, last, seen = [] }: Kno
   const recent = seen.map(s => foods.find(f => f.slug === s)).filter(f => !!f && f.kitchens > 1)[0];
   if (recent) add('seen', 'star', `Compare ${recent.name} from different kitchens`);
   const light = foods.filter(f => isKind(f.best, 'Healthy') || isKind(f.best, 'South Indian'));
-  add('meal', 'pot', hour >= 5 && hour < 11 && (cuisineOf(foods, 'South Indian').length ? 'South Indian breakfast, not too spicy' : 'Something for breakfast'), hour >= 11 && hour < 16 && under(300) && 'A filling lunch under ₹300',
+  add('meal', 'pot', hour >= 5 && hour < 11 && (cuisineOf(foods, 'South Indian').length ? 'South Indian breakfast, not too spicy' : 'Suggest something for breakfast'), hour >= 11 && hour < 16 && under(300) && 'A filling lunch under ₹300',
     hour >= 11 && hour < 16 && under(200) && 'Lunch, 200 tak', hour >= 16 && hour < 19 && cuisineOf(foods, 'Street Food').length > 0 && 'Shaam ka street food, zyada teekha nahi', late && light.some(f => f.from < 250) && under(250) && 'Find me a light dinner under ₹250', late && called('biryani').length > 0 && 'Biryani for dinner, well rated');
   add('meal', 'pot', from * 2 <= 500 && under(500) && 'A complete meal under ₹500', late && from * 2 <= budget && 'Dinner for two');
   if (sky && sky !== 'neutral') add('weather', 'pot', 'Something good for this weather', { rainy: 'Baarish ho rahi hai, kuch accha dikhao', cool: 'Thand lag rahi hai, kuch accha dikhao', hot: 'Garmi hai, kuch halka dikhao' }[sky]);

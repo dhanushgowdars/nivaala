@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, ApiError, type Past, type Reply } from './api.ts';
+import { api, ApiError, type Conversation, type Past, type Reply } from './api.ts';
 import { put } from './live.ts';
 import { hush, speak as say } from './speech.ts';
 import { useRefresh, useUser } from './state.tsx';
@@ -10,7 +10,7 @@ export const LONGEST = 500;
 export type Step = { tool: string, label: string, done: boolean, ok?: boolean, ms?: number };
 export type Turn = { id: string, message: string, status: 'working' | 'done' | 'failed', /** Spoken, and the browser was not sure of the words. */ unsure?: boolean, steps: Step[], text: string, result?: Reply, error?: string };
 type Genie = { turns: Turn[], id?: string, working: boolean, loading: boolean, speak: boolean, setSpeak(on: boolean): void,
-  ask(message: string, unsure?: boolean): void, again(turn: Turn): void, open(id: string): Promise<void>, fresh(): void };
+  ask(message: string, unsure?: boolean, /** Opens a conversation of its own for it, as a request from Home does. */ anew?: boolean): void, again(turn: Turn): void, open(id: string): Promise<void>, fresh(): void, /** Deletes one for good. False when it could not be done. */ remove(id: string): Promise<boolean> };
 
 const Context = createContext<Genie>(null!);
 export const useGenie = () => useContext(Context);
@@ -43,6 +43,8 @@ export function GenieProvider({ children }: { children: ReactNode }) {
   const [speak, setSpeaking] = useState(() => store.get('nivaala.speak') === 'on');
   // What the next message continues. Kept outside state so a quick second message reads the newest values.
   const talk = useRef<{ id?: string, last?: string | null, busy: boolean }>({ busy: false });
+  // Counts what was opened last. A conversation that is still being read gives way to whatever was started after it.
+  const latest = useRef(0);
   const aloud = useRef(speak);
   const setSpeak = useCallback((on: boolean) => { aloud.current = on; setSpeaking(on); store.set('nivaala.speak', on ? 'on' : 'off'); if (!on) hush(); }, []);
   const change = (turn: string, edit: (t: Turn) => Turn) => setTurns(all => all.map(t => t.id === turn ? edit(t) : t));
@@ -54,23 +56,34 @@ export function GenieProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback(async (conversation: string) => {
     if (talk.current.busy) return;
+    const mine = ++latest.current, late = () => latest.current !== mine;
     hush();
     setLoading(true);
     try {
       let past = await api<Past>('chat/' + conversation);
       // The page was closed or reloaded while Genie was answering. The server finishes on its own, so wait for that answer.
-      for (let i = 0; past.busy && i < 40; i++) { await wait(1500); if (talk.current.busy) return; past = await api<Past>('chat/' + conversation); }
+      for (let i = 0; past.busy && i < 40; i++) { await wait(1500); if (late()) return; past = await api<Past>('chat/' + conversation); }
+      if (late()) return;
       point(conversation, past.last_turn);
       setTurns(past.turns.map((t): Turn => ({ id: t.turn_id, message: t.message, status: 'done', steps: [], text: t.reply,
         result: { ...t, awaiting_approval: past.awaiting_approval && t.turn_id === past.last_turn } })));
-    } catch (error) { if (error instanceof ApiError && error.status === 404) { point(); setTurns([]); } } finally { setLoading(false); }
+    } catch (error) { if (!late() && error instanceof ApiError && error.status === 404) { point(); setTurns([]); } } finally { if (!late()) setLoading(false); }
   }, [point]);
-  const fresh = useCallback(() => { if (talk.current.busy) return; hush(); point(); setTurns([]); }, [point]);
+  const fresh = useCallback(() => { if (talk.current.busy) return; latest.current++; hush(); setLoading(false); point(); setTurns([]); }, [point]);
+  const remove = useCallback(async (conversation: string) => {
+    try { await api('chat/' + conversation, undefined, 'DELETE'); } catch (error) { if (!(error instanceof ApiError && error.status === 404)) return false; }
+    if (talk.current.id === conversation) fresh();
+    q.setQueryData<{ conversations: Conversation[] }>(['chats'], old => old && { conversations: old.conversations.filter(c => c.conversation_id !== conversation) });
+    void refresh('chats');
+    return true;
+  }, [fresh, q, refresh]);
 
   // The last conversation comes back after a reload, for the same person only.
   const owner = user?.id;
   useEffect(() => {
     talk.current = { busy: false };
+    latest.current++;
+    setLoading(false);
     hush();
     setTurns([]);
     setId(undefined);
@@ -97,6 +110,7 @@ export function GenieProvider({ children }: { children: ReactNode }) {
             if (res.status === 401) { await q.invalidateQueries({ queryKey: ['user'] }); return fail('You have been signed out. Sign in to carry on.'); }
             if (res.status === 429) return fail('That is a lot of messages at once. Wait a minute, then try again.');
             if (body.code === 'stale_reply') return fail('This conversation moved on in another window. Open it again to read the latest reply.');
+            if (body.code === 'not_found') return fail('This conversation is no longer there. Start a new one to go on.');
             if (res.status < 500) return fail('This message could not be sent. Try different words.');
             throw Error('unavailable');
           }
@@ -128,22 +142,22 @@ export function GenieProvider({ children }: { children: ReactNode }) {
     } finally { talk.current.busy = false; }
   }, [point, q, refresh, owner]);
 
-  const ask = useCallback((text: string, unsure?: boolean) => {
+  const ask = useCallback((text: string, unsure?: boolean, anew?: boolean) => {
     // Sent exactly as written. The page says when it is too long, and nothing is cut here.
     const message = text.trim();
     if (!message || message.length > LONGEST || talk.current.busy) return;
-    hush();
+    if (anew) fresh(); else { latest.current++; setLoading(false); hush(); }
     const turn = crypto.randomUUID(), doubt = unsure === true;
     setTurns(all => [...all.filter(t => t.status !== 'failed'), { id: turn, message, status: 'working', ...(doubt ? { unsure: true } : {}), steps: [], text: '' }]);
     void run(turn, message, doubt);
-  }, [run]);
+  }, [run, fresh]);
   const again = useCallback((t: Turn) => {
     if (talk.current.busy) return;
     change(t.id, t => ({ ...t, status: 'working', steps: [], text: '', error: undefined }));
     void run(t.id, t.message, t.unsure);
   }, [run]);
 
-  const value = useMemo(() => ({ turns, id, loading, speak, setSpeak, ask, again, open, fresh, working: turns.some(t => t.status === 'working') }),
-    [turns, id, loading, speak, setSpeak, ask, again, open, fresh]);
+  const value = useMemo(() => ({ turns, id, loading, speak, setSpeak, ask, again, open, fresh, remove, working: turns.some(t => t.status === 'working') }),
+    [turns, id, loading, speak, setSpeak, ask, again, open, fresh, remove]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

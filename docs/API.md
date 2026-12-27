@@ -197,6 +197,8 @@ A preview ends the turn. Only a whole-message yes such as "yes", "haan ji" or "c
 
 GET /api/chat/:id returns the owner's `turns`, `last_turn`, `busy` and `awaiting_approval`. Each turn has its message, reply, time, `kind`, `language`, `options`, `approval` and `order`, so a reloaded page can redraw it. Since 9B.2 it has all other parts of the reply too, for example `meals`, `plans`, `repeat`, `receipt`, `said` and `city`, without `cart`, `trace` and `usage`. `said` holds the parts of the text around cards: `lead`, `reason`, `notes`, `checked`, `ask`. GET /api/chat lists the 20 newest conversations with a title.
 
+DELETE /api/chat/:id deletes the owner's conversation with everything said in it and answers 204. The browser cookie needs X-Nivaala set to 1. Somebody else's, an unknown and an already deleted one answer 404, one that is being answered 409 `busy`. The cart, orders, profile and memory are untouched. Calls to the model of the last 24 hours stay counted, in rows that keep nothing of the text, and a deleted `turn_id` is not answered again.
+
 ### Reply kinds and streaming (P6c)
 
 `kind` tells a client how to show a reply without reading its text: `options`, `question`, `refusal`, `cart`, `preview`, `order`, `cancelled`, `unavailable` or `answer`. `options` holds the listed dishes in the order shown, so "the first one" and a tapped card mean the same dish. `language` is `en` or `hi`. On a question, `asks` names the subject, such as `scope` (one dish or the whole order) or `replace` (another kitchen), so a client can offer the answers as buttons.

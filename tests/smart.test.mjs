@@ -146,8 +146,12 @@ test('repeat, receipt and surprise end to end', { skip: !url }, async t => {
     const first = await user.say('surprise me');
     const names = first.options.map(d => d.name);
     assert.ok(names.length > 1 && !names.includes('Dal Makhani') && !names.includes('Jeera Rice') && !names.includes('Aloo Paratha'), names.join());
-    assert.match(first.surprise.says, /not in those orders/);
+    assert.match(first.surprise.says, /^You had no .* in those orders\./);
+    assert.equal(first.surprise.says.match(/those orders/g).length, 1, 'said once, not for each dish');
+    assert.match(first.surprise.says, /Each fits your ₹900 limit for an order\.$/);
+    assert.ok(first.options.every(d => d.price <= 900));
     assert.match(first.reply, /last 2 delivered orders/);
+    assert.equal(first.language, 'en');
     assert.deepEqual(await held(user), []);
     const more = await user.say('another surprise');
     assert.ok(more.options.every(d => !names.includes(d.name)), 'not the same again');

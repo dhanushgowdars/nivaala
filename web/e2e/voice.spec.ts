@@ -273,3 +273,16 @@ test.describe('on a device with another clock', () => {
     await expect(why).toHaveCount(1);
   });
 });
+
+test('words spoken on Home open a new conversation, sent once', async ({ page }) => {
+  await speech(page);
+  await visit(page);
+  await ask(page, 'kuch spicy dikhao');
+  await page.goto('/');
+  await say(page, 'something mild');
+  await box(page).getByRole('button', { name: 'Send to Genie' }).click();
+  await expect(page).toHaveURL(/\/genie$/);
+  await expect(page.locator('.turn .me')).toHaveText(['You said: something mild']);
+  await expect(page.locator('.doing')).toHaveCount(0, { timeout: 20_000 });
+  expect((await call(page, 'chat')).body.conversations.map((c: { title: string }) => c.title)).toEqual(['something mild', 'kuch spicy dikhao']);
+});

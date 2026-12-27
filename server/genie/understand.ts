@@ -366,7 +366,7 @@ export const asksChoice = (message: string) => new RegExp([
   `${which} (?:\\w+ ){0,3}?(?:loon|lun|lu|lena|khaun|khau|mangaun|mangau|chunu|chunun|loge|chunoge)`].map(p => ` ${p} `).join('|')).test(` ${clean(message)} `);
 
 const words = / (?:hai|hain|hoon|karo|kardo|kar|karna|dikha\w*|mujhe|nahi|nahin|haan|chahiye|chaiye|wal[aei]|pehl[aei]\w*|dusr[aei]|doosr[aei]|teekh\w*|tikh\w*|kuch|koi|aur|mein|isko|usko|kya|kaun\w*|kahan|kitn\w*|lekin|mat|bhi|sast[aei]|jaldi|hata\w*|daal\w*|dalo|badl\w*|badal\w*|acch?a|bhook\w*|khana|mera|meri|thod[aei]|zyada|sirf|abhi|bas|teen|chaar|paanch|yeh?|woh?|se kam|ke andar|manga\w*|mangwa\w*|moongfali|batao|theek|ji|ek|ruko|chhod\w*|de|laga|lagi|bhej\w*|kab|tak|a+yeg\w*|badha\w*|ghata\w*|gaya|raha|rahi|rahe|hua|kyun|kyu|hum|tum\w*|wapas|rehne|is(?:me|se|ka|ki|ke)|us(?:me|se|ka|ki|ke)|ise|mileg\w*|chaleg\w*|bina|sabse|itna|paise|rupaye|yaar|zara|jagah|se|ke) /g;
-const english = / (?:the|is|are|my|please|show|find|add|make|what|where|want|give|remove|order|cancel|something|with|without|under|for|cheaper|another|how|can|less|more|first|second|it|and|quantity) /g;
+const english = / (?:the|is|are|my|please|show|find|add|make|what|where|want|give|remove|order|cancel|something|with|without|under|for|cheaper|another|how|can|less|more|first|second|it|and|quantity|surprise) /g;
 /** Undefined when the message fits either language, such as "2" or "ok". The conversation then keeps its language. */
 export function language(message: string): 'en' | 'hi' | undefined {
   if (/\p{Script=Devanagari}/u.test(message)) return 'hi';

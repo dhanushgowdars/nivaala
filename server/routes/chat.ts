@@ -95,9 +95,9 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock
     if (!db) return fail(503, 'unavailable', 'Database unavailable');
     const { user } = await identity(req, accounts(db));
     if (!user) return fail(401, 'unauthorized', 'Authentication required');
+    if (req.method !== 'GET' && req.get('authorization') == null && req.get('X-Nivaala') !== '1')
+      return fail(403, 'missing_header', 'Missing request header');
     if (req.method === 'POST') {
-      if (req.get('authorization') == null && req.get('X-Nivaala') !== '1')
-        return fail(403, 'missing_header', 'Missing request header');
       if (!req.is('application/json')) return fail(415, 'media_type', 'Expected JSON');
     }
     res.locals.user = user.id;
@@ -160,6 +160,14 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock
     const data = id.success ? await conversationStore(db!, res.locals.user).read(id.data) : undefined;
     if (!data) res.status(404).json({ code: 'not_found', error: 'Conversation not found' });
     else res.json(data);
+  });
+
+  /** For the signed-in person's own conversation. One of somebody else is as unknown as one that never was. */
+  router.delete('/:id', signedIn, async (req, res) => {
+    const id = z.uuid().safeParse(req.params.id);
+    const done = id.success ? await conversationStore(db!, res.locals.user).remove(id.data) : 'not_found';
+    if (done === 'deleted') res.sendStatus(204);
+    else res.status(problems[done][0]).json({ code: done, error: done === 'busy' ? 'Genie is still answering in this conversation' : problems.not_found[1] });
   });
   return router;
 }

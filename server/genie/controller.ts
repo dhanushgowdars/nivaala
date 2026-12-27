@@ -32,7 +32,7 @@ import { converse, type config } from './provider.mjs';
 import { planService } from '../orders/plans.js';
 import { addable, history, repeatPlan, sum, type RepeatPlan } from '../orders/repeat.js';
 import { asksReceipt, part, pickOrder, repeatAsked, takesOffer, wantsReplacements } from './repeat.js';
-import { known as eatenBefore, pick as pickNew, surpriseAgain, surpriseAsked, weigh as weighNew, type Taste } from './surprise.js';
+import { known as eatenBefore, mostly, pick as pickNew, surpriseAgain, surpriseAsked, weigh as weighNew, type Taste } from './surprise.js';
 import { categories } from '../commerce/taxonomy.js';
 import { foodName } from '../commerce/search.js';
 import { replies, saidAs, type Without } from './replies.js';
@@ -1790,6 +1790,8 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     const wanted = chosen_ || surpriseAsked(message, !!state.query && !!state.shown?.length);
     const again = state.surprise && listed && (reading.whole && ['another', 'different', 'cheaper', 'faster'].includes(reading.change ?? '') || !wishes_.length && !craved && !frame.heat && wantsOthers(message));
     if (!wanted && !again || run.cancelled && approving) return;
+    // "Surprise me with a dosa" names what they want. That comes before anything that is only new to them, so it is looked for as named.
+    if (wanted && !chosen_ && wishes_.some(g => g.foods.length && !g.feels)) return;
     const meal = wanted ? mealAsked(withoutWeather(message)) : undefined;
     if (meal) { const built = await buildMeals({ ...meal, novel: true }); if (built) return built; }
     const kind = state.surprise ? surpriseAgain(message) : undefined;
@@ -1822,10 +1824,12 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     state.query = { name: 'search_restaurants', args: query, subject: '' };
     show(dishes, false);
     state.surprise = true;
-    const says = picked_.dishes.map(x => say.surprise.why(x.d.name, x.why)).join('\n');
+    // The amount for the whole order, when nothing smaller is named below. Said only when it holds for every dish.
+    const limit = state.restrictions.cap === undefined && dishes.every(d => d.price <= saved.budget) ? saved.budget : undefined;
+    const says = say.surprise.why(picked_.dishes.map(x => ({ name: x.d.name, why: x.why })), !kind, limit);
     // After a first surprise the answer is about what was on the screen, not about old orders once more.
     const lead = kind === 'cheaper' && before_.length ? say.against('cheaper', Math.min(...before_.map(d => d.price)), Math.min(...dishes.map(d => d.price)))
-      : kind === 'faster' && before_.length ? say.against('faster', Math.min(...before_.map(d => d.minutes ?? 999)), Math.min(...dishes.map(d => d.minutes ?? 999))) : kind ? say.others : say.surprise.lead(dishes.length, taste.past?.length);
+      : kind === 'faster' && before_.length ? say.against('faster', Math.min(...before_.map(d => d.minutes ?? 999)), Math.min(...dishes.map(d => d.minutes ?? 999))) : kind ? say.others : say.surprise.lead(taste.past?.length, mostly(taste.past));
     const text = [lead, picked_.known && say.surprise.known, say.options(dishes, ''), says,
       say.checked(query, { diet: stricter(saved.diet as Diet, state.restrictions.diet, query.diet), allergens: avoided() }), say.surprise.ask].filter(Boolean).join('\n');
     return { ...done('options', text), surprise: { says, dishes: dishes.map(d => d.id) } };

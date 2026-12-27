@@ -17,6 +17,7 @@ const paths = {
   grid: <><rect x="4" y="4" width="6.500" height="6.500" rx="1.500" /><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500" /><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500" /><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500" /></>,
   list: <><path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2v-17Z" /><path d="M9.500 8.500h5M9.500 12.500h5" /></>,
   chat: <path d="M4 5h16v11H10l-5 4v-4H4V5Z" />, down: <path d="m6 9.500 6 6 6-6" />, left: <path d="m14.500 6-6 6 6 6" />,
+  dots: <><circle cx="12" cy="5.500" r="1.200" fill="currentColor" /><circle cx="12" cy="12" r="1.200" fill="currentColor" /><circle cx="12" cy="18.500" r="1.200" fill="currentColor" /></>,
   trash: <path d="M5 7h14M10 7V4.500h4V7M7 7l.8 13h8.400L17 7" />, clock: <><circle cx="12" cy="12" r="8.500" /><path d="M12 7v5.300l3.300 2" /></>,
   filter: <path d="M4 7h16M7 12h10M10 17h4" />, sound: <path d="M5 9.500v5h3.500L13 18.500v-13L8.500 9.500H5ZM16.500 9a4.500 4.500 0 0 1 0 6" />,
   rupee: <path d="M7 5h10M7 9.500h10M7 5h3.500a4.500 4.500 0 0 1 0 9H7l7 6" />, history: <><path d="M4.300 13.500a8 8 0 1 0 1.900-7L4 8.700M4 4.200v4.500h4.500" /><path d="M12 8v4.300l2.800 1.700" /></>,

@@ -76,6 +76,8 @@ Only a limit that ends in 99 paise is shown as "under" the next rupee, which is 
 - When Genie asks one dish or whole order, or new kitchen or not, the answers are buttons (`asks` in the reply).
 - Starting ideas are built from the hour, open kitchens, limits, cart, last delivered order and dishes just seen (`prompts.ts`). No AI writes them. They change only when "Show other ideas" is pressed.
 - Replies show three dishes, then "Show more". A cart change shows one bill with the limit. Finished orders shrink to a line.
+- What starts on Home is a new conversation. A conversation is deleted behind three dots and only after a question that names it (D-07, D-08).
+- The weather card on Home names up to three dishes for the moment and has one button in every weather, also when it is unknown (D-09).
 - The weather is one quiet line under the ideas on Home and on Genie's first page, with source, licence and time. It is missing when unknown. In an answer it is a sentence, and only when it counted (8E.3).
 - A whole meal is one card: kitchen, dishes with price and allergens, total, what is left, why it fits, and one button for all of it. Replace and Remove stand at each dish, and only in the newest answer (8E.2).
 - English and Hinglish each have their own voice, and the city never decides it (8E.1B).

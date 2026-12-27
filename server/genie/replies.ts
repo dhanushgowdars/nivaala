@@ -371,15 +371,24 @@ export function replies(lang: Language) {
           'Ye us waqt ki baat hai. Price, menu aur aapki limits ab alag ho sakti hain. Menu mein sirf declared allergens hote hain, traces ya shared kitchen check nahi hue, aur order aur delivery simulated hain.')].filter(Boolean).join('\n');
     },
     surprise: {
-      lead: (count: number, orders: number | undefined) => orders === undefined ? t('Something different. Your past orders were not read, because memory is off, so this is new only against what we looked at here.', 'Kuch alag. Memory band hai, isliye purane orders nahi dekhe. Ye sirf is chat ke hisaab se naya hai.')
-        : orders ? t(`Something different from your last ${orders} delivered order${orders > 1 ? 's' : ''}.`, `Aapke pichle ${orders} delivered order${orders > 1 ? 's' : ''} se kuch alag.`)
-          : t('Here is a mix of different food:', 'Yeh alag alag tarah ka khana hai:'),
+      /** mostly: the kinds of food most of those orders held, when there are such. */
+      lead: (orders: number | undefined, mostly: string[]) => orders === undefined ? t('Something different. Your past orders were not read, because memory is off, so this is new only against what we looked at here.', 'Kuch alag. Memory band hai, isliye purane orders nahi dekhe. Ye sirf is chat ke hisaab se naya hai.')
+        : !orders ? t('You have no delivered orders yet, so here is a mix of different food:', 'Aapka abhi koi delivered order nahi hai, isliye yeh alag alag tarah ka khana hai:')
+          : mostly.length ? t(`Your last ${orders} delivered orders were mostly ${spoken(mostly, and)}. Here is something different:`, `Aapke pichle ${orders} delivered orders mein zyada ${spoken(mostly, and)} tha. Yeh kuch alag hai:`)
+            : t(`Something different from your last ${orders > 1 ? `${orders} delivered orders` : 'delivered order'}:`, `Aapke pichle ${orders} delivered order${orders > 1 ? 's' : ''} se kuch alag:`),
       known: t('Everything that fits and you have not seen here is food you have ordered before, so these are not new to you.', 'Jo fit hota hai aur yahan nahi dikha, woh sab aap pehle mangwa chuke ho, isliye ye naya nahi hai.'),
-      why(name: string, e: Evidence[]) {
-        const say = (x: Evidence) => x.why === 'new_food' ? t('not in those orders', 'un orders mein nahi tha') : x.why === 'new_kind' ? t(`no ${x.value} at all in them`, `unmein koi ${x.value} nahi tha`)
-          : x.why === 'cuisine' ? t(`${x.value}, which you often order`, `${x.value}, jo aap aksar mangwate ho`) : x.why === 'time' ? t(`usual ${x.value} food`, `${x.value} ka aam khana`)
-            : x.why === 'weather' ? t(`suits ${x.value} weather`, `${x.value} mausam ke liye theek`) : t(`rated ${x.value}`, `rating ${x.value}`);
-        return `${short(name)}: ${e.map(say).join(', ')}.`;
+      /** Why these, once for all of them. What several dishes share is one sentence and not one for each. */
+      why(found: { name: string, why: Evidence[] }[], /** The sentence before this one named the orders. */ named: boolean, limit?: number) {
+        const of = (why: Evidence['why']) => found.filter(f => f.why.some(e => e.why === why)), values = (list: typeof found, why: Evidence['why']) => [...new Set(list.map(f => f.why.find(e => e.why === why)!.value!))];
+        const all = (list: typeof found) => list.length === found.length && list.length > 1, who = (list: typeof found) => all(list) ? list.length > 2 ? t('All of them', 'Yeh sab') : t('Both', 'Yeh dono') : spoken(list.map(f => short(f.name)), and), one = (list: typeof found) => list.length === 1;
+        const kinds = of('new_kind'), foods = of('new_food').filter(f => !kinds.includes(f)), taste = of('cuisine'), time = of('time'), sky = of('weather'), meal = time[0]?.why.find(e => e.why === 'time')!.value;
+        const them = kinds.length ? t('them', 'unmein') : named ? t('those orders', 'un orders mein') : t('your delivered orders', 'aapke delivered orders mein');
+        return [kinds.length && t(`You had no ${spoken(values(kinds, 'new_kind'), or)} in ${named ? 'those orders' : 'your delivered orders'}.`, `${named ? 'Un' : 'Aapke delivered'} orders mein ${spoken(values(kinds, 'new_kind'), or)} nahi tha.`),
+          foods.length && t(`${who(foods)} ${one(foods) ? 'was' : 'were'} not in ${them}${kinds.length ? ' either' : ''}.`, `${who(foods)} ${kinds.length ? 'bhi ' : ''}${them} nahi tha.`),
+          ...values(taste, 'cuisine').map(c => { const those = taste.filter(f => f.why.some(e => e.value === c)); return t(`${who(those)} ${one(those) ? 'is' : 'are'} ${c}, which you order often.`, `${who(those)} ${c} hai, jo aap aksar mangwate ho.`); }),
+          time.length && t(`${who(time)} ${one(time) ? 'suits' : 'suit'} ${{ snacks: 'a snack', late: 'a late meal' }[meal!] ?? meal}.`, `${who(time)} ${{ snacks: 'snack', late: 'der raat' }[meal!] ?? meal} ke liye theek hai.`),
+          sky.length && t(`${who(sky)} ${one(sky) ? 'suits' : 'suit'} the ${values(sky, 'weather')[0]} weather.`, `${who(sky)} is mausam ke liye theek hai.`),
+          limit !== undefined && t(`Each fits your ${rupees(limit)} limit for an order.`, `Har dish aapki ${rupees(limit)} order limit ke andar hai.`)].filter(Boolean).join(' ');
       },
       already: (kind: 'cheaper' | 'faster', d: Dish, more: boolean) => (kind === 'cheaper' ? t(`${short(d.name)} at ${rupees(d.price)} is already the cheapest that fits here.`, `${short(d.name)}, ${rupees(d.price)}, yahan sabse sasta hai jo fit hota hai.`)
         : t(`${short(d.name)}, about ${d.minutes} minutes, is already the fastest that fits here.`, `${short(d.name)}, lagbhag ${d.minutes} minute, yahan sabse jaldi hai.`)) + (more ? kind === 'cheaper' ? t(' The next lowest prices:', ' Iske baad ke kam daam:') : t(' The next fastest:', ' Iske baad jaldi wale:') : ''),
