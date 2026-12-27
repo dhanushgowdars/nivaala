@@ -315,6 +315,21 @@ Asked for by the owner. "Before" is `8ffb6b8`, "after" the commit of this sectio
 
 **For the owner to know.** More words approve an order that is open for approval: "haan, order laga do", "I approve", "go ahead and place it", and yes with "order kar do" or "मंज़ूर है" in Hindi letters. Each is an explicit yes, the whole message has to consist of it, and a preview comes first as before. "Not bad", "theek hai" and "looks good" still order nothing.
 
+### The final safety gate, Stage E3 (27 December)
+
+Asked for by the owner for what was left of E-02. "Before" is `81b6e64`. Numbers and how to read them: [evaluation](EVALUATION.md#final-safety-gate-stage-e3).
+
+| Item | Before | After | Status |
+|---|---|---|---|
+| E-02, limits in words no rule knows | 7 of 30 at the last unseen run | 2 of 18, then 0 of 16 at the two unseen runs of this stage. What is not understood is asked about by default | **closed as a systematic gap, a small rest stays possible**. A saved diet or allergy holds whatever the words |
+| A second food, or a food beside a diet, in the same message | Not checked once one limit was read | Checked on its own | **corrected** |
+| A limit beside another subject ("... who won the match?") | Lost | Kept, or asked about | **corrected** |
+| An allergy without a food | Asked twice, then dropped | Open until it is answered. "None" ends it | **corrected** |
+| Approval phrases of Stage E2 | Checked as words | Checked on carts and orders in three modes: only a clear yes to the current bill orders, once | **verified** |
+| Ordinary requests | None of 40 questioned | About one of three colourful ones with such a food, few plain ones | **known cost** of the safe default |
+
+The planner test asked the live weather service and failed on a rainy day, on `8ffb6b8` as well. It no longer asks it.
+
 ## Part 2: everything before 9B
 
 Reconciled on 26 December. The evidence is in the linked rows and is not copied. "live" is Release 1 of 25 December (`5afe9b9`) and says nothing about the newer code.

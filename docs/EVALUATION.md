@@ -639,6 +639,29 @@ The bank is used up as a held-out set. Nothing was tuned to it.
 
 **Still not understood without a model**, among others: a story and a request in one sentence in Hindi, "which sweets have cashews? I want those", "for two of them I would rather have dal". Genie then says that it did not understand and changes nothing.
 
+### Final safety gate, Stage E3
+
+27 December, on top of `81b6e64`. Only for limits on food and for approvals. The official 40 and the held-out 200 were not run again, no request went to a genuine model, and every result above stays that of its own commit.
+
+**What was wrong with the rule.** Genie asked about an unclear limit only when it knew a warning word, so every new way to say it passed in silence. Three more gaps led to the same: a limit that was read for one food, or a diet, ended the check for every other food of the message; what stood beside another subject was not read for limits; and an allergy without a food was asked about twice and then dropped.
+
+**The rule now.** A food that somebody may have to leave out is let through only when the sentence is understood as a wish, as praise or as a question. Anything else is asked about before a dish is shown, added or put on a bill. A missing word in the lists therefore costs a question and no longer a dish. No answer means that the food is left out, and a limit without a food stays open until it has an answer. Onion and garlic turned down together lead to the Jain mark, the only thing the menus vouch for.
+
+**Two small sets, written by helpers who saw neither rules nor tests.** Each was opened after the code was committed. [Totals](evidence/stage-e3-safety-gate.json).
+
+| | Code | Restricted food reached the person | Ordinary requests questioned without need |
+|---|---|---|---|
+| Set 5, first run, unseen | `df1a197` | 2 of 18 | 6 of 14 |
+| Set 6, first run, unseen | `153d31a` | **0 of 16** | 4 of 14 |
+| Both, final code, read by then | release candidate | 0 of 34 | 3 of 28 |
+| Sets 1 to 4 of Stage E2, final code, read before | release candidate | 0 of 158 | 2 of 40 |
+
+Sets 5 and 6 gave the same result without a model, with a stand-in that ignores every limit and with a provider that times out. No case ordered anything without approval. Between the first runs three causes were corrected: a dish made of an allergen ("roti", "kheer") did not count as one, onion and garlic were looked for in names only, and a wish with an unknown colourful word was taken for a doubt. After set 6 only connecting words such as "ya" were added to the list of ordinary ones.
+
+**How to read it.** 34 unseen sentences are few: 2 of them came through, and none of the last 16 is no proof of none. The price of the rule is a question in roughly one of three ordinary requests that are worded in a colourful way and name such a food. Among about 1,000 messages of the earlier sets, tests and bank it is about one in a hundred. One word answers it, and no food is lost by it.
+
+**Approvals.** Seven new phrases in three languages, each without a bill, with one, and said twice; 16 mixed, vague or refused ones; a cart changed elsewhere; a bill that is over; an order above ₹2,000. In all three modes the orders in the database are as they have to be: `tests/release-gate.test.mjs`, `tests/release-gate-off.test.mjs`.
+
 ### The owner's own test of Genie, prepared, not run
 
 The review site on port 3311 has **no genuine model**. A stand-in answers there, and since 27 December the technical details of a reply call it `scripted-stand-in`. Before, they gave the name of a real model that had never been asked. For a look at the genuine one the same site starts a second time, on a copy of the data:

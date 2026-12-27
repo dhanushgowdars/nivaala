@@ -259,7 +259,7 @@ Written on 27 December after the [final evaluation](EVALUATION.md#final-evaluati
 | Before it starts | State |
 |---|---|
 | E-01 corrected in [Stage E2](FINAL_ACCEPTANCE_REGISTER.md#the-corrections-of-stage-e2-27-december) | done, with tests and one request to the genuine model. The official 40 were not run again |
-| E-02 accepted as a known limit, or not | **open**, the owner decides |
+| E-02 | reduced to a small rest in the [final safety gate](FINAL_ACCEPTANCE_REGISTER.md#the-final-safety-gate-stage-e3-27-december). **Open:** the owner accepts that rest, and needless questions now and then |
 | Owner's acceptance of the candidate | done for `8ffb6b8`, a new commit needs a short look |
 | CI on the branch | was green for `8ffb6b8`: 640 server tests, 194 in Chrome. Has to be green for the commit that is released |
 | Migrations 0009 to 0015 | rehearsed on copies of production, not applied |

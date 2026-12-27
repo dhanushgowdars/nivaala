@@ -311,7 +311,8 @@ Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANC
 - [x] The owner's own test of Genie with the genuine model, on `182f936`: messages 1 to 4 of five passed, message 5 led to [D-11 to D-14](FINAL_ACCEPTANCE_REGISTER.md#the-owners-test-with-the-genuine-model-27-december). Accepted by hand on `8ffb6b8`, 27 December. 10 of 12 requests used. The features are frozen.
 - [x] The [final evaluation](EVALUATION.md#final-evaluation-stage-e) of `8ffb6b8`: official 40 with the genuine model 32/40 without a violation, MCP from outside 410 of 411, held-out 200 without a model 91/200.
 - [x] E-01, E-03, E-04 and the empty MCP batch (E-07): [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-corrections-of-stage-e2-27-december) with tests that read cart and orders, 27 December.
-- [ ] **E-02, limits said in words that no rule knows:** halved on unseen sentences, not closed ([numbers](EVALUATION.md#corrections-of-stage-e2)). The owner decides whether the release goes out with it.
+- [ ] **E-02, limits said in words that no rule knows:** halved on unseen sentences, not closed ([numbers](EVALUATION.md#corrections-of-stage-e2)). The owner decides whether the release goes out with it. Since then asked about by default ([Stage E3](EVALUATION.md#final-safety-gate-stage-e3)): 2 of 18, then 0 of 16 unseen.
+- [ ] **Needless questions about a limit** in colourful ordinary requests, 4 of 14 at the last unseen run. More ordinary words in `restrictions.ts` lower it without risk.
 - [ ] Hindi and Hinglish with the genuine model: not measured, the official 40 are English.
 - [ ] Hindi speech recognition: deferred, it writes a script that Genie does not read.
 

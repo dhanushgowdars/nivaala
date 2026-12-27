@@ -165,7 +165,8 @@ const plainWords = list(`masala curry rice biryani roll sandwich pizza burger pa
   okay alright sure thanks thank please pls plz kindly maybe perhaps shayad think guess know knows believe sorry actually basically honestly literally simply btw anyway chalo haan yes yeah hmm accha acha achha theek thik sahi not never no nahin? nahi mat na dont doesnt didnt cant cannot wont isnt
   than then there here where that this these those they them she he her his him we our us you your it its im ive id ill be been being is are am was were do does did done has just still even while of off out up down on at by to into onto or if so as from with about between among per
   kar karo karna karke karta karti karte kiya kiye kari de dena deta deti dete di diya diye le lena leta leti lete li liya liye rakh\\w* laga\\w* lag\\w* nikal\\w* hata\\w* badal\\w* badl\\w* chal chala chali chale chalo chalta chalti chalte ja jaa jao jaye jaaye jaata jata jati jate jaega jayega jayegi gaya gayi gaye sakta sakti sakte wahi yahi waisa waisi aisa aisi aise itn\\w* utn\\w* jab tab agar par pe tak bina wagera wagaira vagera etc type wal[ie] wale
-    without possible chutney chutneys drizzl\\w* outside dollop dhaar dhar tairt\\w* tair saheli\\w* farma\\w* khol dala dali dale mot[aei] slathered smothered
+    ya athva either kisi kiski kiska kisko konsa jiski jiska jiske bich bahar yani matlab waise vaise sach sachmuch bohut during until till within upon yet already later early many most least enough several somebody someone anybody himself herself ourselves yourself itself myself look looked seems? seemed quite pretty almost nearly possibly probably
+  without possible chutney chutneys drizzl\\w* outside dollop dhaar dhar tairt\\w* tair saheli\\w* farma\\w* khol dala dali dale mot[aei] slathered smothered
   earth world costs? jan acch\\w* second final complete repeat group kitchens looks things? thats spicier delivery previous quiet kadahi kadhai karahi chhole khud properly exactly mausam ba+rish garmi people cake milder sooner daam pay included remind maja jae bat sev puri juhu kin grew dads mums moms nanis makhni karne rahne honi hone hue ne whichever such mornings meals theyre kaafi kafi much rather potato spice spices sugary hottest scorching chakhna mithaiyon chahta chahti melts yours ours hers bun buns nuts nutty extra-\\w+ gluten soya egg eggs jug kilo gram handful mutthi chutki chammach chamach gilas pyala lunchbox tiffin dabba potluck housewarming farewell promotion reunion hostel guest hosting invited throwing evenings nights craving-\\w+ comforting indulgent decadent velvety silken golden sizzling saucy buttered cheesiest creamiest spiciest crispiest
   kari gravies pasandid\\w* gyi gya aaya ayi sabko
 `);
@@ -206,13 +207,13 @@ function untold(message: string, known: Avoided, diet: boolean): Doubt | undefin
     // "Anda khana maine chhod diya": nothing unknown may follow either.
     if (tail && !strange(back).length) return true;
     if (lead && !strange(front.slice(lead.index)).length) return !(predicate.test(back) && strange(back).length);
-    // "Pav bhaji pe butter tairta hua chahiye": it is asked for in words nobody here knows, and they are about the food. Nobody is spoken of whom it may harm.
+    // "Idli pe ghee chamakta hua chahiye": it is asked for in words nobody here knows, and they are about the food. Nobody is spoken of whom it may harm.
     if ((lead || tail) && !about(p.said) && !((predicate.test(back) || /\b(?:se|ne)\b/.test(back)) && strange(back).length) && !(tail && strange(back.slice(tail.index)).length)) return true;
     // "Bread pakora khilao": a dish no menu has, asked for by its name. Nobody and nothing else is spoken of.
     if (p.all.length < 6 && tail && !strange(back.slice(tail.index)).length && !about(p.said) && !/\b(?:se|ko|ne|is|are|was|and|i|hai|hain)\b/.test(p.said)) return true;
     return !strange(p.said).length && wishes(p);
   };
-  /** Allergens a part of the message plainly asks for, also inside the name of a dish: "Two eggs beat one. Egg biryani please". */
+  /** Allergens a part of the message plainly asks for, also inside the name of a dish: "Eggs, eggs, eggs. Find egg biryani". */
   const asked = new Set(parts.filter(p => eatables(p.all).length && !denied.test(p.said) && !body.test(p.said) && (p.ask || wishes(p)) && wanted(p)).flatMap(p => eatables(p.all).map(f => f.as)));
   const back = parts.some(p => !p.foods.length && wishes(p) && !denied.test(p.said) && /\b(?:with|of) (?:it|them|that|those)\b|\b(?:uske|unke|iske|inke|us|usi) (?:saath|sath|wal[aei])\b/.test(p.said));
   const odd = (p?: Part) => !!p && !p.foods.length && !wishes(p) && !p.ask && (strange(p.said).length > 0 || /^(?:never|not|no|nahin?|kabhi nahin?)\b/.test(p.said) || body.test(p.said) && !/\b(?:pet bhar|pet puja|bhook)\b/.test(p.said));
@@ -247,7 +248,7 @@ function unnamed(message: string, known: Avoided, diet: boolean): Doubt | undefi
   if (/\b(?:parhez|(?:restricted|elimination|strict|special|medical) diet|diet(?:ary)? (?:restriction|chart|plan|limit)\w*|(?:fasting|on a fast|my fast|a fast|roza|vrat|upv?aas|upvas|ekadashi|navratr\w*|paryushan|during lent|for lent|kosher|sat+vi[ck]))\b/.test(text)) return open;
   if (/\b(?:doctor|doktar|docter|dietitian|dietician|allergist|nutritionist|hospital|surgery|operation|pregnan\w*|garbhvati|epipens?)\b/.test(text) && /\b(?:mana|manaa|not allowed|cut|strict\w*|avoid\w*|band|bann?ed|forbid\w*|forbade|not to|cant|cannot|careful|told|said|says|bola|kaha|carry|because|safe|chhud\w*|chhod\w*|pregnan\w*|garbhvati)\b/.test(text)) return open;
   if (/\b(?:certain|some|many|few|kuch|kai|specific|particular) (?:foods?|things|items|ingredients|cheez\w*|khane)\b/.test(text) && (body.test(text) || /\b(?:careful|mana|allowed|avoid)\b/.test(text))) return open;
-  // "X se gala band ho jata hai": what it does is plain, and X is no word of these menus. Too hot or too oily is a taste.
+  // "X khake honth sooj jate hain": what it does is plain, and X is no word of these menus. Too hot or too oily is a taste.
   if (/\b(?:throat|gala|gale|lips?|hoth|honth|tongue|jeebh|sa+ns\w*|breath\w*|swell\w*|sooj\w*|suj\w*|itch\w*|khujl\w*|rash\w*|welts?|hives|vomit\w*|ulti\w*|marod\w*|cramps?|hospital|behosh\w*|ambulance|emergency)\b/.test(text) && /\b(?:se|khat[ei]|kha|khane|khake|khakar|after|when\w*|if|from|makes?|gives?|gave|made|sends?|sent|causes?|closes?|because)\b/.test(text)
     && !/\b(?:spic\w*|mirch\w*|teekh\w*|tikh\w*|oil\w*|tel|sour|khatt\w*|cold|flu|zukaam|khansi|cough|sard\w*|thand\w*)\b/.test(text) && strange(text.replace(new RegExp(body, 'g'), ' ')).length) return open;
 }

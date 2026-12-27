@@ -253,7 +253,7 @@ export const wantsAgain = (message: string, word: string) => carries(plain(latin
 
 /** Words that name an allergen food, or meat, where nothing in the sentence turns it into the name of a dish on a menu. */
 export const bareFood = (all: string[]) => all.some((w, i) => foodsOf([w]).length > 0 && !(named.has(w) && [all[i - 1], all[i + 1]].some(x => x && named.has(x) && !foodsOf([x]).length)));
-/** Dishes that are nothing without the allergen, whatever a menu calls them. Read only where a limit may be meant: "rotis are over for me" is about wheat. */
+/** Dishes that are nothing without the allergen, whatever a menu calls them. Read only where a limit may be meant: "no roti since the operation" is about wheat. */
 const inside: Record<string, string> = Object.fromEntries(([['gluten', 'roti chapati chapatti phulka naan nan paratha parantha kulcha bhatura puri poori pasta noodle noodles pizza cake biscuit toast'], ['dairy', 'kheer rabri rabdi kulfi lassi rasmalai raita milkshake kadhi shrikhand sandesh'], ['egg', 'omlet omlette bhurji']] as const)
   .flatMap(([allergen, foods]) => foods.split(' ').map(food => [food, allergen])));
 /** Every food a message names that somebody may have to leave out: those of an allergen, meat, animals, and what no menu records. */
