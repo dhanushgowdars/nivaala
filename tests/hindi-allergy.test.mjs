@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { avoided } from '../dist/genie/allergies.js';
-import { romanized } from '../dist/genie/script.js';
+import { avoided } from '../server/genie/allergies.ts';
+import { romanized } from '../server/genie/script.ts';
 
 test('an allergy to "things with" a food is an allergy to that food, however the word for things is written (E-01)', () => {
   const read = m => { const a = avoided(romanized(m)); return [a.allergens.join(), a.untracked.join()]; };
