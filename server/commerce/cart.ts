@@ -36,7 +36,8 @@ export const mutation = z.union([
 ]);
 /** Only for the site's own route: the whole cart is exchanged in one transaction, or stays exactly as it was. */
 export const siteMutation = z.union([mutation,
-  z.strictObject({...revision, operation:z.literal('replace'), lines:z.array(z.strictObject({dish_id:dishId,quantity})).min(1).max(50)
+  // order_limit: what the order may cost from here on, null for no more than the saved budget. An undo gives back the limit that held before.
+  z.strictObject({...revision, operation:z.literal('replace'), order_limit:evaluation.shape.budget.nullable().optional(), lines:z.array(z.strictObject({dish_id:dishId,quantity})).min(1).max(50)
     .refine(all => new Set(all.map(l=>l.dish_id)).size===all.length)})]);
 export type Edit = z.infer<typeof siteMutation>;
 // Published to MCP clients, because some model APIs reject unions at the root of a tool schema.
@@ -50,7 +51,7 @@ export const editFields = z.strictObject({
   items: mealItems.optional().describe('Required for add_meal and replace_with_meal and not used otherwise: up to 8 different dishes of restaurant_id, each with its portions and the price of one portion in INR that the user was shown. Refused as a whole if one is unavailable, breaks a limit or changed its price.'),
   replacement_dish_id: dishId.optional().describe('swap only, required: the new dish ID. Quantity is kept.'),
   less_spicy: z.boolean().optional().describe('swap only: true rejects a replacement that is not milder'),
-  cap: spending.optional().describe('Spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it. add, set, swap and replace_cart can only lower it. set_limit replaces it, or removes it when omitted. Use set_limit only when the user changes their own limit. The stored budget always applies.'),
+  cap: spending.optional().describe('Spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it. add, set, swap, replace_cart, add_meal and replace_with_meal can only lower it, and for a meal it stays the limit of the order. set_limit replaces it, or removes it when omitted. Use set_limit only when the user changes their own limit. The stored budget always applies.'),
   expected_version: revision.expected_version.describe('Cart version last read. The edit is refused if the cart changed since. Required for replace_cart. It protects against a changed cart and does not show that the user agreed.'),
   expected_price: evaluation.shape.budget.optional().describe('Required for replace_cart and not used otherwise: the price of one portion in INR that the user was shown. The edit is refused if it changed.')
 });
@@ -137,6 +138,9 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
     // One transaction, so a changed limit never needs the lines to be removed and added again.
     if (edit.operation==='set_limit') { cap = stated; held = {...limits,cap:stated ?? undefined}; }
     else if (stated!==null) cap = Math.min(previous ?? Infinity,stated);
+    // The amount a meal was planned for is the limit of the order, and is kept where search, checkout and the receipt read it (C03).
+    if (stated!==null && (edit.operation==='add_meal' || edit.operation==='replace_with_meal')) held = {...limits,cap:cap = Math.min(cap!,limits.cap ?? Infinity)};
+    if (edit.operation==='replace' && edit.order_limit!==undefined) { cap = edit.order_limit===null ? null : paise(edit.order_limit); held = {...limits,cap:cap ?? undefined}; }
     if (edit.operation==='clear') next.clear();
     else if (edit.operation==='replace') {
       if (edit.lines.some(l=>!products.has(l.dish_id))) return reject('unknown_dish','A dish ID is not listed.');

@@ -38,8 +38,8 @@ export type Status = 'PLACED' | 'ACCEPTED' | 'PREPARING' | 'OUT_FOR_DELIVERY' | 
 export type Order = { order_id: string, restaurant: { id: string, name: string }, destination: { city: City }, eta: Eta, items: Line[], total: number,
   placed_at: string, cancelled_at: string | null, status: Status, can_cancel: boolean, group?: { id: string, people: number }, /** The meal plan it is one kitchen of. */ plan?: { id: string, position: number, kitchens: number }, history: { status: Status, at: string }[] };
 export type Edit = { operation: 'add' | 'set' | 'remove' | 'clear' | 'swap', dish_id?: string, quantity?: number, replacement_dish_id?: string, expected_version?: number } |
-  { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number } |
-  { operation: 'add_meal' | 'replace_with_meal', restaurant_id: string, items: { dish_id: string, quantity: number, expected_price: number }[], expected_version: number };
+  { operation: 'replace', lines: { dish_id: string, quantity: number }[], expected_version?: number, order_limit?: number | null } |
+  { operation: 'add_meal' | 'replace_with_meal', restaurant_id: string, items: { dish_id: string, quantity: number, expected_price: number }[], expected_version: number, cap?: { mode: 'up_to', amount: number } };
 /** An earlier order as it would be today. Nothing in it has changed the cart. */
 export type RepeatLine = { dish_id: string, name: string, quantity: number, was: number, price?: number, in_cart: number,
   problems: ('gone' | 'closed' | 'city' | 'diet' | 'allergen' | 'dish_limit' | 'avoided')[], replacement?: Stand, /** For a dish of an order that costs more than it may. */ cheaper?: Stand };

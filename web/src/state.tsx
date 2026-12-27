@@ -166,8 +166,9 @@ export function useOrdering() {
     const meal = async (change: Extract<Edit, { operation: 'add_meal' | 'replace_with_meal' }>, done: string) => {
       let changed = false;
       await once(async () => {
-        const before = seen()?.items.map(({ dish_id, quantity }) => ({ dish_id, quantity })) ?? [];
-        try { const cart = await edit(change); changed = true; ui.close(); ui.say(done, before.length ? undo({ operation: 'replace', lines: before }, cart) : undefined); }
+        const old = seen(), before = old?.items.map(({ dish_id, quantity }) => ({ dish_id, quantity })) ?? [];
+        // The amount of the meal became the limit of the order, so an undo gives back the limit from before as well.
+        try { const cart = await edit(change); changed = true; ui.close(); if (change.cap) void refresh('limits', 'food'); ui.say(done, before.length ? undo({ operation: 'replace', lines: before, order_limit: old!.order_limits?.max_total ?? null }, cart) : undefined); }
         catch (error) { explain(error, 'One of these dishes'); }
       });
       return changed;

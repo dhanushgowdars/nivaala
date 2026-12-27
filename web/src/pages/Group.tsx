@@ -26,7 +26,7 @@ const NameField = ({ value, label = 'Your name in the group' }: { value?: string
     for this group. The server asks for the same yes. */
 function GroupAmount({ value, saved, allowed, fresh }: { value: number, saved: number, allowed?: boolean, /** Nobody typed this amount yet. */ fresh?: boolean }) {
   const [typed, setTyped] = useState(value), above = typed > saved;
-  return <div onInput={e => { const t = e.target as HTMLInputElement; if (t.name === 'budget') setTyped(Number(t.value) || 0); }}><AmountField label="Most for the whole group" value={value} />{fresh && <p className="soft small">Filled in with the order limit from your profile. Change it to what the group may spend.</p>}
+  return <div onInput={e => { const t = e.target as HTMLInputElement; if (t.name === 'budget') setTyped(Number(t.value) || 0); }}><AmountField label="Most for the whole group" value={value} />{fresh && <p className="soft small">{value < saved ? 'Filled in with the amount you planned this meal for.' : 'Filled in with the order limit from your profile.'} Change it to what the group may spend.</p>}
     <p className="soft small">This is for everybody together. Each person’s own limit still holds for their part, and yours for your part.</p>
     {above && <label className="gabove"><input type="checkbox" name="above_saved" required defaultChecked={allowed} /><span><b>Allow up to {inr(typed)} for this group only.</b> It is more than the order limit in your profile, {inr(saved)}, which stays as it is.</span></label>}</div>;
 }
@@ -43,7 +43,7 @@ export function NewGroup() {
   const { data, error: unread, refetch } = useQuery({ queryKey: ['food', 'kitchens', 'group'], queryFn: () => getKitchens({ mode: 'highest_rated' }) });
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   // A meal from Genie comes as dish numbers only. What it is and costs is read from the menu, and the server checks all of it again.
-  const brought = [...(q.get('meal') ?? '').matchAll(/(?:^|,)(D\w+)\*(\d{1,2})(?=,|$)/g)].slice(0, 8).map(([, id, n]) => ({ id: id!, quantity: Number(n) })), from = q.get('kitchen') ?? '';
+  const brought = [...(q.get('meal') ?? '').matchAll(/(?:^|,)(D\w+)\*(\d{1,2})(?=,|$)/g)].slice(0, 8).map(([, id, n]) => ({ id: id!, quantity: Number(n) })), from = q.get('kitchen') ?? '', /** What the meal was planned for. */ planned = Number(q.get('limit'));
   const { data: menu, isPending: reading } = useQuery({ queryKey: ['food', 'menu', from], enabled: brought.length > 0 && !!from && !!user, queryFn: () => getMenu(from) });
   // Nothing is chosen by itself. A meal that was brought names its kitchen, and that is the person's own choice.
   const [chosen, setChosen] = useState<Kitchen>(), [other, setOther] = useState(false), top = useRef<HTMLDivElement>(null);
@@ -78,7 +78,7 @@ export function NewGroup() {
         <div className="opts"><label><input type="radio" name="meal" value="me" defaultChecked={!many} /><span>For me</span></label><label><input type="radio" name="meal" value="everyone" defaultChecked={many} /><span>For everyone to share</span></label><label><input type="radio" name="meal" value="" /><span>Start without it</span></label></div>
         <p className="soft small">It comes as a suggestion. Nothing is chosen until you take it.</p></fieldset> : <p className="alert"><b>This meal cannot come along as it was.</b> A dish of it is no longer on the menu within your limits. You can start the group without it.</p>)}
       {brought.length > 0 && at !== from && <p className="soft small">The meal is from another kitchen, so it does not come along.</p>}
-      <GroupAmount value={profile.budget} saved={profile.budget} fresh />
+      <GroupAmount value={planned >= 1 ? Math.min(planned, profile.budget) : profile.budget} saved={profile.budget} fresh />
       <label className="fl"><span>Name of the group <span className="soft">Optional</span></span><input name="title" maxLength={40} placeholder="Friday lunch" pattern=" *[\p{L}\p{M}][\p{L}\p{M}\p{N} .'’\-]*" title="Letters, spaces, dots, hyphens and apostrophes" /></label>
       <NameField value={profile.name} />
       <label className="fl">Invitation link works for<select name="hours" defaultValue="6"><option value="1">1 hour</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="24">24 hours</option></select></label>

@@ -22,7 +22,8 @@ const items = (m: Combination) => m.items.map(i => ({ dish_id: i.id, quantity: i
 function Choice({ of: p, n, found, people }: { of: Plan, n: number, found: Found, people: number }) {
   const cart = useCart(), ui = useUi(), go = useNavigate(), q = useQueryClient(), { meal, busy } = useOrdering(), [making, setMaking] = useState(false), [added, setAdded] = useState(false);
   const several = p.parts.length > 1, one = p.parts[0]!, away = !!cart?.items.length && cart.items[0]!.restaurant_id !== one.restaurant_id;
-  const put = async (operation: 'add_meal' | 'replace_with_meal') => { if (cart && await meal({ operation, restaurant_id: one.restaurant_id, items: items(one), expected_version: cart.version }, 'The meal is in your order.')) setAdded(true); };
+  /** Food of the same kitchen that waits in the order. The amount of this meal is the limit of the whole order. */ const crowded = !several && !away && !!cart?.items.length && cart.total + p.total > found.limit + 1e-9;
+  const put = async (operation: 'add_meal' | 'replace_with_meal') => { if (cart && await meal({ operation, restaurant_id: one.restaurant_id, items: items(one), expected_version: cart.version, ...(found.limited_by === 'saved' ? {} : { cap: { mode: 'up_to', amount: found.limit } }) }, 'The meal is in your order.')) setAdded(true); };
   const make = async () => {
     setMaking(true);
     try {
@@ -35,8 +36,9 @@ function Choice({ of: p, n, found, people }: { of: Plan, n: number, found: Found
   const review = <><button className="btn go wide" disabled={making} onClick={() => void make()}>Review and order, {inr(p.total)}</button><p className="soft small">You check each kitchen and approve each order by itself. Your cart stays as it is.</p></>;
   return <PlanCard of={p} name={`Option ${n}`} why={p.why?.[0]} first={n === 1 && found.options.length > 1} limit={found.limit}>
     {several ? review : added && cart?.items.length ? <div className="two"><Link className="btn go" to="/checkout">Review and check out</Link><Link className="btn line" to={'/restaurant/' + one.restaurant_id}>Add more from {one.restaurant}</Link></div>
-      : <><button className="btn go wide" disabled={busy || !cart} onClick={() => away ? ui.show(<Sure title="Your order is from another kitchen" yes="Replace my order" no="Keep it" onYes={() => void put('replace_with_meal')}><p>It holds food from {cart!.items[0]!.restaurant_name}. One order comes from one kitchen, so this meal would take its place.</p></Sure>) : void put('add_meal')}>Add to my order, {inr(p.total)}</button>
-        <Link className="btn line wide" to={`/group/new?kitchen=${one.restaurant_id}&meal=${one.items.map(i => `${i.id}*${i.quantity}`).join(',')}`}>Order it with friends</Link></>}</PlanCard>;
+      : <><button className="btn go wide" disabled={busy || !cart} onClick={() => away ? ui.show(<Sure title="Your order is from another kitchen" yes="Replace my order" no="Keep it" onYes={() => void put('replace_with_meal')}><p>It holds food from {cart!.items[0]!.restaurant_name}. One order comes from one kitchen, so this meal would take its place.</p></Sure>)
+        : crowded ? ui.show(<Sure title={`Together that is more than ${inr(found.limit)}`} yes="Replace my order" no="Keep it" onYes={() => void put('replace_with_meal')}><p>Your order already holds {inr(cart!.total)} of food from {one.restaurant}. With this meal it would cost {inr(cart!.total + p.total)}, {inr(+(cart!.total + p.total - found.limit).toFixed(2))} over the {inr(found.limit)} for this meal.</p></Sure>) : void put('add_meal')}>Add to my order, {inr(p.total)}</button>
+        <Link className="btn line wide" to={`/group/new?kitchen=${one.restaurant_id}&meal=${one.items.map(i => `${i.id}*${i.quantity}`).join(',')}&limit=${found.limit}`}>Order it with friends</Link></>}</PlanCard>;
 }
 
 const people_ = (n: number) => plural(n, 'person', 'people');

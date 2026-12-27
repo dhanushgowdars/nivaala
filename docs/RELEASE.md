@@ -134,7 +134,26 @@ git push origin release-1 p7.3d-frozen p7.4a-release
 - **Only if a value is found:** reset the password of the database role in Neon, put the new pooled URL into Render and the new direct URL into the local `.env`, restart, check `/ready`. Rotate any other key that was visible. `GENIE_STATE_KEY` only if it was itself exposed, because a new one cancels open previews.
 - If it cannot be ruled out, a new Neon password is cheap and the safer choice.
 - The state of this task is not kept in this public repository. The real values of `.env` were searched in the whole public history, the pull request and the CI logs: none found. Render's log can only be read by the developer.
-- To rotate: reset the password of the role on the branch `production`, put the pooled URL into Render, both URLs into the local `.env`, then check `/ready`. The branch `before-release-1` probably keeps the old password.
+- To rotate: the steps [below](#rotating-the-database-password).
+
+## Rotating the database password
+
+By the developer, by hand. Nobody else types, reads or sends the password. The app cannot open new connections from step 3 until step 5 is live, a few minutes, so do it when nobody is testing, and never between the migrations and the merge.
+
+1. In the project folder: `node .local/stage-a/rotation.mjs before`. It keeps the old URL in a file that Git ignores, only to prove later that it is refused.
+2. Open Render, the web service, **Environment**, and have `DATABASE_URL` ready to edit.
+3. Neon console, the project, branch `production`, **Roles & Databases**, the role of the app, **Reset password**. Copy the new password from there only.
+4. Neon, **Connect**, branch `production`: the string **with** pooling is `DATABASE_URL`, the one **without** is `DATABASE_URL_UNPOOLED`. Put both into the local `.env`.
+5. Put the pooled string into `DATABASE_URL` in Render and choose **Save and deploy**. This starts the build that is live now, with the new value. "Save only" would leave the site on the old password.
+6. Open `https://nivaala-ojmd.onrender.com/ready`: 200. Then sign in once and open the orders.
+7. `node .local/stage-a/rotation.mjs after`: both new URLs are accepted, the old password is refused, and the kept file is deleted. It prints no address and no password.
+8. Neon says that a reset stops new logins only. In **Compute** of the branch, restart the compute once, so that connections opened with the old password end. Look at `/ready` again.
+9. The branch `before-release-1` keeps its own copy of the role with the old password. Reset it there too. This changes no row. Put that password nowhere.
+10. `GENIE_STATE_KEY` and `GROQ_API_KEY` stay as they are, unless Render's log showed them.
+
+**If `/ready` answers 503 after step 5:** the string in Render is wrong, usually the one without pooling or with a space. Copy it again from Neon and save again. The old password cannot be brought back. A new reset is always possible.
+
+Sources: Neon on [passwords after a leak](https://neon.com/faqs/rotate-database-password-after-leak) and [after a breach](https://neon.com/faqs/rotate-database-credentials-after-breach) (branches keep the old password, open connections stay), Render on [environment variables](https://render.com/docs/configure-environment-variables). The names of buttons can have changed. Not tried: only the checker was run, with the password unchanged, and it said so.
 
 ## Rehearsed on 25 December (REL-1)
 
@@ -195,19 +214,37 @@ The list for every release. Ticked is what was done this time:
 <a id="the-next-release-migrations-0009-to-0012"></a>
 ## The next release: migrations 0009 to 0015
 
-`0009_display_name.sql` adds the nullable `profiles.name` with a length check. Apply it before the code, like 0006 to 0008, because `/ready` needs the column. It changes no row, and the code of Release 1 ignores it. Applied on this computer to a database at 0008. Not rehearsed on a copy of production and **not applied to Neon**.
+**Rehearsed on 27 December on copies of production. Not applied to Neon.** Neon was read in one READ ONLY transaction at 08:21 IST and dumped from the same snapshot. The restored copy has the same rows in all 16 tables (62 orders, 292 people), columns, indexes and migrations. Two CHECK texts differ by brackets only, because PostgreSQL 18 writes them differently. The dump lies outside Git.
 
-`0010_group_orders.sql` adds three tables and the nullable `carts.group_id` and `orders.group_id`, both unique. It changes no row. Apply both before the code, because the new code reads these columns in every cart: without them the cart fails and `/ready` answers 503. On this computer a database at 0008 with a cart and an order took both, kept its rows, and still accepted what Release 1 writes. Not rehearsed on a copy of production and **not applied to Neon**.
+| Checked on the copies | Result |
+|---|---|
+| Starting point | 0000 to 0008, each with the hash of our file |
+| 0009 to 0015 in one run | Under a second. Every old row is the same in every old column |
+| A second run | Changes nothing |
+| Schema | The same as that of a new, empty installation |
+| Lock held on `orders`, or a failure inside 0013 | All seven are taken back, 0008 stays, and the same command works afterwards |
+| 0013 | No order breaks the new index. Production has no groups, so its step that empties a group's cart meets no row there |
+| Release 1 (`5afe9b9`) while the migrations ran | 28 requests, none failed, the slowest 205 ms. An order approved before was placed after |
+| New build before the migrations | `/health` 200, `/ready` 503, as intended |
+| New build after them | All 292 people see the same profile, cart, orders and limits. A cart order, a plan of two kitchens and a group order were placed |
+| **Going back:** Release 1 on what the new build wrote | Reads all orders, orders once when pressed four times, cancels, signs up, issues tokens. No error in its log |
+| Forward again | Works on what Release 1 wrote meanwhile |
+
+So the way back is the old code, and the migrations stay. Not covered: Neon's own speed and network. For a real release use `PGOPTIONS='-c lock_timeout=5000'`, so that it gives up instead of blocking the site.
+
+`0009_display_name.sql` adds the nullable `profiles.name` with a length check. Apply it before the code, like 0006 to 0008, because `/ready` needs the column. It changes no row, and the code of Release 1 ignores it. Applied on this computer to a database at 0008. Rehearsed on a copy of production on 27 December, **not applied to Neon**.
+
+`0010_group_orders.sql` adds three tables and the nullable `carts.group_id` and `orders.group_id`, both unique. It changes no row. Apply both before the code, because the new code reads these columns in every cart: without them the cart fails and `/ready` answers 503. On this computer a database at 0008 with a cart and an order took both, kept its rows, and still accepted what Release 1 writes. Rehearsed on a copy of production on 27 December, **not applied to Neon**.
 
 `0011_group_planning.sql` adds the nullable `group_orders.plan` and `group_people.heat`, `appetite`, `proposal` and `ready`, and one check. It changes no row and needs 0010. Apply it before the code as well, because `/ready` needs the columns. Rehearsed on this computer on a database at 0010 that held a group: the rows stayed, and an insert of the code before it still works. **Not applied to Neon**.
 
 Going back to the old code is safe for the data, but a cart that holds a group is then an ordinary cart, checked for the host alone. Before going back, empty such carts: `delete from cart_items where user_id in (select user_id from carts where group_id is not null)`, then `update carts set group_id = null, version = version + 1 where group_id is not null`.
 
-`0012_order_receipt.sql` adds the nullable `orders.receipt`. It changes no row. Apply it before the code, because `/ready` needs the column and checkout writes it. Code from before ignores it. Applied to local test databases only, **not** to Neon, and not rehearsed on a copy of production.
+`0012_order_receipt.sql` adds the nullable `orders.receipt`. It changes no row. Apply it before the code, because `/ready` needs the column and checkout writes it. Code from before ignores it. Rehearsed on a copy of production on 27 December, **not** applied to Neon.
 
-`0013_meal_plans.sql` (9B) adds the tables `meal_plans`, `meal_plan_parts` and `source_approvals`, and `orders.source`, `orders.plan_part_id` and `group_orders.authorized_paise`. **Not purely additive:** the unique `(user_id, version)` of orders is replaced by the same rule for cart orders only, and a group that waits in a host's cart is taken out of that cart. The group keeps its food and stays locked. Needs 0012. Rehearsed on local databases, on 26 December also on the review database with its orders and group. **Not applied to Neon**, not rehearsed on a copy of production.
+`0013_plan_orders.sql` (9B) adds the tables `meal_plans`, `meal_plan_parts` and `source_approvals`, and `orders.source`, `orders.plan_part_id` and `group_orders.authorized_paise`. **Not purely additive:** the unique `(user_id, version)` of orders is replaced by the same rule for cart orders only, and a group that waits in a host's cart is taken out of that cart. The group keeps its food and stays locked. Needs 0012. Rehearsed on local databases, on 26 December also on the review database with its orders and group. Rehearsed on a copy of production on 27 December. **Not applied to Neon**.
 
-Going back after 0013: the code of Release 1 still writes valid orders, because `orders.source` is `cart` by default. Plans, their pages and the messages of groups are then not shown, and their orders stay in the order list. Read from the code of Release 1, not tried.
+Going back after 0013: the code of Release 1 still writes valid orders, because `orders.source` is `cart` by default. Plans, their pages and the messages of groups are then not shown, and their orders stay in the order list. Tried on 27 December on a copy of production.
 
 `0014_group_messages.sql` (9B) adds the table `group_messages` and changes nothing else. Apply it before the code, because `/ready` asks for it. **Not applied to Neon**.
 

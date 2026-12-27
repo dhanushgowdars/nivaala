@@ -2,7 +2,7 @@
 
 New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what must not be touched.
 
-## Current checkpoint · 26 December 2026 IST
+## Current checkpoint · 27 December 2026 IST
 
 **Release 1 is live since 25 December: `5afe9b9`, tag `release-1`, checked in production.** P7 was built on branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
 
@@ -57,6 +57,7 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 - [x] **9B.2 Second review of the owner, waiting for acceptance.** Planner, start of a group, layout of Genie's answers, voice controls, receipts. All 57 server test files and the Chrome specs passed, in parts, the two outage specs only after CI had failed on them and the tests were corrected. No migration, no request to the model, nothing deployed. [Findings](docs/FINAL_ACCEPTANCE_REGISTER.md#part-1b-the-owners-second-review-phase-9b2).
 - [x] **9C Third review of the owner, waiting for acceptance.** Requests read with words from the menus, relevant alternatives, an address before every order, corrected pages, six cities. 724 server tests and 167 Chrome tests passed, none skipped. Held-out requests without a provider: 281 → 405 of 486 at the first run. No migration, no request to the model, nothing deployed. [Findings](docs/FINAL_ACCEPTANCE_REGISTER.md#part-1c-the-owners-third-review-phase-9c).
 - [x] **9D Final corrections, waiting for the owner's acceptance.** One reading of a message for every handler, one yes for all kitchens of a plan, who eats and who pays in a group, whose limit it is, no way past an address in another city, histories, low screens. 756 server tests and 174 Chrome tests passed, none skipped; the 16 tests of the group and acceptance specs also in Firefox and WebKit. Held-out conversations without a provider: 367 → 516 of 570 at the first run (90.5%, target 95% missed), no safety violation. Migration 0015, not on Neon. No request to the model, nothing deployed. [Findings](docs/FINAL_ACCEPTANCE_REGISTER.md#part-1d-final-corrections-phase-9d).
+- [x] **Stage A before the baseline, 27 December, waiting for the owner's decision.** The planner's limit holds until the receipt, more towns are noticed in an address, dish identity is tested, migrations 0009 to 0015 and the way back are rehearsed on copies of production. Ten requests to the genuine model found faults in our own rules, **not corrected yet**: [list](docs/ROADMAP.md#before-the-baseline-stage-a-27-december).
 - [ ] Real phone and microphone.
 - [ ] After the release: the remaining features in the order of the [roadmap](docs/ROADMAP.md#remaining-work).
 

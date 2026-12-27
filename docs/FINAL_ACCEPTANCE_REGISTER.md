@@ -207,6 +207,39 @@ Baseline `3a1e3f5`. "local" means built and tested here with no real model, phon
 | U-20 | A check that was not set looks like one that passed | S2 | The same mark for both | "Not set" and "Not recorded" are named | local | `web/e2e/acceptance.spec.ts` |
 | U-21 | Weather is only read | S3 | A sentence and one button | Up to three dishes that are sold now, fit the limits and stand higher because of it, with their price. None in neutral or unknown weather | local | `web/e2e/weather.spec.ts` |
 
+## Part 1e: corrections before the baseline (Stage A, 27 December)
+
+All 26 of the owner's list after 9D (`PRODUCT_CORRECTIONS.md`, kept outside this repository). **fixed**: was real, corrected and tested. **verified**: a passing test covers it on this computer. **open**: a gap that was seen. **unverified**: not tested or not looked at in this round. Everything that is not fixed or verified comes after the baseline.
+
+| ID | Finding | Status | Evidence, remaining |
+|---|---|---|---|
+| C01 | Aloo Paratha chosen, Butter Chicken ordered | **verified, not reproduced** | D0221 and D0214 of one kitchen, both ₹272, keep person, number and amount in the group, the approval, the order and the receipt. `tests/checkout.test.mjs` |
+| C02 | Dish, variant, person, number and price are exact, an exchange ends the approval | **verified** | Same, with a dish of the same price put behind the approval, in a group and in one's own cart |
+| C03 | The amount of a planned meal is lost, the saved ₹1,000 counts | **fixed** | It is the limit of that order in the cart, at checkout, when placing and on the receipt. It never raises a lower limit, an undo gives the old one back, and food that does not fit beside it asks. Same, `web/e2e/workspace.spec.ts` |
+| C04 | Mandya under Delhi | **fixed** | Mandya was on no list, Mysuru was refused already. About 60 cities and district towns added. Refused when saved and on all four ways to order, while an evaluator with a city only orders as before. Same, `tests/release.test.mjs`. Limit: a PIN code alone and a village on no list are not noticed |
+| C05 | Everything is checked again when placing | **verified** | `tests/cart.test.mjs`, `tests/mealplans.test.mjs`, `tests/groups.test.mjs` |
+| C06 | Combined checkout: all or none, no duplicates, ₹2,000 for the sum | **verified** | Pressed four and five times at once. `tests/checkout.test.mjs`, `tests/mealplans.test.mjs` |
+| C07 | Group: who is ready, permissions, approval ends on a change | **verified** | `tests/groups.test.mjs`, `web/e2e/groups.spec.ts` |
+| C08 | Members follow the group's order live | **open** | The group page tells members approved or cancelled only |
+| C09 | Members open the group's order and receipt | **open** | A member gets 404 for both |
+| C10 | Cancelling and delivery reach the members | cancelling **verified**, delivery **open** with C08 | `tests/groups.test.mjs` |
+| C11 | Planner budget: steps and typing | **unverified** | Seen in the code only |
+| C12 | Settling: clear terms, exact paise | sums **verified**, wording and place **unverified** | `tests/groups.test.mjs` |
+| C13 | Who eats apart from who pays | rules **verified**, presentation **unverified** | Same |
+| C14 | The bar of readiness and its count disagree | **open** | The chosen part of the bar is drawn half filled on purpose, which reads as progress |
+| C15 | Repeat and taste come from one's own orders | **verified** | `tests/smart.test.mjs` |
+| C16 | Orders of one plan belong together in the history | **verified** | `web/e2e/mealplans.spec.ts`, `web/e2e/acceptance.spec.ts` |
+| C17 | Four meals side by side | **unverified** | |
+| C18 | Summary of a group is cut off | **unverified** in this round | Corrected in 9D as U-16 |
+| C19 | Gaps in checkout and receipt | **unverified** in this round | Corrected in 9D as U-19 |
+| C20 | Address warning | **unverified** in this round | Corrected in 9D as U-06 |
+| C21 | "₹76 over", not only "too much" | **unverified** | Seen in the code only |
+| C22 | Affordable now, apart from allowed | **unverified** | Seen in the code only |
+| C23 | Pictures of egg fried rice and rasmalai | **unverified** | The files exist, nobody judged them |
+| C24 | Weather and empty lists rest on the menus | **unverified** in this round | `tests/weather.test.mjs` passes |
+| C25 | Price, size and whose rating | **unverified** | |
+| C26 | Floating buttons, voice, scrolling, Hindi voice | **unverified** | Voice input is fixed to Indian English |
+
 ## Part 2: everything before 9B
 
 Reconciled on 26 December. The evidence is in the linked rows and is not copied. "live" is Release 1 of 25 December (`5afe9b9`) and says nothing about the newer code.

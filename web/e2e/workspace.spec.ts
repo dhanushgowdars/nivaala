@@ -57,6 +57,45 @@ test('N-02: a meal is planned by a form, compared, kept in the address and put i
   expect((await call(page, 'cart')).body.cart.items.length).toBeGreaterThan(0);
 });
 
+test('C03: what a meal was planned for is the limit in the order, at checkout and on the receipt, and an undo gives the old one back', async ({ page }) => {
+  await visit(page);
+  await page.goto('/planner?people=2&budget=700&mode=one');
+  const plan = page.locator('.pcard').first();
+  await plan.getByRole('button', { name: /^Add to my order/ }).click();
+  await expect(plan.getByRole('link', { name: 'Review and check out' })).toBeVisible();
+  const { cart } = (await call(page, 'cart')).body;
+  expect([cart.budget, cart.order_limits.max_total]).toEqual([700, 700]);
+  await plan.getByRole('link', { name: 'Review and check out' }).click();
+  const checked = page.locator('.chk');
+  await expect(checked).toContainText('Up to ₹700 for one order');
+  await expect(checked).not.toContainText('₹800');
+  await healthy(page);
+  await shot(page, 'c03-checkout');
+  await page.getByRole('button', { name: /^Place/ }).click();
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]+$/);
+  const id = page.url().split('/').at(-1), { receipt } = (await call(page, `orders/${id}/receipt`)).body;
+  expect([receipt.budget.limit, receipt.budget.from]).toEqual([700, 'order']);
+  // A meal that does not fit beside what is there says so, takes its place only on a yes, and can be undone with the old limit.
+  const one = cart.items[0];
+  await call(page, 'cart/items', { operation: 'add', dish_id: one.dish_id, quantity: Math.floor(790 / one.unit_price) });
+  await page.goto('/planner?people=2&budget=700&mode=one');
+  await expect(plan).toBeVisible();
+  await plan.getByRole('button', { name: /^Add to my order/ }).click();
+  const box = page.getByRole('dialog', { name: 'Together that is more than ₹700' });
+  await expect(box).toContainText('₹700 for this meal');
+  await healthy(page);
+  await box.getByRole('button', { name: 'Replace my order' }).click();
+  await expect.poll(async () => (await call(page, 'cart')).body.cart.budget).toBe(700);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(async () => { const { cart: c } = (await call(page, 'cart')).body; return [c.budget, c.items.map((i: { dish_id: string }) => i.dish_id)]; }).toEqual([800, [one.dish_id]]);
+  // Only an account hosts a group. The amount goes along as well.
+  expect((await call(page, 'auth/signup', { email: `c03.${Date.now()}@example.org`, password: 'a long test password', profile: { name: 'Meera', city: 'Pune', diet: 'nonveg', allergens: [], budget: 800, address: '4 FC Road' } })).status).toBe(201);
+  await page.goto('/planner?people=2&budget=700&mode=one');
+  await plan.getByRole('link', { name: 'Order it with friends' }).click();
+  await expect(page.getByLabel('Most for the whole group')).toHaveValue('700');
+  await expect(page.getByText('Filled in with the amount you planned this meal for.')).toBeVisible();
+});
+
 test('N-02: two foods from two kitchens become a plan to review, and the cart stays empty', async ({ page }) => {
   await visit(page);
   await page.goto('/planner?mode=several');

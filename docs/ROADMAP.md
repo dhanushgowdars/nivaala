@@ -234,6 +234,26 @@ Open from 9D:
 
 Findings U-01 and on are in the [register](FINAL_ACCEPTANCE_REGISTER.md#part-1d-final-corrections-phase-9d).
 
+### Before the baseline (Stage A, 27 December)
+
+| Part | State | Evidence |
+|---|---|---|
+| The planner's amount is the limit of the order (C03) | TESTED | `tests/checkout.test.mjs`, `web/e2e/workspace.spec.ts` |
+| Dish, person, number and price stay together (C01, C02) | TESTED, the reported fault was not reproduced | `tests/checkout.test.mjs` |
+| An address in Mandya and about 60 more towns is noticed (C04) | TESTED | `tests/checkout.test.mjs` |
+| Backup of production, 0009 to 0015 and the way back on copies | TESTED on copies, Neon unchanged | [RELEASE](RELEASE.md#the-next-release-migrations-0009-to-0015) |
+| Diagnosis with the genuine model, 10 requests | Done, faults **open** | [EVALUATION](EVALUATION.md#diagnosis-with-the-genuine-model-stage-a) |
+
+Open from it, in this order:
+
+- [ ] Genie refuses "put two of it in my cart" although the model asked for exactly that.
+- [ ] "Skip desserts" becomes a search for dessert, and words such as "crunchy" delete the dish.
+- [ ] Two cuisines in one meal: the planner answers before the model is asked, and has no field for cuisines.
+- [ ] Tastes and textures (chatpata, crunchy, tangy) are unknown to the tools and to the fallback.
+- [ ] Hindi letters inside a Hinglish answer. Hindi letters without a model are not read.
+- [ ] The grader of the acceptance evaluation looks for a tool called `search_dishes`, which does not exist. No new accuracy is published before that is corrected.
+- [ ] The other [corrections of the owner](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december).
+
 ## Integration and quality (9A)
 
 On `ae1561d`. TESTED on this computer with a scripted model: `tests/intent.test.mjs`. No request to a real model, nothing on Neon, nothing deployed. No migration, no MCP tool.
