@@ -333,7 +333,7 @@ test('two quick changes are both kept, even before the page is drawn again', asy
 
 test('the words from Home reach Genie as they were written, and long ones are never cut', async ({ page, request }) => {
   await visit(page);
-  await expect(page.locator('.hero')).toContainText('Ask Genie, our AI assistant.');
+  await expect(page.locator('.hero')).toContainText('Tell Genie what you want. Find meals that fit your budget and preferences.');
   // A model that reads each request gives the search. What is tested is that nothing on the way there or back spoils a broad request.
   const asks: [string, object][] = [['South Indian breakfast, not too spicy', { cuisine: 'South Indian', max_spice: 2 }], ['Hey, it’s raining, can you order something under 500', { min_spice: 2 }], ['Sweet.', { dish: 'gulab jamun' }]];
   for (const [message, search] of asks) {

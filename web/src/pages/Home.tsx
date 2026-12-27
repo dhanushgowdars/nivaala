@@ -109,8 +109,8 @@ export function Home() {
   const near = [...kitchens].sort((a, b) => a.travel - b.travel), kinds = near.filter((k, i) => near.findIndex(x => x.cuisine === k.cuisine) === i);
   const top = [...kinds, ...near.filter(k => !kinds.includes(k))].slice(0, 4);
 
-  return <><section className="hero"><div className="ht"><p className="hi">{meal().hello}{profile?.name && <>, <b>{profile.name}</b></>}</p><h1>What should {meal().name} taste like?</h1>
-    <p className="askai"><GenieMark size={26} /><span><b>Ask Genie, our AI assistant.</b> It reads your whole sentence and asks before it orders.</span></p>
+  return <><section className="hero"><div className="ht"><p className="hi">{meal().hello}{profile?.name && <>, <b>{profile.name}</b></>}</p><h1>What are you craving today?</h1>
+    <p className="askai"><GenieMark size={26} /><span><b>Tell Genie what you want.</b> Find meals that fit your budget and preferences.</span></p>
     <Composer big placeholder="Something spicy within ₹300" onSent={() => void go('/genie')} />
     <div className="sug" aria-label="Ideas to ask Genie" role="group">{ideas.map(s => <button key={s.text} disabled={working} onClick={() => ask(s.text)}><Icon name={s.icon} size={17} />{s.text}</button>)}</div></div>
     <nav className="street" aria-labelledby="hc"><h2 id="hc" className="sr">What {profile?.city ?? 'your city'} is cooking</h2><ul>{CUISINES.map(c => { const none = !!foods && !some(c); return <li key={c} className={none ? 'off' : ''}><Link to={'/explore?cuisine=' + encodeURIComponent(c)}><Window cuisine={c} closed={none} /><b>{c}</b><small>{!foods ? '\u00a0' : none ? strict ? 'Nothing fits now' : 'None right now' : plural(some(c), 'dish', 'dishes')}</small></Link></li>; })}</ul></nav></section>

@@ -106,3 +106,22 @@ test('a finished order makes room when something new is asked', async ({ page })
   await expect(page.locator('.oc')).toHaveCount(0);
   await expect(page.locator('.ocp')).toHaveCount(1);
 });
+
+test('Home greets by the hour, asks one question all day, and its ideas fit the time', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-27T08:00:00+05:30'));
+  await visit(page);
+  const asked: string[] = [];
+  page.on('request', r => { if (r.url().endsWith('/api/chat')) asked.push(r.url()); });
+  for (const [hour, hello, ideas] of [['08', 'Good morning', /breakfast/i], ['13', 'Good afternoon', undefined], ['20', 'Good evening', undefined]] as const) {
+    await page.clock.setFixedTime(new Date(`2026-12-27T${hour}:00:00+05:30`));
+    await page.goto('/');
+    await expect(page.locator('.hi')).toHaveText(hello);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('What are you craving today?');
+    await expect(page.locator('.sug button')).toHaveCount(3);
+    if (!ideas) await expect(page.locator('.sug')).not.toContainText(/breakfast/i);
+  }
+  expect(asked).toEqual([]);
+  await healthy(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await fits(page);
+});

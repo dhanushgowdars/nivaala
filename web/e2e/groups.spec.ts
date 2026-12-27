@@ -523,3 +523,31 @@ test('D-01: a group has My food and Menu apart, the menu begins at once, and the
   await page.setViewportSize({ width: 360, height: 740 });
   await fits(page);
 });
+
+test('what the food of a person is worth is told from what they pay, and the list of groups names the city', async ({ page, browser }) => {
+  await host(page);
+  const { link, id } = await start(page), asha = await friend(browser, link);
+  await join(asha);
+  await row(asha, 'Masala Dosa').getByRole('button', { name: /^Add / }).click();
+  await expect(asha.locator('.gleft')).toContainText('1 dish');
+  await tab(page, 'Menu');
+  await row(page, 'Idli Sambar').getByRole('button', { name: /^Add Idli/ }).click();
+  await expect(page.locator('.gleft')).toContainText('1 dish');
+  const { version } = (await call(page, 'groups/' + id)).body.group;
+  expect((await call(page, `groups/${id}/settle`, { expected_version: version, mode: 'host' })).status).toBe(200);
+  await tab(page, 'My food');
+  await expect(page.locator('section[aria-labelledby=hmine] .sum')).toContainText('You pay, your food is worth ₹90₹210');
+  await tab(page, 'People');
+  await expect(page.locator('.groster li').filter({ hasText: 'Meera' }).locator('header')).toContainText('Pays ₹210');
+  const locked = (await call(page, 'groups/' + id)).body.group;
+  expect((await call(page, `groups/${id}/lock`, { expected_version: locked.version, leave_unfinished: 1 })).status).toBe(200);
+  await page.goto(`/group/${id}/checkout`);
+  const of = (name: string) => page.locator('.shares li').filter({ hasText: name });
+  await expect(of('Meera')).toContainText('Food worth ₹90');
+  await expect(of('Meera')).toContainText('Pays ₹210');
+  await expect(of('Asha')).toContainText('Food worth ₹120');
+  await expect(of('Asha')).toContainText('Pays ₹0');
+  await healthy(page);
+  await page.goto('/groups');
+  await expect(page.locator('.ghist li').first()).toContainText('Udupi Corner, Pune');
+});

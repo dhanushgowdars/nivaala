@@ -48,6 +48,25 @@ test('the planner answers from the real menus and keeps every limit', { skip: !u
     }
   });
 
+  await t.test('the first plan says why it stands first, only with what is true of it, and no other plan claims it', async () => {
+    let said = 0;
+    for (const city of cities) for (const mode of ['one', 'several', 'both']) {
+      const user = await stage.person({ city, budget: 1500 }), { options } = await find(user, { mode, meal: 'dinner', people: 2, budget: 900 }), [first, ...others] = options;
+      for (const p of others) assert.deepEqual(p.why, [], names(p));
+      if (!others.length || first.missing.length) { assert.deepEqual(first?.why ?? [], []); continue; }
+      assert.ok(first.why.length, city + mode);
+      said++;
+      for (const w of first.why) {
+        const rated = /^its dishes are rated highest of these plans, (\d\.\d) on average$/.exec(w);
+        if (rated) { assert.equal(Number(rated[1]), first.rated); assert.ok(others.every(p => (p.rated ?? 0) < first.rated)); }
+        else if (/^one kitchen has all/.test(w)) assert.ok(first.parts.length === 1 && others.some(p => p.parts.length > 1));
+        else if (/fewest kitchens/.test(w)) assert.ok(others.every(p => p.parts.length >= first.parts.length) && others.some(p => p.parts.length > first.parts.length));
+        else assert.equal(w, 'the best balance of rating, price and delivery time of these plans');
+      }
+    }
+    assert.ok(said >= 12, String(said));
+  });
+
   await t.test('several kitchens: a main course and a dessert where the city has them, and the reason where it has not', async () => {
     for (const city of cities) {
       const user = await stage.person({ city, budget: 1500 }), found = await find(user, { mode: 'several', meal: 'dinner', people: 2, budget: 900, dessert: true });

@@ -141,6 +141,7 @@ test('a reply is read out in short whole pieces, with amounts as people say them
 test('the meal on the home page follows the hour in the city and not the clock of the device', () => {
   assert.deepEqual(['2026-12-25T02:00:00Z', '2026-12-24T18:30:00Z', '2026-12-25T13:29:59Z'].map(t => cityHour(new Date(t))), [7, 0, 18]);
   assert.deepEqual([4, 5, 10, 11, 15, 16, 18, 19, 22, 23, 0].map(h => meal(h).name), ['a late meal', 'breakfast', 'breakfast', 'lunch', 'lunch', 'the evening', 'the evening', 'dinner', 'dinner', 'a late meal', 'a late meal']);
+  assert.deepEqual([4, 5, 11, 12, 16, 17, 22, 23].map(h => meal(h).hello), ['Hello', 'Good morning', 'Good morning', 'Good afternoon', 'Good afternoon', 'Good evening', 'Good evening', 'Good evening']);
 });
 
 test('the Markdown of a reply becomes plain data, and no sign of it is left on the screen or in the voice', () => {

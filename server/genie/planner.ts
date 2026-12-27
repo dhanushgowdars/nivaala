@@ -107,10 +107,19 @@ export async function planMeals(db: NodePgDatabase, userId: string, q: PlanQuery
   const report_ = await weather?.read(saved.city), sky = report_ && report_.sky !== 'neutral' ? report_.sky as Marked : undefined, suits = (d: Dish) => !!sky && suitsSky(d, sky);
   const bounds: Bounds = { limit, ...(sky ? { sky: { fits: suits, points: skyPoints({ asked: false }) } } : {}), ...(q.minutes ? { minutes: q.minutes } : {}), ...(use ? { liked: (d: Dish) => habit(matching(d, use)) } : {}) };
   const { complete, partial, lacking, split } = solve(city, q, bounds), best = complete[0], list = needs(asked(q)), named = (name: string) => needSaid(name, list.find(n => n.name === name)?.kind);
+  /** Why the first plan stands first, from what the order of the plans is made of. It only says it and changes no order. The amounts and the labels are on the card already. */
+  const reasons = (p: Plan): string[] => {
+    if (p !== best || complete.length < 2) return [];
+    const rated = (o: Plan) => standing(o, complete).rated ?? 0, usual = use && p.parts.flatMap(m => m.items).filter(i => isMain(i) && habit(matching(i, use!)) > 0).map(i => i.name);
+    const why = [...(q.mode === 'both' && p.parts.length === 1 && complete.some(o => o.parts.length > 1) ? ['one kitchen has all of it, so it is one order and one delivery'] : p.parts.length > 1 && complete.every(o => o.parts.length >= p.parts.length) && complete.some(o => o.parts.length > p.parts.length) ? ['it needs the fewest kitchens'] : []),
+      ...(complete.every(o => o === p || rated(o) < rated(p)) ? [`its dishes are rated highest of these plans, ${rated(p).toFixed(1)} on average`] : []),
+      ...(usual?.length ? [`${[...new Set(usual)].slice(0, 2).join(' and ')} ${new Set(usual).size > 1 ? 'are' : 'is'} close to what you often order`] : [])];
+    return why.length ? why : ['the best balance of rating, price and delivery time of these plans'];
+  };
   const show = (p: Plan) => {
     const mains = p.parts.flatMap(m => m.items).filter(isMain).reduce((n, i) => n + i.quantity, 0);
     return { ...p, ...standing(p, complete), left: +(limit - p.total).toFixed(2), covers: p.covers.map(named), missing: p.missing.map(named), /** Main dishes, one for each person. */ mains,
-      why: sky && p.parts.some(m => m.items.some(suits)) ? [`${[...new Set(p.parts.flatMap(m => m.items).filter(suits).map(i => i.name))].slice(0, 2).join(' and ')} ${p.parts.flatMap(m => m.items).filter(suits).length > 1 ? 'suit' : 'suits'} ${{ rainy: 'the rain', cool: 'the cool weather', hot: 'the heat' }[sky]}`] : [] as string[], parts: p.parts.map(m => ({ ...m, limit, left: +(limit - p.total).toFixed(2), why: [] as string[] })) };
+      why: sky && p.parts.some(m => m.items.some(suits)) ? [`${[...new Set(p.parts.flatMap(m => m.items).filter(suits).map(i => i.name))].slice(0, 2).join(' and ')} ${p.parts.flatMap(m => m.items).filter(suits).length > 1 ? 'suit' : 'suits'} ${{ rainy: 'the rain', cool: 'the cool weather', hot: 'the heat' }[sky]}`, ...reasons(p)] : reasons(p), parts: p.parts.map(m => ({ ...m, limit, left: +(limit - p.total).toFixed(2), why: [] as string[] })) };
   };
   // Either cuisine will do. When one of them cannot be had, that is said and not left to be noticed.
   const absent = best && q.match === 'either' && q.cuisines.length > 1 ? q.cuisines.map(c => c.toLowerCase()).filter(c => !complete.some(p => p.parts.some(m => m.items.some(i => isMain(i) && isOf(i.name, i.cuisine, c)))))

@@ -11,7 +11,7 @@ export async function visit(page: Page, { diet = 'Everything', budget = 800, avo
   await page.locator('.cap summary').click();
   await page.getByLabel('Most for one order').fill(String(budget));
   await page.getByRole('button', { name: 'Show me food' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('taste like?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What are you craving today?');
   if (address) { await call(page, 'profile', { address }, 'PATCH'); await page.goto('/'); await expect(page.locator('.loc')).toContainText(address); }
 }
 /** The order takes no space until someone opens it. On Genie's own page it is there as soon as it holds food. */

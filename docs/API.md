@@ -364,7 +364,7 @@ For people in a browser: only the session cookie counts, and a request with `Aut
 
 | Route | Who | Body | Does |
 |---|---|---|---|
-| GET `/api/groups` | Member | | The last 50 groups: id, title, status, kitchen, host, people, and `order_status` once ordered |
+| GET `/api/groups` | Member | | The last 50 groups: id, title, status, city, kitchen, host, people, and `order_status` once ordered |
 | POST `/api/groups` | Account | `restaurant_id`, `city`, `budget`, optional `title`, `name`, `hours` (1–24, 6), `meal` with `for` (`me`, `everyone`) and `items` as for `add` | 201 with `group` and `invitation`. The invitation is shown only here, by `invite` and by `remove`. The meal becomes a suggestion, or the whole request is refused |
 | POST `/api/groups/invitation` | Anyone | `invitation` | Title, city, kitchen and end of the link. `group_id` for a member. Works without a session |
 | POST `/api/groups/join` | Session | `invitation`, optional `name`, `diet`, `allergens`, `budget` | `group`. Repeating it changes nothing |

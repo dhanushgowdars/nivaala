@@ -557,6 +557,27 @@ $env:TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_test'; nod
 **A fault of the runner:** the first run did not pass Groq's waiting time on, so the app took a pause of 5.5 s for an outage in R2. The runner was corrected, and R2 went on from its two recorded answers. The model was asked once more and not three times.
 
 Not covered: R6 (dessert refused, crunchy; its genuine answer of Stage A is replayed in [the first diagnosis](#diagnosis-with-the-genuine-model-stage-a)), plans of several kitchens, groups, streaming, and the site on Render. The official 40 have not run on this build.
+### The owner's own test of Genie, prepared, not run
+
+The review site on port 3311 has **no genuine model**. A stand-in answers there, and since 27 December the technical details of a reply call it `scripted-stand-in`. Before, they gave the name of a real model that had never been asked. For a look at the genuine one the same site starts a second time, on a copy of the data:
+
+```powershell
+$env:REAL_CATALOGUE='1'; $env:GENUINE_CALLS='12'; $env:PORT='3312'; $env:DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_dev_genuine'; node --import tsx web/e2e/server.mjs
+```
+
+`GENUINE_CALLS` is the most requests, retries included, also after a restart. After it the rules answer. Each request is counted before it is sent and kept in `.local/genuine.json` with its status and what Groq says is left. `/__test/model` shows the same. Tried with a stand-in for Groq on this computer: the limit held and nothing was sent.
+
+| Who answered | The reply's "What Genie did", technical details | The reply itself | `/__test/model` |
+|---|---|---|---|
+| Genuine model | "gpt-oss-120b helped to read your message, 2 requests" | | One more line for each request, status 200 |
+| Rules, no model needed | "Not used. Nivaala's own rules read your message." | | No new line |
+| Rules, the model failed | "Asked, but it gave no usable answer" | Says that the assistant is unavailable or busy and that this comes from the menus | A line with 429 or another error, or none once the limit is reached |
+| Stand-in, port 3311 | "scripted-stand-in helped" | | `"model":"scripted"` |
+
+A reply without any step, such as small talk, has no "What Genie did". Then `/__test/model` tells.
+
+**Quota.** The last word of Groq is 91 of 100 left at 10:52 IST on 27 December. One comes back every 14.4 minutes, so about 99 at 12:50 and all 100 from 13:02, if production used none. That part is worked out and not measured. The order that keeps enough: 12 requests for the owner, then the official 40 (60 at most, and 90 left to start with a reserve of 30), then 10 for production. A request of today took 2,080 tokens on average, so 50 of them come close to the runner's limit of 110,000.
+
 ### Acceptance evaluation (9D)
 
 **No genuine model took part, and none was called.** `scripts/evaluation/acceptance/` holds whole conversations, not single sentences: talking, unknown wishes, quantities, a yes, follow-ups, comparison, orders, guards. Each runs in six cities on the official catalogue. A conversation is right only when every turn of it is. The 9C evaluation above was not changed and was run again.

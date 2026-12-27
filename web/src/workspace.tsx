@@ -36,7 +36,7 @@ export function Roster({ g, remove }: { g: Group, remove?: (p: Person) => ReactN
   const all = readiness(g);
   return <section aria-labelledby="hroster"><h2 id="hroster">{plural(g.people.length, 'person', 'people')} in this group</h2>
     <p className="soft">{g.people.length === 1 ? 'Nobody has joined yet. Send the invitation link.' : g.status !== 'open' ? 'What everybody chose.' : all.says + '.'}</p>
-    <ul className="gpeople groster">{g.people.map(p => <li key={p.id}><header><Face of={p} /><div><b>{p.name}{p.id === g.me && ' (you)'}</b>{p.host && p.name !== 'Host' && <em className="best">Host</em>}<State of={p} /></div><b className="lp"><Roll>{inr(p.total)}</Roll></b></header>
+    <ul className="gpeople groster">{g.people.map(p => <li key={p.id}><header><Face of={p} /><div><b>{p.name}{p.id === g.me && ' (you)'}</b>{p.host && p.name !== 'Host' && <em className="best">Host</em>}<State of={p} /></div><b className="lp">{g.settle.mode !== 'individual' && <small>Pays </small>}<Roll>{inr(p.total)}</Roll></b></header>
       <Bill g={g} p={p} />{p.attention && <p className="no"><Icon name="alert" size={16} />Something here has to change</p>}{remove?.(p)}</li>)}</ul></section>;
 }
 /** The whole order before it is locked and approved: each person, what is shared and how, and what it comes to. */

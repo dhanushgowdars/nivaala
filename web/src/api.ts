@@ -124,7 +124,7 @@ export type PlanPart = { id: string, position: number, status: 'pending' | 'appr
   items: (GroupLine & { /** The price seen before. */ was?: number, conflicts: string[] })[], total: number, minutes: number | null, conflicts: string[], error?: string, order?: { order_id: string, placed_at: string, status: Status } };
 /** A meal from several kitchens. Every sum is the server's. */
 export type MealPlan = { id: string, version: number, created_at: string, city: City, people: number, closed: boolean, budget: number, limit: number, saved_budget: number, spent: number, pending: number, total: number, remaining: number, additional_approval_required: boolean, parts: PlanPart[] };
-export type GroupBrief = { id: string, title: string | null, status: Group['status'], restaurant: { id: string, name: string }, host: boolean, people: number, updated_at: string, created_at: string, /** What was ordered cost, or what is chosen costs today. */ total: number, order_status?: Status };
+export type GroupBrief = { id: string, title: string | null, status: Group['status'], city: City, restaurant: { id: string, name: string }, host: boolean, people: number, updated_at: string, created_at: string, /** What was ordered cost, or what is chosen costs today. */ total: number, order_status?: Status };
 export type Invited = { title: string | null, city: City, expires_at: string, restaurant: { id: string, name: string, cuisine: string }, group_id?: string };
 
 export class ApiError extends Error {

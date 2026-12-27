@@ -297,7 +297,9 @@ Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANC
 | Choosing one's own dishes in the planner, customizing a suggestion (D-02) | TESTED | `web/e2e/workspace.spec.ts` |
 
 - [x] The owner's first look at `f2e7ba2`: accepted but for D-01 and D-02, [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-owners-review-of-stage-d-27-december).
-- [ ] The owner's acceptance of D-01 and D-02 on `http://127.0.0.1:3311`. The release candidate is not frozen before it.
+- [x] The owner accepted D-01 and D-02 on `45776eb`, 27 December.
+- [ ] D-03 to D-06, small words and amounts from the same review: TESTED, to be looked at by the owner.
+- [ ] The owner's own test of Genie with the genuine model: [prepared, not run](EVALUATION.md#the-owners-own-test-of-genie-prepared-not-run). Then the features are frozen.
 - [ ] Hindi speech recognition: deferred, it writes a script that Genie does not read.
 
 ## Integration and quality (9A)

@@ -44,7 +44,7 @@ test('a report that moved nothing in a city is not carried to another, and unkno
   await move(page, 'Delhi');
   await expect(page.locator('.wcard')).toContainText('Clear sky in Delhi');
   await move(page, 'Hyderabad');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('taste like?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What are you craving today?');
   await expect(page.getByRole('heading', { name: 'Find something good' })).toBeVisible();
   await expect(page.locator('.wcard')).toContainText('No weather for Hyderabad right now');
   await expect(page.locator('.wcard')).not.toContainText(/39|Delhi/);

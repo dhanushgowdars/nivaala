@@ -21,7 +21,7 @@ type Found = { limit: number, limited_by: 'asked' | 'saved' | 'order', checked: 
 
 const items = (m: Combination) => m.items.map(i => ({ dish_id: i.id, quantity: i.quantity, expected_price: i.price }));
 function Choice({ of: p, n, found, people, onCustomize }: { of: Plan, n: number, found: Found, people: number, onCustomize: () => void }) {
-  return <PlanCard of={p} name={`Option ${n}`} why={p.why?.[0]} first={n === 1 && found.options.length > 1} limit={found.limit}>
+  return <PlanCard of={p} name={`Option ${n}`} why={p.why?.slice(0, 2).join(', and ')} first={n === 1 && found.options.length > 1} limit={found.limit}>
     <Take parts={p.parts.map(m => ({ restaurant_id: m.restaurant_id, restaurant: m.restaurant, items: items(m) }))} total={p.total} limit={found.limit} saved={found.limited_by === 'saved'} people={people} />
     <button className="btn line wide" onClick={onCustomize}><Icon name="edit" size={18} />Customize this meal<span className="sr">, option {n}</span></button></PlanCard>;
 }
