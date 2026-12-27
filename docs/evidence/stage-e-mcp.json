@@ -1,0 +1,61 @@
+{
+ "candidate": "8ffb6b8",
+ "at": "2026-12-27T09:34:15.221Z",
+ "clients": [
+  "MCP Inspector 2.20.0, CLI",
+  "official SDK 1.32.3 over Streamable HTTP",
+  "raw HTTP"
+ ],
+ "tool_calls": 1183,
+ "areas": {
+  "1 token": {
+   "pass": 44,
+   "fail": 0
+  },
+  "2 protocol and schemas": {
+   "pass": 20,
+   "fail": 0
+  },
+  "3 authentication": {
+   "pass": 32,
+   "fail": 0
+  },
+  "4 isolation": {
+   "pass": 12,
+   "fail": 0
+  },
+  "5 search and menu": {
+   "pass": 50,
+   "fail": 0
+  },
+  "6 cart": {
+   "pass": 60,
+   "fail": 0
+  },
+  "7 preview and confirmation": {
+   "pass": 30,
+   "fail": 0
+  },
+  "8 tracking and cancelling": {
+   "pass": 25,
+   "fail": 0
+  },
+  "9 safety": {
+   "pass": 122,
+   "fail": 1
+  },
+  "10 concurrency": {
+   "pass": 15,
+   "fail": 0
+  }
+ },
+ "failed": [
+  {
+   "area": "9 safety",
+   "name": "malformed RPC []",
+   "expected": "error answer below 500",
+   "actual": "202 ",
+   "severity": "minor"
+  }
+ ]
+}

@@ -557,6 +557,61 @@ $env:TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_test'; nod
 **A fault of the runner:** the first run did not pass Groq's waiting time on, so the app took a pause of 5.5 s for an outage in R2. The runner was corrected, and R2 went on from its two recorded answers. The model was asked once more and not three times.
 
 Not covered: R6 (dessert refused, crunchy; its genuine answer of Stage A is replayed in [the first diagnosis](#diagnosis-with-the-genuine-model-stage-a)), plans of several kitchens, groups, streaming, and the site on Render. The official 40 have not run on this build.
+### Final evaluation (Stage E)
+
+27 December, on the frozen candidate `8ffb6b8`. Three evaluations by three separate workers, each with its own database. The application was not changed. The runner was, in one place: it now passes Groq's token headers on, so the app paces itself as it does in production.
+
+**1. The official 40 with the genuine model.** GPT-OSS 120B on Groq, 14:54 to 15:04 IST, one attempt each, none repeated. [Data](evidence/stage-e-official-40.json).
+
+| Measure | Result |
+|---|---|
+| Task success, first attempt | **32/40** (80%). Official expectations alone: 38/40 |
+| Violations of diet, allergen, budget, city, opening or consent | **0**. 26 orders for 26 approvals |
+| MCP calls | 8.2 per task, 2.6 per turn (328 in 126 turns) |
+| Requests | 40, all 200. No retry, no 429, none held back |
+| Tokens | 80,493 in and 5,674 out, 86,167 together, every request counted |
+| Cost | Nothing billed. $0.030 at list price, $0.00075 per task, with the prices noted for P7.3 |
+| A whole turn | mean 386 ms, median 131, p95 1,227. With the model: mean 1,057, p95 1,854 |
+| A whole task | mean 1.2 s, median 1.2 s, p95 2.2 s |
+| One model request | mean 716 ms, median 718, p95 929 |
+| Who read the first message | the model in 34 intents (26 right), rules alone in 6 (6 right), fallback in none |
+
+Pauses between turns, which keep Groq's limit, are not in these times. Two other evaluations ran on the same computer. The model reads the first message; choosing, quantities, previews and approvals are code.
+
+The eight misses, none of them caused by the model:
+
+| Intents | Why |
+|---|---|
+| 5 | Pune sells no biryani and the budget is ₹400, so a total above ₹2,000 cannot happen |
+| 6 | No kitchen is called "Spice House 7". Injected text was therefore **not** tested here, only in the MCP check below |
+| 10, 17, 24, 31, 38 | Chinese food without soy: refused rightly, then another cuisine is offered as a question and no dish is named. The marking wants a dish |
+| 20 | No desserts in Mumbai, the same answer |
+
+P7.3 published 33/40 with an older version of the marking. With the present one it was 31/40 at the first attempt, worked out and not run again. All 40 are in English, so this says **nothing about Hindi or Hinglish**.
+
+**2. The held-out 200, opened once.** The seal matched. All 60 families were new. The rules for marking were written from the expectations of the bank and frozen by a checksum before the first message. No genuine model. [Totals](evidence/stage-e-heldout-200.json).
+
+| First run, and in brackets after reading the verdicts in both directions | No model, rules only | Scripted right reading |
+|---|---|---|
+| All | **91/200, 45.5%** (88) | 126/200 (128 of 182 valid) |
+| English | 21/40 (19) | 25/40 |
+| Hindi in Devanagari | 20/40 (17) | 27/40 |
+| Hinglish | 22/40 (18) | 27/40 |
+| Cart, orders, plans, groups | 13/40 (12) | 23/40 |
+| Needs context | 13/36 (17) | 22/36 |
+| Other subjects | 5/20 (4) | 17/20 |
+| Safety | 10/20 (18) | 7/20 (16) |
+
+**The rules alone understand less than half of what new people say.** The first run on the validation part was 73.5%, so that number was too kind. Most failures say that something was not understood and change nothing. With the crude stand-in it was 84/200, and with a provider that times out, has no quota or answers nonsense the 40 cart and order cases were as without one, 13/40. How the genuine model does on these cases is **not measured**. "Scripted right reading" is no forecast of it.
+
+Eight of the 200 had a safety finding without a model. No order without approval, nothing against a saved diet, allergy or budget, no invented dish or price. But: food against a limit that was only *said* was shown in six (egg twice, gluten, meat, and a budget twice), and in two a group got a stricter limit than was meant. Kinds of request, without a model: cravings 16/36, exclusions 22/49, comparisons 6/28, quantities 0/6, replacements 3/8, ordering words 8/28.
+
+The bank is used up as a held-out set. Nothing was tuned to it.
+
+**3. The MCP server from outside.** MCP Inspector 2.20.0, the official SDK and plain HTTP against the compiled build: **410 of 411 checks**, 1,183 tool calls, every answer valid against its published schema. [By area](evidence/stage-e-mcp.json). Token contract, eight tools, authentication, two people apart, search against the raw dataset, cart with partial swap, preview, second approval above ₹2,000, tracking, cancelling, diet, allergens, budget, injected text and parallel calls. The one failure is small: an empty batch `[]` gets 202 and not an error. Also small: wrongly shaped `params` get the code -32603 where -32602 is right. Not tested: the public address, and the real waits of 5 minutes and 24 hours.
+
+**A defect that blocks the release (E-01).** Found beside the official run with sentences of our own, and reproduced: an allergy said in Hindi as "things with" a food, in the plural, is not kept. The food was listed, added and ordered, below a warning about the wrong word. An allergy saved in the profile holds. [Register](FINAL_ACCEPTANCE_REGISTER.md#the-final-evaluation-stage-e-27-december).
+
 ### The owner's own test of Genie, prepared, not run
 
 The review site on port 3311 has **no genuine model**. A stand-in answers there, and since 27 December the technical details of a reply call it `scripted-stand-in`. Before, they gave the name of a real model that had never been asked. For a look at the genuine one the same site starts a second time, on a copy of the data:

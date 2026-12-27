@@ -264,7 +264,7 @@ TESTED on this computer with recorded and scripted models and without any model.
 Open:
 
 - [ ] The genuine model has not run with any of this.
-- [ ] The held-out 200 of the independent bank. Closed until the owner opens it.
+- [x] The held-out 200 of the independent bank, opened by the owner and run once on 27 December: [91/200 without a model](EVALUATION.md#final-evaluation-stage-e).
 - [ ] What still fails is listed in [EVALUATION](EVALUATION.md#genie-before-the-baseline-stage-b).
 - [x] The other [corrections of the owner](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december): Stage D below.
 
@@ -305,8 +305,11 @@ Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANC
 - [x] The owner's first look at `f2e7ba2`: accepted but for D-01 and D-02, [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-owners-review-of-stage-d-27-december).
 - [x] The owner accepted D-01 and D-02 on `45776eb`, 27 December.
 - [x] The owner approved the homepage and D-03 to D-06 at `53d5ec2`, 27 December.
-- [ ] D-07 to D-10, the [last corrections](FINAL_ACCEPTANCE_REGISTER.md#the-owners-last-corrections-before-the-freeze-27-december): TESTED, to be looked at by the owner. No optional work after them.
-- [ ] The owner's own test of Genie with the genuine model, on `182f936`: messages 1 to 4 of five passed, message 5 led to [D-11 to D-14](FINAL_ACCEPTANCE_REGISTER.md#the-owners-test-with-the-genuine-model-27-december), TESTED without a model and to be looked at by the owner. 10 of 12 requests are used. Then the features are frozen.
+- [x] D-07 to D-10, the [last corrections](FINAL_ACCEPTANCE_REGISTER.md#the-owners-last-corrections-before-the-freeze-27-december): accepted with the candidate `8ffb6b8`, 27 December.
+- [x] The owner's own test of Genie with the genuine model, on `182f936`: messages 1 to 4 of five passed, message 5 led to [D-11 to D-14](FINAL_ACCEPTANCE_REGISTER.md#the-owners-test-with-the-genuine-model-27-december). Accepted by hand on `8ffb6b8`, 27 December. 10 of 12 requests used. The features are frozen.
+- [x] The [final evaluation](EVALUATION.md#final-evaluation-stage-e) of `8ffb6b8`: official 40 with the genuine model 32/40 without a violation, MCP from outside 410 of 411, held-out 200 without a model 91/200.
+- [ ] **E-01, an allergy said in Hindi is not kept in one wording: critical, blocks the release.** E-02 to E-04 are [open](FINAL_ACCEPTANCE_REGISTER.md#the-final-evaluation-stage-e-27-december) and need the owner's decision.
+- [ ] Hindi and Hinglish with the genuine model: not measured, the official 40 are English.
 - [ ] Hindi speech recognition: deferred, it writes a script that Genie does not read.
 
 ## Integration and quality (9A)

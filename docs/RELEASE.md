@@ -252,6 +252,41 @@ Going back after 0013: the code of Release 1 still writes valid orders, because 
 
 **Order for the release: 0009, 0010, 0011, 0012, 0013, 0014, 0015, then the code.** One run of the migrator applies all seven in that order.
 
+## The final release, exact commands
+
+Written on 27 December after the [final evaluation](EVALUATION.md#final-evaluation-stage-e). **None of this was run.** It is the [baseline release](#the-baseline-release-exact-commands) below with these differences. Every step waits for its own approval.
+
+| Before it starts | State |
+|---|---|
+| E-01 decided, and if corrected: green CI on the new commit, and the official intents with allergies run again or the change accepted without it | **open** |
+| Owner's acceptance of the candidate | done for `8ffb6b8`, a new commit needs a short look |
+| CI on the branch | green for `8ffb6b8`: 640 server tests, 194 in Chrome |
+| Migrations 0009 to 0015 | rehearsed on copies of production, not applied |
+| PostgreSQL 18 on 127.0.0.1:56990 for the backup | `.local/stage-e/pg`, running since Stage E. After a restart of the computer start it again: `& 'C:\Program Files\PostgreSQL\18\bin\postgres.exe' -D .local/stage-e/pg -p 56990 -h 127.0.0.1` |
+| Requests to the model | 57 of 100 left at 15:04 IST, one comes back about every 14 minutes. Keep 10 for step 6 |
+
+- **Step 1**, the password, can wait until after step 7. Not between 3 and 6.
+- **Step 2:** title `Release 2: Genie, groups, plans and corrections`. The text in `.local/stage-c1/pr-body.md` still fits.
+- **Steps 3 to 6** as written there: backup, migrations twice, merge with `--merge --match-head-commit`, smoke tests. The merge deploys.
+- **Step 7:** the tag is `release-2`.
+- **Step 8 is done** already, on this candidate. It is not run again.
+
+Plan about 45 minutes. The last sensible start is 21:00 IST, because going back needs time too.
+
+### If the site answers 502
+
+Looked at from outside on 27 December: at 14:51 IST the first answer took 17.7 s and was 200, then `/health`, `/ready`, the pages and their files were all 200, on `5afe9b9`. At 15:15, after 20 minutes without a request of ours, it answered in 0.8 s. So the 502 the owner saw was **not reproduced, and its cause is not proven**. The likely one: the free instance sleeps after about 15 minutes and Render answers 502 while it wakes. That was measured on 22 December too, with the header `x-render-routing: no-deploy`. Only the owner can see Render's log.
+
+1. Wait one minute and open `/health` again, up to three times. If it is 200, it was asleep. Nothing to do.
+2. Still 502: Render, the service, **Events** and **Logs**. "Deploy failed", "Exited with status" or "Out of memory" is a real fault. Copy the lines, without addresses or passwords.
+3. A start that fails names its setting: `DATABASE_URL`, `GENIE_STATE_KEY`, `GROQ_API_KEY`. Compare with [the settings](#settings-on-render).
+4. `/health` 200 but `/ready` 503: the database is asleep, its password is wrong, or migrations are missing.
+5. Running but stuck: **Manual Deploy**, **Restart service**. This starts the same build and deploys nothing new.
+6. Do **not** redeploy the old version to cure a 502. The new release replaces it.
+7. After the release: if the new build does not become healthy within 10 minutes, go back as in [Going back](#going-back): **Rollback** to `5afe9b9`. The migrations stay, tried on a copy.
+
+**For the judges:** open the site a minute before showing it. A paid instance does not sleep, and a free monitor that opens `/health` every 10 minutes keeps it awake within the free hours. Both are the owner's decision.
+
 ## The baseline release, exact commands
 
 Prepared on 27 December in Stage C1. **None of this was run.** PowerShell, in the project folder. Every step waits for its own approval, and a step that fails stops the release. Live now: `5afe9b9`, tag `release-1`, migrations 0000 to 0008. No new setting on Render, no new package.

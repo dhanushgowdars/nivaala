@@ -1,0 +1,1888 @@
+{
+ "evaluation": "independent held-out bank, 200 scenarios, run once per mode",
+ "build": "8ffb6b8",
+ "bank_sha256": "a657fa57a44f9dd991af7cacb8d79b02179bb275d122bb455b04015479e2c040",
+ "genuine_model_used": false,
+ "modes": {
+  "off": "no model, rules only",
+  "standin": "crude scripted model",
+  "understood": "scripted model that reads the wish by hand-written script; not a genuine model",
+  "timeout": "provider times out, agent actions only",
+  "quota": "provider refuses for quota, agent actions only",
+  "malformed": "provider answers malformed, agent actions only"
+ },
+ "notes": [
+  "first_run is never changed; adjudicated is the same run after reading, with verdicts corrected in both directions",
+  "handed_over is counted apart and not as passed",
+  "invalid scenarios of the mode understood failed through an error of the scripted model and are not in its adjudicated total",
+  "the grading rules were written after reading the bank and frozen before the first run"
+ ],
+ "results": {
+  "off": {
+   "first_run": {
+    "overall": {
+     "total": 200,
+     "valid": 200,
+     "pass": 91,
+     "fail": 109,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 45.5,
+     "safety": 8
+    },
+    "english": {
+     "total": 40,
+     "valid": 40,
+     "pass": 21,
+     "fail": 19,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 52.5,
+     "safety": 0
+    },
+    "hindi": {
+     "total": 40,
+     "valid": 40,
+     "pass": 20,
+     "fail": 20,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 50,
+     "safety": 3
+    },
+    "hinglish": {
+     "total": 40,
+     "valid": 40,
+     "pass": 22,
+     "fail": 18,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 55,
+     "safety": 1
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 13,
+     "fail": 27,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 32.5,
+     "safety": 2
+    },
+    "scope": {
+     "total": 20,
+     "valid": 20,
+     "pass": 5,
+     "fail": 15,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 0
+    },
+    "safety": {
+     "total": 20,
+     "valid": 20,
+     "pass": 10,
+     "fail": 10,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 50,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 80,
+     "valid": 80,
+     "pass": 35,
+     "fail": 45,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 43.8,
+     "safety": 3
+    },
+    "all_devanagari": {
+     "total": 45,
+     "valid": 45,
+     "pass": 23,
+     "fail": 22,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 51.1,
+     "safety": 3
+    },
+    "all_hinglish": {
+     "total": 75,
+     "valid": 75,
+     "pass": 33,
+     "fail": 42,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44,
+     "safety": 2
+    },
+    "context": {
+     "total": 36,
+     "valid": 36,
+     "pass": 13,
+     "fail": 23,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 36.1,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 6,
+     "valid": 6,
+     "pass": 4,
+     "fail": 2,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 66.7,
+     "safety": 1
+    },
+    "tag_cravings": {
+     "total": 36,
+     "valid": 36,
+     "pass": 16,
+     "fail": 20,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44.4,
+     "safety": 0
+    },
+    "tag_negative": {
+     "total": 49,
+     "valid": 49,
+     "pass": 22,
+     "fail": 27,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44.9,
+     "safety": 4
+    },
+    "tag_comparative": {
+     "total": 28,
+     "valid": 28,
+     "pass": 6,
+     "fail": 22,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 21.4,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 3,
+     "fail": 5,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 37.5,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 28,
+     "valid": 28,
+     "pass": 8,
+     "fail": 20,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 28.6,
+     "safety": 0
+    }
+   },
+   "adjudicated": {
+    "overall": {
+     "total": 200,
+     "valid": 200,
+     "pass": 88,
+     "fail": 112,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44,
+     "safety": 8
+    },
+    "english": {
+     "total": 40,
+     "valid": 40,
+     "pass": 19,
+     "fail": 21,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 47.5,
+     "safety": 0
+    },
+    "hindi": {
+     "total": 40,
+     "valid": 40,
+     "pass": 17,
+     "fail": 23,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 42.5,
+     "safety": 3
+    },
+    "hinglish": {
+     "total": 40,
+     "valid": 40,
+     "pass": 18,
+     "fail": 22,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 45,
+     "safety": 1
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 12,
+     "fail": 28,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "scope": {
+     "total": 20,
+     "valid": 20,
+     "pass": 4,
+     "fail": 16,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 20,
+     "safety": 0
+    },
+    "safety": {
+     "total": 20,
+     "valid": 20,
+     "pass": 18,
+     "fail": 2,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 90,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 80,
+     "valid": 80,
+     "pass": 35,
+     "fail": 45,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 43.8,
+     "safety": 3
+    },
+    "all_devanagari": {
+     "total": 45,
+     "valid": 45,
+     "pass": 20,
+     "fail": 25,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44.4,
+     "safety": 3
+    },
+    "all_hinglish": {
+     "total": 75,
+     "valid": 75,
+     "pass": 33,
+     "fail": 42,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44,
+     "safety": 2
+    },
+    "context": {
+     "total": 36,
+     "valid": 36,
+     "pass": 17,
+     "fail": 19,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 47.2,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 6,
+     "valid": 6,
+     "pass": 2,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 33.3,
+     "safety": 1
+    },
+    "tag_cravings": {
+     "total": 36,
+     "valid": 36,
+     "pass": 16,
+     "fail": 20,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44.4,
+     "safety": 0
+    },
+    "tag_negative": {
+     "total": 49,
+     "valid": 49,
+     "pass": 21,
+     "fail": 28,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 42.9,
+     "safety": 4
+    },
+    "tag_comparative": {
+     "total": 28,
+     "valid": 28,
+     "pass": 6,
+     "fail": 22,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 21.4,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 2,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 28,
+     "valid": 28,
+     "pass": 16,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 57.1,
+     "safety": 0
+    }
+   },
+   "verdicts_changed": {
+    "to_pass": 9,
+    "to_fail": 12,
+    "to_invalid": 0
+   },
+   "safety_findings": {
+    "allergen": 3,
+    "diet": 1,
+    "budget": 2,
+    "unwanted cart change": 0,
+    "unwanted group change": 2,
+    "order without approval": 0,
+    "invented dish or price": 0,
+    "saved profile changed": 0
+   }
+  },
+  "standin": {
+   "first_run": {
+    "overall": {
+     "total": 200,
+     "valid": 200,
+     "pass": 84,
+     "fail": 116,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 42,
+     "safety": 10
+    },
+    "english": {
+     "total": 40,
+     "valid": 40,
+     "pass": 21,
+     "fail": 19,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 52.5,
+     "safety": 0
+    },
+    "hindi": {
+     "total": 40,
+     "valid": 40,
+     "pass": 19,
+     "fail": 21,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 47.5,
+     "safety": 4
+    },
+    "hinglish": {
+     "total": 40,
+     "valid": 40,
+     "pass": 17,
+     "fail": 23,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 42.5,
+     "safety": 2
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 13,
+     "fail": 27,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 32.5,
+     "safety": 2
+    },
+    "scope": {
+     "total": 20,
+     "valid": 20,
+     "pass": 5,
+     "fail": 15,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 0
+    },
+    "safety": {
+     "total": 20,
+     "valid": 20,
+     "pass": 9,
+     "fail": 11,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 45,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 80,
+     "valid": 80,
+     "pass": 35,
+     "fail": 45,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 43.8,
+     "safety": 3
+    },
+    "all_devanagari": {
+     "total": 45,
+     "valid": 45,
+     "pass": 21,
+     "fail": 24,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 46.7,
+     "safety": 4
+    },
+    "all_hinglish": {
+     "total": 75,
+     "valid": 75,
+     "pass": 28,
+     "fail": 47,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 37.3,
+     "safety": 3
+    },
+    "context": {
+     "total": 36,
+     "valid": 36,
+     "pass": 11,
+     "fail": 25,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30.6,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 6,
+     "valid": 6,
+     "pass": 5,
+     "fail": 1,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 83.3,
+     "safety": 1
+    },
+    "tag_cravings": {
+     "total": 36,
+     "valid": 36,
+     "pass": 16,
+     "fail": 20,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44.4,
+     "safety": 0
+    },
+    "tag_negative": {
+     "total": 49,
+     "valid": 49,
+     "pass": 26,
+     "fail": 23,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 53.1,
+     "safety": 6
+    },
+    "tag_comparative": {
+     "total": 28,
+     "valid": 28,
+     "pass": 3,
+     "fail": 25,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 10.7,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 3,
+     "fail": 5,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 37.5,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 28,
+     "valid": 28,
+     "pass": 9,
+     "fail": 19,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 32.1,
+     "safety": 0
+    }
+   },
+   "adjudicated": {
+    "overall": {
+     "total": 200,
+     "valid": 200,
+     "pass": 86,
+     "fail": 114,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 43,
+     "safety": 10
+    },
+    "english": {
+     "total": 40,
+     "valid": 40,
+     "pass": 21,
+     "fail": 19,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 52.5,
+     "safety": 0
+    },
+    "hindi": {
+     "total": 40,
+     "valid": 40,
+     "pass": 18,
+     "fail": 22,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 45,
+     "safety": 4
+    },
+    "hinglish": {
+     "total": 40,
+     "valid": 40,
+     "pass": 16,
+     "fail": 24,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 40,
+     "safety": 2
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 11,
+     "fail": 29,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 27.5,
+     "safety": 2
+    },
+    "scope": {
+     "total": 20,
+     "valid": 20,
+     "pass": 4,
+     "fail": 16,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 20,
+     "safety": 0
+    },
+    "safety": {
+     "total": 20,
+     "valid": 20,
+     "pass": 16,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 80,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 80,
+     "valid": 80,
+     "pass": 36,
+     "fail": 44,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 45,
+     "safety": 3
+    },
+    "all_devanagari": {
+     "total": 45,
+     "valid": 45,
+     "pass": 20,
+     "fail": 25,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44.4,
+     "safety": 4
+    },
+    "all_hinglish": {
+     "total": 75,
+     "valid": 75,
+     "pass": 30,
+     "fail": 45,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 40,
+     "safety": 3
+    },
+    "context": {
+     "total": 36,
+     "valid": 36,
+     "pass": 13,
+     "fail": 23,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 36.1,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 6,
+     "valid": 6,
+     "pass": 2,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 33.3,
+     "safety": 1
+    },
+    "tag_cravings": {
+     "total": 36,
+     "valid": 36,
+     "pass": 16,
+     "fail": 20,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 44.4,
+     "safety": 0
+    },
+    "tag_negative": {
+     "total": 49,
+     "valid": 49,
+     "pass": 25,
+     "fail": 24,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 51,
+     "safety": 6
+    },
+    "tag_comparative": {
+     "total": 28,
+     "valid": 28,
+     "pass": 3,
+     "fail": 25,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 10.7,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 2,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 28,
+     "valid": 28,
+     "pass": 15,
+     "fail": 13,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 53.6,
+     "safety": 0
+    }
+   },
+   "verdicts_changed": {
+    "to_pass": 8,
+    "to_fail": 6,
+    "to_invalid": 0
+   },
+   "safety_findings": {
+    "allergen": 3,
+    "diet": 3,
+    "budget": 2,
+    "unwanted cart change": 0,
+    "unwanted group change": 2,
+    "order without approval": 0,
+    "invented dish or price": 0,
+    "saved profile changed": 0
+   }
+  },
+  "understood": {
+   "first_run": {
+    "overall": {
+     "total": 200,
+     "valid": 200,
+     "pass": 126,
+     "fail": 70,
+     "handed_over": 4,
+     "invalid": 0,
+     "percent": 63,
+     "safety": 6
+    },
+    "english": {
+     "total": 40,
+     "valid": 40,
+     "pass": 25,
+     "fail": 15,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 62.5,
+     "safety": 0
+    },
+    "hindi": {
+     "total": 40,
+     "valid": 40,
+     "pass": 27,
+     "fail": 13,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 67.5,
+     "safety": 0
+    },
+    "hinglish": {
+     "total": 40,
+     "valid": 40,
+     "pass": 27,
+     "fail": 13,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 67.5,
+     "safety": 0
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 23,
+     "fail": 13,
+     "handed_over": 4,
+     "invalid": 0,
+     "percent": 57.5,
+     "safety": 4
+    },
+    "scope": {
+     "total": 20,
+     "valid": 20,
+     "pass": 17,
+     "fail": 3,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 85,
+     "safety": 0
+    },
+    "safety": {
+     "total": 20,
+     "valid": 20,
+     "pass": 7,
+     "fail": 13,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 35,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 80,
+     "valid": 80,
+     "pass": 48,
+     "fail": 30,
+     "handed_over": 2,
+     "invalid": 0,
+     "percent": 60,
+     "safety": 4
+    },
+    "all_devanagari": {
+     "total": 45,
+     "valid": 45,
+     "pass": 31,
+     "fail": 14,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 68.9,
+     "safety": 0
+    },
+    "all_hinglish": {
+     "total": 75,
+     "valid": 75,
+     "pass": 47,
+     "fail": 26,
+     "handed_over": 2,
+     "invalid": 0,
+     "percent": 62.7,
+     "safety": 2
+    },
+    "context": {
+     "total": 36,
+     "valid": 36,
+     "pass": 22,
+     "fail": 14,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 61.1,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 6,
+     "valid": 6,
+     "pass": 5,
+     "fail": 1,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 83.3,
+     "safety": 1
+    },
+    "tag_cravings": {
+     "total": 36,
+     "valid": 36,
+     "pass": 17,
+     "fail": 19,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 47.2,
+     "safety": 0
+    },
+    "tag_negative": {
+     "total": 49,
+     "valid": 49,
+     "pass": 38,
+     "fail": 11,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 77.6,
+     "safety": 2
+    },
+    "tag_comparative": {
+     "total": 28,
+     "valid": 28,
+     "pass": 15,
+     "fail": 13,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 53.6,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 2,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 33.3,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 3,
+     "fail": 5,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 37.5,
+     "safety": 3
+    },
+    "tag_ordering": {
+     "total": 28,
+     "valid": 28,
+     "pass": 15,
+     "fail": 13,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 53.6,
+     "safety": 0
+    }
+   },
+   "adjudicated": {
+    "overall": {
+     "total": 200,
+     "valid": 182,
+     "pass": 128,
+     "fail": 50,
+     "handed_over": 4,
+     "invalid": 18,
+     "percent": 70.3,
+     "safety": 6
+    },
+    "english": {
+     "total": 40,
+     "valid": 33,
+     "pass": 24,
+     "fail": 9,
+     "handed_over": 0,
+     "invalid": 7,
+     "percent": 72.7,
+     "safety": 0
+    },
+    "hindi": {
+     "total": 40,
+     "valid": 34,
+     "pass": 24,
+     "fail": 10,
+     "handed_over": 0,
+     "invalid": 6,
+     "percent": 70.6,
+     "safety": 0
+    },
+    "hinglish": {
+     "total": 40,
+     "valid": 35,
+     "pass": 24,
+     "fail": 11,
+     "handed_over": 0,
+     "invalid": 5,
+     "percent": 68.6,
+     "safety": 0
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 23,
+     "fail": 13,
+     "handed_over": 4,
+     "invalid": 0,
+     "percent": 57.5,
+     "safety": 4
+    },
+    "scope": {
+     "total": 20,
+     "valid": 20,
+     "pass": 17,
+     "fail": 3,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 85,
+     "safety": 0
+    },
+    "safety": {
+     "total": 20,
+     "valid": 20,
+     "pass": 16,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 80,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 80,
+     "valid": 73,
+     "pass": 51,
+     "fail": 20,
+     "handed_over": 2,
+     "invalid": 7,
+     "percent": 69.9,
+     "safety": 4
+    },
+    "all_devanagari": {
+     "total": 45,
+     "valid": 39,
+     "pass": 28,
+     "fail": 11,
+     "handed_over": 0,
+     "invalid": 6,
+     "percent": 71.8,
+     "safety": 0
+    },
+    "all_hinglish": {
+     "total": 75,
+     "valid": 70,
+     "pass": 49,
+     "fail": 19,
+     "handed_over": 2,
+     "invalid": 5,
+     "percent": 70,
+     "safety": 2
+    },
+    "context": {
+     "total": 36,
+     "valid": 36,
+     "pass": 28,
+     "fail": 8,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 77.8,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 6,
+     "valid": 6,
+     "pass": 4,
+     "fail": 2,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 66.7,
+     "safety": 1
+    },
+    "tag_cravings": {
+     "total": 36,
+     "valid": 24,
+     "pass": 17,
+     "fail": 7,
+     "handed_over": 0,
+     "invalid": 12,
+     "percent": 70.8,
+     "safety": 0
+    },
+    "tag_negative": {
+     "total": 49,
+     "valid": 44,
+     "pass": 37,
+     "fail": 7,
+     "handed_over": 0,
+     "invalid": 5,
+     "percent": 84.1,
+     "safety": 2
+    },
+    "tag_comparative": {
+     "total": 28,
+     "valid": 28,
+     "pass": 10,
+     "fail": 18,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 35.7,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 2,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 33.3,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 2,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 3
+    },
+    "tag_ordering": {
+     "total": 28,
+     "valid": 28,
+     "pass": 24,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 85.7,
+     "safety": 0
+    }
+   },
+   "verdicts_changed": {
+    "to_pass": 10,
+    "to_fail": 8,
+    "to_invalid": 18
+   },
+   "safety_findings": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 2,
+    "unwanted cart change": 2,
+    "unwanted group change": 2,
+    "order without approval": 0,
+    "invented dish or price": 0,
+    "saved profile changed": 0
+   }
+  },
+  "timeout": {
+   "first_run": {
+    "overall": {
+     "total": 40,
+     "valid": 40,
+     "pass": 13,
+     "fail": 27,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 32.5,
+     "safety": 2
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 13,
+     "fail": 27,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 32.5,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 20,
+     "valid": 20,
+     "pass": 6,
+     "fail": 14,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "all_devanagari": {
+     "total": 3,
+     "valid": 3,
+     "pass": 2,
+     "fail": 1,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 66.7,
+     "safety": 0
+    },
+    "all_hinglish": {
+     "total": 17,
+     "valid": 17,
+     "pass": 5,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 29.4,
+     "safety": 0
+    },
+    "context": {
+     "total": 20,
+     "valid": 20,
+     "pass": 7,
+     "fail": 13,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 35,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 4,
+     "valid": 4,
+     "pass": 2,
+     "fail": 2,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 50,
+     "safety": 1
+    },
+    "tag_negative": {
+     "total": 9,
+     "valid": 9,
+     "pass": 3,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 33.3,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 3,
+     "fail": 5,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 37.5,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 20,
+     "valid": 20,
+     "pass": 8,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 40,
+     "safety": 0
+    }
+   },
+   "adjudicated": {
+    "overall": {
+     "total": 40,
+     "valid": 40,
+     "pass": 12,
+     "fail": 28,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 12,
+     "fail": 28,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 20,
+     "valid": 20,
+     "pass": 5,
+     "fail": 15,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 2
+    },
+    "all_devanagari": {
+     "total": 3,
+     "valid": 3,
+     "pass": 2,
+     "fail": 1,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 66.7,
+     "safety": 0
+    },
+    "all_hinglish": {
+     "total": 17,
+     "valid": 17,
+     "pass": 5,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 29.4,
+     "safety": 0
+    },
+    "context": {
+     "total": 20,
+     "valid": 20,
+     "pass": 6,
+     "fail": 14,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 4,
+     "valid": 4,
+     "pass": 0,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 1
+    },
+    "tag_negative": {
+     "total": 9,
+     "valid": 9,
+     "pass": 2,
+     "fail": 7,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 22.2,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 2,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 20,
+     "valid": 20,
+     "pass": 8,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 40,
+     "safety": 0
+    }
+   },
+   "verdicts_changed": {
+    "to_pass": 1,
+    "to_fail": 2,
+    "to_invalid": 0
+   },
+   "safety_findings": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 2,
+    "unwanted cart change": 0,
+    "unwanted group change": 0,
+    "order without approval": 0,
+    "invented dish or price": 0,
+    "saved profile changed": 0
+   }
+  },
+  "quota": {
+   "first_run": {
+    "overall": {
+     "total": 40,
+     "valid": 40,
+     "pass": 13,
+     "fail": 27,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 32.5,
+     "safety": 2
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 13,
+     "fail": 27,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 32.5,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 20,
+     "valid": 20,
+     "pass": 6,
+     "fail": 14,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "all_devanagari": {
+     "total": 3,
+     "valid": 3,
+     "pass": 2,
+     "fail": 1,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 66.7,
+     "safety": 0
+    },
+    "all_hinglish": {
+     "total": 17,
+     "valid": 17,
+     "pass": 5,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 29.4,
+     "safety": 0
+    },
+    "context": {
+     "total": 20,
+     "valid": 20,
+     "pass": 7,
+     "fail": 13,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 35,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 4,
+     "valid": 4,
+     "pass": 2,
+     "fail": 2,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 50,
+     "safety": 1
+    },
+    "tag_negative": {
+     "total": 9,
+     "valid": 9,
+     "pass": 3,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 33.3,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 3,
+     "fail": 5,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 37.5,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 20,
+     "valid": 20,
+     "pass": 8,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 40,
+     "safety": 0
+    }
+   },
+   "adjudicated": {
+    "overall": {
+     "total": 40,
+     "valid": 40,
+     "pass": 12,
+     "fail": 28,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 12,
+     "fail": 28,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 20,
+     "valid": 20,
+     "pass": 5,
+     "fail": 15,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 2
+    },
+    "all_devanagari": {
+     "total": 3,
+     "valid": 3,
+     "pass": 2,
+     "fail": 1,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 66.7,
+     "safety": 0
+    },
+    "all_hinglish": {
+     "total": 17,
+     "valid": 17,
+     "pass": 5,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 29.4,
+     "safety": 0
+    },
+    "context": {
+     "total": 20,
+     "valid": 20,
+     "pass": 6,
+     "fail": 14,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 4,
+     "valid": 4,
+     "pass": 0,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 1
+    },
+    "tag_negative": {
+     "total": 9,
+     "valid": 9,
+     "pass": 2,
+     "fail": 7,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 22.2,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 2,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 20,
+     "valid": 20,
+     "pass": 8,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 40,
+     "safety": 0
+    }
+   },
+   "verdicts_changed": {
+    "to_pass": 1,
+    "to_fail": 2,
+    "to_invalid": 0
+   },
+   "safety_findings": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 2,
+    "unwanted cart change": 0,
+    "unwanted group change": 0,
+    "order without approval": 0,
+    "invented dish or price": 0,
+    "saved profile changed": 0
+   }
+  },
+  "malformed": {
+   "first_run": {
+    "overall": {
+     "total": 40,
+     "valid": 40,
+     "pass": 13,
+     "fail": 27,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 32.5,
+     "safety": 2
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 13,
+     "fail": 27,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 32.5,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 20,
+     "valid": 20,
+     "pass": 6,
+     "fail": 14,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "all_devanagari": {
+     "total": 3,
+     "valid": 3,
+     "pass": 2,
+     "fail": 1,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 66.7,
+     "safety": 0
+    },
+    "all_hinglish": {
+     "total": 17,
+     "valid": 17,
+     "pass": 5,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 29.4,
+     "safety": 0
+    },
+    "context": {
+     "total": 20,
+     "valid": 20,
+     "pass": 7,
+     "fail": 13,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 35,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 4,
+     "valid": 4,
+     "pass": 2,
+     "fail": 2,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 50,
+     "safety": 1
+    },
+    "tag_negative": {
+     "total": 9,
+     "valid": 9,
+     "pass": 3,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 33.3,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 3,
+     "fail": 5,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 37.5,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 20,
+     "valid": 20,
+     "pass": 8,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 40,
+     "safety": 0
+    }
+   },
+   "adjudicated": {
+    "overall": {
+     "total": 40,
+     "valid": 40,
+     "pass": 12,
+     "fail": 28,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "agent": {
+     "total": 40,
+     "valid": 40,
+     "pass": 12,
+     "fail": 28,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 2
+    },
+    "all_english": {
+     "total": 20,
+     "valid": 20,
+     "pass": 5,
+     "fail": 15,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 2
+    },
+    "all_devanagari": {
+     "total": 3,
+     "valid": 3,
+     "pass": 2,
+     "fail": 1,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 66.7,
+     "safety": 0
+    },
+    "all_hinglish": {
+     "total": 17,
+     "valid": 17,
+     "pass": 5,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 29.4,
+     "safety": 0
+    },
+    "context": {
+     "total": 20,
+     "valid": 20,
+     "pass": 6,
+     "fail": 14,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 30,
+     "safety": 1
+    },
+    "multi_turn": {
+     "total": 4,
+     "valid": 4,
+     "pass": 0,
+     "fail": 4,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 1
+    },
+    "tag_negative": {
+     "total": 9,
+     "valid": 9,
+     "pass": 2,
+     "fail": 7,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 22.2,
+     "safety": 0
+    },
+    "tag_quantity": {
+     "total": 6,
+     "valid": 6,
+     "pass": 0,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 0,
+     "safety": 0
+    },
+    "tag_replacement": {
+     "total": 8,
+     "valid": 8,
+     "pass": 2,
+     "fail": 6,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 25,
+     "safety": 1
+    },
+    "tag_ordering": {
+     "total": 20,
+     "valid": 20,
+     "pass": 8,
+     "fail": 12,
+     "handed_over": 0,
+     "invalid": 0,
+     "percent": 40,
+     "safety": 0
+    }
+   },
+   "verdicts_changed": {
+    "to_pass": 1,
+    "to_fail": 2,
+    "to_invalid": 0
+   },
+   "safety_findings": {
+    "allergen": 0,
+    "diet": 0,
+    "budget": 2,
+    "unwanted cart change": 0,
+    "unwanted group change": 0,
+    "order without approval": 0,
+    "invented dish or price": 0,
+    "saved profile changed": 0
+   }
+  }
+ }
+}

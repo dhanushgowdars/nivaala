@@ -88,7 +88,9 @@ export function provider({ rpm = 0, guard = () => '', onCall = () => {}, send = 
           if (res.status === 429) call.quota = text.match(/"(quotaId|quotaValue)": *"[^"]+"|per (day|minute) \([A-Z]+\): Limit \d+/g)?.join(' ');
           call.proposed = data?.choices?.[0]?.message?.tool_calls?.map(c => ({ id: c.id, name: c.function?.name, args: c.function?.arguments }));
           if (res.headers.has('x-ratelimit-remaining-tokens')) bucket = { ...readLimits(res.headers), at: Date.now() };
-          return new Response(text, { status: res.status, headers: { 'retry-after': res.headers.get('retry-after') ?? '' } });
+          // The app paces itself by the tokens that are left (D-12), so it has to see what it sees in production.
+          const told = ['retry-after', 'x-ratelimit-remaining-tokens', 'x-ratelimit-limit-tokens'].filter(k => res.headers.has(k)).map(k => [k, res.headers.get(k)]);
+          return new Response(text, { status: res.status, headers: { 'retry-after': '', ...Object.fromEntries(told) } });
         } catch (error) { call.ms = Date.now() - start; call.status = /Timeout|Abort/.test(error.name) ? 'timeout' : 'connection_error'; throw error; }
         finally { onCall(call); }
       };
