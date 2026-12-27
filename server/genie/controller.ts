@@ -36,8 +36,8 @@ import { known as eatenBefore, mostly, pick as pickNew, surpriseAgain, surpriseA
 import { categories } from '../commerce/taxonomy.js';
 import { foodName } from '../commerce/search.js';
 import { replies, saidAs, type Without } from './replies.js';
-import { answered, lasting, notJain, raised, stated, stricter, tighten, unclearLimit, violations } from './restrictions.js';
-import { wantsAgain } from './allergies.js';
+import { answered, lasting, notJain, ofThem, raised, stated, stricter, tighten, unclearLimit, violations } from './restrictions.js';
+import { isAnimal, wantsAgain } from './allergies.js';
 import { plainWish } from './unaided.js';
 import type { Sealer } from './seal.js';
 import { releaser, type Releaser } from './streaming.js';
@@ -469,6 +469,11 @@ async function turn({ db, userId, turnId, message: typed, unsure = false, run, s
   let amountNow = false;
   // "Without the naan" about an earlier order chooses its dishes. It is no lasting wish.
   const repeating = !!repeatAsked(message) || asked?.kind === 'repeat';
+  // A limit holds wherever it is said. What stands beside another subject, or in a message about something else, is read for limits and for nothing more.
+  if (scope.kind !== 'food') {
+    const { allergens, untracked, diet } = stated(written), more = { allergens, untracked, diet };
+    if (allergens?.length || untracked?.length || diet) { state.restrictions = tighten(state.restrictions, more); entry.restrictions = tighten(entry.restrictions, more); }
+  }
   if (!wayOut && !referred && !(over && pickedChoice(message, over.choices)) && !outside) {
     // "Paneer hata do" is about the dish in the cart, or in the meal on screen.
     const held = [...cart.items.map((i: any) => i.name), ...(state.meals?.list ?? []).flatMap(m => m.items.map(i => i.name))];
@@ -576,12 +581,16 @@ async function turn({ db, userId, turnId, message: typed, unsure = false, run, s
     return done('answer', told ?? `${lead} ${cart.items.length ? say.whatElse : say.hungry}`);
   }
   // The answer was all there was to say: "careful with dairy", and yes.
-  if (resumed && (answer_!.limit.allergens?.length || answer_!.limit.diet)) {
-    notices.push(say.notedLimit(answer_!.limit.allergens ?? [], answer_!.limit.diet));
+  if (resumed && (answer_!.limit.allergens?.length || answer_!.limit.untracked?.length || answer_!.limit.diet)) {
+    if (answer_!.limit.untracked?.length) notices.push(say.cannotCheck(answer_!.limit.untracked));
+    if (answer_!.limit.allergens?.length || answer_!.limit.diet) notices.push(say.notedLimit(answer_!.limit.allergens ?? [], answer_!.limit.diet));
     if (!wishes_.length && !frame.suits.length && !frame.heat && !frame.mode && !acts(message) && !/ (?:show|find|suggest|recommend|dikha\w*|bata\w*|khila\w*|something|kuch|options?) /.test(` ${clean(message)} `)) return done('answer', say.whatElse);
   }
   // What may be a limit is settled before any food is chosen, by the same words with a model, without one and when one fails.
-  const unclear_ = resumed ? undefined : answer_?.open && !doubt_!.again ? { foods: [] } : unclearLimit(message), dubious = unclear_?.foods.filter(f => f.as === 'meat' ? !['veg', 'jain'].includes(stricter(saved.diet as Diet, state.restrictions.diet) ?? '') : !avoided().includes(f.as));
+  // An order on its way can be asked about meanwhile. The question stays open, and no food is chosen until it has an answer.
+  const meanwhile = !!answer_?.open && !!aboutOrder(message);
+  if (meanwhile) state.asked = doubt_;
+  const unclear_ = resumed || meanwhile ? undefined : answer_?.open ? { foods: [] } : scope.kind === 'food' ? unclearLimit(message) : ofThem(written) ? unclearLimit(written) : undefined, dubious = unclear_?.foods.filter(f => f.as === 'meat' ? !['veg', 'jain'].includes(stricter(saved.diet as Diet, state.restrictions.diet) ?? '') : !avoided().includes(f.as) && !state.restrictions.untracked.includes(f.as) && !state.restrictions.untracked.includes(f.said) && !(isAnimal(f.as) && ['veg', 'jain'].includes(stricter(saved.diet as Diet, state.restrictions.diet) ?? '')));
   if (answer_?.other && doubt_!.foods.length) notices.push(say.leftOutSafe(doubt_!.foods.map(f => f.as)));
   if (unclear_ && (dubious!.length || !unclear_.foods.length)) return question({ kind: 'avoid', foods: dubious!, want: answer_?.open ? doubt_!.want : message, ...(answer_?.open ? { again: true as const } : {}) }, say.mayAvoid(dubious!.map(f => f.as)));
   // Who Genie is, a recipe, a payment: answered in a sentence, and everything that was open stays open.

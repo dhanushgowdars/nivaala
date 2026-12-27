@@ -134,7 +134,7 @@ const eats = /^(?:kha\w*|le|leta|leti|lete|pee\w*|pi\w*|pacht\w*|hazam|suit)$/;
 const listed = (word: string) => single(vocabulary, word);
 const food = (word: string) => listed(word) ?? single(made, word) ?? single(ingredients, word);
 /** Words of real dishes. In "no butter chicken" the butter belongs to a name. */
-const named = new Set(classified.flatMap(name => name.split(' ')));
+const named = new Set(classified.flatMap(name => [...name.split(' '), ...plain(name).split(' ')]));
 
 export type Avoided = {
   /** Declared allergens to enforce. */ allergens: string[],
@@ -253,6 +253,14 @@ export const wantsAgain = (message: string, word: string) => carries(plain(latin
 
 /** Words that name an allergen food, or meat, where nothing in the sentence turns it into the name of a dish on a menu. */
 export const bareFood = (all: string[]) => all.some((w, i) => foodsOf([w]).length > 0 && !(named.has(w) && [all[i - 1], all[i + 1]].some(x => x && named.has(x) && !foodsOf([x]).length)));
+/** Every food a message names that somebody may have to leave out: those of an allergen, meat, animals, and what no menu records. */
+export const eatables = (all: string[]) => all.flatMap(w => { const known = foodsOf([w]); return known.length ? known : Object.hasOwn(animals, w) ? [{ said: animals[w]!, as: animals[w]! }] : single(ingredients, w) ? [{ said: root(w), as: single(ingredients, w)![0]! }] : []; });
+/** Whether one of them stands by itself. In "butter chicken" and "aloo gobi" it is the name of a dish. */
+export const bareEatable = (all: string[]) => bareFood(all) || all.some((w, i) => eatables([w]).length > 0 && ![all[i - 1], all[i + 1]].some(x => x && named.has(x)));
+export const isAnimal = (food: string) => Object.hasOwn(animals, food);
+export const isAllergen = (as: string) => as === 'meat' || Object.values(vocabulary).some(list => list.includes(as));
+/** A word of a dish on some menu. */
+export const onMenus = (word: string) => named.has(word) || named.has(word.replace(/s$/, ''));
 export { foodsOf };
 /** Whether the person's own words back a restriction the model proposed but the reader above missed. */
 export const mentionsAvoidance = (message: string) =>

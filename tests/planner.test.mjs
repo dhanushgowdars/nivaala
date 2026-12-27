@@ -5,6 +5,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { stageFor } from './talk.mjs';
 
+// The app asks a live service for the weather. Rain in one city today must not decide a test.
+const network = globalThis.fetch;
+globalThis.fetch = (to, options) => new URL(to?.url ?? to).hostname === '127.0.0.1' ? network(to, options) : Promise.reject(new TypeError('no weather in tests'));
 const url = process.env.TEST_DATABASE_URL;
 const here = existsSync(new URL('../data/twiggy_genie_v1/dishes.json', import.meta.url));
 const file = name => JSON.parse(readFileSync(new URL(`../data/twiggy_genie_v1/${name}.json`, import.meta.url)));
