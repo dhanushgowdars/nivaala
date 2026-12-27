@@ -35,7 +35,10 @@ export type Edit = { operation: 'add' | 'set' | 'swap' | 'remove' | 'clear' | 's
   restaurant_id?: string, expected_version?: number, expected_price?: number };
 
 /** What Genie last asked. It applies to the next message only. It can never stand for approval of an order. */
-export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
+export type Asked =
+  /** Something they may not eat was perhaps meant. foods: what, none when an allergy was named without its food. want: the message it was in, which
+      is taken up again after the answer. Until then no food is chosen and no cart changed. */
+  { kind: 'avoid', foods: { said: string, as: string }[], want: string, again?: true } | { kind: 'craving' } | { kind: 'checkout' } |
   { kind: 'quantity' | 'change' | 'more' | 'previous', dish_id: string } |
   { kind: 'portions', dish_id: string, order?: boolean } |
   { kind: 'which', ids: string[], edit: Edit, order?: boolean } |

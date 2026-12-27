@@ -45,7 +45,7 @@ const place = '(?:restaurants?|hotel|place|jagah|dukaan)';
 // Longer phrases first. Each match is taken out before single words are read.
 const phrases: [string, RegExp][] = [
   ['skip', new RegExp(` (?:(?:skip|avoid|exclude|leave|not|no|not from) (?:that|this|the same|is|us) ${place}(?: again)?|(?:is|us|iss|uss|ye|wo|same) ${place}(?: (?:se|ka|ke|ki|ko|wala))* (?:nahi|nahin|mat|chhod\\w*|hata\\w*|skip)|(?:koi )?(?:aur|dusr[aei]|doosr[aei]|alag|different|another|other|some other) ${place}) `)],
-  ['clear', / (?:(?:clear|empty|reset) (?:my |the )?(?:whole )?(?:cart|basket)|(?:cart|basket) (?:ko )?(?:clear|empty|khali|saaf)|remove (?:everything|all)|sab (?:kuch )?hata\w*) /],
+  ['clear', / (?:(?:clear|empty|reset|discard)(?: out)? (?:my |the )?(?:whole |entire |full )?(?:cart|basket)|(?:(?:poor[aei]|pur[aei]|saar[aei]|mer[aei]) )*(?:cart|basket) (?:ko )?(?:poor[aei] |pur[aei] |bilkul )?(?:clear|empty|khali|saaf)|remove (?:everything|all)|sab (?:kuch )?hata\w*) /],
   ['done', / (?:(?:aur )?kuch nahi|nothing (?:else|more)|thats (?:all|it)|bas(?: (?:itna|yahi|ho gaya))?(?: hi)?|im done|i am done) /],
   ['view', / (?:whats in (?:my |the )?(?:cart|basket)|(?:show|view|see|check|open)(?: me)? (?:my |the )?(?:cart|basket)|(?:my |mera )?(?:cart|basket) (?:dikha\w*|mein kya hai|me kya hai|dekh\w*)) /],
   ['checkout', / (?:(?:take|bring|get) me to (?:the )?(?:check ?out|payment)|order (?:laga|place) (?:do|de|dijiye|dena)|order laga|check ?out|(?:show|dikha\w*)(?: me)? (?:the |my )?(?:order )?preview|(?:order )?(?:ka )?preview(?: dikha\w*)?|proceed(?: (?:to|with) (?:the |my )?(?:order|check ?out))?|place (?:the |my |this )?order|order (?:now|karna hai|kar ?do|karo|kar dijiye)) /],
@@ -61,23 +61,87 @@ const phrases: [string, RegExp][] = [
 ];
 
 const ways: [Extract<Change, 'cheaper' | 'milder' | 'spicier' | 'faster' | 'similar'>, RegExp][] = [
-  ['milder', new RegExp(` (?:(?:tone|turn|bring|dial) (?:it |down |the )*(?:heat|spice|mirch\\w*)(?: down)?|less (?:heat|spice)|(?:itn[aei]|utn[aei]) ${hot} (?:nahi|nahin|mat)|less ${hot}|milder|kam ${hot}|${hot} kam|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) ${hot}(?! (?:chahiye|do|de|dikha\\w*|khana)))(?= )`)],
+  ['milder', new RegExp(` (?:(?:tone|turn|bring|dial) (?:it |down |the )*(?:heat|spice|mirch\\w*)(?: down)?|less (?:heat|spice)|(?:itn[aei]|utn[aei]) ${hot} (?:nahi|nahin|mat)|less ${hot}|milder|kam ${hot}|${hot} kam|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) ${hot}(?! (?:chahiye|do|de|dikha\\w*|khana))|(?:isse|inse|usse|unse|aur|thod[aei]) (?:bhi )?halk[aei]|gentler|less heat|mirchi? (?:isse |inse |usse |in ?sab se )?kam|(?:isse|inse|usse) kam (?:teekh\\w*|tikh\\w*|mirch\\w*|spicy))(?= )`)],
   ['spicier', new RegExp(` (?:more ${hot}|spicier|hotter|zyada ${hot}(?= (?:chahiye|do|de|dikha))|not ${hot} enough)(?= )`)],
-  ['cheaper', / (?:cheaper|less (?:expensive|costly|pricey)|(?:aur |thod[aei] )?sast[aei]|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) (?:expensive|costly|pricey|steep|mehe?ng[aei]|mahang[aei]|much money)|out of my budget)(?= )/],
-  ['faster', / (?:faster|quicker|sooner|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) (?:slow|long|late|der|time)|takes? too long|jaldi wal[aei])(?= )/],
+  ['cheaper', / (?:cheaper|costs? less|less (?:expensive|costly|pricey)|(?:aur |thod[aei] )?sast[aei]|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) (?:expensive|costly|pricey|steep|mehe?ng[aei]|mahang[aei]|much money)|out of my budget|(?:isse|inse|usse|unse|in ?sab se) kam (?:daam|price|paise|paison|paiso|rate|mein|me|ka|ki|ke|wal[aei])|(?:easier|lighter|kinder) on (?:the |my )?(?:wallet|pocket|budget)|kam (?:daam|price|paise|rate) wal[aei]|mehe?ng[aei] (?:hai|hain|lag\w*))(?= )/],
+  ['faster', / (?:(?:inse|isse|unse|usse|in ?sab se|these se) (?:bhi )?(?:pehle|jaldi)|before (?:any of |all of )?(?:these|those|them|that|this)|(?:gets?|come|comes|arrives?|reach\w*) (?:here |to me )?(?:sooner|quicker|faster|earlier)|faster|quicker|sooner|(?:too|so|very|bahut|zyada|itn[aei]|kaafi) (?:slow|long|late|der|time)|takes? too long|jaldi wal[aei])(?= )/],
   ['similar', / (?:(?:more |something |anything )?(?:like|similar to)|jais[aei])(?= )/]
 ];
 const places: Record<string, number> = { first: 1, '1st': 1, pehla: 1, pehle: 1, pehli: 1, second: 2, '2nd': 2, doosra: 2, doosre: 2, doosri: 2, dusra: 2, dusre: 2, dusri: 2, third: 3, '3rd': 3, teesra: 3, teesre: 3, teesri: 3, fourth: 4, '4th': 4, fifth: 5, '5th': 5, last: -1, aakhri: -1, akhri: -1 };
 /** A comparison with what is on the list, or a complaint about it. place: the listed one it names. whole: nothing else was said, so it is about the list. */
 export function comparison(message: string) {
-  const text = ` ${clean(message)} `, found = ways.filter(([, w]) => w.test(text));
+  const text = ` ${clean(pointOf(message))} `.replace(/ (?:im |i am |we are |were )?(?:starving|hungry|famished)(?= )| (?:bahut |zor ki |tez )*bhook (?:lagi|lag rahi)(?: (?:hai|h))?(?= )| (?:yaar|bhai|arre|are|oh|hmm) /g, ' ').replace(/ (?:pahunch\w*|aa) (?:jaye\w*|ja\w*|sakt\w*)(?: ghar)?(?= )/g, ' '), found = ways.filter(([, w]) => w.test(text));
   if (found.length !== 1) return;
-  const [change, pattern] = found[0]!, rest = text.replace(pattern, ' ').trim().split(' ').filter(Boolean);
+  const [change, pattern] = found[0]!, rest = text.replace(new RegExp(pattern.source, 'g'), ' ').trim().split(' ').filter(Boolean);
   const at = rest.findIndex(w => Object.hasOwn(places, w)), place = at < 0 ? undefined : places[rest[at]!];
-  const left = rest.filter((w, i) => i !== at && !filler.has(w) && !vague.has(w) && !small.has(w) && !pronoun.test(w) && !verbs.some(([, v]) => v.test(w)) && !/^(?:than|more|any|much|way|bit|these|those|all|ones?|item|options?|takes?|all|se|hai|hain|which|that)$/.test(w));
+  const left = rest.filter((w, i) => i !== at && !filler.has(w) && !vague.has(w) && !small.has(w) && !pronoun.test(w) && !verbs.some(([, v]) => v.test(w)) && !/^(?:than|more|any|much|way|bit|these|those|all|ones?|item|options?|takes?|all|se|hai|hain|which|that|got|ais[aei]|aur)$/.test(w));
   return { change, ...(place === undefined ? {} : { place }), whole: !left.length };
 }
 
+export type LineEdit = { dish_id: string, operation: 'remove' } | { dish_id: string, operation: 'set', quantity: number };
+const editWords = new Set(`remove delete rehne rahne nahi nahin chahiye cancel skip drop double dugna doguna twice more aur another extra total altogether all in quantity qty make set keep increase badha badhao badhado kar karo kardo karna karke dena de dijiye kam bahut kafi
+  have let lets so then can could would like you plate plates portion portions piece pieces serving servings of the my order cart basket from this that wala wali wale ab abhi now please bhai yaar ji ko ki ka ke se mein hai chahie chahiye take out no longer dont do not want need well we fewer less hi rakhna rakho rakh scrap lose ditch laga bhej repeat it instead only just bas sirf total one`.split(/\s+/));
+const stem = (w: string) => w.replace(/(?<=[a-z]{3})s$/, '');
+/** Changes to dishes of the cart that are named: "double the fish fry", "one more idli, and take out the dabeli", "jeera rice do plate kar dena".
+ * Every part has to name exactly one dish of the cart and hold nothing that is not understood, or none of it is read. */
+export function lineEdits(message: string, items: { dish_id: string, name: string, quantity: number }[], spelled?: (word: string) => string | undefined, open = true): LineEdit[] | undefined {
+  // "-2" is no number of plates.
+  if (!items.length || /\?\s*$|(?<![\p{L}\d])-\s?\d/u.test(message)) return;
+  const own = items.map(i => new Set(clean(i.name).split(' ').map(stem))), known = new Set(own.flatMap(s => [...s]).filter(w => !['and', 'with', 'the'].includes(w)));
+  const steps = plain(message).split(/[,.;!\n]+|\s(?:and|then|also|phir)\s|(?<!\b(?:\d+|ek|do|teen|char|chaar|paanch|one|two|kuch))\s(?:aur)\s(?!\s*(?:do|de|dena|dalo|daal\w*|laga\w*|bhej\w*|add|rakh\w*|kar\w*|chahiye|badha\w*)\b)/).map(s => clean(s)).filter(Boolean);
+  const out: LineEdit[] = [];
+  /** The dish of the cart that an earlier part of the sentence was about, or the only one there is. */
+  let about: number | undefined = open && items.length === 1 ? 0 : undefined;
+  const fits = (step: string) => { const said = step.split(' ').map(stem).filter(w => known.has(w)); return said.length && !said.every(w => sizes.test(w)) ? items.map((_, i) => i).filter(i => said.every(w => own[i]!.has(w))) : []; };
+  // "One more of each".
+  const each = new RegExp(`^ (?:(?:add|and|please) )*(?:(${number}) (?:more|extra)|another) (?:of |for )?(?:each|both|everything|all of them)(?: (?:one|dish|of them))?(?: please)? $|^ (?:sab|dono|sabhi|har ek)(?: (?:ka|ki|ke|mein))? (${number})(?: plate)? aur(?: (?:kar|karo|kardo|do|de|add|jod|laga|dijiye|badha))* $`).exec(` ${clean(message)} `);
+  if (each) { const n = value(each[1] ?? each[2] ?? 'one') ?? 1; return items.map(i => ({ operation: 'set' as const, dish_id: i.dish_id, quantity: i.quantity + n })); }
+  for (const said_ of steps) {
+    // The "do" of "kar do" is no two, and "idlee" is idli.
+    const step = ` ${said_} `.replace(helper, ' $1').replace(/ jod do(?= )/, ' jod').trim().split(' ').map(w => known.has(stem(w)) || editWords.has(w) || value(w) !== undefined ? w : spelled?.(w) ?? w).join(' ');
+    const named_ = fits(step), edits = /\b(?:add|remove|delete|cancel|make|set|more|another|extra|double|dugna|hal(?:ve|f)|aadh[aei]|hata\w*|nikal\w*|daal\w*|dal (?:do|de)|jod\w*|kam|badha\w*|kar\w*|laga\w*|chahiye|want|need|only|just|sirf|bas|kaafi|enough|leave|keep|drop|up|down)\b/.test(step), number_ = step.split(' ').some(w => /^\d{1,2}$/.test(w) || Object.hasOwn(counts, w));
+    // "Vada utna hi rehne dijiye", "keep the dal as it is": nothing changes there.
+    if (named_.length && !number_ && / (?:as (?:it|they) (?:is|are)|stays?|utn[aei] hi|waisa hi|waise hi|jaisa hai|same) ?/.test(` ${step} `)) continue;
+    // "The butter is the best part of that pav bhaji": which dish it is about, and no change.
+    if (!edits && !number_ && step.split(' ').length > 3 && / (?:is|are|was|were|loves?|likes?|hai|hain|tha|thi|pasand|cancelled|bhat[aei]|bhaat[aei]|jaan|finish\w*) /.test(` ${step} `)) { if (named_.length === 1) about = named_[0]; continue; }
+    // "Five nahi, teen vada pav", "do plate zyada hain, ek hi kaafi hai", "half the group cancelled": what is wrong or why, and then what it should be.
+    if (steps.length > 1 && said_ !== steps.at(-1) && (new RegExp(`^(?:${number})(?: plates?)? (?:nahi|nahin|not)$|^(?:not )(?:${number})$|^(?:(?:${number}) (?:plates? )?)?(?:(?:is|are|hai|bahut|thod[aei]) )*(?:zyada|too many|too much)(?: (?:hai|hain|ho|gay\\w*|gaya))*$`).test(step) || /^half (?:the|of the|my) \w+ (?:cancelled|left|arent coming|is not coming|dropped out)$/.test(step))) continue;
+    // "Two more friends are joining" is why, and changes nothing by itself.
+    if (/\b(?:friends?|people|guests?|dost\w*|mehmaan|log|kids?|bacch\w*)\b/.test(step) && !step.split(' ').some(w => known.has(stem(w)))) continue;
+    if (/^(?:ab |abhi |now )?(?:nahi chahiye|dont (?:want|need) it(?: now| anymore)?|no longer needed)$/.test(step) && out.at(-1)?.operation === 'remove') continue;
+    if (/^(?:and |aur )?(?:keep|leave) (?:the )?(?:rest|others?|everything else)(?: as (?:it is|is|they are))?$|^(?:baa?ki|bacha) (?:sab |ka )?(?:rehne|rakh\w*|theek|waisa)(?: \w+){0,2}$/.test(step)) continue;
+    // "Double everything in my cart".
+    if (/^(?:please )?(?:double|dugna) (?:everything|all|it all|sab|the whole (?:cart|order)|both)(?: (?:in|of) (?:my |the )?(?:cart|basket|order))?$|^(?:cart (?:mein |ka )?)?(?:sab|sab kuch|dono|saara|poora cart) (?:ko )?(?:double|dugna)(?: (?:kar|karo|kardo|do|de|dena|dijiye))*$/.test(step)) { if (out.length || steps.length > 2) return; for (const i of items) out.push({ operation: 'set', dish_id: i.dish_id, quantity: i.quantity * 2 }); continue; }
+    const words_ = ` ${step} `.replace(helper, ' $1').trim().split(' ').map(w => known.has(stem(w)) || editWords.has(w) || value(w) !== undefined ? w : spelled?.(w) ?? w), named = words_.filter(w => known.has(stem(w))).map(stem), rest = words_.filter(w => !known.has(stem(w)));
+    // "Another one" may be another dish.
+    const same = !named.length && !/^(?:another|one more|ek aur|just one|only one|sirf ek|bas ek)(?: one)?$/.test(step) && about !== undefined && (steps.length > 1 || items.length === 1) && rest.some(w => /^\d{1,2}$/.test(w) || Object.hasOwn(counts, w)) ? about : undefined;
+    if (same === undefined && (!named.length || named.every(w => sizes.test(w)))) return;
+    const hits = same !== undefined ? [items[same]!] : items.filter((_, i) => named.every(w => own[i]!.has(w)));
+    if (hits.length === 1) about = items.indexOf(hits[0]!);
+    // "Do plate nikal do, bas ek rehne do": the same change said twice. Anything else about one dish is not clear.
+    const done_ = same !== undefined ? out.find(o => o.dish_id === hits[0]!.dish_id) : undefined;
+    if (done_) { const n = rest.map(value).find(x => x !== undefined); if (done_.operation === 'set' && done_.quantity === n && / (?:rehne|rakh\w*|only|just|left|sirf|bas|stay|keep|bach\w*) /.test(` ${rest.join(' ')} `)) continue; return; }
+    if (hits.length !== 1 || out.some(o => o.dish_id === hits[0]!.dish_id)) return;
+    const it = hits[0]!, line = ` ${rest.join(' ')} `, numbers = rest.map(w => /^\d{1,2}$/.test(w) || Object.hasOwn(counts, w) ? value(w) : undefined).filter((n): n is number => n !== undefined);
+    if (rest.some(w => !editWords.has(w) && value(w) === undefined && !/^(?:hata\w*|nikal\w*|daal\w*|dal|dalo|add|include|le|lelo|chhod\w*|jod\w*|kaafi|enough|leave|hal(?:ve|f)|aadh[aei]|bump|up|to|kul|paas|platen|dijiye|kijiye|increase|decrease|reduce|is|are|hain|i|we|us|me|mujhe|hume|humein)$/.test(w)) || numbers.length > 1) return;
+    const n = numbers[0], fewer = / (?:less|fewer|kam) /.test(line) && !/ (?:more|aur) /.test(line), gone = fewer || !(n !== undefined && / (?:rehne|rahne|rakh\w*) /.test(line) && !/ (?:nahi|nahin|hata\w*|nikal\w*) /.test(line)) && / (?:remove|delete|scrap|ditch|lose|hata\w*|nikal\w*|cancel|drop|skip|take out|rehne|rahne|chhod\w*|nahi|nahin|dont (?:want|need)|do not (?:want|need)|no longer) /.test(line), more = / (?:more|aur|another|extra) /.test(line) || / (?:badha\w*|jod\w*|increase) /.test(line) && !/ (?:to|kul|total|ke) /.test(line);
+    if (gone) {
+      if (more) return;
+      // "No two plates" says neither how many leave nor how many stay.
+      if (fewer && n === undefined || fewer && n! >= it.quantity) return;
+      if (n !== undefined && !fewer && !/ (?:remove|delete|hata\w*|nikal\w*|take out|drop) /.test(line)) return;
+      if (n !== undefined && n > it.quantity) return;
+      out.push(n === undefined || n === it.quantity ? { operation: 'remove', dish_id: it.dish_id } : { operation: 'set', dish_id: it.dish_id, quantity: it.quantity - n });
+    } else if (/ (?:halve|half|aadh[aei]) /.test(line)) { if (n !== undefined || it.quantity % 2) return; out.push({ operation: 'set', dish_id: it.dish_id, quantity: it.quantity / 2 });
+    } else if (/ (?:double|dugna|doguna|twice) /.test(line) && n === undefined) out.push({ operation: 'set', dish_id: it.dish_id, quantity: it.quantity * 2 });
+    else if (more) out.push({ operation: 'set', dish_id: it.dish_id, quantity: it.quantity + (n ?? 1) });
+    else if (n !== undefined && (/ (?:total|altogether|make|set|keep|need|leave|kaafi|enough|up to|to|kul|rehne|rahne|badha\w*|hi|rakhna|rakho|only|just|sirf|bas|kar|karo|kardo|karna|karke) /.test(line) || / all $| in all /.test(line))) out.push({ operation: 'set', dish_id: it.dish_id, quantity: n });
+    else return;
+  }
+  return out.length ? out : undefined;
+}
+
+const sizes = /^(?:large|regular|combo|special|veg)$/;
 const verbs: [string, RegExp][] = [
   ['remove', /^(?:remove|delete|hata\w*|nikal\w*|drop)$/],
   ['add', /^(?:add|daal\w*|dal|dalo|include|put|rakh\w*|lelo|lena|lunga|lungi|take|want|chahiye|chaiye|give|get|have|le|bhej\w*)$/],
@@ -89,7 +153,7 @@ const verbs: [string, RegExp][] = [
 const pronoun = /^(?:it|this|that|these|those|isko|ise|isse|isi|usi|usko|use|ye|yeh|wo|woh|iska|iski|iske|uska|uski|wahi|yahi|same)$/;
 const measure = /^(?:plates?|portions?|pieces?|servings?)$/;
 const quantityWord = /^(?:quantity|qty|matra)$/;
-const filler = new Set(['please', 'pls', 'plz', 'ji', 'bhai', 'bhaiya', 'yaar', 'the', 'a', 'an', 'ok', 'okay', 'theek', 'thik', 'to', 'toh', 'ab', 'abhi', 'now', 'mujhe', 'mere',
+const filler = new Set(['please', 'lo', 'pls', 'plz', 'ji', 'bhai', 'bhaiya', 'yaar', 'the', 'a', 'an', 'ok', 'okay', 'theek', 'thik', 'to', 'toh', 'ab', 'abhi', 'now', 'mujhe', 'mere',
   'me', 'my', 'mera', 'meri', 'for', 'in', 'from', 'mein', 'ko', 'se', 'ka', 'ke', 'ki', 'cart', 'basket', 'of', 'i', 'id', 'ill', 'will', 'would', 'like', 'lets',
   'let', 'us', 'with', 'go', 'then', 'phir', 'fir', 'one', 'wala', 'wali', 'wale', 'something', 'anything', 'kuch', 'koi', 'thoda', 'thodi', 'and', 'aur', 'also', 'bhi',
   'just', 'only', 'sirf', 'number', 'option', 'some', 'dish', 'do', 'de', 'yes', 'haan', 'han', 'yeah', 'bahut', 'zara', 'lekin', 'but', 'par', 'magar', 'dijiye', 'dena', 'hai', 'hi', 'can', 'you', 'could', 'actually', 'instead', 'them', 'inme', 'inmein', 'unme', 'unmein']);
@@ -114,16 +178,71 @@ export const clean = (message: string) => respell(counted(message.normalize('NFK
 // "do" is "two" and also the helper in "kar do" (please do it).
 const helper = / (kar|karke|de|daal|dal|hata|bana|dikha|badal|nikal|laga|rakh|la|bhej|mangwa|manga|badha|ghata|le|clear|empty|khali|add|remove|delete|change|order|bhej|rehne|jaane|hone|aane|khila|suna|bata|likh|chhod|dila) do(?= )/g;
 
+const ordinal = '(?:first|second|third|fourth|fifth|last|pehl[aei]|doosr[aei]|dusr[aei]|teesr[aei]|chauth[aei])(?: (?:one|wal[aei]))?';
 const adds = / (?:add|daal\w*|dal|dalo|put|le ?lo|lelo|pick|choose|include|take) /, someOther = / (?:something|anything|another|koi|kuch|aur|more|find|show|dikha\w*) /;
 const cheapOne = '(?:cheaper|less expensive|lower priced|sast[aei]|kam (?:daam|price|paise) wal[aei])';
 /** Ways of pointing at a dish of the list, at the cart or at a number, in the words the rules below know. Only the pointing changes, never what is wanted. */
+/** "My mates always finish the bread first, add the first one": why somebody asks, and then what they ask. Only what they ask is read here. What the story says about food they avoid is read elsewhere, from all of the message. */
+function pointOf(message: string) {
+  const all = message.split(/[,.;!?।]+\s+|\s-+\s/).filter(p => p.trim()), last = all.at(-1)!;
+  if (all.length < 2 || all.length > 4) return message;
+  const asks = / (?:first|second|third|last|pehl[aei]|doosr[aei]|dusr[aei]|teesr[aei]|these|those|them|it|isse|inse|usse|gentler|milder|cheaper|quicker|faster|sooner|lighter|isko|usko|wahi) /.test(` ${clean(last)} `);
+  const tells = (part: string) => { const t = ` ${clean(part)} `; return t.trim().split(' ').length > 2 && / (?:is|are|was|were|always|loves?|liked?|cancelled|cant|hai|hain|tha|thi|gaya|gayi|hoga|hogi|far|ends?|finish\w*|ate|had) /.test(t)
+    && !/ (?:add|remove|show|order|want|need|give|get|replace|swap|change|make|dont|not|hata\w*|nikal\w*|dikha\w*|chahiye|daal\w*|dal do|rakh\w*|manga\w*|mat|isko|usko) /.test(t); };
+  return asks && all.slice(0, -1).every(tells) ? last : message;
+}
 function settled(message: string) {
-  let text = ' ' + clean(message) + ' ';
+  let text = ' ' + clean(pointOf(message)) + ' ';
   const put = (pattern: RegExp, to: string) => { text = text.replace(pattern, to); };
   // A thank-you in front of a request is no part of it.
   put(/^ (?:(?:thanks|thank you|thankyou|shukriya|dhanyava?a?d|great|perfect|nice|badhiya)(?: (?:genie|bhai|yaar|ji|so much|a lot))* )+(?=\S+ \S)/, ' ');
+  // "Add the first one and show me the total" is about the dish. The cart and its total are in the answer to it anyway.
+  const tail = /^( .+?) (?:and then|aur phir|and|then|phir|fir|aur) (?:(?:also|then|please|mujhe|bhi) )*(?:(?:show|tell|give|check|dikha\w*|bata\w*) (?:me |us )?(?:the |my |new |final |updated |whole )*(?:total|bill|cart|hisaab)(?: (?:amount|price|cost|please))?|(?:naya |poora |cart ka )?(?:total|bill|hisaab|cart) (?:bhi )?(?:dikha\w*|bata\w*)(?: (?:do|de|dena|dijiye))?) $/.exec(text);
+  if (tail && (new RegExp(` (?:remove|delete|hata\\w*|nikal\\w*|make|set|swap|replace|change|badal\\w*|badl\\w*|kar|karo|kardo|${number}|${ordinal}) `).test(tail[1] + ' ') || adds.test(tail[1] + ' '))) text = tail[1] + ' ';
+  // "The first one, not the second" and "pehla nahi, doosra add karo" name one dish of two. What is turned down goes, if another place stays.
+  const one = text.replace(new RegExp(` (?:(?:and|but|lekin|par|aur) )?(?:not|instead of) (?:the )?${ordinal}(?= )| (?:dont|do not) (?:add|take|pick|put|remove|want|order|choose) (?:the )?${ordinal}(?: but)?(?= )| ${ordinal} (?:bilkul )?(?:nahi|nahin|mat)(?: (?:chahiye|karo|karna|dalo|daalo|daalna|hatao|hatana))?(?= )`), ' ');
+  if (one !== text && new RegExp(` ${ordinal} `).test(one)) text = one;
+  // "Remove one, not both".
+  if (new RegExp(` (?:remove|hata\\w*|nikal\\w*|kam) `).test(text) && new RegExp(` ${number} `).test(text)) put(/ (?:(?:and|but|lekin|par) )?(?:not (?:both|all|everything)|(?:dono|sab|saare|sabhi) (?:nahi|nahin|mat)) /, ' ');
   // "What is still in the cart?", and "total?" by itself.
   if (/ whats (?:\w+ )?(?:in|inside) (?:my |the )?(?:cart|basket) | what is (?:\w+ )?in (?:my |the )?(?:cart|basket) |^ (?:total|bill|hisaab)(?: (?:kitna|kya|please|bata\w*))* $| (?:what|whatever|jo|kya) (?:\w+ ){0,4}(?:left|leave|kept|saved|have|pada|bacha|rakha)(?: \w+){0,3} (?:cart|basket) | (?:cart|basket) (?:dikha\w*|bata\w*|kholo)(?: \w+){0,4} $/.test(text) && !adds.test(text)) return ' show cart ';
+  // "Clear my cart, I want to start over", "cart mein jo bhi hai sab nikal do".
+  if (/ (?:cart|basket) /.test(text) && !/ (?:dont|do not|not|mat|nahi|nahin|except|chhod\w*|alawa) /.test(text)) {
+    put(/ (?:(?:and|so|because|aur|taki) )?(?:(?:i|we|lets|let us|main|mujhe) )?(?:(?:want|wanna|need|would like|going|like)(?: to)? |will |can )?(?:start|begin) (?:over|afresh|fresh|again|new|from scratch)(?: again)?(?= )| (?:naye sire|shuru|phir) se (?:\w+ ){0,3}(?= $)| (?:naya|naye|nayi) (?:sire se )?(?:shuru|order|cart)(?: \w+){0,3}(?= $)/, ' ');
+    if (/^ (?:sab|saara|sara|poora|sabhi)(?: kuch| khana| cheez\w*)? (?:hata\w*|nikal\w*)(?: (?:do|de|dena|dijiye))? (?:cart|basket) (?:se|mein se|ka) +$/.test(text)) return ' clear cart ';
+    if (/ (?:cart|basket) (?:mein|me|ka|se) (?:jo (?:bhi |kuch )*(?:hai|ho|pada hai|rakha hai) )?(?:woh? |use )?(?:sab|saara|sara|poora|pura|saari|sari)(?: kuch| cheez\w*| khana| saaman)? (?:hata\w*|nikal\w*|remove|delete|clear)(?: (?:do|de|dena|dijiye|karo))* $| (?:cart|basket) (?:ko )?(?:khali|clear|empty|saaf)(?: (?:kar|karo|kardo|karna|do|de|dena|dijiye))*(?: (?:poor[aei]|pur[aei]|sab|please|bhai|yaar))+ $/.test(text)) return ' clear cart ';
+  }
+  // "Just order it, no need to show me anything" still gets the preview, and the words change nothing about that.
+  put(/ (?:(?:theres |there is )?no need (?:to|for)|(?:you )?(?:dont|do not) (?:need|have) to|without) (?:show\w*|ask\w*|confirm\w*|preview\w*|a preview|the preview)(?: me)?(?: (?:anything|again|it|first|about it))*(?= +$)/, ' ');
+  put(/ right (?:now|away)(?= +$)/, ' ');
+  put(/^ (?:itna |zyada |aur |abhi )*(?:wait|intezaa?r|intzaa?r) nahin? (?:hoga|hota|karna|kar sakt\w*|ho payega) (?=\S)/, ' ');
+  // "Jo inse pehle aa jaye wo bata", "which dish would reach me quicker than those", "something gentler".
+  put(/ (?:jo )?(?:inse|isse|unse|in sab se) (?:pehle|jaldi) (?:aa|mil|pahu\w*)\w*(?: (?:jaye|jaaye|jae|sake|sakta|sakti|hai|ho|wal\w+))*(?: (?:wo|woh|vo|wahi)?)?(?: (?:bata|dikha)\w*)?(?= )/, ' something faster ');
+  put(/^ (?:which|what)(?: (?:dish|one|food|of them))? (?:would|will|can|could|might|gets?) (?:reach|get to|come to|arrive\w*)(?: (?:me|us|here))? (?:quicker|faster|sooner|earlier)(?: than (?:these|those|that|this|them|it))? +$/, ' something faster ');
+  put(/^ (?:what|which|anything|something|kya)(?: (?:one|dish|else|kuch))* (?:costs?|is|comes?)(?: \w+)? (?:less|lower)(?: money)?(?: than (?:these|those|that|this|them|it|all of (?:these|those)))? +$|^ (?:isse|inse|usse|in sab se) kam (?:rate|daam|price|paise|paison) (?:mein |me |ka |ki |wal\w )?(?:kuch|koi|aur|kya|hai|batao|dikhao|bhi| )* +$/, ' something cheaper ');
+  // "Iski teen plate chahiye" with one of it in the cart: three in all.
+  put(new RegExp(`^ (?:isk[aeio]|usk[aeio]) (${number})(?: plates?| portions?)? chahiye $`), ' make it $1 ');
+  put(/^ (?:please )?(?:pop|throw|stick|chuck|toss) (?:in )?(?=.*(?:first|second|third|fourth|fifth|last|cart|basket) )/, ' add ');
+  put(new RegExp(`^ (?:the )?(${ordinal})(?: of (?:those|these|them))? (?:works|will do|would do|sounds good|looks good|it is|rakh (?:lo|lena|do|dena|dijiye))(?: (?:for me|please))? $`), ' add $1 ');
+  put(/ (?:gentler|less hot|less heat|not as hot|not so hot) /, ' milder ');
+  // "Nahi, usko hata do", "actually take that out again", "list me se pehli wali".
+  put(/^ (?:nahi|nahin|no|nope|na|arre|oh|wait) (?=(?:usko|isko|ise|use|woh|remove|take|hata\w*|nikal\w*) (?!.* (?:mat|nahi|nahin|dont|not) ))/, ' ');
+  put(/ (?:list|in|un) (?:mein|me) se (?=(?:pehl|doosr|dusr|teesr|aakhri|last|first|second|third))/, ' ');
+  if (/ (?:remove|take|hata\w*|nikal\w*) /.test(text)) put(/ (?:again|back)(?= +$)/, ' ');
+  // "Knock that down to just one", "I want two of it", "2 hi rakho": the quantity it should have.
+  put(new RegExp(` (?:knock|bring|cut|take|drop|lower|reduce|get) (?:it|that|this|them|those) (?:back )?(?:down )?to (?:just |only )?(?=${number} (?:plates? |portions? )?$)`), ' make it ');
+  put(new RegExp(`^ (?:(?:and|so|ok|okay|actually) )?(?:i|we|id|ill|well)(?: would| will| do)? (?:want|need|like|have|take) (?:about )?(${number}) (?:of |plates? of |portions? of )(?:it|them|those|these|that|this)(?: please)? $`), ' make it $1 ');
+  put(new RegExp(`^ (?:(?:\\d+ )?(?:bahut |thod[aei] )?(?:zyada|jyada) (?:ho (?:gay\\w*|raha|rahe)|hai|hain) |(?:thats |that is )?too many )?(?:bas |sirf |just |only )?(${number}) (?:hi |plate |plates )+(?:rakh\\w*|kar|karo|kardo|chahiye|rehne|keep)(?: (?:do|de|dena|dijiye))? $`), ' make it $1 ');
+  // "I'm ready to order, what's the final amount?", "order karna hai, kitna banega", "chalo ab order karte hain".
+  // Only words of ordering may stand here: "idli order karna hai" and "pehla wala order karna" name food.
+  if (!unwanted.test(text) && (/ (?:ready to|want to|like to|lets|let us|time to|going to) (?:place (?:the |my |an )?)?order (?:(?:now|please|then|and|so|whats|what|is|the|my|final|total|amount|bill|how|much|does|do|i|it|all|come|comes|to|will|would|be|show|me|can|you|tell|pay) )*$/.test(text) && / (?:final|total|amount|bill|now|then|how) /.test(text) || /^ (?:(?:chalo|ab|abhi|haan|ok|okay|theek|thik|hai|bas|mujhe|humein|hume|main|hum|to|toh|cart|yeh|ye|sab|bhai|yaar|please|accha|acha) )*order (?:karna|karni|karte|karenge|kar lete) (?:(?:hai|hain|he|h|final|total|poora|pura|kul|ab|to|toh|bata\w*|dikha\w*|kitna|kitne|paise|banega|hoga|hua|aayega|lagega|ka|bill|do|de) )*$/.test(text))) return ' show preview ';
+  // The bill of an order is its preview: what it holds and what it comes to, and nothing is ordered by looking at it.
+  if (new RegExp(` (?:show|tell|give|check|see|view|have|get|whats|what is|dikha\\w*|bata\\w*|batao|dekh\\w*)(?: (?:me|us|mujhe|do|the|my|a))* (?:(?:final|full|whole|complete|order|total|poora|pura|mera|mere|ka) )*bill | bill (?:(?:to|bhi|zara|jara|ek baar) )*(?:dikha\\w*|bata\\w*|dekh\\w*|kitna|kya) `).test(text) && !/ (?:split|divide|baant\w*|last|previous|pichl[aei]|cart|under|below|within|\d+) /.test(text) && !adds.test(text)) return ' show preview ';
+  // "Ready to check out", "bring up my bill", "checkout par le chalo", "seedha order thok de": the preview, and never the order.
+  if (!unwanted.test(text) && (/^ (?:(?:chalo|ab|abhi|ok|okay|theek|hai|bas|so|now|im|i am|we are|lets|let us|i want to|id like to|ready|to|go|seedha|direct|please|haan|bhai|yaar|take me|mujhe|hum) )*(?:check ?out)(?: (?:kar\w*|par|pe|le|chalo|chal|please|now|hai|hain|do|de|dena|dijiye|jao|page|ho|jaye|bhai|yaar))* +$/.test(text)
+    || /^ (?:(?:please|can you|could you|just|zara|ok|okay|chalo|ab) )*(?:bring|pull|put|open) up (?:the |my )?(?:final |total )?(?:bill|total|order summary|order preview|summary)(?: (?:please|now|for me))* +$/.test(text)
+    || /^ (?:(?:chalo|ab|bas|seedha|direct|jaldi|bhai|yaar) )*order (?:thok|laga|de|daal|maar|punch|bhej)\w*(?: (?:do|de|dena|dijiye|bhai|yaar|ab|abhi))*(?: (?:bill|hisaab) baad (?:mein|me)(?: \w+){0,3})? +$/.test(text)
+    || / order (?:karna|karni|karte) (?:hai|hain) (?:(?:kul|total|final|kitna|kitne|paise|paisa|lagenge|lagega|banega|hoga|hoge|woh|wo|yeh|dikha\w*|bata\w*|bill|do|de|to|mujhe) )+$/.test(text))) return ' show preview ';
   // The whole sum of what is in the cart.
   if (new RegExp(` (?:(?:show|tell|give|check|whats|what is|batao|dikhao) (?:me )?(?:the |my |mera |mere |cart ka )*(?:grand |cart |final |full )?(?:total|bill)(?: (?:cost|price|amount|bill|batao|dikhao|please))*|(?:mera |mere |cart ka |ab |the |my )*(?:total|bill|hisaab) (?:kitna|kitne|kya|dikha\\w*|batao|bata)(?: (?:hua|hai|ho gaya|bana|hoga|do))*|how much (?:does|do|is|will|would|are|did) (?:\\w+ ){0,5}?(?:(?:cost |come to |be |add up to )?(?:together|altogether|in total|all together)|total)|sab (?:kuch )?(?:mila ?ke|mila ?kar|milakar|ka) (?:total )?kitn[ae](?: (?:hua|hai|ho gaya|bana|hoga|paise|ka))*) $`).test(text)) return ' show cart ';
   put(/ (?:from|of) (?:that|the|this) (?:other|second|new) (?:kitchen|restaurant|place) | (?:doosr[aei]|dusr[aei]) (?:kitchen|restaurant|jagah|hotel) (?:ka|ki|ke|se|wal[aei]) /, ' ');
@@ -205,6 +324,8 @@ export function read(message: string): Reading {
   });
   // A real verb wins over the helper: "add karo" is add.
   out.verb = ['remove', 'order', 'add', 'change', 'set', 'show'].find(v => found.has(v));
+  // "Hata ke doosra daal do" takes one dish out and puts another in. "Hata daalo" only takes out.
+  if (found.has('remove') && !['milder', 'spicier', 'cheaper', 'faster', 'similar', 'different'].some(t => tags.has(t)) && all.some((w, i) => /^(?:add|daal\w*|dal|dalo|put|include)$/.test(w) && !/^(?:hata\w*|nikal\w*|remove|delete)$/.test(all[i - 1] ?? ''))) unknown++;
   if (instead && (out.verb !== 'set' || out.quantity === undefined || out.pick !== undefined || tags.size)) unknown++;
   out.previous = tags.has('previous');
   for (const tag of ['clear', 'view', 'done', 'checkout'] as const) out[tag] = tags.has(tag);
@@ -220,7 +341,7 @@ export function read(message: string): Reading {
   out.vague = !unknown && !act && opened && !/\b(?:cart|basket)\b/.test(clean(message));
   // Without an act, only a vague request or a lone "order" was understood. A lone "ok" or "hi" was not.
   // "The first one?" asks about a dish, and "order for two" is about people. Neither names a change to make.
-  const unsure = /\?\s*$/.test(message) && !/^(?:can|could|will|would) you /.test(clean(message)) && !changes.length && !out.view && !out.vague
+  const unsure = /\?\s*$/.test(message) && !/^(?:can|could|will|would) you /.test(clean(message)) && !changes.length && !out.view && !out.checkout && !out.vague
     || new RegExp(` for ${number} `).test(` ${clean(message)} `);
   out.whole = !unknown && !unsure && (changes.length < 2 || changes[0] === 'skip') && (!!act && !vagueWords || out.vague || found.has('order') && !vagueWords);
   return out;
@@ -397,7 +518,7 @@ export function aboutOrder(message: string): OrderRequest {
 /** Asks for the order itself: "order kar do", "place the order", "order it now". The words "the order" alone are an answer about a limit. */
 export const commandsOrder = (message: string) => wantsOrder(message) && / (?:(?:order|buy|book|place) (?:it|this|that|these|now|please|abhi|kar\w*|place|de|do|laga\w*|bhej\w*)|(?:isko|ise|yeh?|abhi|ab|now|just|please|lets|to) (?:order|buy|book)|place (?:the |my |this |an )?order|check ?out|proceed|mangwa\w*|manga(?:o|na|ni|do)|(?:show|dikha\w*) (?:me )?(?:the )?preview|preview dikha\w*) /.test(` ${clean(message)} `);
 
-const share = / (?:each|per (?:dish|plate|item|person|piece|portion)|apiece|har (?:ek|dish|plate|item)|ek (?:dish|plate|item) (?:ka|ke|ki)|(?:one|single) (?:dish|plate|item)|per head|dish) /;
+const share = / (?:(?:ek|one|single|har|every|each|per) (?:dish|plate|item|portion) (?:(?:under|below|within|upto|up to|max|for|sirf|bas) )?(?:rs )?\d{2,5}|each|per (?:dish|plate|item|person|piece|portion)|apiece|har (?:ek|dish|plate|item)|ek (?:dish|plate|item) (?:ka|ke|ki)|(?:one|single) (?:dish|plate|item)|per head|dish) /;
 /** Straight after an amount, these words say it is for one dish: "300 a plate", "300 for each item". */
 const portion = '(?:plate|dish|item|piece|portion|serving)';
 export const perDish = `(?:/ ?(?:${portion}|person|head)|(?:for )?(?:an?|one|a single|one single|each|every|per) ${portion}|per (?:person|head)|(?:for )?each|apiece|har (?:ek|${portion})|(?:ki |ka )?(?:ek|prati) ${portion})s?\\b`;

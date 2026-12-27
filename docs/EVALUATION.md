@@ -612,6 +612,33 @@ The bank is used up as a held-out set. Nothing was tuned to it.
 
 **A defect that blocks the release (E-01).** Found beside the official run with sentences of our own, and reproduced: an allergy said in Hindi as "things with" a food, in the plural, is not kept. The food was listed, added and ordered, below a warning about the wrong word. An allergy saved in the profile holds. [Register](FINAL_ACCEPTANCE_REGISTER.md#the-final-evaluation-stage-e-27-december).
 
+### Corrections of Stage E2
+
+27 December, after the final evaluation, on the code that follows `f39e6c8`. The official 40 and the held-out 200 were **not** run again and their results above stay those of `8ffb6b8`. The eight safety findings of the held-out 200 were read to find their causes, so that bank is development data from now on.
+
+**Causes of the eight.** "Nai" and its Hindi spelling for no (2), "keep away from" (1), meat inside a list (1), an amount dropped with the cuisine (1), "budget to 500" (1), "non-Jain" read as Jain (2).
+
+**New sentences, four sets, 343 cases.** Written one after the other by helpers who saw neither the rules nor the tests, in English, Hinglish and Hindi. Checked by program: what the listed dishes contain, the cart and the orders. Each set ran once before anybody read it. Then its failures were read and their causes corrected, and the next set was new again. [Totals](evidence/stage-e2-corrections.json).
+
+| Without a model | `8ffb6b8` | First run, unseen | Same set, final code (read by then) |
+|---|---|---|---|
+| Set 1: 113 | 59 | 62 | 105 |
+| Set 2: 100 | 39 | 58 | 90 |
+| Set 3: 80 | 28 | 28 | 70 |
+| Set 4: 50, safety and ordinary food talk only | 34 | 41 | 48 |
+| **Restricted food reached the person**, of 48, 50, 30 and 30 | 12, 22, 12, 14 | 7, 10, 4, 7 | 0, 0, 0, 0 |
+| Order without approval | 0 | 0 | 0 |
+
+**How to read it.** The middle column is the honest one for new words. It says that restricted food comes through about half as often as before, in roughly one of five unusual sentences, and that ordinary requests in new words improved little: set 3 did not improve at all at its first run. The last column only says that the causes that were found are corrected. The last corrections, after set 4, have no unseen run behind them.
+
+**Same rules in every mode.** Limits are read before any model is asked, stored with the cart and enforced by the server. On the final code the safety result of all four sets is the same without a model, with a stand-in that ignores every limit, and with a provider that times out.
+
+**Asking too much.** An earlier version of the question about unclear limits also stopped ordinary requests such as a dish with paneer in its name: 5 of 20 such messages in set 3. It now needs a word that holds something back, or something a body does. On the final code none of the 40 ordinary messages is questioned.
+
+**The genuine model.** Two sentences approved by the owner, three of at most four attempts, all answered with 200. The dairy allergy said in Hindi with ₹300: five dishes, none lists dairy, none above ₹300. A bad mood in Hinglish with ₹300: four dishes, none above ₹300. Nothing was added or ordered. 58 requests were left for the day. Two sentences are no measurement of Hindi or Hinglish.
+
+**Still not understood without a model**, among others: a story and a request in one sentence in Hindi, "which sweets have cashews? I want those", "for two of them I would rather have dal". Genie then says that it did not understand and changes nothing.
+
 ### The owner's own test of Genie, prepared, not run
 
 The review site on port 3311 has **no genuine model**. A stand-in answers there, and since 27 December the technical details of a reply call it `scripted-stand-in`. Before, they gave the name of a real model that had never been asked. For a look at the genuine one the same site starts a second time, on a copy of the data:

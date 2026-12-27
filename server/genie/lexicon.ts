@@ -10,7 +10,7 @@ import { foodOf, kindOf, type Feel, type Suit } from '../commerce/taxonomy.js';
 export type Notion = 'sweet' | 'hot' | 'mild' | 'filling' | 'light' | 'snacks' | 'cheap' | 'fast' | 'rated' | 'veg' | 'salty' | 'meal' | Feel;
 const list = (text: string) => text.trim().split(/\s+/);
 const notions: Record<Notion, string[]> = {
-  sweet: list(`sweet sweets sweetish sweetness dessert desserts sugary sugar meetha meethi meethe mithai mithaai mithas pudding chocolatey chocolaty chocolate decadent treat pastry confectionery cheeni shakkar`),
+  sweet: list(`sweet sweets sweetish sweetness dessert desserts sugary sugar meetha meethi meethe mithai mithaai mithas pudding chocolatey chocolaty chocolate decadent pastry confectionery cheeni shakkar`),
   hot: list(`spicy spicier spice spices hot fiery teekha teekhi teekhe teekhapan tikha masaledar masaaledaar mirch mirchi mirchiwala chilli chillies chili chilies chilly peppery burn burns burning blazing sizzling jhannatedar jhaal`),
   mild: list(`mild milder mildest bland soothing gentle plain sada saada saadi pheeka pheeki`),
   filling: list(`filling heavy hearty substantial bhari starving famished ravenous stuffing feast`),

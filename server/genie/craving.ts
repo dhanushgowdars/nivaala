@@ -11,7 +11,7 @@ import { clean } from './understand.js';
 /** How people turn something down, before it and behind it. "Skip desserts" and "mithai rehne do" refuse as much as "no" does. */
 const refusing = '(?:no|not|without|nothing|neither|nor|never|dont (?:want|need|like|fancy)|do not (?:want|need|like)|bina|skip|avoid|exclude|except|forget|leave out|hold|minus|anything but|other than|apart from|rather than|instead of|tired of|bored of|enough of)';
 const refused = '(?:nahi|nahin|mat|na|rehne (?:do|de|dijiye|dena)|cho*dh?o|chhod\\w*|chod(?:o|ke|kar|na)|ke alawa|ke bina|ke bajaye|hata\\w*|skip|avoid|cancel)';
-const negated = (text: string, word: string) => new RegExp(` ${refusing} (?:(?:a|an|any|the|too|very|so|that|something|more|my|all) )*(?:${word}) | (?:${word}) (?:wal[aei] |ko |se |to |toh )*(?:kuch |abhi |bilkul )?${refused} `).test(text);
+const negated = (text: string, word: string) => new RegExp(` ${refusing} (?:(?:a|an|any|the|too|very|so|that|something|more|my|all) )*(?:${word}) | (?:${word}) (?:wal[aei] |ko |se |to |toh |bhi |khan[ae] |khaana |food |meals? |dish\\w* |cheez\\w* )*(?:kuch |abhi |bilkul )?${refused} `).test(text);
 const sweet = '(?:sweets?|meeth[aei]|mithai|desserts?)(?! (?:corn|potato\\w*|lime|and sour))';
 const heavy = 'filling|heavy|hearty|substantial|bhari|(?:full|proper|big|square) meal|(?:pet|pait) bhar\\w*(?: (?:ke|kar|jaye))?|bhar ?pet';
 /** Great hunger asks for a real meal, unless anything at all will do. */
@@ -19,10 +19,15 @@ const starved = '(?:very|really|so|super|bahut|zor(?: ki| se)?) (?:hungry|bhook\
 const gentle = '(?:eat|have) (?:just |only )?a (?:little|bit)|a small (?:meal|bite|portion)|light|lighter|halk[aei](?: phulk[aei])?';
 const snack = 'halk[aei] (?:si |phulki )?bhook|thod[aei] (?:si )?bhook|(?:little|bit) (?:hungry|peckish)|quick bites?|bites?|snacks?|snacky|munch\\w*|nibble\\w*|chai (?:ke )?(?:saath|sath|time)|tea ?time';
 
+/** "I usually eat mild, but today something spicy": the habit says nothing about today. For taste and kind only. A diet or an allergy in the same words
+    is read from the whole message, see restrictions.ts. */
+export const forToday = (message: string) => message.replace(/\b(?:(?:i|we|main|hum|mai) )?(?:usually|normally|generally|mostly|aksar|hamesha|aam ?taur (?:par|pe))\b[^,.;!?]*?(?:[,.;]|\b(?:but|lekin|magar|par)\b)(?=.*\b(?:today|tonight|aaj|now|abhi|this time|is baar|iss baar)\b)/gi, ' ')
+  .replace(/\b(?:unlike|instead of|not|different from) (?:my|the|our) (?:usual|normal|regular)(?: [a-z]+){0,2}?(?=$|[,.;!?]| (?:i|give|show|find|something|aaj|today)\b)/gi, ' ');
+
 /** The kind of food these words ask for, or nothing when they do not say. */
 export function wants(message: string): Suit[] | undefined {
   // "Something sweet after dinner" is about the sweet.
-  const text = ` ${clean(message)} `.replace(/ (?:after|before) (?:my |the )?(?:breakfast|lunch|dinner|meal) | (?:breakfast|lunch|dinner|khan[ae]) ke baad /g, ' ')
+  const text = ` ${clean(forToday(message))} `.replace(/ (?:after|before) (?:my |the )?(?:breakfast|lunch|dinner|meal) | (?:breakfast|lunch|dinner|khan[ae]) ke baad /g, ' ')
     // "Halka khatta" is a little sour, and says nothing about the size of the meal.
     .replace(/ (?:halk[aei]|light|thod[aei]) (?=(?:khatt|teekh|tikh|meeth|namk|masal|spicy|sour|tangy|sweet|chatpat))/g, ' ');
   const says = (word: string) => new RegExp(` (?:${word}) `).test(text);
@@ -65,10 +70,10 @@ const between = [` (?:medium|moderate|moderately|mid|average|normal|balanced|dec
   ` ${anyHeat} (?:\\w+ ){0,3}?(?:but|lekin|par|magar|just|though|yet) (?:\\w+ ){0,2}?(?:not|nothing|isnt|nahi|na|never) (?:\\w+ ){0,2}?${strong} `, ` ${anyHeat} (?:\\w+ ){0,3}?(?:but|lekin|par|magar) (?:\\w+ ){0,2}?${strong} (?:\\w+ ){0,2}?(?:nahi|nahin|mat|na) `,
   ` (?:not|na|neither) (?:too |very |zyada )?(?:mild|bland|pheek[ai]) (?:\\w+ ){0,3}?(?:not|na|nor|or) (?:too |very |zyada )?${anyHeat} `, ` (?:not|na|neither) (?:too |very |zyada )?${anyHeat} (?:\\w+ ){0,3}?(?:not|na|nor|or) (?:too |very |zyada )?(?:mild|bland|pheek[ai]) `].map(p => new RegExp(p));
 /** Some heat, and not much: "medium spicy", "spicy but not too spicy", "thoda teekha". Neither a wish for hot food nor for mild food. */
-export const someHeat = (message: string) => { const text = ` ${clean(message)} `; return between.some(p => p.test(text)); };
+export const someHeat = (message: string) => { const text = ` ${clean(forToday(message))} `; return between.some(p => p.test(text)); };
 /** The person asks for hot food. "Less spicy" and "teekha nahi" ask for the opposite, and "zyada teekha nahi" too. */
 export const wantsHeat = (message: string) => {
-  const text = ` ${clean(message)} `;
+  const text = ` ${clean(forToday(message))} `;
   return !someHeat(message) && new RegExp(` ${heat} `).test(text) && !new RegExp(` (?:less|not|no|non|without|kam|bina|isnt|dont|mild|how) (?:(?:too|very|so|that|zyada|bahut|want|like|eat|anything|something) )*${heat} | ${heat} (?:wal[aei] )?(?:(?:zyada|bahut|bilkul|bhi|khana) )*(?:nahi|nahin|mat|na|kam) | (?:is|are|was|will|kya) (?:\\w+ ){1,3}${heat} `).test(text);
 };
 

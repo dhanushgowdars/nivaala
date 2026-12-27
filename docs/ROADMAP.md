@@ -301,6 +301,8 @@ Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANC
 | One of several portions is replaced, the rest stays, and a replacement never becomes an addition (D-11) | TESTED | `tests/exchange.test.mjs`, `tests/cart.test.mjs`, `web/e2e/exchange.spec.ts` |
 | No request to the model that is certain to be refused, tokens known and not counted apart (D-12, D-14) | TESTED | `tests/exchange.test.mjs` |
 | The whole answer is read aloud, one piece after the other (D-13) | TESTED | `web/e2e/voice.spec.ts`, `tests/web-logic.test.mjs` |
+| Limits said in English, Hinglish and Hindi hold from the list to the order, unclear ones are asked about, the same with a model, without one and when it fails (E-01 to E-04) | TESTED | `tests/restrictions.test.mjs`, `tests/restrictions-off.test.mjs`, `tests/hindi-allergy.test.mjs` |
+| Dishes of the cart are changed by name, halved, doubled, one more of each, and the bill is shown on request (E-05) | TESTED | Same |
 
 - [x] The owner's first look at `f2e7ba2`: accepted but for D-01 and D-02, [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-owners-review-of-stage-d-27-december).
 - [x] The owner accepted D-01 and D-02 on `45776eb`, 27 December.
@@ -308,7 +310,8 @@ Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANC
 - [x] D-07 to D-10, the [last corrections](FINAL_ACCEPTANCE_REGISTER.md#the-owners-last-corrections-before-the-freeze-27-december): accepted with the candidate `8ffb6b8`, 27 December.
 - [x] The owner's own test of Genie with the genuine model, on `182f936`: messages 1 to 4 of five passed, message 5 led to [D-11 to D-14](FINAL_ACCEPTANCE_REGISTER.md#the-owners-test-with-the-genuine-model-27-december). Accepted by hand on `8ffb6b8`, 27 December. 10 of 12 requests used. The features are frozen.
 - [x] The [final evaluation](EVALUATION.md#final-evaluation-stage-e) of `8ffb6b8`: official 40 with the genuine model 32/40 without a violation, MCP from outside 410 of 411, held-out 200 without a model 91/200.
-- [ ] **E-01, an allergy said in Hindi is not kept in one wording: critical, blocks the release.** E-02 to E-04 are [open](FINAL_ACCEPTANCE_REGISTER.md#the-final-evaluation-stage-e-27-december) and need the owner's decision.
+- [x] E-01, E-03, E-04 and the empty MCP batch (E-07): [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-corrections-of-stage-e2-27-december) with tests that read cart and orders, 27 December.
+- [ ] **E-02, limits said in words that no rule knows:** halved on unseen sentences, not closed ([numbers](EVALUATION.md#corrections-of-stage-e2)). The owner decides whether the release goes out with it.
 - [ ] Hindi and Hinglish with the genuine model: not measured, the official 40 are English.
 - [ ] Hindi speech recognition: deferred, it writes a script that Genie does not read.
 

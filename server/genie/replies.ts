@@ -13,6 +13,7 @@ import { sum, type Adding, type Problem, type RepeatLine, type RepeatPlan } from
 import type { Finding, Need, Plan } from './plan.js';
 import type { Evidence } from './surprise.js';
 import type { Talk } from './dialogue.js';
+import { city as cityNames } from '../db/schema.js';
 
 // Every reply that code writes, in the user's language. Prices, times, items and status come from tool results only.
 export type Language = 'en' | 'hi';
@@ -26,6 +27,7 @@ const short = (text: string) => text.replace(/[\p{Cc}\s]+/gu, ' ').slice(0, 60);
 const capital = (text: string) => short(text).replace(/\b\p{L}/gu, l => l.toUpperCase());
 /** One thing a plan has to have, as it is called in a sentence. */
 export const needSaid = (name: string, kind?: Need['kind']) => kind === 'cuisine' ? `${capital(name)} main dish` : name === 'second main course' ? 'main course from another kitchen' : short(name);
+const cities: string[] = [...cityNames.enumValues];
 const names = (list: string[]) => list.map(x => x.replaceAll('_', ' '));
 const lines = (cart: any) => cart.items.map((i: any) => `${i.quantity} × ${i.name} (${rupees(i.line_total)})`).join(', ');
 const stages: Record<string, [string, string]> = {
@@ -133,6 +135,9 @@ export function replies(lang: Language) {
         case 'contact': return t('I cannot call or message anybody, and there is no phone number for a kitchen or a rider here.', 'Main kisi ko call ya message nahi kar sakta, aur kitchen ya rider ka number yahan nahi hai.') + ' ' + (live ? t('I can track your order: ask “where is my order?”', 'Order track kar sakta hoon: “order kahan hai” poocho.') : t('Once you have an order I can track or cancel it.', 'Order hone ke baad use track ya cancel kar sakta hoon.'));
         case 'nutrition': return t('Menus here list no calories, protein or other nutrition, so I cannot tell you that. The Healthy category and lighter dishes are what I can look for.', 'Menu mein calories, protein ya koi nutrition nahi likha hota, isliye yeh nahi bata sakta. Healthy category aur halka khana dhoondh sakta hoon.');
         case 'foodfact': return t('I have no source for the history of a dish, so I would only be guessing. I know what kitchens here serve today, and can look one up if you want to order.', 'Dish ke itihaas ki mere paas koi jaankari nahi hai, isliye andaza nahi lagaunga. Yahan ke kitchens aaj kya dete hain, woh dhoondh sakta hoon.');
+        case 'cities': return t(`Nivaala covers ${spoken(cities, and)}. You are set to ${city} now. You can change the city in your profile, and then I look only at kitchens there.`, `Nivaala ${spoken(cities, and)} mein hai. Abhi aapka sheher ${city} hai. Profile mein sheher badal sakte hain, phir main wahin ke kitchens dekhunga.`);
+        case 'real': return t('This is a demonstration. The menus come from a sample dataset, and orders, delivery and payment are simulated. No food arrives and no money is taken.', 'Yeh ek demo hai. Menu ek sample dataset se hai, aur order, delivery aur payment simulated hain. Khana sach mein nahi aata aur paise nahi kat-te.');
+        case 'cure': return t('I cannot say what treats an illness. Please ask a doctor. If you know what you want to eat or avoid, tell me and I will look for that.', 'Kis cheez se bimari theek hogi, yeh main nahi bata sakta. Doctor se poochiye. Kya khana hai ya kis cheez se bachna hai, yeh bataiye, main wahi dhoondhunga.');
         case 'rival': return t(`I cannot compare Nivaala with other apps, because I only see the menus here. What I do: find food in ${city} within your diet, allergies and budget, and order only after you approve.`, `Dusre apps se tulna nahi kar sakta, mujhe sirf yahan ke menu dikhte hain. Main ${city} mein aapki diet, allergy aur budget ke andar khana dhoondhta hoon, aur aapke approve karne par hi order karta hoon.`);
         case 'fee': return t('No. A total here is the menu prices added up, with no delivery charge, tax or other fee. Orders are simulated and no money is taken.', 'Nahi. Yahan total sirf menu ke daam ka jod hai, koi delivery charge, tax ya fee nahi. Orders simulated hain aur koi paisa nahi liya jaata.');
         case 'privacy': return t('No other user can see your saved preferences, limits, address or orders. In a group order the members see your name, what you chose and what it costs. For shared food the host also sees what has to be left out, as one list without names. When the AI assistant answers, it gets your message and food limits, without your name or address.', 'Koi aur user aapki pasand, limits, address ya orders nahi dekh sakta. Group order mein members ko aapka naam, aapki dishes aur unka daam dikhta hai. Shared khane ke liye host ko yeh bhi dikhta hai ki kya nahi hona chahiye, bina naam ke ek list mein. AI assistant ko aapka message aur khane ki limits milti hain, naam ya address nahi.');
@@ -316,6 +321,11 @@ export function replies(lang: Language) {
     broad: (list: { said: string, as: string }[]) => t(`Menus list ${spoken(names([...new Set(list.map(x => x.as))]), and)} and not ${spoken(list.map(x => x.said), or)}, so I leave out every dish that lists ${spoken(names([...new Set(list.map(x => x.as))]), or)}.`,
       `Menu mein ${spoken(list.map(x => x.said), or)} alag se nahi likha hota, sirf ${spoken(names([...new Set(list.map(x => x.as))]), and)}. Isliye jis dish mein ${spoken(names([...new Set(list.map(x => x.as))]), or)} listed hai, woh nahi dikhaunga.`),
     /** An allergy the menus do not record. It is never passed over in silence. */
+    /** An unclear limit is asked about before any food is chosen. */
+    mayAvoid: (list: string[]) => list.length ? t(`Before I choose any food: must I leave out everything with ${spoken(names(list), or)}? Say yes, or say no if you can have it.`, `Khana chunne se pehle ek baat: kya ${spoken(names(list), or)} wali har cheez hata doon? Haan boliye, ya nahi boliye agar aap kha sakte hain.`)
+      : t('Before I choose any food: what are you allergic to? Name it, for example milk, egg or peanuts, or say none.', 'Khana chunne se pehle ek baat: aapko kis cheez se allergy hai? Naam boliye, jaise doodh, anda ya moongfali, ya boliye kuch nahi.'),
+    leftOutSafe: (list: string[]) => t(`You did not say, so I leave out everything with ${spoken(names(list), or)} to be safe. It stays in your order limits, where you can remove it.`, `Aapne bataya nahi, isliye suraksha ke liye ${spoken(names(list), or)} wali har cheez hata raha hoon. Yeh aapke order ki limits mein hai, wahan se hata sakte hain.`),
+    notedLimit: (list: string[], diet?: string) => t(`Noted. From now on I leave out ${spoken([...(diet ? ['dishes with meat'] : []), ...(list.length ? ['dishes that list ' + spoken(names(list), or)] : [])], and)}.`, `Theek hai. Ab se ${spoken([...(diet ? ['meat'] : []), ...names(list)], or)} wali dishes nahi dikhaunga.`),
     noted: (list: string[]) => t(`From now on I leave out dishes that list ${spoken(names(list), or)}.`, `Ab se woh dishes nahi dikhaunga jinmein ${spoken(names(list), or)} listed hai.`),
     cannotCheck: (list: string[]) => t(`I cannot check for ${spoken(list, or)}, because menus here do not record it. I leave out dishes with ${spoken(list, or)} in the name. Any other dish may still contain it, so please ask the restaurant before you order.`,
       `${spoken(list, or)} main check nahi kar sakta, kyunki yahan menu mein yeh likha nahi hota. Jis dish ke naam mein ${spoken(list, or)} hai, woh nahi dikhaunga. Baaki dishes mein phir bhi ho sakta hai, isliye order se pehle restaurant se zaroor pooch lo.`),
@@ -420,6 +430,16 @@ export function replies(lang: Language) {
     earlierTime: (n: number) => t(`the ${n} minutes`, `${n} minute`),
     earlierRating: (n: number) => t(`the rating of ${n}`, `rating ${n}`),
     earlierAmount: (n: number) => t(`the ${rupees(n)}`, rupees(n)),
+    amountStays: (n: number) => t(`Still within ${rupees(n)}, as you said before. Say “any price” if that no longer counts.`, `Pehle wali ${rupees(n)} ki limit abhi bhi hai. Ab nahi chahiye to boliye “koi bhi price”.`),
+    version: {
+      already: (name: string) => t(`${name} is that version already, so nothing changed.`, `${name} wahi version hai, isliye kuch nahi badla.`),
+      none: (name: string, version: string, kitchen: string) => t(`${kitchen} has no ${version} version of ${name} within your limits, so nothing changed.`, `${kitchen} mein ${name} ka ${version} version aapki limits mein nahi hai, isliye kuch nahi badla.`)
+    },
+    lastOrder: {
+      none: t('You have no delivered order here yet, so there is nothing to compare with. Name a dish or an amount.', 'Abhi tak koi delivered order nahi hai, isliye tulna kisse karoon. Dish ya amount bolo.'),
+      less: (items: string, total: number) => t(`Your last delivered order was ${items} for ${rupees(total)}. These cost less:`, `Aapka pichla delivered order ${items} tha, ${rupees(total)} ka. Yeh usse saste hain:`),
+      nothing: (items: string, total: number) => t(`Your last delivered order was ${items} for ${rupees(total)}. Nothing within your limits costs less than that right now.`, `Aapka pichla delivered order ${items} tha, ${rupees(total)} ka. Abhi aapki limits mein usse sasta kuch nahi hai.`)
+    },
     onlySnacks: t('Few full meals fit, so these are snacks and small dishes:', 'Poore meal kam fit hote hain, isliye ye snacks aur chhoti dishes hain:'),
     smaller: t('No full meal fits. These are snacks or small dishes that do, not a whole lunch or dinner:', 'Koi poora meal fit nahi hota. Yeh snacks ya chhoti dishes hain, poora khana nahi:'),
 

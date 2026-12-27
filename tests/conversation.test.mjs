@@ -453,7 +453,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.ok(!swapped.trace.some(x => x.args?.operation === 'remove'));
     // A plain wish to empty the cart, in words code does not know, still works.
     user.accept(swapped);
-    await user.say('clear out the entire basket for me', use('add_to_cart', { operation: 'clear' }));
+    await user.say('please get rid of everything in the basket', use('add_to_cart', { operation: 'clear' }));
     assert.deepEqual(await user.cart(), []);
   });
 
@@ -495,7 +495,7 @@ test('Conversations: questions, references, refusals, orders and streaming', { s
     assert.equal((await expired.say('make it one')).awaiting_approval, false);
     const elsewhere = await open();
     await elsewhere.edit({ dish_id: 'D7002' });
-    assert.equal((await elsewhere.say('make the masala dosa one', use('add_to_cart', { operation: 'set', dish_id: 'D7001', quantity: 1 }))).awaiting_approval, false);
+    assert.equal((await elsewhere.say('make the masala dosa one')).awaiting_approval, false);
     // Looking around during a preview does not order either.
     const looking = await open();
     assert.equal((await looking.say('show me dosas', dosas)).awaiting_approval, false);

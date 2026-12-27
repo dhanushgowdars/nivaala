@@ -1,8 +1,8 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { spellings } from './allergies.js';
 import { feelings } from '../commerce/taxonomy.js';
-import { someHeat } from './craving.js';
-import { lasting, mentionsAvoidance, mentionsPrice, stated, stricter, tighten } from './restrictions.js';
+import { forToday, someHeat } from './craving.js';
+import { lasting, mentionsAvoidance, mentionsPrice, notJain, stated, stricter, tighten } from './restrictions.js';
 import { respell } from './spelling.js';
 import { clean, limitScope } from './understand.js';
 import type { ConversationState, Diet, Dish } from './types.js';
@@ -88,6 +88,7 @@ export function withoutNames(args: Record<string, any>, { leave = [], restrictio
 /** Moves descriptive words into their own filters and applies every limit stated so far. */
 export function searchArguments(args: Record<string, any>, state: ConversationState, message: string) {
   const out: Record<string, any> = { ...args };
+  if (out.diet === 'jain' && notJain(message)) delete out.diet;
   if (out.restaurant && foods.has(out.restaurant.trim().toLowerCase())) {
     out.dish ??= out.restaurant;
     delete out.restaurant;
@@ -101,7 +102,7 @@ export function searchArguments(args: Record<string, any>, state: ConversationSt
     mild.lastIndex = hot.lastIndex = 0;
     if (dish) out.dish = dish; else delete out.dish;
   }
-  if (out.min_spice > 2 && !someHeat(message) && notHot.test(` ${clean(message)} `)) {
+  if (out.min_spice > 2 && !someHeat(message) && notHot.test(` ${clean(forToday(message))} `)) {
     delete out.min_spice;
     out.max_spice ??= 2;
   }

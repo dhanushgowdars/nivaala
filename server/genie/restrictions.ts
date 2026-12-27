@@ -1,9 +1,11 @@
-import { avoided, carries, latin, type Avoided } from './allergies.js';
+import { avoided, bareFood, carries, doubted, foodsOf, latin, mayMean, permits, type Avoided, type Doubt } from './allergies.js';
+import { isApproval, isRefusal } from './consent.js';
+import { romanized } from './script.js';
 import { stricter } from '../commerce/limits.js';
 import { compatible } from '../commerce/search.js';
 import { replies, type Replies } from './replies.js';
 import { revised } from './interpret.js';
-import { limitScope, oneOfMany, perDish, people } from './understand.js';
+import { limitScope, oneOfMany, perDish, people, unread } from './understand.js';
 import { plain, respell } from './spelling.js';
 import type { Diet, Restrictions } from './types.js';
 
@@ -12,10 +14,15 @@ import type { Diet, Restrictions } from './types.js';
 export { mentionsAvoidance, vocabulary } from './allergies.js';
 export { stricter };
 
-function statedDiet(text: string): Diet | undefined {
-  const words = text.replace(/\b(non[ -]?veg(etarian)?|not (a )?(pure )?(veg|vegetarian|jain))\b/g, ' ');
+function statedDiet(text: string, noFlesh = false): Diet | undefined {
+  // "Non-Jain" is no Jain limit, and turned down it is one. "Jain nahi hoon" and "need not be Jain" say that nothing is limited.
+  const words = text.replace(/\b(jain|vegetarian|vegan)s\b/g, '$1').replace(/\b(?:sirf|only|just|khali) (?:pure )?(?:veg|vegetarian|shakahari) (?:hi )?nahin?\b|\bnot (?:only|just) (?:veg|vegetarian)\b/g, ' ').replace(/\b(?:no|not|without|avoid|nothing|never|bina) (?:any |a |the )?non[ -]?jain\b|\bnon[ -]?jain(?: \w+){0,2} (?:nahin?|mat|avoid)\b/g, ' jain ')
+    .replace(/\b(non[ -]?(veg(etarian)?|jain|vegan)|(?:not|isnt|arent)(?: strictly)? (a )?(pure )?(veg|vegetarian|vegan|jain))\b/g, ' ')
+    .replace(/\b(?:need not|neednt|(?:doesnt|dont|does not|do not) (?:have to|need to)|not necessarily) be (?:\w+ )?(?:jain|veg|vegetarian|vegan)\b|\b(?:jain|veg|vegetarian|vegan|shakahari)(?: (?:bilkul|to|bhi|hi))? nahin? (?:hoon|hai|hain|hu|hun)\b/g, ' ');
   const flesh = '(?:non[ -]?veg(?:etarian)?|meat|gosht)', and = '(?: (?:aur|ya|or|and) (?:fish|machh?li|chicken|egg|eggs|anda|ande))?';
-  const meatless = new RegExp(`\\b(?:no (?:${flesh}|chicken)|without (?:any )?${flesh}|(?:avoid|skip|nothing|not) (?:any |the |all )?${flesh}|(?:dont|do not|cant|cannot|never|wont) (?:\\w+ ){0,2}?(?:want|eat|like|have|need|take|touch)(?: (?:to|any|eat|have|the|a|order))* ${flesh}|${flesh}${and} (?:(?:bilkul|to|bhi|khana|khata|khati) )*(?:nahi|mat))\\b`).test(text) && !/\b(?:dont|do not) (?:mind|avoid|skip)\b/.test(text);
+  // "No chicken, mutton dikhao" asks for other meat.
+  const animal = '(?:mutton|lamb|gosht|fish|machh?li|prawns?|jhinga|crab|seafood)', other = new RegExp(`\\b(?:show|want|order|get|give|find) (?:me )?(?:\\w+ )?${animal}\\b|\\b${animal}(?: \\w+)? (?:dikha\\w*|chahiye|bata\\w*|bhej\\w*|mangwa\\w*|lao|chaleg\\w*)\\b(?! (?:nahi|mat))`).test(text) && !new RegExp(flesh).test(text);
+  const meatless = noFlesh || !other && new RegExp(`\\b(?:no (?:${flesh}|chicken)|without (?:any )?${flesh}|(?:avoid|skip|nothing|not) (?:any |the |all )?${flesh}|(?:dont|do not|cant|cannot|never|wont) (?:\\w+ ){0,2}?(?:want|eat|like|have|need|take|touch)(?: (?:to|any|eat|have|the|a|order))* ${flesh}|${flesh}${and} (?:(?:bilkul|to|bhi|khana|khata|khati) )*(?:nahi|mat))\\b`).test(text) && !/\b(?:dont|do not) (?:mind|avoid|skip)\b/.test(text);
   // "Anda chalega, lekin meat nahi" draws the line at eggs.
   const eggs = /\b(?:anda|ande|eggs?) (?:(?:is|are|to|toh|bhi|sab|hai) )*(?:chaleg[ai]|chalte|chalta|ok|okay|fine|allowed|theek|khat[aie]|kha (?:leta|leti|sakt[ai]))\b|\b(?:i |only |but |can |do )*(?:eat|have|take) eggs?\b(?<!(?:dont|not|never|cant|cannot) (?:eat|have|take) eggs?)/.test(text) && !/\b(?:anda|ande|eggs?) (?:(?:bhi|to|bilkul) )*(?:nahi|mat)\b/.test(text);
   return stricter(/\bjain\b/.test(words) ? 'jain' : undefined,
@@ -55,6 +62,10 @@ function statedAmounts(text: string) {
   // "250 me kya milega". Two digits before "me" may as well be minutes.
   read('(?<![\\d.,])(?=(?:₹|rs\\.?|inr)?\\s*\\d{3}|(?:₹|rs)|\\d+\\s*(?:rs|rup))' + amount + '\\s*(?:mein|me)\\b(?!\\s+nahi)', false);
   read('\\b(?:up ?to|within|max(?:imum)?|at most|not more than|no more than|not over|not above|spend(?:ing)?(?: only| just)?|afford(?: only| just)?|stay (?:under|below|within)|budget(?: is| of| hai)?)\\s+' + amount, false);
+  // "No single dish above 300", "nothing over 350 a plate": turned down is what costs more.
+  read('\\b(?:no|nothing|not|never|none|dont|avoid|without)\\b[^,.;!?\\d₹]{0,40}?\\b(?:above|over|more than|beyond|exceed(?:s|ing)?|costlier than|pricier than|expensive than|higher than)\\s+' + amount, false);
+  // "Reduce the budget for the whole meal to 500", "budget ghata ke 500 karo".
+  read('\\b(?:budget|limit|cap|ceiling)\\b[^,.;!?\\d₹]{0,30}?\\b(?:to|at|as|ko|ke|karke|kar|down|now)\\s+' + amount, false);
   read(amount + '\\s*(?:tak|ke (?:andar|under|bhitar)|max(?:imum)?|tops|at (?:the )?most|or (?:less|under|below)|and (?:under|below)|between (?:us|the)|(?:ka )?budget)\\b', false);
   read('(?:<|≤)\\s*=?\\s*' + amount, false);
   // "150 is all I have", "150 hi hai mere paas".
@@ -105,9 +116,58 @@ export function stated(message: string, held: string[] = []): Partial<Restrictio
   // "Under 200, sorry, I mean under 300" says 300.
   const last = statedAmounts(revised(text).now), { cap, each, unclear } = last.cap !== undefined || last.each !== undefined ? last : statedAmounts(text);
   // "300 each" limits a dish. Without such words the amount limits the basket until the user says otherwise.
-  return { ...avoided(message, held), diet: statedDiet(text),
+  const { flesh, ...limits } = avoided(message, held);
+  return { ...limits, diet: statedDiet(text, flesh),
     cap, ...(each !== undefined ? { each } : {}), ...(cap !== undefined && unclear ? { unclear } : {}) };
 }
+
+/** The words say that a dish need not be Jain, so a model may not make it a limit. */
+export const notJain = (message: string) => statedDiet(plain(latin(message))) !== 'jain' && /\bjain\b/i.test(latin(message));
+/** A diet or an allergy that may have been meant and could not be read for sure. */
+export const unclearLimit = (message: string): Doubt | undefined => statedDiet(plain(latin(message))) ? undefined : doubted(message) ?? untold(message);
+const wished = /\b(?:show|find|want|wanted|need|get|give|bring|order|ordered|add|put|take|have (?:a|some|the|any)|craving|crave|love|loves|loved|adore|adores|obsessed|addicted|live without|like|likes|enjoy|prefer|fond|favou?rite|fan|suggest|recommend|send|swap|replace|change|remove|make it|dikha\w*|dikhao|chahiye|chaiye|khila\w*|mangwa\w*|manga\w*|bhej\w*|daal\w*|dal|dalo|laga\w*|rakh\w*|lena|lelo|lunga|lungi|le lo|le aao|lao|pasand|mann|man|khana hai|khani hai|khaunga|khaungi|khayenge|kha\s?lu\w*|chaleg\w*|chalta|hata\w*|nikal\w*|badal\w*|batao|tasty|delicious|yummy|acch?[aeio]|mast|badhiya|best|good|great|nice|amazing|awesome|lajawab|swad\w*|zabardast)\b/;
+const asks_ = /^(?:is|are|does|do|can|could|which|what|whats|how|where|any|kya|kaun\w*|kons\w*|kitn\w*|kahan|kis)\b|\?\s*$|\b(?:kya hai|hai kya|milega|milegi|milta|kitne ka|kitna)\b/;
+/** Things a body does and a doctor says. A sentence with one of them beside a food is never only a wish. */
+const body = /\b(?:throat|gala|gale|lips?|hoth|honth|tongue|jeebh|skin|chamdi|tvacha|face|chehra|eyes?|aankh\w*|stomach|tummy|pet|belly|gut|chest|seene|breath\w*|sa+ns\w*|saa?s|airway|lungs?|body|badan|shareer|sharir|doctor|doktar|docter|hospital|aspatal|medicine|dawai?|epipen|inhaler|diagnos\w*|test(?:ed)?|report|ill|sick|bimaar?|bimar|tabiyat|tabiyet|taklif|takleef|swell\w*|sooj\w*|suj\w*|itch\w*|khujl\w*|rash\w*|welts?|blotch\w*|hives|eczema|asthma|dama|migraines?|headaches?|fog|joints?|jodo|fever|bukhar|toilet|loo|washroom|bathroom|potty|latrine|injections?|injekshan|sui|immune|immunity|acne|pimples?|muha\w*|behosh\w*|coma|ambulance|emergency|numb|sunn|vomit\w*|ulti\w*|marod\w*|cramps?|bloat\w*|gas|loose motions?|dast|chakkar|dizzy|faint\w*|die|dead|mar ja\w*|kuch (?:hota|hoti|ho jat\w*|hone lagt\w*)|tablets?|pills?|epipens?|allergist|dietitian|dietician)\b/;
+/** Words that hold something back. Without one of them, a sentence about a food is a wish or a story, and nothing is asked. */
+const holding = /\b(?:not|never|cannot|cant|dont|doesnt|wont|nahin?|mat|terrible|bad idea|careful|diet|fast|fasting|vrat|upv?aas|upvas|ekadashi|navratr\w*|religio\w*|dharm\w*|forbid\w*|kosher|halal|jhatka|nuksaa?n|bura|warna|skip|stop\w*|quit|band|chhod\w*|chhud\w*|mana|tauba|door|hazam|risk\w*|pregnan\w*|trimester|baby)\b/;
+/** A sentence that tells something about a food, in words no rule knows. Lists of phrases always miss some, so what is told and not understood is asked about. */
+function untold(message: string): Doubt | undefined {
+  const known = avoided(message);
+  if (known.allergens.length || known.untracked.length || known.leave.length || known.flesh) return;
+  const text = plain(latin(message)).replace(/tree[ -]?nuts?/g, 'tree_nut').replace(/\bnon ?veg(?:etarian)?\b/g, 'nonveg');
+  if (/\b(?:no|not|nahin?|koi|without|dont have|do not have|never had) (?:\w+ ){0,2}(?:allerg\w*|problem\w*|dikkat|issues?|parhez|restrictions?)\b|\b(?:allerg\w*|problem\w*|dikkat|issues?|parhez) (?:\w+ )?nahin?\b/.test(text)) return;
+  const parts = text.split(/[,;!\n।]+|\.(?!\d)|(?<=\?)|\b(?:but|lekin|magar|so|isliye|islie|toh|aur phir)\b/).filter(p => p.trim()), foods = parts.flatMap((part, at) => {
+    const all = part.replace(/[^\p{L}\p{N}_]+/gu, ' ').trim().split(' ').filter(Boolean), said = all.join(' ');
+    if (!foodsOf(all).length || !bareFood(all)) return [];
+    // "Bored of paneer" and "milk is fine for me" turn nothing into a limit.
+    if (permits(said) || /\b(?:bored|tired|sick|fed up) (?:of|with)\b|\b(?:bor|bore|ub|thak) (?:ho |ga)/.test(said) || /\bkoi (?:\w+ ){0,3}nahin?\b/.test(said)) return [];
+    if (body.test(said)) return foodsOf(all);
+    // "I ate prawns last year, went straight to hospital": the food in one part, and what it did in the next.
+    const next = parts[at + 1] ?? '', nextFoods = foodsOf(next.split(/[^\p{L}\p{N}_]+/u));
+    if (!wished.test(said) && !asks_.test(part.trim()) && !nextFoods.length && body.test(next) && !/\b(?:pet bhar|pet puja|bhook)\b/.test(next)) return foodsOf(all);
+    if (wished.test(said) && !/\b(?:not|nahin?|never|cant|cannot|dont)\b/.test(said) || asks_.test(part.trim())) return [];
+    if (!holding.test(said)) return [];
+    const strange = unread(said).filter(w => !foodsOf([w]).length && !eaten.test(w));
+    return strange.length && all.length > 2 ? foodsOf(all) : [];
+  });
+  return foods.length ? { foods: foods.filter((f, i) => foods.findIndex(x => x.as === f.as) === i).slice(0, 4) } : undefined;
+}
+/** Words of a menu, a meal or a person beside a food, which say nothing about a limit. */
+const eaten = /^(?:masala|curry|rice|biryani|roll|sandwich|pizza|burger|pasta|noodles?|toast|bhurji|tikka|gravy|shake|tea|chai|coffee|kheer|sweets?|dish\w*|items?|wal[aei]|north|south|indian|chinese|punjabi|spicy|teekh\w*|mild|fresh|garam|thanda|friends?|dost\w*|party|family|guests?|office|dinner|lunch|breakfast|nashta|snacks?|plates?|extra|double|wali|bhi|hi|se|ka|ki|ke|\d+|veg|cheap\w*|sast\w*|quick\w*|jaldi|healthy|protein|high|low|rich|full|half|large|regular|combo|special|small|big)$/;
+
+/** The answer to Genie's question about an unclear limit. foods: what it asked about. Any other message leaves the food out, which is the safe reading. */
+export function answered(message: string, foods: { said: string, as: string }[]): { limit: Partial<Restrictions>, open?: true, other?: true } {
+  const text = romanized(message), said = stated(text), named = mayMean(text), limits = (as: string[]): Partial<Restrictions> =>
+    ({ allergens: as.filter(a => a !== 'meat'), ...(as.includes('meat') ? { diet: 'veg' as const } : {}) });
+  // "Yes, egg", "only milk": the food they name decides. "Egg is fine, milk is not" is read by the words themselves.
+  if (said.allergens?.length || said.untracked?.length || said.diet) return { limit: { allergens: said.allergens, untracked: said.untracked, diet: said.diet } };
+  if (isRefusal(text) || !!named.length && permits(text) || /^\W*(?:no|none|nothing|nahin?|kuch nahi|koi nahi|na)\b/i.test(plain(text)) && !named.length) return { limit: {} };
+  if (named.length && text.split(/\s+/).length < 6) return { limit: limits(named.map(f => f.as)) };
+  if (!foods.length) return { limit: {}, open: true, other: true };
+  return { limit: limits(foods.map(f => f.as)), ...(isApproval(text) || agreed.test(plain(text)) ? {} : { other: true as const }) };
+}
+const agreed = /^\W*(?:yes|yeah|yep|haan?|haa|ji|sure|ok|okay|please|right|correct|bilkul|theek|sahi|leave|avoid|hata\w*)\b/;
 
 /** A limit the user explicitly raised, such as "increase my limit to 600". Repeating a higher number is not enough. */
 export function raised(message: string): number | undefined {

@@ -297,6 +297,24 @@ The candidate was frozen and not changed. Numbers in the [evaluation](EVALUATION
 | E-06 | Chinese without soy, desserts in Mumbai: another cuisine is offered and no dish | Minor | Known limit, 6 of the 8 misses of the official run |
 | E-07 | MCP: an empty batch gets 202, wrongly shaped `params` get -32603 | Minor | Known limit |
 
+The statuses above are those of `8ffb6b8`. What became of them is here.
+
+### The corrections of Stage E2 (27 December)
+
+Asked for by the owner. "Before" is `8ffb6b8`, "after" the commit of this section. Numbers in the [evaluation](EVALUATION.md#corrections-of-stage-e2). Tests: `tests/hindi-allergy.test.mjs`, `tests/restrictions.test.mjs`, `tests/restrictions-off.test.mjs`. The conversations of the last two read the cart and the orders from the database, with a model that ignores every limit, with a provider that fails and without one.
+
+| ID | Cause | Before | After | Status |
+|---|---|---|---|---|
+| E-01 | The plural of "thing" stood between the food and the allergy, and the sentence was cut there | Dairy in 3 of 5 dishes of the next search | None, through list, cart, preview and order. The genuine model was asked the same sentence once: 5 dishes, none lists dairy | **corrected** |
+| E-02 | Only a short list of words was read as a refusal. Missing were spellings ("nai", "alergic"), what a food does to somebody, "keep away from", "stopped", meat said as a list, and the Hindi words for these | Restricted food in 60 of 158 new safety cases | 28 of 158 at the first runs on unseen words, 0 of the same 158 after their causes were corrected. What may be meant and is not clear is asked about before any food is shown, and no clear answer means that it is left out | **greatly reduced, not closed**: at the last unseen run 7 of 30 still came through. A saved diet or allergy always holds |
+| E-03 | A new cuisine began a new search and dropped the amount. "Bring the budget to 500" was not read | 5 of 5 dishes above the amount after a change of cuisine | The amount stays and Genie says so. Amounts for the whole order and for one dish are kept apart | **corrected** |
+| E-04 | "Jain" was found inside "non-Jain" | A Jain limit of the speaker | No limit. "Nothing non-Jain" is still one | **corrected** |
+| E-05 | Cart changes by name, partial replacement, comparison and "show me the bill" were known in few wordings | 160 of 343 new cases without a model | 189 of 343 at the first runs, 313 of the same 343 after correction | **improved**, stays a known limit without a model |
+| E-06 | The menus have no such dish | | | Known limit, unchanged |
+| E-07 | An empty batch reached the transport, which answers 202. JSON-RPC 2.0 asks for one Invalid Request | 202 without a body | 400 with `-32600` and `id` null. The eight tools and their contracts are unchanged | **corrected**. Wrongly shaped `params` still get -32603 |
+
+**For the owner to know.** More words approve an order that is open for approval: "haan, order laga do", "I approve", "go ahead and place it", and yes with "order kar do" or "मंज़ूर है" in Hindi letters. Each is an explicit yes, the whole message has to consist of it, and a preview comes first as before. "Not bad", "theek hai" and "looks good" still order nothing.
+
 ## Part 2: everything before 9B
 
 Reconciled on 26 December. The evidence is in the linked rows and is not copied. "live" is Release 1 of 25 December (`5afe9b9`) and says nothing about the newer code.

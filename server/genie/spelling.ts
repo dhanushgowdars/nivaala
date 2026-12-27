@@ -1,19 +1,33 @@
 // Hinglish has no fixed spelling. The usual ways to write a common word become one here, so every rule needs only that one.
 // Listed are words that cannot mean anything else in a message about food. What is unclear ("na", "haa", "me") is left as it is.
 const variants: Record<string, string> = {
-  nahi: 'nhi|nhin|nahii|nahee|naheen', hai: 'h', hoon: 'hu|hun', zyada: 'jyada|zyaada|jyaada|ziyada|jada|zada', chahiye: 'chaiye|chaiyye|chahie|chahye|chiye|chahiyen', mujhe: 'mujhey|muje|mjhe', kuch: 'kch|kuchh',
+  bill: 'bil', manzoor: 'manzur|manjur|manjoor|manjoora?', band: 'bnd|bndh', indian: 'indain|indin|indiyan', dairy: 'dairry|dary|diary(?= (?:free|products?|items?))|dairi', lactose: 'lactos|laktose|laktos', intolerant: 'intolerent|intolrant|intollerant', cheese: 'chese', celiac: 'coeliac|coeliak|celiak|seliak|siliac|siliak|siliek|silieka?|siliyak', crustacean: 'crustacian|crustation|crustasean', fry: 'fraee|frai|fraai', dugna: 'dugni|duguna|duguni|dugne', combo: 'kombo|kambo|comboo', regular: 'regulaar|reguler|regulr', special: 'speshal|spesal|spacial', large: 'laarj|larj', fried: 'fraid|fraaid|fraaeed', inmein: 'inmen|inme', unmein: 'unmen|unme', final: 'fainal|finel', aakhri: 'aakhiri|akhiri|aakhree|aakhiree', schezwan: 'shejwan|shejvan|shezwan|shezvan|schezuan|szechwan|sezwan|sejwan|shejavan|shejavaan|shejvaan|shejwaan', cart: 'tokri|tokree|tokari',
+  nahi: 'nhi|nhin|nahii+|nahee|naheen|nehi|nehin|naahi|nahiin|nahn', hai: 'h', hoon: 'hu|hun', zyada: 'jyada|zyaada|jyaada|ziyada|jada|zada', chahiye: 'chaiye|chaiyye|chahie|chahye|chiye|chahiyen', mujhe: 'mujhey|muje|mjhe', kuch: 'kch|kuchh',
   kar: 'kr', karo: 'kro', kardo: 'krdo', karna: 'krna', jaldi: 'jldi|jaldee', bahut: 'bhot|bohot|bohat|bahot|bhut', theek: 'thk|theak', tak: 'tk', pehla: 'phela|pehela', pehle: 'phele|pehele', pehli: 'pheli|peheli',
   'up to': 'under or equal to|less than or equal to|equal to or (?:less than|under|below)|not exceeding|no higher than|no greater than', dedh: 'derh|dhed|dedhh', sadhe: 'saadhe|saadhey|sarhe|saarhe|saare(?= (?:teen|char|chaar|paanch|panch|chhe|saat|aath|nau) (?:sau|so))', dhai: 'dhaai|dhayi|dhaiyi|adhaai',
   dosa: 'doza|dhosa|dosaa|dossa|doosa', masala: 'masalaa|massala|masaala|msala|masla', heavy: 'hevy|hevi|haevy|heavey', light: 'lite|lyt|ligt', namkeen: 'namkin|nimkeen', vasool: 'wasool|vasul|wasul', paisa: 'paise(?= (?:vasool|wasool|vasul|wasul))',
   under: 'undr|undar|uner|udner', within: 'witin|withn|wthin', below: 'belw|bellow', vegetarian: 'vejetarian|vegitarian|vegeterian|vegetarion', veg: 'vej|vegg?ie', accha: 'acha|achha|achcha|achchha|achaa|acchha', acchi: 'achi|achhi|achchi', acche: 'ache|achhe|achche',
-  bhook: 'bhukh|bhuk|bhookh', baare: 'bare', mein: 'mei', doodh: 'dudh', ande: 'anday|andey', jhinga: 'jheenga|jhingha', haanji: 'hanji|haanjee', kaunsa: 'kaun sa|kon sa', kaunsi: 'kaun si|kon si', weather: 'vedar|wedar|veather|wheather|weathar', mausam: 'mosam|mausum|mosum', mazedaar: 'majedar|majedaar|mazedar|mazzedar', moongfali: 'm(?:oo|u)(?:ng|n|m)(?:ph|f)al+i'
+  bhook: 'bhukh|bhuk|bhookh', baare: 'bare', mein: 'mei', doodh: 'dudh', ande: 'anday|andey', jhinga: 'jheenga|jhingha', haanji: 'hanji|haanjee', kaunsa: 'kaun sa|kon sa', kaunsi: 'kaun si|kon si', weather: 'vedar|wedar|veather|wheather|weathar', mausam: 'mosam|mausum|mosum', mazedaar: 'majedar|majedaar|mazedar|mazzedar', allergy: 'al+erg(?:i|ie|ee|yy)|alerg(?:y)|[ae]l+[ae]r[gj]y|[ae]l+[ae]rji', allergic: 'al+erg(?:ik|ick|ec)|alergic|al+argic|[ae]l+[ae]rjic', bina: 'bagair|baghair|bagher|bagaer|binaa', gluten: 'glut[aio]n|glooten', moongfali: 'm(?:oo|u)(?:ng|n|m)(?:ph|f)al+i'
 };
 const lists = Object.entries(variants).map(([word, list]) => [word, new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, 'giu')] as const);
 export const respell = (text: string) => lists.reduce((t, [word, pattern]) => t.replace(pattern, word), text)
   // "Mithai chhod ke dikhao", "doodh wale hata kar batao": all but those are to be shown. In "isko hata ke woh daal do" a dish is exchanged.
   .replace(/(?<![\p{L}\p{N}])(?:(?:hata|nikal|chhod|chod) ?(?:ke|kar|kr)|(?:avoid|skip|exclude) ?(?:kar ke|karke|kar|krke))(?= (?:[\p{L}\p{N}]+ ){0,4}(?:dikha|bata|suggest|options|chahiye))/giu, 'ke alawa')
+  // "Anda nai chahiye" turns the egg down. "Kuch nai dish" is a new dish, so only the word in front of a verb or at the end is a no.
+  .replace(/(?<=[\p{L}\p{N}] )(?<!(?:^|[^\p{L}])(?:kuch|koi|ek|bilkul|aur|ye|yeh|sab) )nai(?= (?:chahiye|kha\w*|chaleg\w*|chalt\w*|hai|ho|hona|hoga|de|do|dena|d[ae]+l\w*|dikha\w*|pasand|le|lena|leta|leti|kar\w*|pach\w*|sak\w*|rakh\w*)(?![\p{L}\p{N}])|\s*(?:$|[,.;!?]))/giu, 'nahi')
   // "40 minute se pehle" is a time and not the first of the list.
   .replace(/(\d ?(?:min\w*|ghant\w*|hours?)) se pehle(?![\p{L}\p{N}])/giu, '$1 se kam')
+  // "Daane nikal aate hain" is a rash, and takes nothing out of a cart.
+  .replace(/(?<![\p{L}])(?:lal |laal )?(?:daa?ne|chakatt?e|rash(?:es)?|phunsi\w*|pimples?) (?:nikal|nikl|ho|pad|aa)(?: (?:aa|ja|gay|jaat)\w*|\w*)/giu, 'rash')
+  .replace(/(?<![\p{L}])(paani|pani|bhel|sev|dahi) (?:poor[aei]|pur[ae])(?![\p{L}])/giu, '$1 puri')
+  // An allergy is an allergy however it is typed: "allrgy", "alergee", "elarji".
+  .replace(/(?<![\p{L}])(?!all?erg(?:y|ic|ies|en|ens|ist)(?![\p{L}]))(?:a|e)l+[aei]?r+[aei]?(?:g|j)(?:y|i|ee|ie|e|ey|iy[ao])(?![\p{L}])/giu, 'allergy')
+  .replace(/(?<![\p{L}])(?!all?ergic(?![\p{L}]))(?:a|e)l+[aei]?r+[aei]?(?:g|j)(?:ic|ik|ick|c|k)(?![\p{L}])/giu, 'allergic')
+  // "Chilli chicken ke bina weekend poora nahi hota" asks for it.
+  .replace(/(?<![\p{L}])ke (?:bina|bagair) (?:[\p{L}]+ ){0,3}?(?:pura|poora|puri|adhur\w*|maz[ae]\w*|guzar\w*)(?: (?:nahi|nahin|nhi|lag\w*|hota|hoti|h|hai|aata|rehta|rahta))*(?![\p{L}])/giu, 'chahiye')
+  .replace(/(?<![\p{L}])ni(?= (?:h|hai|hota|hoti|hote|hoga|hogi|ho|chal\w*|kha\w*|pach\w*|chahiye|chaiye|karna|karo|lena|le|de|dena|raha|rahi)(?![\p{L}]))/giu, 'nahi')
+  // "Let's do north indian" is no two of anything.
+  .replace(/(?<![\p{L}])(let'?s|let us|should we|shall we|can we|we could|how about we) do(?= (?!(?:plates?|portions?)(?![\p{L}])))/giu, '$1 have')
   // After an amount "mai" is "mein", as in "300 mai". Elsewhere it is "I".
   .replace(/(\d(?: ?(?:rs|rupaye|rupees?|rupay|₹))?) mai(?![\p{L}\p{N}])/giu, '$1 mein');
 

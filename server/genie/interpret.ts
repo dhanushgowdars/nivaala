@@ -1,7 +1,7 @@
 import { feelings, feelsLike, type Feel, type Suit } from '../commerce/taxonomy.js';
 import type { Order } from './choice.js';
 import { joinPairs, type Food, type Lexicon, type Notion } from './lexicon.js';
-import { someHeat } from './craving.js';
+import { forToday, someHeat } from './craving.js';
 import { ranking, unread } from './understand.js';
 import { plain } from './spelling.js';
 
@@ -108,7 +108,7 @@ export function kinOf(foods: Food[], lexicon: Lexicon): Food[][] {
 export const unrelated = (a: Food[], b: Food[]) => a.length > 0 && b.length > 0 && only(a, b).length < Math.min(a.length, b.length) / 3;
 
 export function interpret(message: string, lexicon: Lexicon): Frame {
-  const { now, before: earlier, refused } = revised(message), last = read(now, lexicon), old = earlier ? read(earlier, lexicon) : undefined;
+  const { now, before: earlier, refused } = revised(forToday(message)), last = read(now, lexicon), old = earlier ? read(earlier, lexicon) : undefined;
   if (!old) return last;
   if (refused) {
     const foods = old.wants.flatMap(w => w.dish ? [w.dish] : []), kinds = old.wants.flatMap(w => w.families ?? (w.category ? lexicon.familiesOf(w.category) : []));

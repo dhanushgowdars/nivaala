@@ -1,6 +1,6 @@
 import { foodOf, isOf, kindOf, rolesOf, suitsAll, type Role, type Suit } from '../commerce/taxonomy.js';
 import { includesWords, words } from '../commerce/text.js';
-import { onlyKind, someHeat, wants, wantsHeat } from './craving.js';
+import { forToday, onlyKind, someHeat, wants, wantsHeat } from './craving.js';
 import { mealSaid } from './daytime.js';
 import type { Dish, Restrictions } from './types.js';
 import { digits } from './spelling.js';
@@ -34,7 +34,7 @@ const group = / (?:meals?|lunch|dinner|breakfast|food|khan[ae]|khaana|nashta) /;
 /** Words for the occasion. They name no food. */
 const occasion = /\b(?:family|parivaar|friends?|dost\w*|party|office|team|guests?|mehman\w*|parents|kids|weekend|date|night|tonight|today|aaj|raat|dopahar|combos?|combinations?|complete|full|proper|whole|entire|poor[ae]|pur[ae]|(?<!\b(?:pani|paani|bhel|sev|dahi|masala|aloo) )p(?:oo|u)ri|balanced|course|main|sides?|starters?|desserts?|sweets?|meetha|build|plan|create|design|together|put|set|deal|box|meals?|lunch|dinner|breakfast|khan[ae]|khaana|person|people|log\w*|good|nice|best|bana\w*|make|filling|heavy|hearty|within|budget|indian|south|north|chinese|healthy|seafood|combin(?:e|ed|ing)|mil(?:a|akar|ake|a ?kar|a ?ke)|jod\w*|mix\w*|bata\w*|suggest\w*|recommend\w*|dono|both|cuisines?|taraf|tarah|kitchens?|restaurants?|courses?|teen|three|total|kul|our|their|hamar[aei]|liye|prati|vyakti|bande|heads?|per|each|only|sirf|keval|just|single|one)\b/g;
 const cuisines = ['south indian', 'north indian', 'chinese', 'healthy', 'seafood'];
-export const mildly = (message: string) => !someHeat(message) && / (?:(?:not|less|isnt|dont|no|kam|zyada|bahut|without) (?:too |very |so |that |want |zyada )*(?:spicy|teekh\w*|tikh\w*)(?: (?:nahi|nahin|mat|na))?|mild|(?:spicy|teekh\w*|tikh\w*) (?:nahi|nahin|mat|na|kam)) /.test(spaced(message)) && !/ (?:zyada|bahut) (?:spicy|teekh\w*|tikh\w*) (?!nahi|nahin|mat|na)/.test(spaced(message));
+export const mildly = (said: string, message = forToday(said)) => !someHeat(message) && / (?:(?:not|less|isnt|dont|no|kam|zyada|bahut|without) (?:too |very |so |that |want |zyada )*(?:spicy|teekh\w*|tikh\w*)(?: (?:nahi|nahin|mat|na))?|mild|(?:spicy|teekh\w*|tikh\w*) (?:nahi|nahin|mat|na|kam)) /.test(spaced(message)) && !/ (?:zyada|bahut) (?:spicy|teekh\w*|tikh\w*) (?!nahi|nahin|mat|na)/.test(spaced(message));
 
 export const cuisinesSaid = (message: string) => cuisines.filter(c => spaced(message).includes(` ${c} `));
 export const sweetSaid = (message: string) => / (?:no|without|skip|avoid|forget|except|bina) (?:any |a |the )?(?:desserts?|sweets?|meeth[aei]|mithai) | (?:desserts?|sweets?|meeth[aei]|mithai) (?:nahi|nahin|mat|rehne|chhod\w*|chodo) /.test(spaced(message)) ? 'no' as const

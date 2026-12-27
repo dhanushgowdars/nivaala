@@ -258,12 +258,13 @@ Written on 27 December after the [final evaluation](EVALUATION.md#final-evaluati
 
 | Before it starts | State |
 |---|---|
-| E-01 decided, and if corrected: green CI on the new commit, and the official intents with allergies run again or the change accepted without it | **open** |
+| E-01 corrected in [Stage E2](FINAL_ACCEPTANCE_REGISTER.md#the-corrections-of-stage-e2-27-december) | done, with tests and one request to the genuine model. The official 40 were not run again |
+| E-02 accepted as a known limit, or not | **open**, the owner decides |
 | Owner's acceptance of the candidate | done for `8ffb6b8`, a new commit needs a short look |
-| CI on the branch | green for `8ffb6b8`: 640 server tests, 194 in Chrome |
+| CI on the branch | was green for `8ffb6b8`: 640 server tests, 194 in Chrome. Has to be green for the commit that is released |
 | Migrations 0009 to 0015 | rehearsed on copies of production, not applied |
 | PostgreSQL 18 on 127.0.0.1:56990 for the backup | `.local/stage-e/pg`, running since Stage E. After a restart of the computer start it again: `& 'C:\Program Files\PostgreSQL\18\bin\postgres.exe' -D .local/stage-e/pg -p 56990 -h 127.0.0.1` |
-| Requests to the model | 57 of 100 left at 15:04 IST, one comes back about every 14 minutes. Keep 10 for step 6 |
+| Requests to the model | 58 of 100 left at 16:14 IST, one comes back about every 14 minutes. Keep 10 for step 6 |
 
 - **Step 1**, the password, can wait until after step 7. Not between 3 and 6.
 - **Step 2:** title `Release 2: Genie, groups, plans and corrections`. The text in `.local/stage-c1/pr-body.md` still fits.

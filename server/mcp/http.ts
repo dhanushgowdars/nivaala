@@ -55,6 +55,8 @@ export function mcpRoutes(db?: NodePgDatabase, env: NodeJS.ProcessEnv = process.
   router.post('/', express.json({ limit: '64kb', strict: false }), async (req, res) => {
     if (!db) return fail(res, 503, 'Service unavailable');
     if (!req.is('application/json')) return fail(res, 415, 'Expected application/json');
+    // JSON-RPC 2.0: a batch of nothing is no request.
+    if (Array.isArray(req.body) && !req.body.length) return fail(res, 400, 'Invalid Request', -32600);
     const server = commerceServer(db, res.locals.owner, res.locals.requestId, res.locals.genie);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined, enableJsonResponse: true
