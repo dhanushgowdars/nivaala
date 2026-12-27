@@ -315,6 +315,23 @@ Asked for by the owner. "Before" is `8ffb6b8`, "after" the commit of this sectio
 
 **For the owner to know.** More words approve an order that is open for approval: "haan, order laga do", "I approve", "go ahead and place it", and yes with "order kar do" or "मंज़ूर है" in Hindi letters. Each is an explicit yes, the whole message has to consist of it, and a preview comes first as before. "Not bad", "theek hai" and "looks good" still order nothing.
 
+### Release 2 in production, Stage F (27 December)
+
+Live since 18:20 IST: `38a2462`, tag `release-2`, content of `0346f20`. The owner accepted Stage E3 with its rest and approved the migrations and the merge. [Every step and result](RELEASE.md#release-2-as-it-went-27-december).
+
+| Seen in production | State |
+|---|---|
+| Accounts, isolation, search, menu, cart, checkout, receipt | live |
+| Diet, peanut and budget refused by the server. Second approval above ₹2,000 on the site and over MCP | live |
+| `/mcp`: eight tools, 401, 403, a personal key | live |
+| Genie with GPT-OSS 120B in English, Hindi and Hinglish: 6 requests, the allergy kept in each | live, a few sentences only |
+| Meal Planner, two kitchens with one approval, a group with a guest and a message | live |
+| Preference memory off, on and cleared. That it moves food was not looked at | live, switch only |
+| Tracking to delivered. Tool steps one by one, text in one go | live |
+| Seven pages on a desktop and a phone size in Chrome | live. Real phones: open |
+| **Change of the database password, second time** | **open. By the owner, before the final submission** |
+| An always-on instance until 31 January | open. The owner's decision. The first request after a pause took 28.6 s |
+
 ### The final safety gate, Stage E3 (27 December)
 
 Asked for by the owner for what was left of E-02. "Before" is `81b6e64`. Numbers and how to read them: [evaluation](EVALUATION.md#final-safety-gate-stage-e3).

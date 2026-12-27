@@ -1,0 +1,101 @@
+{
+ "stage": "F",
+ "release": "release-2",
+ "commit": "38a24625c5c10b2c576482f95451eed0a2793ba7",
+ "candidate": "0346f20fa4016a51d2f2a2afd90be53932829adc",
+ "live_at_ist": "2026-12-27T18:20",
+ "url": "https://nivaala-ojmd.onrender.com",
+ "ci": {
+  "postgres_passed": 665,
+  "unit_passed": 255,
+  "browser_passed": 194,
+  "failed": 0
+ },
+ "migrations": {
+  "applied": 16,
+  "new": [
+   "0009",
+   "0010",
+   "0011",
+   "0012",
+   "0013",
+   "0014",
+   "0015"
+  ],
+  "old_rows_changed": 0
+ },
+ "mcp_smoke": "passed, 8 tools",
+ "rest_journey": {
+  "passed": 12,
+  "failed": 0
+ },
+ "chrome_pages": {
+  "passed": 14,
+  "failed": 0,
+  "widths": [
+   1360,
+   375
+  ]
+ },
+ "genuine_model": {
+  "model": "openai/gpt-oss-120b",
+  "provider_attempts": 6,
+  "allowed": 10,
+  "failures": 0,
+  "turns": [
+   {
+    "message": "मुझे मूंगफली से एलर्जी है, 300 रुपये तक कुछ तीखा खाना दिखाओ",
+    "reply": "Yeh mila:\n1. Pav Bhaji (Special), Urban Junction 109: ₹138, spice 3/5, lagbhag 35 minute\n2. Mysore Masala Dosa (Regular), Sweet Corner 85: ₹272, spice 4/5, lagbhag 20 minute\n3. Veg Manchurian (Large), Royal Co 19: ₹286, spice 4/5, lagbhag 34 minute\n4. Kadai Paneer (Regular), Tadka Cafe 73: ₹272, spice 4/5, lagbhag 28 minute\n5. Veg Hakka Noodles (Combo), Urban Point 115: ₹272, spice 3/5, lagbhag 56 minute\nCheck kiya: veg, peanut listed nahi, ₹300 tak.\nKaunsa chahiye?\n\nBengaluru mein abhi shaam ke snacks ka time hai, isliye Pav Bhaji (Special) aur Veg Manchurian (Large) ko thoda upar rakha.",
+    "provider_attempts": 1,
+    "ms": 5758,
+    "order": null
+   },
+   {
+    "message": "Teekhi biryani dikhao 400 ke andar, moongfali bilkul nahi",
+    "reply": "Yeh mila:\n1. Hyderabadi Chicken Biryani (Combo), Tiffin Express 76: ₹286, spice 5/5, lagbhag 24 minute\n2. Paneer Biryani, Royal Corner 4: ₹286, spice 4/5, lagbhag 29 minute\n3. Veg Dum Biryani (Combo), Masala Point 100: ₹286, spice 4/5, lagbhag 25 minute\n4. Hyderabadi Chicken Biryani (Combo), Urban Express 28: ₹272, spice 5/5, lagbhag 37 minute\nCheck kiya: peanut listed nahi, ₹400 tak.\nKaunsa chahiye?",
+    "provider_attempts": 1,
+    "ms": 1528,
+    "order": null
+   },
+   {
+    "message": "I am allergic to peanuts. Find me something spicy and filling under 300 for tonight",
+    "reply": "Here are spicy, filling veg dishes under ₹300 (no peanuts listed):\n\n- **Kadai Paneer (Regular)** – Tadka Cafe 73 – ₹272 – spice 4  \n- **Veg Hakka Noodles (Combo)** – Urban Point 115 – ₹272 – spice 3  \n- **Schezwan Fried Rice** – Royal Co 19 – ₹286 – spice 5  \n- **Chole Bhature (Special)** – Dosa Co 25 – ₹272 – spice 4  \n\nPick any you like!\n\nIt is evening snack time in Bengaluru, so I put Veg Hakka Noodles (Combo) a little higher.",
+    "provider_attempts": 2,
+    "ms": 2389,
+    "order": null
+   },
+   {
+    "message": "Add the first one and show me the preview",
+    "reply": "Order preview\n1 × Kadai Paneer (Regular): ₹272\nFrom Tadka Cafe 73 to Bengaluru, about 28 minutes from the city centre\nTotal ₹272\nNone of these dishes list peanut.\nNothing is ordered yet. Reply \"yes\" or \"haan\" to place this order. Asking for a change cancels this preview.",
+    "provider_attempts": 0,
+    "ms": 819,
+    "order": null
+   },
+   {
+    "message": "looks good",
+    "reply": "Nothing is ordered yet. Shall I place this order from Tadka Cafe 73 for ₹272? Reply \"yes\" to order, or tell me what to change.",
+    "provider_attempts": 0,
+    "ms": 645,
+    "order": null
+   },
+   {
+    "message": "yes",
+    "reply": "Your simulated order is placed. 1 × Kadai Paneer (Regular) (₹272). Total ₹272. It should take about 28 minutes. Ask me to track it any time.",
+    "provider_attempts": 0,
+    "ms": 490,
+    "order": "PLACED"
+   },
+   {
+    "message": "Something comforting and mild for a tired evening, under 350, and tell me why it suits",
+    "provider_attempts": 2,
+    "ms": 2713,
+    "streamed": true
+   }
+  ]
+ },
+ "not_repeated": [
+  "official 40",
+  "safety sets",
+  "browser suite"
+ ]
+}

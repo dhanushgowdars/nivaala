@@ -214,7 +214,7 @@ The list for every release. Ticked is what was done this time:
 <a id="the-next-release-migrations-0009-to-0012"></a>
 ## The next release: migrations 0009 to 0015
 
-**Rehearsed on 27 December on copies of production. Not applied to Neon.** Neon was read in one READ ONLY transaction at 08:21 IST and dumped from the same snapshot. The restored copy has the same rows in all 16 tables (62 orders, 292 people), columns, indexes and migrations. Two CHECK texts differ by brackets only, because PostgreSQL 18 writes them differently. The dump lies outside Git.
+**Applied to production on 27 December at 18:10 IST**, [result](#release-2-as-it-went-27-december). The notes below were written before that. Rehearsed the same morning on copies: Neon was read in one READ ONLY transaction at 08:21 IST and dumped from the same snapshot. The restored copy has the same rows in all 16 tables (62 orders, 292 people), columns, indexes and migrations. Two CHECK texts differ by brackets only, because PostgreSQL 18 writes them differently. The dump lies outside Git.
 
 | Checked on the copies | Result |
 |---|---|
@@ -252,9 +252,39 @@ Going back after 0013: the code of Release 1 still writes valid orders, because 
 
 **Order for the release: 0009, 0010, 0011, 0012, 0013, 0014, 0015, then the code.** One run of the migrator applies all seven in that order.
 
+## Release 2, as it went (27 December)
+
+**Live since 18:20 IST: `38a2462`, tag `release-2`**, the merge of the approved candidate `0346f20` without any difference in content. Numbers: [evidence](evidence/stage-f-release-2.json).
+
+| Step | Result |
+|---|---|
+| CI | `0346f20`: green twice, on the push and on [pull request 2](https://github.com/dhanushgowdars/nivaala/pull/2). `38a2462` on `main`: green |
+| Backup, 18:05 | Dump outside Git, restored on this computer: 17 tables row for row the same. Two CHECK texts differ by brackets only |
+| Rehearsal on that copy | 0009 to 0015 applied, no old row changed, a second run changed nothing |
+| Before the migrations | Production was still exactly the backup: tables, columns, indexes, constraints, no open transaction |
+| Migrations, 18:10 | 16 of 16, each with the hash of its file. No old row changed, a second run changed nothing, the schema is that of the rehearsed copy. Release 1 stayed at 200 |
+| Deployment | Merged 18:11, live 18:20. Every `/health` answer in between was 200 |
+| `smoke-mcp.mjs` | Passed: eight tools, 401 without a token, ₹272 with one approval, ₹3,430 with two, changed cart and a foreign person refused |
+| REST journey, no model | 12 of 12: accounts, isolation, diet, peanut and budget refused in the cart, old preview refused, one order for a repeated approval, second approval at ₹3,087, planner and two kitchens with one approval, group with a guest, memory, a personal key that stops when removed, 403 from a foreign origin, tracking from placed to delivered in 90 s |
+| Chrome | 7 pages each at 1360 and 375 px, one of them an order by hand. No script error, no 5xx, nothing wider than the screen |
+| Genuine model | 6 requests of 10 allowed, none failed. English, Hindi and Hinglish kept the peanut allergy. "Looks good" ordered nothing, "yes" ordered once |
+| Streaming | Tool steps arrive one by one. The text still comes in one go after the model has finished, as in Release 1 |
+| Old production data | After all of it, every row of the backup is unchanged. New are 20 test users and 11 simulated orders, among them one group and one plan |
+
+**Seen, not blocking:** a question in Hindi letters was answered in Hinglish. The official 40, the safety sets and the browser suite were not repeated in production.
+
+**Open, by the owner, before the final submission: change the database password once more**, with [these steps](#rotating-the-database-password). `DATABASE_URL_UNPOOLED` in the local `.env` has to be a whole address, not the password alone.
+
+### Going back from Release 2
+
+1. Render, the service, **Events**, the deploy of `5afe9b9` **made on 27 December**, **Rollback**. A rollback brings back the settings of that deploy too, so an older one carries a database password that is refused. After the next change of the password this deploy is too old as well: then use **Manual Deploy**, a specific commit, `5afe9b9`, which takes the present settings.
+2. The migrations stay. The backup is only for damaged data and loses everything written since.
+3. Check `/health` for the commit, `/ready` for 200, and place one order.
+4. A rollback switches automatic deploys off. Switch them on again in **Settings** before the next merge.
+
 ## The final release, exact commands
 
-Written on 27 December after the [final evaluation](EVALUATION.md#final-evaluation-stage-e). **None of this was run.** It is the [baseline release](#the-baseline-release-exact-commands) below with these differences. Every step waits for its own approval.
+Written on 27 December after the [final evaluation](EVALUATION.md#final-evaluation-stage-e). **Run the same evening:** [what came out](#release-2-as-it-went-27-december). It is the [baseline release](#the-baseline-release-exact-commands) below with these differences. Every step waits for its own approval.
 
 | Before it starts | State |
 |---|---|
@@ -262,7 +292,7 @@ Written on 27 December after the [final evaluation](EVALUATION.md#final-evaluati
 | E-02 | reduced to a small rest in the [final safety gate](FINAL_ACCEPTANCE_REGISTER.md#the-final-safety-gate-stage-e3-27-december). **Open:** the owner accepts that rest, and needless questions now and then |
 | Owner's acceptance of the candidate | done for `8ffb6b8`, a new commit needs a short look |
 | CI on the branch | was green for `8ffb6b8`: 640 server tests, 194 in Chrome. Has to be green for the commit that is released |
-| Migrations 0009 to 0015 | rehearsed on copies of production, not applied |
+| Migrations 0009 to 0015 | applied at 18:10 IST |
 | PostgreSQL 18 on 127.0.0.1:56990 for the backup | `.local/stage-e/pg`, running since Stage E. After a restart of the computer start it again: `& 'C:\Program Files\PostgreSQL\18\bin\postgres.exe' -D .local/stage-e/pg -p 56990 -h 127.0.0.1` |
 | Requests to the model | 58 of 100 left at 16:14 IST, one comes back about every 14 minutes. Keep 10 for step 6 |
 
@@ -290,7 +320,7 @@ Looked at from outside on 27 December: at 14:51 IST the first answer took 17.7 s
 
 ## The baseline release, exact commands
 
-Prepared on 27 December in Stage C1. **None of this was run.** PowerShell, in the project folder. Every step waits for its own approval, and a step that fails stops the release. Live now: `5afe9b9`, tag `release-1`, migrations 0000 to 0008. No new setting on Render, no new package.
+Prepared on 27 December in Stage C1, and used for Release 2 with the differences above. PowerShell, in the project folder. Every step waits for its own approval, and a step that fails stops the release. Live now: `5afe9b9`, tag `release-1`, migrations 0000 to 0008. No new setting on Render, no new package.
 
 **1. The password of the database.** [The steps](#rotating-the-database-password), by the developer. First, because everything after it then proves the new password, and because it must not fall between 4 and 5. It can also wait until after step 7.
 

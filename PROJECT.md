@@ -4,7 +4,7 @@ New session: [HANDOFF](docs/HANDOFF.md) has the state, the next steps and what m
 
 ## Current checkpoint · 27 December 2026 IST
 
-**Release 1 is live since 25 December: `5afe9b9`, tag `release-1`, checked in production.** P7 was built on branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
+**Release 2 is live since 27 December, 18:20 IST: `38a2462`, tag `release-2`, [checked in production](docs/RELEASE.md#release-2-as-it-went-27-december).** Open before the submission: the database password, by the owner. Release 1 went live on 25 December: `5afe9b9`, tag `release-1`. P7 was built on branch `p7-web`, from verified baseline `b216713`. Design: Prototype A with plain rectangular photos, see [DESIGN](docs/DESIGN.md).
 
 - [x] P7.1 A limit said in chat holds in browsing, cart, preview, approval and MCP (`order_limits`, migration 0006).
 - [x] P7.2 Guest visits, access keys, dish comparison, live order events, security headers.
