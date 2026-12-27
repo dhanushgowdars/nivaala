@@ -234,6 +234,9 @@ function untold(message: string, known: Avoided, diet: boolean): Doubt | undefin
     // "Show me paneer and egg dishes": the wish reaches over the "and".
     if (!unknown && at && wishes(parts[at - 1]!) && !predicate.test(p.all.slice(p.all.findIndex(w => eatables([w]).length) + 1).join(' '))) return odd(parts[at + 1]) && parts[at + 1]!.but ? foods : [];
     if (back && !other) return [];
+    // "Gold noodles": a dish by its name, whatever stands in front of it. What is said against a dish comes behind it.
+    const last = p.all.map(w => eatables([w]).length > 0).lastIndexOf(true);
+    if (foods.every(f => isDish(f.said)) && last === p.all.length - 1 && !about(p.said) && !odd(parts[at + 1]) && !odd(parts[at - 1])) return [];
     return unknown || odd(parts[at + 1]) || odd(parts[at - 1]) ? foods.filter(f => other || !asked.has(f.as)) : [];
   });
   return doubts.length ? { foods: doubts.filter((f, i) => doubts.findIndex(x => x.as === f.as) === i).slice(0, 4) } : undefined;
