@@ -4,7 +4,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { accounts } from '../auth/service.js';
 import { acknowledges, isApproval } from '../genie/consent.js';
 import { conversationStore } from '../genie/conversations.js';
-import { takeTurn, turnCalls } from '../genie/controller.js';
+import { takeTurn, turnCalls, type Pace } from '../genie/controller.js';
 import { configured } from '../genie/provider.mjs';
 import { sealer, type Sealer } from '../genie/seal.js';
 import { report } from '../log.js';
@@ -83,7 +83,7 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock
   };
   if (db && wrong.length) console.error(JSON.stringify({ level: 'error', event: 'assistant_settings', problems: wrong }));
   /** Providers that just refused for quota or access, so later messages do not wait for them again. */
-  const resting = new Map<string, number>();
+  const resting = new Map<string, number>(), paces = new Map<string, Pace>();
   // Fewer requests in one turn than the code would make, for a check with a fixed number of them. Retries count.
   const attempts = Math.min(turnCalls, Math.max(1, Number(env.AI_TURN_CALLS?.trim()) || turnCalls));
   const recent = new Map<string, number>();
@@ -130,7 +130,7 @@ export function chatRoutes(db?: NodePgDatabase, { env = process.env, send, clock
     const { run } = started;
     stream?.event({ type: 'turn', conversation_id: run.id, turn_id });
     try {
-      const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, unsure, run, store, seals, models, resting, attempts, send, clock, weather, requestId: res.locals.requestId,
+      const result = await takeTurn({ db: db!, userId, turnId: turn_id, message, unsure, run, store, seals, models, resting, paces, attempts, send, clock, weather, requestId: res.locals.requestId,
         endpoint: `http://127.0.0.1:${req.socket.localPort}/mcp`, spend: async (provider, most) => {
           const limits = fair.get(provider)!, count = res.locals.guest ? byNetwork(client(req.ip), limits.share) : () => {};
           if (!count) return 'share';

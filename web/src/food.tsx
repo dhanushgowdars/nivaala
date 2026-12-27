@@ -90,11 +90,11 @@ function Picker({ food }: { food: Food }) {
     {added > 0 && cart && <div className="dfoot"><span><Icon name="check" size={20} /><b>{plural(added, food.name + ' is', food.name + ' are')} in your order</b></span><Link className="btn deep" to="/checkout" onClick={ui.close}>Check the order, {inr(cart.total)}</Link></div>}</>}</Dialog>;
 }
 
-export const DishRow = ({ dish, children, more }: { dish: Dish, children?: ReactNode, more?: ReactNode }) => <article className="row">
+export const DishRow = ({ dish, children, more, act }: { dish: Dish, children?: ReactNode, more?: ReactNode, /** In place of adding it. */ act?: ReactNode }) => <article className="row">
   <Link to={dishLink(dish)} tabIndex={-1} aria-hidden="true"><Photo name={dish.name} sizes="112px" /></Link>
   <div><h3><Link to={dishLink(dish)}>{dish.name}</Link></h3><By id={dish.restaurant_id} name={dish.restaurant} size={24} />
     <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" />{children}</p><Lists dish={dish} /></div>
-  <Stepper dish={dish} small />{more}</article>;
+  {act ?? <Stepper dish={dish} small />}{more}</article>;
 
 /** Only what answers the request, from the same facts the server checked. The parts open on request. */
 export function Why({ dish, asked, group, open, before }: { dish: Dish, asked?: Asked, group?: Dish[], open?: boolean, before?: Dish }) {

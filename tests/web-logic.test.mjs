@@ -130,12 +130,19 @@ test('words in another script are noticed, and Hinglish in Latin letters is not'
 });
 test('a reply is read out in short whole pieces, with amounts as people say them', () => {
   assert.equal(spoken('2 × Masala Dosa, ₹1,240.50. **Total** ₹95'), '2 Masala Dosa, 1,240.50 rupees. Total 95 rupees');
-  assert.deepEqual(pieces('Here is what I found:\n1. Masala Dosa: ₹95. It is mild.\nWhich one?'), ['Here is what I found:', '1.', 'Masala Dosa: 95 rupees.', 'It is mild.', 'Which one?']);
+  assert.deepEqual(pieces('Here is what I found:\n1. Masala Dosa: ₹95. It is mild.\nWhich one?'), ['Here is what I found: Masala Dosa: 95 rupees. It is mild. Which one?']);
+  // The two replies of the owner's test that were heard as a heading only: the dish and its price are in the same breath as the heading.
+  assert.deepEqual(pieces('Here is what I found:\n1. Mysore Masala Dosa, Chaat Darbar 34: ₹184, spice 5/5, about 27 minutes\nChecked: veg, no peanut listed, under ₹300 each, within 30 minutes, cheapest first.\nShall I add it?'),
+    ['Here is what I found: Mysore Masala Dosa, Chaat Darbar 34: 184 rupees, spice 5 of 5, about 27 minutes.', 'Checked: veg, no peanut listed, under 300 rupees each, within 30 minutes, cheapest first. Shall I add it?']);
+  assert.deepEqual(pieces('Here’s a milder option:\n\n- **Masala Dosa (Special)** – Chaat Darbar 34 – ₹184, ~27 min.\n\nAdd it?'), ['Here’s a milder option: Masala Dosa (Special), Chaat Darbar 34, 184 rupees, about 27 min. Add it?']);
+  assert.match(pieces('Two:\n1. Idli, ₹90\n2. Vada, ₹95')[0], /^Two: 1: Idli, 90 rupees\. 2: Vada, 95 rupees\.$/);
+  assert.equal(spoken('₹150–₹200, 20 – 25 min'), '150 rupees to 200 rupees, 20 to 25 min');
   assert.equal(spoken('Udupi Corner: ₹170, spice 2/5, up to ₹300.'), 'Udupi Corner: 170 rupees, spice 2 of 5, up to 300 rupees.');
   const long = Array.from({ length: 60 }, (_, i) => `Sentence number ${i} is about a dish that has quite a long name and costs ₹${i}.`).join(' '), all = pieces(long);
   assert.ok(all.every(p => p.length <= 180) && all.join('').length <= 1500);
   assert.match(all.at(-1), /rupees\.$/, 'it ends with a whole sentence');
-  assert.equal(pieces('a'.repeat(400)).join('').length, 400, 'a word that is too long is not lost');
+  assert.match(pieces(long + ' Which one?').at(-1), /Which one\?$/, 'the question is still asked');
+  assert.equal(pieces('a'.repeat(400)).join(''), 'a'.repeat(400) + '.', 'a word that is too long is not lost');
   assert.deepEqual(pieces(' \n '), []);
 });
 test('the meal on the home page follows the hour in the city and not the clock of the device', () => {

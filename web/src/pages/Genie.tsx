@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Scene } from '../art.tsx';
 import { api, type Conversation, type Dish, type Reply, type Tradeoff } from '../api.ts';
@@ -182,9 +182,9 @@ const SHOWN = 3;
 /** Answers whose other dishes were asked for. */
 const opened = new Set<string>();
 /** A narrow panel gets one line per dish: small photo, facts, one reason and Add. */
-function Compact({ dish, asked, group, first, before }: { dish: Dish, asked?: Asked, group: Dish[], first?: boolean, before?: Dish }) {
+function Compact({ dish, asked, group, first, before, act }: { dish: Dish, asked?: Asked, group: Dish[], first?: boolean, before?: Dish, act?: ReactNode }) {
   return <article className={'cp' + (first ? ' first' : '')}><Link to={dishLink(dish)} tabIndex={-1} aria-hidden="true"><Photo name={dish.name} sizes="72px" /></Link><div><h3><Link to={dishLink(dish)}>{dish.name}</Link></h3><By id={dish.restaurant_id} name={dish.restaurant} size={24} /></div>
-    <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" /></p><Lists dish={dish} /><Stepper dish={dish} small />{first && <Why dish={dish} asked={asked} group={group} before={before} />}</article>;
+    <p className="facts"><DietMark type={dish.veg_type} /><b>{inr(dish.price)}</b><Minutes of={dish.minutes} /><Rating of={dish.rating} what="Dish rated" /></p><Lists dish={dish} />{act ?? <Stepper dish={dish} small />}{first && <Why dish={dish} asked={asked} group={group} before={before} />}</article>;
 }
 
 /** Answers whose comparison is open, so it is still open after a look at one of its dishes. */
@@ -202,6 +202,9 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
   const group = r.options ?? [], shown = all ? group : group.slice(0, SHOWN), [first, ...rest] = shown;
   const summary = last && r.kind === 'cart' && !r.awaiting_approval && !!cart?.items.length;
   const asked = askedFor(r), before = change.test(turn.message) ? previous : undefined;
+  // Offered in place of a dish of the cart: the button exchanges exactly that, through the same question, and never adds it beside the old one.
+  const x = r.exchange, instead = (d: Dish) => !x ? undefined : !last || !cart?.items.some(i => i.dish_id === x.dish_id) ? <Link className="link" to={dishLink(d)}>See the dish</Link>
+    : <button type="button" className="add" disabled={working} aria-label={`Replace ${x.quantity} × ${x.name} with ${x.quantity} × ${d.name}`} onClick={() => ask(group.length === 1 ? 'yes' : `option ${group.indexOf(d) + 1}`)}><Icon name="repeat" size={16} />Replace {x.quantity}</button>;
   const offer = (list: (readonly [string, string])[]) => <div className="next">{list.map(([name, words]) => <button key={name} disabled={working} onClick={() => ask(words)}>{name}</button>)}</div>;
   // The cards show the dishes, "Why this fits" shows what was checked and the bill shows the order, so none of it is repeated as text.
   const said = [first && r.memory?.says, first && r.daytime?.says, r.weather?.says, first && r.surprise?.says, r.aside].reduce<string>((all, x) => x ? all.replace(x, '').trim() : all, turn.text), hi = r.language === 'hi';
@@ -219,13 +222,13 @@ function Answer({ turn, last, small, previous, tracks, before: past }: { /** A n
     {!r.meals && !r.plans && (first || r.aside) && <Notes of={first ? r : { ...r, memory: undefined, daytime: undefined, weather: undefined, surprise: undefined }} />}
     {r.receipt && <ReceiptView of={r.receipt} />}
     {last && r.repeat && r.asks === 'repeat' && <><RepeatView of={r.repeat} hi={hi} /><Rich names={namesOf(r)}>{said.split('\n').slice(1).filter(l => !l.startsWith('- ')).join('\n').trim()}</Rich></>}
-    {first && <>{small ? <div className="cps">{shown.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} />)}</div>
+    {first && <>{small ? <div className="cps">{shown.map(d => <Compact key={d.id} dish={d} asked={asked} group={group} first={d === first} before={before} act={instead(d)} />)}</div>
       : <><article className="lead"><Link className="ph" to={dishLink(first)} tabIndex={-1} aria-hidden="true"><Photo name={first.name} sizes="(max-width: 600px) 40vw, 300px" eager /></Link>
         <div><h3><Link to={dishLink(first)}>{first.name}</Link></h3><By id={first.restaurant_id} name={first.restaurant} size={32}><Rating of={first.restaurant_rating} what="Kitchen rated" /></By>
           <p className="facts"><DietMark type={first.veg_type} /><b>{inr(first.price)}</b><Minutes of={first.minutes} /><Rating of={first.rating} what="Dish rated" /><Heat level={first.spice} /></p><Lists dish={first} />
-          <Why dish={first} asked={asked} group={group} before={before} /><div className="la"><Stepper dish={first} />{last && group.length > 1 && <button className="btn line" aria-expanded={compare} onClick={() => setCompare(!compare)}>{compare ? 'Hide comparison' : `Compare ${Math.min(group.length, 4)}`}</button>}<Link className="link" to={dishLink(first)}>See the dish</Link></div></div></article>
+          <Why dish={first} asked={asked} group={group} before={before} /><div className="la">{instead(first) ?? <Stepper dish={first} />}{last && group.length > 1 && <button className="btn line" aria-expanded={compare} onClick={() => setCompare(!compare)}>{compare ? 'Hide comparison' : `Compare ${Math.min(group.length, 4)}`}</button>}<Link className="link" to={dishLink(first)}>See the dish</Link></div></div></article>
       {compare && <div className="swapin"><Versus dishes={group.slice(0, 4)} against={first} /></div>}
-        {rest.length > 0 && <div className="rows">{rest.map(d => <DishRow key={d.id} dish={d} more={last && <Why dish={d} asked={asked} group={group} />}><Heat level={d.spice} /></DishRow>)}</div>}</>}
+        {rest.length > 0 && <div className="rows">{rest.map(d => <DishRow key={d.id} dish={d} act={instead(d)} more={last && <Why dish={d} asked={asked} group={group} />}><Heat level={d.spice} /></DishRow>)}</div>}</>}
       {group.length > shown.length && <button className="tool again" onClick={() => { opened.add(turn.id); setAll(true); }}><Icon name="plus" size={18} />Show {group.length - shown.length} more</button>}
       {last && offer([['Cheaper', 'cheaper'], ['Less spicy', 'less spicy'], ['Faster', 'faster'], ['Something else', 'show me something else']])}</>}
     {!first && !r.meals && r.memory && <div className="next"><Link to="/profile">See what Genie remembers</Link></div>}

@@ -40,6 +40,8 @@ export type Asked = { kind: 'craving' } | { kind: 'checkout' } |
   { kind: 'portions', dish_id: string, order?: boolean } |
   { kind: 'which', ids: string[], edit: Edit, order?: boolean } |
   { kind: 'scope', edit: Edit, order?: boolean } |
+  /** Which dish of the cart gives way, or how many portions of it. want: what is to come instead, in their words. to: the dish, when it is known. */
+  { kind: 'exchange', ids: string[], quantity?: number, want: string, to?: string } |
   /** version is the cart the user would give up, price what one plate cost when asked. A yes counts for exactly these. */
   { kind: 'replace', edit: Edit, order?: boolean, version?: number, price?: number } |
   { kind: 'cancel', ids: string[] } | { kind: 'restaurant', ids: string[] } |
@@ -78,6 +80,10 @@ export type ConversationState = {
   query?: { name: string, args: Record<string, any>, subject: string },
   /** The dish "it" refers to, the one it replaced, and the dish a new pick would replace. */
   focus?: string, replaced?: string, swap?: string,
+  /** Only so many portions of that dish leave the cart. Without it all do. */
+  part?: { dish_id: string, quantity: number },
+  /** How hot the food of the cart was allowed to be when it was looked for, so what replaces it is held to the same. */
+  heat?: Record<string, { min_spice?: number, max_spice?: number }>,
   rejected?: { id: string, name: string }[],
   /** "For two" says who eats, not how many plates. Kept until a quantity is settled. */
   people?: number,
@@ -114,7 +120,11 @@ export type Trace = { tool: string, args?: Record<string, unknown>, ok: boolean,
 
 export type Usage = {
   provider?: string, model?: string, model_calls: number, model_ms: number,
+  /** Null as soon as one request came back without a count. Then `known` holds what was counted and `uncounted` how many requests were not. */
   input: number | null, output: number | null,
+  known?: { input: number, output: number }, uncounted?: number,
+  /** Requests that were not sent because the provider's tokens of the minute were used up, and the time spent waiting for them. */
+  held?: number, waited_ms?: number,
   arguments: { raw_valid: number, normalized: number, rejected: number }, failures: string[],
   /** The first choice did not answer and another provider did the rest of the turn. */
   switched?: { from: string, reason: string },
@@ -144,6 +154,8 @@ export type TurnResult = {
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
   /** Dishes the reply lists, in the same order. */
   options?: Dish[],
+  /** The dishes listed are offered in place of this one of the cart. A page must not offer to add them beside it. */
+  exchange?: { dish_id: string, name: string, quantity: number, /** Portions that stay. */ left: number },
   /** On a question, what it is about, so a client can offer the answers as buttons. */
   asks?: string,
   /** The parts of the text around cards, so a page can set them apart without reading them. lead: above the cards. reason: what could not be had.

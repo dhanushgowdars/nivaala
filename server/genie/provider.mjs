@@ -94,7 +94,8 @@ async function assemble(body,onText){
 // checked, and an attempt that cannot arrive ends there. A slow answer from a host that can be reached is waited for.
 async function infer(c,payload,send,signal,read,dial=send===fetch?reachable:undefined,patience=2500,onText){
   const start=Date.now();
-  const result=(status,extra={})=>({provider:c.provider,model:c.model,ms:Date.now()-start,status,...extra});
+  let allowance;
+  const result=(status,extra={})=>({provider:c.provider,model:c.model,ms:Date.now()-start,status,...extra,...(allowance?{allowance}:{})});
   const lost=new AbortController();
   let answered=false;
   const check=dial&&setTimeout(async()=>{if(!await dial(c.url)&&!answered)lost.abort();},patience);
@@ -103,6 +104,9 @@ async function infer(c,payload,send,signal,read,dial=send===fetch?reachable:unde
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.key},
       body:JSON.stringify({model:c.model,...payload})});
     answered=true;
+    // Tokens left in this minute, as the provider says with every answer, also with a refusal.
+    const [left,most]=['remaining','limit'].map(k=>Number(res.headers?.get('x-ratelimit-'+k+'-tokens')??NaN));
+    if(left>=0&&most>0)allowance={left,most};
     if(!res.ok){
       // Groq rejects a call its model wrote badly. Asking again usually works, unlike other 400s.
       const error=res.status===400?(await res.json().catch(()=>null))?.error:null;

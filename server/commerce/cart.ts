@@ -22,7 +22,7 @@ const meal = { restaurant_id:restaurantId, items:mealItems, expected_version:z.i
 export const mutation = z.union([
   z.strictObject({...constrained, ...from, operation:z.literal('add').default('add'), quantity:quantity.default(1)}),
   z.strictObject({...constrained, ...from, operation:z.literal('set'), quantity}),
-  z.strictObject({...constrained, operation:z.literal('swap'), replacement_dish_id:dishId,
+  z.strictObject({...constrained, operation:z.literal('swap'), replacement_dish_id:dishId, quantity:quantity.optional(),
     less_spicy:z.boolean().optional()}),
   z.strictObject({...line, operation:z.literal('remove')}),
   z.strictObject({...revision, operation:z.literal('clear')}),
@@ -47,9 +47,9 @@ export const editFields = z.strictObject({
     .describe('add increases quantity, set replaces it, swap exchanges one dish for another, remove deletes a dish, clear empties the cart, set_limit replaces the spending limit the user stated and changes no dish, replace_cart deletes every dish in the cart and puts this one in, as one change that happens fully or not at all. Use replace_cart only after the user agreed to lose the current cart for this dish and quantity. add_meal adds all items of one restaurant as one change that happens fully or not at all, and replace_with_meal does the same in place of the current cart, only after the user agreed to lose it'),
   dish_id: dishId.optional().describe('Dish ID from search or menu. Required to add, set, swap, remove or replace_cart. For swap, the dish now in the cart.'),
   restaurant_id: restaurantId.optional().describe('Optional check for add, set and replace_cart: the restaurant this dish belongs to. The edit is refused if it does not match.'),
-  quantity: quantity.optional().describe('add: portions to add, default 1. set: new total, required. replace_cart: portions in the new cart, required. Omit for the other operations.'),
+  quantity: quantity.optional().describe('add: portions to add, default 1. set: new total, required. swap: how many portions to exchange, all of them when omitted. replace_cart: portions in the new cart, required. Omit for the other operations.'),
   items: mealItems.optional().describe('Required for add_meal and replace_with_meal and not used otherwise: up to 8 different dishes of restaurant_id, each with its portions and the price of one portion in INR that the user was shown. Refused as a whole if one is unavailable, breaks a limit or changed its price.'),
-  replacement_dish_id: dishId.optional().describe('swap only, required: the new dish ID. Quantity is kept.'),
+  replacement_dish_id: dishId.optional().describe('swap only, required: the new dish ID. As many portions of it come in as leave.'),
   less_spicy: z.boolean().optional().describe('swap only: true rejects a replacement that is not milder'),
   cap: spending.optional().describe('Spending limit the user stated for the whole cart, in INR. under excludes the amount, up_to includes it. add, set, swap, replace_cart, add_meal and replace_with_meal can only lower it, and for a meal it stays the limit of the order. set_limit replaces it, or removes it when omitted. Use set_limit only when the user changes their own limit. The stored budget always applies.'),
   expected_version: revision.expected_version.describe('Cart version last read. The edit is refused if the cart changed since. Required for replace_cart. It protects against a changed cart and does not show that the user agreed.'),
@@ -177,11 +177,14 @@ export function cart(db:NodePgDatabase,userId:string,edit?:Edit) {
           next.clear();
           next.set(id,edit.quantity);
         } else if (edit.operation==='swap') {
-          if (lines.has(target)) return reject('duplicate_target',`${target} is already in the cart. Use set and remove instead.`);
+          // Said as a number of portions, they may join a dish that is already there. The rest of the old line stays, all in this one transaction.
+          const moved = edit.quantity ?? count!;
+          if (target===id || lines.has(target) && edit.quantity===undefined) return reject('duplicate_target',`${target} is already in the cart. Use set and remove instead.`);
+          if (moved>count!) return reject('missing_line',`Only ${count} of ${id} are in the cart.`);
           if (edit.less_spicy && product.dish.spice_level>=products.get(id)!.dish.spice_level)
             return reject('not_milder',`${target} is not milder. Its spice level must be below ${products.get(id)!.dish.spice_level}.`);
-          next.delete(id);
-          next.set(target,count!);
+          if (moved===count) next.delete(id); else next.set(id,count!-moved);
+          next.set(target,(next.get(target) ?? 0)+moved);
         } else next.set(id,edit.operation==='add'?(count ?? 0)+edit.quantity:edit.quantity);
       }
     }

@@ -47,6 +47,7 @@ import { heard, preference, supported } from './support.js';
 import { acts, afterEdit, brief, elsewhere, empties, exchanges, neutral, withoutContact, fromMatch, inForce, modelTools, onlyLooking, remember, searchArguments, withoutNames } from './tools.js';
 import { doubtful, keepToFood, parts } from './topic.js';
 import { isOpen, lettered, offerMinutes, picked as pickedChoice, changes, relaxed, standing, takesBack, undecided, weigh, without, type Choice, type OpenTradeoff, type Tradeoff } from './tradeoffs.js';
+import { exchangeOf, wishFor, type Exchange } from './exchange.js';
 import type { Asked, Diet, Dish, Edit, Trace, TurnEvent, TurnResult, Usage } from './types.js';
 import { aboutOrder, asksChoice, clean, comparing, holdsBack, language, limitScope, manyOfIt, missesQuantity, comparison, namedFood, namesNumber, people, ranking, read, saysQuantity, sentence, single, unread, wantsAnswer, wantsOrder, type Change, type Pick } from './understand.js';
 
@@ -56,8 +57,18 @@ const callLimit = 6;
 const longestWait = 12;
 /** Attempts that may repeat a failed one in a turn, for whatever reasons. */
 const retryLimit = 2;
+/** Seconds a turn may wait in all for a provider's allowance of tokens. After that the rules answer from what was found. */
+const patience = 8;
 /** Requests to a provider in one turn, failed and repeated ones included: every tool call, the answer and the retries. */
 export const turnCalls = callLimit + 1 + retryLimit;
+/** What a provider last said about its tokens of this minute, and how many characters of a request made one token. The allowance fills up evenly. */
+export type Pace = { left: number, most: number, at: number, ratio?: number };
+/** Milliseconds until a request of this size fits. Providers count somewhat more than the tokens they bill, which their own refusals showed. */
+export function untilRoom(pace: Pace | undefined, characters: number, now = Date.now()) {
+  if (!pace?.most) return 0;
+  const need = Math.min(pace.most, characters / (pace.ratio ?? 4) * 1.15), rate = pace.most / 60_000, room = Math.min(pace.most, pace.left + (now - pace.at) * rate);
+  return room >= need ? 0 : Math.ceil((need - room) / rate);
+}
 /** Seconds a provider asked to be left alone. The header holds seconds or a date. 0 when it did not say. */
 const pause = (header?: string | null) => { const n = Number(header), until = header ? Date.parse(header) : NaN; return header && Number.isFinite(n) ? Math.max(0, n) : Number.isFinite(until) ? Math.max(0, (until - Date.now()) / 1000) : 0; };
 
@@ -82,7 +93,7 @@ type Input = {
   unsure?: boolean,
   store: ReturnType<typeof conversationStore>, seals: Sealer, endpoint: string,
   /** Checked providers, first choice first. Empty when the assistant is not configured. */
-  models: { use: ReturnType<typeof config>, ceiling: number }[], resting: Map<string, number>, /** At most this many requests to a provider in one turn. */ attempts?: number, send?: typeof fetch, requestId?: string,
+  models: { use: ReturnType<typeof config>, ceiling: number }[], resting: Map<string, number>, paces?: Map<string, Pace>, /** At most this many requests to a provider in one turn. */ attempts?: number, send?: typeof fetch, requestId?: string,
   /** Reserves one model call. False means that provider's daily limit is reached. */
   spend: (provider: string, ceiling: number) => Promise<true | 'limit' | 'share'>, emit?: (event: TurnEvent) => void,
   /** The present moment. Only tests give another one. */
@@ -158,7 +169,7 @@ async function onMenu(db: NodePgDatabase, message: string) {
   return rows.map(r => r.name);
 }
 
-async function turn({ db, userId, turnId, message: original, unsure = false, run, store, seals, models, resting, attempts = turnCalls, send, spend, emit, clock = () => new Date(), weather }: Input, commerce: Commerce, limits: Limits): Promise<TurnResult> {
+async function turn({ db, userId, turnId, message: original, unsure = false, run, store, seals, models, resting, paces = new Map(), attempts = turnCalls, send, spend, emit, clock = () => new Date(), weather }: Input, commerce: Commerce, limits: Limits): Promise<TurnResult> {
   const deadline = Date.now() + turnLimit;
   const { state } = run;
   /** The conversation as it was, for a message that turns out not to be about food. */
@@ -233,7 +244,7 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     if (!from && state.dishes.length) from = (await db.execute<{ city: string }>(sql`select city::text as city from restaurants where id = ${state.dishes.at(-1)!.restaurant_id}`)).rows[0]?.city;
     state.city = saved.city;
     if (!from || from === saved.city) return;
-    for (const key of ['shown', 'seen', 'query', 'focus', 'replaced', 'swap', 'families', 'rejected', 'craving', 'meals', 'plans', 'offers', 'sky'] as const) { delete state[key]; delete entry[key]; }
+    for (const key of ['shown', 'seen', 'query', 'focus', 'replaced', 'swap', 'part', 'heat', 'families', 'rejected', 'craving', 'meals', 'plans', 'offers', 'sky'] as const) { delete state[key]; delete entry[key]; }
     delete entry.asked;
     entry.city = saved.city;
     state.dishes = [];
@@ -317,7 +328,8 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     const more = tie && options.length === tie.ids.length && options.every(d => tie!.ids.includes(d.id)) && tie.says;
     const texture = feels.length && options.some(d => feels.every(f => feelsLike(d.name, f))) && say.feels(feels);
     const aside = [...new Set([false, true, 'share', 'limit'].map(busy => say.direct(busy as Without)))].find(x => reply.includes(x) || notices.includes(x));
-    return { kind, language: lang, city: saved.city, ...(aside ? { aside } : {}), ...(state.search ? { looking: { max_price: Math.min(state.search.cap ?? Infinity, state.search.each ?? Infinity) / 100,
+    const gone = options.length ? line(state.swap) : undefined, some = gone && (portions(gone.dish_id) ?? gone.quantity);
+    return { kind, language: lang, city: saved.city, ...(gone ? { exchange: { dish_id: gone.dish_id, name: gone.name, quantity: some, left: gone.quantity - some } } : {}), ...(aside ? { aside } : {}), ...(state.search ? { looking: { max_price: Math.min(state.search.cap ?? Infinity, state.search.each ?? Infinity) / 100,
       ...(state.search.cap === undefined ? {} : { max_total: state.search.cap / 100 }), ...(state.search.each === undefined ? {} : { max_dish_price: state.search.each / 100 }) } } : {}), ...(money && kind !== 'cart' ? { over: money } : {}), ...(scope.kind === 'food' ? {} : { scope: scope.kind }),
     reply: [...notices, reply, more, texture, memory?.says, daytime?.says, sky?.says, kept && say.choiceOpen(kept.choices.map(c => c.id))].filter(Boolean).join('\n\n'), ...(memory ? { memory } : {}), ...(daytime ? { daytime } : {}), ...(sky ? { weather: sky } : {}), awaiting_approval: !!approval,
     ...(approval ? { approval } : {}), ...(options.length ? { options } : {}), ...(meals ? { meals, ...(said ? { said } : {}) } : {}), ...(offered ? { tradeoff: { subject: offered.subject, choices: offered.choices, fixed: fixed() } } : {}), cart, ...(options.length && state.plates ? { plates: state.plates } : {}), ...(tracked.length ? { orders: tracked } : {}), ...(order ? { order } : {}), trace, usage };
@@ -362,7 +374,7 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     state.bought = true;
     // A spending limit belongs to one order, as in the cart service. Allergies and diet stay.
     for (const key of ['cap', 'each', 'unclear'] as const) delete state.restrictions[key];
-    for (const key of ['focus', 'replaced', 'swap', 'people', 'wishes', 'search', 'craving', 'families', 'meals', 'repeat', 'surprise'] as const) delete state[key];
+    for (const key of ['focus', 'replaced', 'swap', 'part', 'heat', 'people', 'wishes', 'search', 'craving', 'families', 'meals', 'repeat', 'surprise'] as const) delete state[key];
     run.pending = null;
   }
   async function submit(reference: string) {
@@ -623,7 +635,7 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     delete state.surprise;
     delete state.repeat;
     state.families = [...(state.families ?? []).filter(f => !families(dishes).includes(f)), ...families(dishes)].slice(-24);
-    if (fresh) delete state.swap;
+    if (fresh) { delete state.swap; delete state.part; }
   }
   const list = (dishes: Dish[], query: Record<string, any>, fresh = true, lead?: string) => {
     show(dishes, fresh);
@@ -631,6 +643,13 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
   };
   /** The amount this list was looked up under may still mean the whole order. */
   const open_ = (query: Record<string, any>) => { const { cap, each, unclear } = inForce(state); return !!unclear && cap !== undefined && query.max_price === cap / 100 && (each === undefined || each > cap); };
+
+  /** The heat a listed dish was looked up under. A dish outside of it was not chosen for that. */
+  const heatOf = (d: Dish) => { const { min_spice, max_spice } = state.query?.args ?? {}, fits = d.spice >= (min_spice ?? 0) && d.spice <= (max_spice ?? 5) && (state.seen ?? state.shown ?? []).includes(d.id);
+    return fits && (min_spice !== undefined || max_spice !== undefined) ? { ...(min_spice === undefined ? {} : { min_spice }), ...(max_spice === undefined ? {} : { max_spice }) } : undefined; };
+  /** How many portions a pick replaces. Undefined means all of them. */
+  const portions = (id: string) => state.part?.dish_id === id && line(id) && state.part.quantity < line(id).quantity ? state.part.quantity : undefined;
+  const swapped = (id: string, to: string): Edit => { const quantity = portions(id) ?? (line(to) ? line(id).quantity : undefined); return { operation: 'swap', dish_id: id, replacement_dish_id: to, ...(quantity ? { quantity } : {}) }; };
 
   async function edit(args: Edit & Record<string, any>): Promise<Outcome> {
     args = { ...args, operation: args.operation ?? 'add' };
@@ -671,9 +690,15 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
       // The order is another one now, so a meal offered beside the old one would show a wrong rest of the budget.
       delete state.meals;
       if (args.operation === 'swap') state.replaced = args.dish_id;
+      if (id && target && ['add', 'swap', 'replace_cart'].includes(args.operation)) {
+        const heat = args.operation === 'swap' ? state.heat?.[args.dish_id!] : heatOf(target);
+        state.heat = Object.fromEntries([...Object.entries(state.heat ?? {}).filter(([k]) => k !== id && line(k)), ...(heat ? [[id, heat] as const] : [])]);
+        if (!Object.keys(state.heat).length) delete state.heat;
+      }
       if (['add', 'set', 'swap', 'replace_cart'].includes(args.operation)) state.focus = id;
       if (!line(state.focus)) delete state.focus;
       delete state.swap;
+      delete state.part;
       return { ok: true, edit: args, ...about };
     } catch {
       // Never send it again. Read what actually happened.
@@ -1223,7 +1248,8 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
       : ['another', 'different'].includes(change) ? say.others : undefined;
     const text = list(fresh, asked, false, lead ?? (change === 'similar' && base ? say.similar(base.name) : measured));
     if (current) state.swap = current.id;
-    return done('options', `${text}\n${current ? say.swapHint(current.name) : say.which(fresh.length)}`);
+    const some = current && portions(current.id);
+    return done('options', `${text}\n${some ? fresh.length === 1 ? say.exchange.one(some, current.name, line(current.id).quantity - some, fresh[0]!.name, fresh[0]!.price) : say.exchange.many(some, current.name, line(current.id).quantity - some) : current ? say.swapHint(current.name) : say.which(fresh.length)}`);
   }
   /** "Cheaper than the second one", "like the biryani", "too spicy": which way, and measured against which of the listed dishes. */
   async function against(): Promise<TurnResult | undefined> {
@@ -1422,6 +1448,14 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
         const outcome = await edit(asked.edit);
         return outcome.ok ? changed(before) : refuse(outcome);
       }
+      case 'exchange': {
+        const text = ` ${clean(message)} `, id = asked.ids.length === 1 ? asked.ids[0]! : picked(asked.ids) ?? named(asked.ids, id => line(id)?.name), it = line(id);
+        if (!it) return;
+        const said = asked.ids.length > 1 ? asked.quantity : / (?:both|all|dono|saare|sab) /.test(text) ? it.quantity : reading.quantity ?? (/ (?:one|ek) /.test(text) ? 1 : undefined), count = said ?? (it.quantity === 1 ? 1 : undefined);
+        if (count === undefined && asked.ids.length === 1) return;
+        if (count === undefined || count > it.quantity) return question({ ...asked, ids: [id!] }, say.exchange.howMany(it.name, it.quantity));
+        return offerExchange(it, count, asked.want, asked.to ? [dish(asked.to)!].filter(Boolean) : undefined);
+      }
       case 'cancel': {
         const id = asked.ids.length === 1 && agrees(message) ? asked.ids[0] : picked(asked.ids);
         return id ? cancel([id]) : undefined;
@@ -1449,16 +1483,19 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
   }
   /** A yes to what is on the screen. The one dish that was shown is added. Of several one has to be chosen, and nothing new is looked for. */
   function agreed(): TurnResult | Promise<TurnResult> | undefined {
+    // A no to what was offered in place of a dish keeps that dish.
+    if (listed && !asked && state.swap && line(state.swap) && isRefusal(message)) { delete state.swap; delete state.part; return done('answer', `${say.okay} ${say.cart(cart)}`); }
     const yes = unsure || asked && asked.kind !== 'craving' ? undefined : affirms(message);
     if (!yes) return;
     if (!listed || !lastList.length) return yes.add && !cart.items.length ? question({ kind: 'craving' }, say.ask.noList) : undefined;
     // The list was about a dish that leaves the cart. A yes takes the only one, and of several one has to be chosen.
     const leaves = state.swap ? line(state.swap) : undefined;
-    if (leaves && !yes.quantity && !lastList.some(d => line(d.id))) {
-      if (lastList.length === 1) return apply({ operation: 'swap', dish_id: leaves.dish_id, replacement_dish_id: lastList[0]!.id });
+    if (leaves && !yes.quantity && (portions(leaves.dish_id) || !lastList.some(d => line(d.id)))) {
+      if (lastList.length === 1) return apply(swapped(leaves.dish_id, lastList[0]!.id));
       options = lastList;
       state.listed = true;
-      return done('question', say.swapHint(leaves.name));
+      const some = portions(leaves.dish_id);
+      return done('question', some ? say.exchange.many(some, leaves.name, leaves.quantity - some) : say.swapHint(leaves.name));
     }
     if (lastList.length === 1) return addListed(lastList[0]!.id, yes.quantity);
     // Without a word for adding, a yes is about the cart when there is one.
@@ -1537,8 +1574,10 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
       if (!shown.length) return question({ kind: 'craving' }, say.ask.noList);
       const it = choose(chosen, shown);
       if (!it) return question({ kind: 'which', ids: shown.map(d => d.id), edit: { operation: 'add', quantity: amount ?? 1 }, order: ordering }, say.ask.range(shown.length));
-      if (state.swap && line(state.swap) && !line(it.id) && !/ (?:also|bhi) /.test(` ${clean(message)} `)) {
+      if (state.swap && line(state.swap) && (portions(state.swap) || !line(it.id)) && !/ (?:also|bhi) /.test(` ${clean(message)} `)) {
         const old = state.swap;
+        // The number of portions was settled when this list was offered. Another number now is asked about and never added on top.
+        if (portions(old)) return amount && amount !== portions(old) ? question({ kind: 'exchange', ids: [old], want: '', to: it.id }, say.exchange.howMany(line(old).name, line(old).quantity)) : apply(swapped(old, it.id));
         return apply({ operation: 'swap', dish_id: old, replacement_dish_id: it.id }, ...(amount && amount !== line(old).quantity ? [{ operation: 'set' as const, dish_id: it.id, quantity: amount }] : []));
       }
       return addListed(it.id, amount);
@@ -2216,7 +2255,72 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     return { ...done('answer', says), memory: { says, dishes: [] } };
   }
   restaurantsNamed();
-  const certain = await receipt() ?? await pointed() ?? (request && !asksAboutGroup(message) ? await existing() : undefined) ?? await aboutOffer() ?? await aboutRepeat() ?? await newRepeat() ?? await aboutPlan() ?? await aboutMeals() ?? described() ?? await surprise() ?? await answer() ?? await agreed() ?? await together() ?? await against() ?? await others() ?? await wholeMeal() ?? await byWeather() ?? await direct() ??
+  const x_ = exchangeOf(message, cart.items, state.focus);
+  /** Settles which dish leaves and how many, or asks. want: only what code understands is looked up here, and the rest is for the model. */
+  async function exchanging(): Promise<TurnResult | undefined> {
+    if (!x_ || approving || holdsBack(message) || wantsAnswer(message) || !wishOf(x_)) return;
+    return unsettled(x_) ?? offerExchange(x_.lines[0], x_.count!, x_.want);
+  }
+  /** Without a model: named food is looked up by code as well. */
+  function wishOf({ want, lines, count }: Exchange) {
+    const f = interpret(want, lexicon), goal = goals(f, lexicon);
+    // A whole dish for a named one stays with the model, which may find it at another kitchen.
+    if (goal.length > 1 || goal.length === 1 && (goal[0]!.absent || lines.length === 1 && count === lines[0].quantity && cart.items.length === 1)) return;
+    return goal.length ? { goal: goal[0]! } : (wishFor(want) || (f.suits.length || f.heat) && !f.unknown.length) && {};
+  }
+  function unsettled({ lines, count, want }: Exchange, to?: string): TurnResult | undefined {
+    if (lines.length > 1) return question({ kind: 'exchange', ids: lines.map(l => l.dish_id), ...(count ? { quantity: count } : {}), want, ...(to ? { to } : {}) }, say.ask.which(lines.map(l => `${l.quantity} × ${l.name}`)));
+    if (!count) return question({ kind: 'exchange', ids: [lines[0].dish_id], want, ...(to ? { to } : {}) }, say.exchange.howMany(lines[0].name, lines[0].quantity));
+  }
+  /** Offers what may take the place of `count` portions of a dish. Every limit of a search holds, and so does the heat the dish was chosen for, unless they
+      said otherwise. Nothing changes here. ready: dishes that were found already. */
+  async function offerExchange(it: any, count: number, want: string, ready?: Dish[]): Promise<TurnResult> {
+    const left = it.quantity - count, stays = left > 0 || cart.items.length > 1, frame_ = interpret(want, lexicon), goal = goals(frame_, lexicon)[0], how = wishFor(want) ?? {}, heat = state.heat?.[it.dish_id] ?? heatOf(dish(it.dish_id) ?? { spice: NaN } as Dish) ?? {};
+    const bounds_: Record<string, any> = how.heat === 'less' ? { max_spice: it.spice_level - 1 } : how.heat === 'more' ? { min_spice: it.spice_level + 1 } : frame_.heat === 'mild' ? { max_spice: 2 } : frame_.heat === 'hot' ? { min_spice: 3 } : frame_.heat === 'some' ? { min_spice: 2, max_spice: 3 } : heat;
+    // What the other food leaves of the budget is for the new portions.
+    const most = +(it.unit_price + (orderLimit() - cart.total) / count).toFixed(2), own = kindOfDish({ name: it.name, cuisine: dish(it.dish_id)?.cuisine }).family, suits_ = frame_.suits.length ? frame_.suits : undefined;
+    const base: Record<string, any> = { ...searchArguments({ ...(goal && goal.args) }, state, ''), ...bounds_, exclude_dishes: cart.items.map((i: any) => i.dish_id) };
+    base.max_price = Math.min(base.max_price ?? Infinity, most, how.price === 'same' ? it.unit_price : how.price === 'less' ? it.unit_price - .01 : Infinity);
+    const not = (d: Dish) => baseName(d.name) !== baseName(it.name) || d.restaurant_id !== it.restaurant_id;
+    let used = base, lead: string | undefined;
+    const impossible = base.max_price <= 0 || base.max_spice < 0 || base.min_spice > 5;
+    const look = async (more: Record<string, any>, anywhere = false): Promise<Dish[]> => {
+      const { data } = await call(anywhere ? 'search_restaurants' : 'get_menu', { ...base, ...more, ...(anywhere ? {} : { restaurant_id: it.restaurant_id }), limit: 50 });
+      const dishes = data.error || data.deliverable === false ? [] : (data.items ?? []).map(fromMatch).filter(not) as Dish[];
+      if (dishes.length) { remember(state, dishes); used = { ...base, ...more, ...(anywhere ? {} : { restaurant_id: it.restaurant_id }) }; }
+      return dishes;
+    };
+    const find = async (more: Record<string, any> = {}, anywhere = false): Promise<Dish[]> => {
+      if (goal) return look(more, anywhere);
+      const other = { ...more, exclude_families: [own] };
+      let all = suits_ ? await look({ ...other, suits: suits_ }, anywhere) : [];
+      if (!suits_) for (const suits of [['meal'], ['savoury']]) if (all.length < 3) all = [...all, ...(await look({ ...other, suits }, anywhere)).filter(d => !all.some(a => a.id === d.id))];
+      return all;
+    };
+    let fresh = ready?.filter(d => not(d) && !line(d.id) && d.price <= base.max_price && d.spice >= (bounds_.min_spice ?? 0) && d.spice <= (bounds_.max_spice ?? 5)) ?? [];
+    if (!fresh.length && !impossible) {
+      fresh = await find();
+      if (!fresh.length && !stays) fresh = await find({}, true);
+      // Another dosa is less than they asked for, and is said to be that.
+      if (!fresh.length && !goal && !suits_ && (fresh = await look({})).length) lead = say.exchange.sameKind(it.restaurant_name);
+      if (!fresh.length && how.price === 'same') {
+        const { max_price: _, ...open } = searchArguments({ ...(goal && goal.args) }, state, ''), max = Math.min(_ ?? Infinity, most);
+        fresh = (await find({ ...open, max_price: max })).sort((a, b) => a.price - b.price).slice(0, 3);
+        if (fresh.length) lead = say.exchange.dearer(it.unit_price, it.restaurant_name);
+      }
+    }
+    if (!fresh.length) return done('refusal', `${say.exchange.none(it.name, it.restaurant_name, goal?.said ?? (suits_?.includes('dessert') ? say.t('dessert', 'meetha') : undefined))} ${say.cart(cart)}`);
+    fresh = lead ? fresh.slice(0, 3) : varied(fresh, 3);
+    const { limit: _, offset: __, exclude_families: ___, ...query } = used;
+    state.query = { name: used.restaurant_id ? 'get_menu' : 'search_restaurants', args: query, subject: goal?.said ?? '' };
+    const text = list(fresh, query, true, lead ?? (stays ? say.exchange.home(it.restaurant_name) : undefined));
+    // A dish added on another page is not among those of the conversation yet, and "cheaper" compares with it.
+    if (!dish(it.dish_id)) remember(state, [{ id: it.dish_id, name: it.name, restaurant_id: it.restaurant_id, restaurant: it.restaurant_name, price: it.unit_price, spice: it.spice_level ?? 0, veg_type: it.veg_type, jain_friendly: !!it.jain_friendly, allergens: it.allergens ?? [] }]);
+    state.swap = state.focus = it.dish_id;
+    if (left) state.part = { dish_id: it.dish_id, quantity: count };
+    return done('options', `${text}\n${fresh.length === 1 ? say.exchange.one(count, it.name, left, fresh[0]!.name, fresh[0]!.price) : say.exchange.many(count, it.name, left)}`);
+  }
+  const certain = await exchanging() ?? await receipt() ?? await pointed() ?? (request && !asksAboutGroup(message) ? await existing() : undefined) ?? await aboutOffer() ?? await aboutRepeat() ?? await newRepeat() ?? await aboutPlan() ?? await aboutMeals() ?? described() ?? await surprise() ?? await answer() ?? await agreed() ?? await together() ?? await against() ?? await others() ?? await wholeMeal() ?? await byWeather() ?? await direct() ??
     // A yes with nothing waiting opens a preview. It never approves one the user has not seen.
     (approving && cart.items.length ? await checkout() : undefined);
   if (certain) return certain;
@@ -2228,6 +2332,21 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     const operation = args.operation ?? 'add';
     const id = operation === 'swap' ? args.replacement_dish_id : args.dish_id;
     const wanted = dish(id);
+    // What leaves, and how many of it, is read from the person's words. A model may choose what comes, and never turn an exchange into an addition.
+    if (x_ && !holdsBack(message) && (['set', 'remove'].includes(operation) ? !!line(args.dish_id) : ['add', 'swap'].includes(operation) && !!wanted) && !(operation === 'swap' && !x_.lines.some(l => l.dish_id === args.dish_id))) {
+      const [it] = x_.lines, to = operation === 'swap' || !x_.lines.some(l => l.dish_id === args.dish_id) ? wanted : undefined;
+      if (!to) { if (operation !== 'remove' || cart.items.length > 1 || x_.count !== it.quantity) return { content: { code: 'exchange', error: `Cart unchanged. To exchange a dish use swap with dish_id ${it.dish_id} and quantity ${x_.count ?? 'as asked'}` } }; }
+      else {
+        const open = unsettled(x_, to.id);
+        if (open) return { result: open };
+        if ((x_.count! < it.quantity || cart.items.length > 1) && to.restaurant_id !== it.restaurant_id) return { content: { code: 'other_kitchen', error: `Cart unchanged. The other food stays, so the new dish must be from ${it.restaurant_name}, ${it.restaurant_id}. Search its menu` } };
+        if (operation !== 'swap') return { result: await offerExchange(it, x_.count!, x_.want, [to]) };
+        const { quantity: _, ...rest } = args;
+        args = { ...rest, dish_id: it.dish_id, ...(x_.count! < it.quantity || line(to.id) ? { quantity: x_.count } : {}) };
+      }
+    } else if (operation === 'swap') { const { quantity: _, ...rest } = args, some = line(args.dish_id) && portions(args.dish_id); args = { ...rest, ...(some ? { quantity: some } : {}) }; }
+    // A pick from a list that was offered in place of a dish takes its place, whatever the model calls it.
+    else if (operation === 'add' && wanted && listed && state.swap && line(state.swap) && lastList.some(d => d.id === wanted.id) && !line(wanted.id) && !/ (?:also|too|bhi|more|extra) /.test(` ${clean(message)} `) && acts(message)) return { result: await apply(swapped(state.swap, wanted.id)) };
     // The model may neither give up a cart nor make room in it for another dish. The user is asked, and one call does both.
     if (operation === 'replace_cart') return { content: { code: 'not_allowed', error: 'Cart unchanged. Add the dish, and the app asks the user' } };
     if (operation === 'clear' && cart.items.length) {
@@ -2397,8 +2516,8 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
       aimed = undefined;
     }
     if (reading && found.length && blocked()) await compare(failure);
-    if (reading && !single(message)) return;
-    if (reading && found.length === 1 && leaving()) return inPlaceOf(leaving());
+    if (reading && !single(message) && !x_) return;
+    if (reading && (found.length === 1 || found.length && x_) && leaving()) return inPlaceOf(leaving());
     if (reading && found.length && plain && !leaving() && !ordering && !acts(message) && (!namesNumber(message) || ranking(message)?.count))
       return done('options', [strange && say.unclear(strange), why(), list(found, state.query!.args, true, instead()), asksSafety(message) && say.declared, praiseNote(), fromHome && say.home(fromHome), say.which(found.length)].filter(Boolean).join('\n'));
     // A kind of food that no kitchen here makes is not found by other words.
@@ -2574,6 +2693,7 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
   }
   /** The dish of the cart that the food just found is to take the place of, when the message says so and it is certain which one. */
   function leaving(): any {
+    if (x_ && found.length && !edited && !last && !holdsBack(message)) return x_.lines[0];
     if (!found.length || edited || last || !cart.items.length || found.some(d => line(d.id))) return;
     const text = ` ${clean(message)} `;
     const points = / (?:in (?:its|their|that) place|(?:in place|instead) of (?:it|that|this|them)|(?:swap|replace|exchange) (?:it|that|this|them)|(?:us|is|un|in)ki jagah) /.test(text);
@@ -2582,7 +2702,11 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     return hits.length === 1 ? hits[0] : points && cart.items.length === 1 ? cart.items[0] : undefined;
   }
   /** What was found, as a choice of what replaces that dish. */
-  function inPlaceOf(leaves: any) {
+  function inPlaceOf(leaves: any): TurnResult | Promise<TurnResult> {
+    if (x_ && (x_.count !== leaves.quantity || cart.items.length > 1)) {
+      const open = unsettled(x_), stays = x_.count! < leaves.quantity || cart.items.length > 1;
+      return open ?? offerExchange(leaves, x_.count!, x_.want, found.filter(d => !stays || d.restaurant_id === leaves.restaurant_id));
+    }
     if (found.length === 1 && cart.items.length === 1) return offerReplace(found[0], leaves.quantity);
     const text = [why(), list(found, state.query!.args, true, instead()), contrast(), say.swapHint(leaves.name)].filter(Boolean).join('\n');
     state.swap = leaves.dish_id;
@@ -2696,7 +2820,7 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
   };
   const ready = awake < 0 ? models.findIndex(m => !rest(m.use.provider)) : awake;
   if (ready > 0) change(ready, 'resting');
-  let retries = 0;
+  let retries = 0, waited = 0, refused = 0;
 
   /** One model answer. Inference has no side effects, so asking again or asking another provider is safe. Tools are never called here. */
   async function think(answer: boolean): Promise<{ step?: any, limited?: 'limit' | 'share' }> {
@@ -2707,6 +2831,15 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
       if (usage.model_calls >= attempts) return { step: step ?? { status: 'turn_limit' } };
       const { use, ceiling } = models[active]!;
       const next = active + 1 < models.length ? active + 1 : 0;
+      // A request that cannot fit in the tokens of this minute would only be refused, and a refused one counts for the day as well. It is not sent.
+      const size = JSON.stringify({ messages, tools }).length, room = untilRoom(paces.get(use.provider), size);
+      if (room) {
+        if (next) { change(next, 'token_limit'); failed.clear(); continue; }
+        if (waited + room > patience * 1000 || Date.now() + room > deadline - 5000) { usage.held = (usage.held ?? 0) + 1; return { step: { status: 'token_limit' } }; }
+        waited += room;
+        usage.waited_ms = waited;
+        await sleep(room);
+      }
       const spent = await spend(use.provider, ceiling);
       if (spent !== true) {
         if (!next) return { limited: spent };
@@ -2717,6 +2850,9 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
       emit?.({ type: 'thinking' });
       step = await converse({ messages, tools, answer }, { use, ...(send ? { send } : {}), signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())), onText: listen() });
       usage.model_calls++;
+      if (step.allowance) paces.set(use.provider, { ...step.allowance, at: Date.now(), ratio: step.input ? size / step.input : paces.get(use.provider)?.ratio });
+      if (step.input == null || step.output == null) usage.uncounted = (usage.uncounted ?? 0) + 1;
+      usage.known = { input: (usage.known?.input ?? 0) + (step.input ?? 0), output: (usage.known?.output ?? 0) + (step.output ?? 0) };
       usage.model_ms += step.ms;
       usage.provider = step.provider;
       usage.model = step.model;
@@ -2736,7 +2872,8 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
         if (/^http_(429|401|403)$/.test(step.status)) resting.set(use.provider, Date.now() + Math.min(Math.max(wait, 60), 3600) * 1000);
         change(next, step.status);
         failed.clear();
-      } else if (fresh && wait > 0 && wait <= longestWait && Date.now() + wait * 1000 < deadline - 5000) { retries++; await sleep(wait * 1000); }
+      // Asked again once in a turn. The seconds a provider names are rounded down, so its allowance is looked at as well before the next request.
+      } else if (fresh && wait > 0 && !refused++ && waited + (wait + .5) * 1000 <= longestWait * 1000 && Date.now() + wait * 1000 < deadline - 5000) { retries++; const ms = wait < 1 ? wait * 1000 : (wait + .5) * 1000; waited += ms; usage.waited_ms = Math.round(waited); await sleep(ms); }
       else return { step };
     }
   }
@@ -2749,7 +2886,7 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     if (limited) return unaided(limited, limited === 'share' ? say.ownLimit : say.dailyLimit);
     if (early?.shown && (step.cut || !step.text && !step.calls)) return cutOff();
     if (step.text) return reply(step.text);
-    if (!step.calls) return unaided(step.status === 'http_429', say.unavailable(step.status === 'http_429'));
+    if (!step.calls) { const busy = ['http_429', 'token_limit'].includes(step.status); return unaided(busy, say.unavailable(busy)); }
     keep();
     messages.push(step.message);
     const names: string[] = [];

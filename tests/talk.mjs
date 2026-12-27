@@ -27,6 +27,7 @@ export async function stageFor(url, source, prefix, weather, settings = {}) {
     if (step === undefined) { extra++; throw new TypeError('unexpected model call'); }
     if (typeof step === 'function') step = await step(JSON.parse(options.body));
     if (step instanceof Error) throw step;
+    if (step instanceof Response) return step;
     if (step.stream) return streamed(step.stream, step);
     if (step.refused) return Response.json({ error: { code: 'tool_use_failed', ...step.refused } }, { status: 400 });
     const message = step.text ? { content: step.text } : { content: null, tool_calls: step.calls.map(([name, args], i) => ({ id: 'c' + i, type: 'function', function: { name, arguments: JSON.stringify(args) } })) };

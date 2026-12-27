@@ -78,6 +78,8 @@ export type Reply = {
   /** An amount for looking around in this conversation. It is no limit of the order. */
   looking?: { max_price: number, max_total?: number, max_dish_price?: number },
   /** A change refused because of money. */
+  /** The dishes are offered in place of this one of the cart. */
+  exchange?: { dish_id: string, name: string, quantity: number, left: number },
   over?: { total: number, proposed: number, limit: number, excess: number, source: 'order' | 'saved' },
   /** `text` says in words what the cards show. */
   plans?: { text: string, /** Why no plan has everything. */ reason?: string, limit: number, spent: number, until?: string, options: Plan[] },

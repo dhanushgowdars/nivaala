@@ -22,7 +22,7 @@ const offered: Record<string, string[]> = {
 const descriptions: Record<string, string> = {
   search_restaurants: 'Find dishes that fit the user. Use dish for food such as biryani, in the user\'s words, and restaurant only for a named restaurant. Give max_price, max_eta_minutes and min_rating only when the user said that number. For quick, cheap, well rated or good value use mode. spice, taste and kind carry a wish such as "some kick", "crunchy" or "no dessert".',
   get_menu: 'Read the dishes at one restaurant by its ID.',
-  add_to_cart: 'Change the cart. add increases a dish, set replaces its quantity, swap exchanges it, remove deletes it, clear empties the cart. Use only dish IDs from search, menu or cart.',
+  add_to_cart: 'Change the cart. add increases a dish, set replaces its quantity, swap exchanges it (quantity: only that many portions), remove deletes it, clear empties the cart. Use only dish IDs from search, menu or cart.',
   view_cart: 'Read the cart.',
   preview_order: 'Show the final order and ask for approval. Only when the user asks to order or check out.',
   track_order: 'Read the status of the order placed in this conversation.'
@@ -174,7 +174,11 @@ export function afterEdit(lines: any[], args: Record<string, any>, target?: Dish
   if (args.operation === 'clear') return [];
   if (args.operation === 'replace_cart') return target ? [line(target, target.price, args.quantity ?? 1)] : lines;
   if (args.operation === 'remove') return rest;
-  if (args.operation === 'swap') return target ? [...rest, line(target, target.price, current?.quantity ?? 1)] : rest;
+  if (args.operation === 'swap') {
+    const held = current?.quantity ?? 1, moved = Math.min(args.quantity ?? held, held), there = rest.find(l => l.dish_id === args.replacement_dish_id);
+    const left = current && moved < held ? [{ ...current, quantity: held - moved }] : [], source = there ?? target;
+    return source ? [...rest.filter(l => l !== there), ...left, line(source, there?.unit_price ?? target!.price, (there?.quantity ?? 0) + moved)] : rest;
+  }
   const source = current ?? target;
   const price = current?.unit_price ?? target?.price ?? 0;
   const quantity = args.operation === 'set' ? args.quantity ?? 1 : (current?.quantity ?? 0) + (args.quantity ?? 1);

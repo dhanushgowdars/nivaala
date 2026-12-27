@@ -298,12 +298,15 @@ Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANC
 | What starts on Home is a conversation of its own (D-07) | TESTED | `web/e2e/fresh.spec.ts`, `web/e2e/voice.spec.ts` |
 | Deleting a conversation (D-08) | TESTED | `web/e2e/fresh.spec.ts`, `tests/final-corrections.test.mjs` |
 | Food for the weather from Home in every weather, Surprise me in the language asked and without repeats (D-09, D-10) | TESTED | Same |
+| One of several portions is replaced, the rest stays, and a replacement never becomes an addition (D-11) | TESTED | `tests/exchange.test.mjs`, `tests/cart.test.mjs`, `web/e2e/exchange.spec.ts` |
+| No request to the model that is certain to be refused, tokens known and not counted apart (D-12, D-14) | TESTED | `tests/exchange.test.mjs` |
+| The whole answer is read aloud, one piece after the other (D-13) | TESTED | `web/e2e/voice.spec.ts`, `tests/web-logic.test.mjs` |
 
 - [x] The owner's first look at `f2e7ba2`: accepted but for D-01 and D-02, [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-owners-review-of-stage-d-27-december).
 - [x] The owner accepted D-01 and D-02 on `45776eb`, 27 December.
 - [x] The owner approved the homepage and D-03 to D-06 at `53d5ec2`, 27 December.
 - [ ] D-07 to D-10, the [last corrections](FINAL_ACCEPTANCE_REGISTER.md#the-owners-last-corrections-before-the-freeze-27-december): TESTED, to be looked at by the owner. No optional work after them.
-- [ ] The owner's own test of Genie with the genuine model: [prepared, not run](EVALUATION.md#the-owners-own-test-of-genie-prepared-not-run). Then the features are frozen.
+- [ ] The owner's own test of Genie with the genuine model, on `182f936`: messages 1 to 4 of five passed, message 5 led to [D-11 to D-14](FINAL_ACCEPTANCE_REGISTER.md#the-owners-test-with-the-genuine-model-27-december), TESTED without a model and to be looked at by the owner. 10 of 12 requests are used. Then the features are frozen.
 - [ ] Hindi speech recognition: deferred, it writes a script that Genie does not read.
 
 ## Integration and quality (9A)

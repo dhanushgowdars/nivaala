@@ -205,6 +205,10 @@ DELETE /api/chat/:id deletes the owner's conversation with everything said in it
 
 `tradeoff` is present when limits hide the food that was named and a person may move one of them (Phase 8A). `choices` holds `id` (A to D), `say`, the `dish` and its `changes`: `limit` (price, time, rating or spice), `kind` (`order` for a limit of this order, `taste` for this search only), `from`, `to`, `by`, and `scope` when an amount is known to be for a dish or the order. `fixed` names what no choice moves: `diet`, `allergens` and the saved `budget`. To choose, send `say` as the next message. Any other message leaves the limits as they are. A search made only for this comparison has `compared: true` in `trace`.
 
+`exchange` is present when the listed dishes are offered in place of one in the cart (D-11): `dish_id`, `name`, `quantity` to be replaced and `left` that stays. Nothing has changed yet. "yes" takes an only offer, "option 2" one of several.
+
+`usage.input` and `usage.output` are null when a request of the message brought no count. `known` then has what was counted and `uncounted` the number of requests without one. `held` counts requests that were not sent because too few tokens were left, `waited_ms` the time spent waiting for them (D-12, D-14).
+
 `memory` is present when past orders moved listed dishes up, or were asked about (8C). `says` is the sentence of `reply` that explains it, `dishes` the IDs that moved. Searches made for it have `remembered: true` in `trace`.
 
 `daytime` is present when the time of day, or a meal the person named, moved listed dishes up (8D.3). `meal` is `breakfast`, `lunch`, `snacks`, `dinner` or `late`, `says` the sentence of `reply` that explains it, `dishes` the IDs that moved. Searches made for it have `timed: true` in `trace`.
@@ -302,7 +306,7 @@ GET /api/cart takes no arguments. POST /api/cart/items accepts one JSON object. 
 | add (default) | dish_id | quantity (delta, default 1), cap, restaurant_id |
 | set | dish_id, quantity (absolute, existing line) | cap, restaurant_id |
 | remove | dish_id (existing) | none |
-| swap | dish_id (existing), replacement_dish_id (absent from basket) | less_spicy boolean, cap |
+| swap | dish_id (existing), replacement_dish_id (absent from basket, unless quantity is given) | quantity (how many portions change, all when omitted), less_spicy boolean, cap |
 | clear | none | none |
 | set_limit | none | cap |
 | replace_cart | dish_id, quantity, expected_version, expected_price | restaurant_id, cap |
@@ -320,7 +324,7 @@ Replace exchanges the whole cart in one transaction, for "Replace order and add"
 
 **Compatibility.** Still eight tools, and no change to any published one in production, which does not have `replace_cart` yet. Since P7.2C `expected_price` is required for `replace_cart`: without it the call returns `invalid_input` and changes nothing. In the published flat schema the field stays optional, because no other operation uses it. Every other call is as before.
 
-All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
+All edits also accept expected_version (nonnegative integer). IDs use D plus four digits. Only listed keys are accepted. Quantities and resulting lines must be integers 1 through 99, a two-digit guard against accidental bulk adds that allows ten portions. Swap preserves quantity. With `quantity` only that many portions change and the rest stays, in one transaction (D-11). More than there are is refused with `missing_line`, and the new portions join a line that already has that dish. A different restaurant requires clearing, removing the last line or explicitly swapping the sole line. With less_spicy true, replacement spice must be strictly lower. Search with max_spice one below the source, stopping at source zero.
 
 Example body for a synthetic Bengaluru profile
 

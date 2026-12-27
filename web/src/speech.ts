@@ -37,17 +37,23 @@ const ready = () => new Promise<SpeechSynthesisVoice[]>(done => {
   const end = () => { clearTimeout(timer); s.removeEventListener('voiceschanged', end); done(s.getVoices()); }, timer = setTimeout(end, 1500);
   s.addEventListener('voiceschanged', end);
 });
+/** "1. Masala Dosa" is a place in a list and no sentence that ends after the number. An only entry needs no number. */
+const numbered = (text: string) => { const many = (text.match(/^\d{1,2}\. /gm) ?? []).length > 1; return text.replace(/^(\d{1,2})\. /gm, many ? '$1: ' : ''); };
 /** A reply as it is said: amounts with their unit behind them, and no signs that a voice would spell out. */
-export const spoken = (text: string) => words(text).replace(/₹\s?(\d+(?:,\d+)*(?:\.\d+)?)/g, '$1 rupees').replace(/(\d)\/5\b/g, '$1 of 5').replace(/(\d+) × /g, '$1 ').replace(/(\d)\s*[–—]\s*(?=\d)/g, '$1 to ').replace(/\s[–—]\s/g, ', ').replace(/[*_#•|~`<>]+/g, ' ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]+/g, ' ').trim();
-/** Short pieces that end where a sentence or a line ends. Some browsers stop in the middle of a long one. After `most` characters it ends with a whole piece. */
+export const spoken = (text: string) => numbered(words(text)).replace(/~\s*(?=₹?\d)/g, 'about ').replace(/(\d)[–—](?=[₹\d])|(\d) [–—] (?=\d)/g, '$1$2 to ').replace(/₹\s?(\d+(?:,\d+)*(?:\.\d+)?)/g, '$1 rupees').replace(/(\d)\/5\b/g, '$1 of 5').replace(/(\d+) × /g, '$1 ').replace(/\s[–—]\s/g, ', ').replace(/[*_#•|~`<>]+/g, ' ').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '').replace(/[ \t]+/g, ' ').trim();
+/** What is handed to the voice at a time. Lines and sentences are put together up to `size`, so an introduction is always in one breath with the first
+ * thing it introduces, and no voice falls silent after a heading. Some browsers stop in the middle of a long piece. Past `most` characters it ends with
+ * a whole sentence, and the question at the end is still asked. */
 export function pieces(text: string, size = 180, most = 1500) {
-  const out: string[] = [];
-  let used = 0;
-  for (const sentence of spoken(text).split(/(?<=[.!?।])\s+|\n+/)) for (const part of sentence.trim().match(new RegExp(`.{1,${size}}(?=\\s|$)|\\S+`, 'gu')) ?? []) {
-    if (used + part.length > most) return out;
-    used += part.length;
-    out.push(part.trim());
+  const all: string[] = [], out: string[] = [];
+  for (const line of spoken(text).split(/\n+/)) for (const sentence of line.trim().split(/(?<=[.!?।])\s+/)) {
+    const parts = sentence.match(new RegExp(`.{1,${size}}(?=\\s|$)|\\S+`, 'gu')) ?? [];
+    parts.forEach((part, i) => { const t = part.trim(); if (t) all.push(i === parts.length - 1 && !/[.!?।:,;]$/.test(t) ? t + '.' : t); });
   }
+  let used = 0, kept = all;
+  const over = all.findIndex(s => (used += s.length + 1) > most);
+  if (over > 0) { const ask = /\?$/.test(all.at(-1)!) ? all.at(-1)! : ''; kept = all.slice(0, over); while (ask && kept.length > 1 && kept.join(' ').length + ask.length + 1 > most) kept.pop(); if (ask) kept.push(ask); }
+  for (const s of kept) { const before = out.at(-1); if (before !== undefined && before.length + s.length + 1 <= size) out[out.length - 1] = `${before} ${s}`; else out.push(s); }
   return out;
 }
 
@@ -86,33 +92,39 @@ async function from(start: number) {
   const mine = latest, all = await ready(), chosen = pick(all, language, name === undefined ? savedVoice(language) : name), parts = pieces(text);
   if (mine !== latest || !parts.length) return;
   tell('playing');
-  let heardAny = false;
-  // An error ends it as well, for example when a browser refuses to speak before the first press.
-  const over = (failed = false) => { if (mine === latest) tell(failed && !heardAny ? 'failed' : 'done'); };
-  // A voice of an online service, or one that was removed, may fail. The rest is then read once by a voice of this device.
-  const say = (first: number, by?: SpeechSynthesisVoice, spare = true) => parts.slice(first).forEach((part, i, rest) => {
-    const words = new SpeechSynthesisUtterance(part);
+  let heardAny = false, by = chosen, spare = true, watch: ReturnType<typeof setInterval> | undefined;
+  const mineStill = () => mine === latest;
+  const over = (failed = false) => { clearInterval(watch); if (mineStill()) tell(failed && !heardAny ? 'failed' : 'done'); };
+  // One piece is handed over at a time. A browser that loses a queue, or never says that a piece has ended, then cannot leave the rest unread.
+  const say = (at: number) => {
+    clearInterval(watch);
+    if (!mineStill()) return;
+    if (at >= parts.length) return over();
+    now.at = at;
+    let settled = false, begun = 0, silent = 0;
+    const next = (to: number) => { if (settled || !mineStill()) return; settled = true; clearInterval(watch); now.at = to; say(to); };
+    const words = current = new SpeechSynthesisUtterance(parts[at]!);
     words.lang = by?.lang ?? (language === 'hi' ? 'hi-IN' : 'en-IN');
     if (by) words.voice = by;
     words.rate = .98;
-    words.onstart = () => { if (mine === latest) { heardAny = true; now.at = first + i; } };
-    words.onend = () => { if (mine !== latest) return; heardAny = true; now.at = first + i + 1; if (i === rest.length - 1) over(); };
+    words.onstart = () => { if (mineStill()) { heardAny = true; begun = Date.now(); } };
+    words.onend = () => { heardAny = true; next(at + 1); };
+    // An error ends it, for example when a browser refuses to speak before the first press. A voice of an online service, or one that was removed,
+    // may fail. This piece and the rest are then read by a voice of this device, once.
     words.onerror = e => {
-      if (mine !== latest) return;
-      if (!spare || !by || !/^(?:network|voice-unavailable|language-unavailable|synthesis-failed|synthesis-unavailable)$/.test(e.error)) return over(!/^(?:interrupted|canceled)$/.test(e.error));
-      spare = false;
-      // The pieces behind it are taken back first. Their own errors come with a used-up spare and an old number, so they end nothing.
-      for (const w of queue) w.onerror = w.onend = w.onstart = null;
-      s.cancel();
-      queue.length = 0;
-      say(first + i, pick(all.filter(v => v !== by && v.localService !== false), language), false);
+      if (settled || !mineStill()) return;
+      if (spare && by && /^(?:network|voice-unavailable|language-unavailable|synthesis-failed|synthesis-unavailable)$/.test(e.error)) { spare = false; by = pick(all.filter(v => v !== by && v.localService !== false), language); return next(at); }
+      settled = true;
+      over(!/^(?:interrupted|canceled)$/.test(e.error));
     };
-    queue.push(words);
     s.speak(words);
-  });
-  const queue: SpeechSynthesisUtterance[] = [];
-  say(Math.min(start, parts.length - 1), chosen);
+    // It began, the browser is silent, and no end was announced: the next piece is due.
+    watch = setInterval(() => { if (!mineStill() || current !== words) return clearInterval(watch); silent = begun && Date.now() - begun > 1000 && !s.speaking && !s.pending ? silent + 1 : 0; if (silent > 2) next(at + 1); }, 500);
+  };
+  say(Math.min(start, parts.length - 1));
 }
+/** The browser may drop a piece nothing points at any more, and its end is then never heard of. */
+let current: SpeechSynthesisUtterance | undefined;
 
 type Results = ArrayLike<ArrayLike<{ transcript: string, confidence?: number }> & { isFinal: boolean }>;
 /** What the browser has understood so far. `sure` only when every part is final and none was given a low confidence. Many browsers

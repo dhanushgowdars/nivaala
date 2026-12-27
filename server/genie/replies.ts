@@ -300,6 +300,18 @@ export function replies(lang: Language) {
       `Ab aap ${to} mein order kar rahe ho. Pehle jo dikhaya tha woh ${from} ka tha aur yahan order nahi ho sakta, isliye nayi shuruaat. Cart aur limits waise hi hain.`),
     home: (restaurant: string) => t(`${restaurant} comes first because your cart is from there.`, `${restaurant} pehle hai kyunki aapka cart wahin se hai.`),
     swapHint: (name: string) => t(`Pick one and I will swap it for ${name}.`, `Ek chuno, main ${name} ki jagah daal doonga.`),
+    exchange: {
+      /** Names both dishes and both numbers, so a yes can mean nothing else. */
+      one: (n: number, name: string, left: number, to: string, price: number) => t(`Shall I replace ${n} × ${name} with ${n} × ${to} (${rupees(+(n * price).toFixed(2))})? ${left ? `The other ${left} × ${name} stays. ` : ''}Nothing has changed yet.`,
+        `${n} × ${name} ki jagah ${n} × ${to} (${rupees(+(n * price).toFixed(2))}) kar doon? ${left ? `Baaki ${left} × ${name} rahega. ` : ''}Abhi kuch nahi badla.`),
+      many: (n: number, name: string, left: number) => t(`Pick one, and ${n} × it takes the place of ${n} × ${name}. ${left ? `The other ${left} × ${name} stays. ` : ''}Nothing has changed yet.`,
+        `Ek chuno, uski ${n} plate ${n} × ${name} ki jagah aayegi. ${left ? `Baaki ${left} × ${name} rahega. ` : ''}Abhi kuch nahi badla.`),
+      howMany: (name: string, of: number) => t(`You have ${of} × ${name}. Shall I replace ${of === 2 ? 'one or both' : `one, or how many of the ${of}`}?`, `Cart mein ${of} × ${name} hai. ${of === 2 ? 'Ek badlun ya dono' : `${of} mein se kitne badlun`}?`),
+      home: (kitchen: string) => t(`Your other food stays, so these are from ${short(kitchen)} too:`, `Baaki khana rahega, isliye ye bhi ${short(kitchen)} se hain:`),
+      sameKind: (kitchen: string) => t(`${short(kitchen)} has nothing of another kind within your limits. The closest is:`, `${short(kitchen)} mein aapki limits mein kisi aur tarah ka kuch nahi hai. Sabse kareeb:`),
+      dearer: (price: number, kitchen: string) => t(`${short(kitchen)} has nothing else within your limits for ${rupees(price)} or less. The nearest in price:`, `${short(kitchen)} mein aapki limits mein ${rupees(price)} ya kam ka aur kuch nahi hai. Daam mein sabse kareeb:`),
+      none: (name: string, kitchen: string, what?: string) => t(`${short(kitchen)} has ${what ? `no ${short(what)}` : 'nothing like that'} within your limits, and one order comes from one kitchen. ${name} stays as it is.`, `${short(kitchen)} mein aapki limits mein ${what ? short(what) : 'aisa kuch'} nahi hai, aur ek order ek hi kitchen se aata hai. ${name} waisa hi hai.`)
+    },
     /** A food that is enforced as the declared allergen it belongs to. */
     broad: (list: { said: string, as: string }[]) => t(`Menus list ${spoken(names([...new Set(list.map(x => x.as))]), and)} and not ${spoken(list.map(x => x.said), or)}, so I leave out every dish that lists ${spoken(names([...new Set(list.map(x => x.as))]), or)}.`,
       `Menu mein ${spoken(list.map(x => x.said), or)} alag se nahi likha hota, sirf ${spoken(names([...new Set(list.map(x => x.as))]), and)}. Isliye jis dish mein ${spoken(names([...new Set(list.map(x => x.as))]), or)} listed hai, woh nahi dikhaunga.`),

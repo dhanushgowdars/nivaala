@@ -95,7 +95,7 @@ export async function mcpTests(t, db, request, base) {
     const published = new AjvJsonSchemaValidator().getValidator(edit);
     // Every operation the service accepts must also be valid under the published schema.
     for (const body of [add, { ...add, operation: 'set', quantity: 2, expected_version: 1 }, { ...add, operation: 'remove' },
-      { ...add, operation: 'swap', replacement_dish_id: 'D8001', less_spicy: true, cap: { mode: 'under', amount: 300 } },
+      { ...add, operation: 'swap', replacement_dish_id: 'D8001', less_spicy: true, cap: { mode: 'under', amount: 300 } }, { ...add, operation: 'swap', replacement_dish_id: 'D8001', quantity: 1 },
       { operation: 'clear' }, { operation: 'set_limit' }, { operation: 'set_limit', cap: { mode: 'up_to', amount: 300 } },
       { ...add, operation: 'replace_cart', quantity: 1, expected_version: 0, expected_price: 100 },
       { operation: 'add_meal', restaurant_id: 'R800', expected_version: 0, items: [{ dish_id: 'D8000', quantity: 2, expected_price: 100 }] }]) assert.ok(published(body).valid);
@@ -103,7 +103,7 @@ export async function mcpTests(t, db, request, base) {
     for (const [body, reason] of [[{}, /dish_id/], [{ ...add, operation: 'set' }, /quantity/],
       [{ ...add, operation: 'swap' }, /replacement_dish_id/], [{ operation: 'clear', ...add }, /dish_id/], [{ operation: 'set_limit', ...add }, /dish_id/],
       [{ ...add, operation: 'remove', quantity: 1 }, /quantity/], [{ ...add, less_spicy: true }, /less_spicy/],
-      [{ ...add, operation: 'swap', replacement_dish_id: 'D8001', quantity: 2 }, /quantity/],
+      [{ ...add, operation: 'swap', replacement_dish_id: 'D8001', quantity: 0 }, /quantity/],
       [{ ...add, operation: 'replace_cart', quantity: 1 }, /expected_version/], [{ ...add, operation: 'replace_cart', expected_version: 0 }, /quantity/],
       [{ ...add, operation: 'replace_cart', quantity: 1, expected_version: 0 }, /expected_price/],
       [{ operation: 'replace_with_meal', restaurant_id: 'R800', items: [{ dish_id: 'D8000', quantity: 1, expected_price: 100 }] }, /expected_version/], [{ operation: 'add_meal', restaurant_id: 'R800', expected_version: 0 }, /items/],
