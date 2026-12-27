@@ -177,10 +177,11 @@ A Markdown file cannot force every assistant to load it. Use this prompt every t
 
 | Question | Where to look |
 |---|---|
-| What works and how do I run it? | [README](README.md) |
+| What works and how do I run it? | [README](README.md), [Setup](docs/SETUP.md) |
 | What comes next and how will we verify it? | [Roadmap](docs/ROADMAP.md) |
 | How do services, policy and persistence work? | [Architecture](ARCHITECTURE.md) |
-| What can clients send and receive? | [API](docs/API.md) |
+| What can clients send and receive? | [MCP](docs/MCP.md), [API](docs/API.md) |
+| How is it deployed? | [Deployment](docs/DEPLOYMENT.md), history in [Release](docs/RELEASE.md) |
 | What should users see and feel? | [Design](docs/DESIGN.md) |
 | How does Genie score on the official intents? | [Evaluation](docs/EVALUATION.md) |
 | What did AI suggest and how was it checked? | [AI usage](docs/AI_USAGE.md) |

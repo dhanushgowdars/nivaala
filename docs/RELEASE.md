@@ -1,5 +1,7 @@
 # Release checklist (REL-1, formerly P7.4)
 
+**Live now: Release 2**, `38a2462`, tag `release-2`, since 27 December 2026, 18:20 IST: [how it went](#release-2-as-it-went-27-december), [the way back](#going-back-from-release-2). To deploy a copy of your own read [DEPLOYMENT](DEPLOYMENT.md). What follows is the history, in the order it was written, beginning with Release 1.
+
 For the branch **`p8-integration`**, not the older `p7-web`, which is contained in it. Rewritten on 25 December 2026. Rehearsed on this computer only. Done since: pull request and CI on GitHub, the backup of Neon and the three migrations. **Release 1 was merged at 14:41 IST and live at 14:45 IST.** "Unknown" can only be seen in their dashboards. Every step in "Release" needs the developer's approval.
 
 ## Before the push
@@ -281,6 +283,9 @@ Going back after 0013: the code of Release 1 still writes valid orders, because 
 2. The migrations stay. The backup is only for damaged data and loses everything written since.
 3. Check `/health` for the commit, `/ready` for 200, and place one order.
 4. A rollback switches automatic deploys off. Switch them on again in **Settings** before the next merge.
+5. A build of a free service expires seven days after it was made ([Render](https://render.com/docs/rollbacks), read on 27 December). The build of `5afe9b9` can be from 25 December, so do not count on the **Rollback** of step 1 after 1 January 2027. The **Manual Deploy** stays possible. That one switches automatic deploys off too.
+
+Documents alone need no deployment: [how to merge them without one](DEPLOYMENT.md#changes-of-documents-only).
 
 ## The final release, exact commands
 
@@ -388,7 +393,7 @@ $env:BENCH_DATABASE_URL = 'postgresql://postgres@127.0.0.1:56990/postgres'
 npm run evaluate -- groq openai/gpt-oss-120b --intents all --label baseline-120b --max-calls 60 --reserve 30
 ```
 
-**Going back.** On Render, the web service, **Events**, the deploy of `5afe9b9`, **Rollback**. The migrations stay, tried on a copy of production. If somebody made a group on the new site, first empty the carts that hold one, as in [the section above](#the-next-release-migrations-0009-to-0012). The free plan offers only the two deploys before the present one, so if later deploys have pushed it out, use **Manual Deploy**, a specific commit, `5afe9b9`. A rollback in the dashboard switches automatic deploys off, so switch them on again in **Settings** before the next merge ([Render](https://render.com/docs/rollbacks)). The backup is only for damaged data: it loses everything written since.
+**Going back.** On Render, the web service, **Events**, the deploy of `5afe9b9`, **Rollback**. The migrations stay, tried on a copy of production. If somebody made a group on the new site, first empty the carts that hold one, as in [the section above](#the-next-release-migrations-0009-to-0015). The free plan offers only the two deploys before the present one, so if later deploys have pushed it out, use **Manual Deploy**, a specific commit, `5afe9b9`. A rollback in the dashboard switches automatic deploys off, so switch them on again in **Settings** before the next merge ([Render](https://render.com/docs/rollbacks)). The backup is only for damaged data: it loses everything written since.
 
 ## State of 9C
 
@@ -414,7 +419,7 @@ After the feature freeze, once each, on the final commit. PowerShell, in the pro
 | Official evaluation | `npm run build`, `$env:BENCH_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/postgres'`, `npm run evaluate -- groq openai/gpt-oss-120b --intents all --label final-120b --rpm 10` | Approval, a full quota, [the quota rules](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run) |
 | Credential rotation | [Steps](#old-start-up-log-and-credentials), then `/ready` | The developer, in Neon and Render |
 | Migration rehearsal | Restore a fresh dump of production into a local database, set `$env:DIRECT_DATABASE_URL` to **that local database**, run `node node_modules/drizzle-kit/bin.cjs migrate`, compare every old row, run it again, then check that Release 1 still works on it | Approval to read production. Not `npm run db:migrate`, which also reads `.env` |
-| Deployment | [The next release](#the-next-release-migrations-0009-to-0012): back up, apply 0009 to 0015, then merge through a pull request with green checks | Approval for each step |
+| Deployment | [The next release](#the-next-release-migrations-0009-to-0015): back up, apply 0009 to 0015, then merge through a pull request with green checks | Approval for each step |
 | Smoke tests | `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <commit>`, then [the list](#smoke-tests-on-the-public-address). `scripts/smoke-genie.mjs` costs 15 to 25 requests | A live deployment, quota for Genie |
 
 ## A cleaner address (O-21)
@@ -435,7 +440,7 @@ Render's pages do not say whether adding a domain restarts the service. They men
 ## Known limits of the free plans
 
 - Render stops an idle service, so the first visitor waits. `/health` does not touch the database, and Neon wakes up separately.
-- 100 model requests a day are about 75 orders with Genie. At the limit Genie says so and the site keeps working.
+- 100 model requests a day are about 75 orders with Genie: 53 requests for the 40 official tasks on 24 December, 40 on 27 December. Production stops at 90. At the limit Genie says so and the site keeps working. [Why the comparison of 22 December says 20](BENCHMARK.md#recommendation).
 
 ## Going back
 

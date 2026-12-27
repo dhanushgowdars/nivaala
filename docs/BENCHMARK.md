@@ -10,7 +10,7 @@ This compares models inside the real Genie controller. It is not the official M6
 | Fallback | Built and tested in P6e, off in production. First candidate is Gemini 3.5 Flash-Lite, then the same model on Cloudflare (`@cf/openai/gpt-oss-120b`) | The free Gemini terms forbid personal data, see below. The Cloudflare copy has only passed a connection check |
 | Production | Switched to GPT-OSS 120B on Groq by the developer on 22 December | Approved after this comparison. Other providers stay configured in code |
 
-The weak point is capacity, not quality. Groq allows 100 requests a day and 8,000 tokens a minute for each model on this account. That is about 20 conversations a day and about two turns a minute across all users.
+The weak point is capacity, not quality. Groq allows 100 requests a day and 8,000 tokens a minute for each model on this account. At the time of this comparison that was about 20 conversations a day and about two turns a minute across all users. **Since then a conversation needs far fewer requests:** the 40 official tasks took 53 requests on 24 December and 40 on 27 December, because the code itself answers choices, previews and approvals. 100 requests are now about 75 to 100 tasks of that kind, and production stops at 90 requests. [Evaluation](EVALUATION.md)
 
 ## Method
 
@@ -143,12 +143,12 @@ Not measured: the full 17 scenarios on 120B after P6c, and `@cf/openai/gpt-oss-1
 
 | Provider | Limit | Conversations per day |
 |---|---|---|
-| Groq, per model | 100 requests a day and 8,000 tokens a minute, from response headers | About 20 |
+| Groq, per model | 100 requests a day and 8,000 tokens a minute, from response headers | About 20 at that time, [more since](#recommendation) |
 | Cloudflare Llama | 10,000 neurons a day across the account | About 16, from 630 neurons a scenario |
 | Cloudflare GPT-OSS 120B | The same 10,000 neurons | About 35, estimated from its price. Not measured |
 | Gemini | Daily limit unknown. Check AI Studio | Unknown |
 
-This work used the last of Cloudflare's daily allowance at about 12:30 UTC. Production shares it, so Genie had no model until 00:00 UTC. All 40 official intents need about 200 calls, which is two days on one free Groq model.
+This work used the last of Cloudflare's daily allowance at about 12:30 UTC. Production shares it, so Genie had no model until 00:00 UTC. All 40 official intents were expected to need about 200 calls. The real runs later took 53 and 40.
 
 Paid hosting for the model is not needed for development. It would be sensible for judging days, because one busy hour can use up a free allowance. At list price 40 intents cost well under one US dollar.
 

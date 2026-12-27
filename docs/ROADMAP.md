@@ -65,7 +65,7 @@ Reconciled on 25 December with the developer's [addendum](NIVAALA_ROADMAP_ADDEND
 | 8E-G, 8E.4B | Group planning: a kitchen and a meal for everybody, suggestions, readiness, tighter privacy | **Built and TESTED on this computer, waiting for the developer's review**: group-planning.test.mjs, groups.test.mjs, groups.spec.ts. Each requirement: [table](#group-planning-8e4b). Migration 0011 is new and not on Neon. Not deployed, not tried with the real model, which takes no part | Plans keep every person's limits and the sum, nothing is chosen for anybody, readiness and approvals end with a change | 8E.4 | 4–8 h |
 | 9 | Independent testing: external MCP client, 15 additional scenarios, eight hostile kitchens, a rehearsal in the judges' way | Open | Each reported apart from the 40 | REL-1 | 45–90 min |
 | 10 | Final evaluation on the final candidate, reliability, devices, accessibility, final grouped deployment | Open | Own label and quota approval. Earlier scores stay as they are | 8E, 9 | 2–4 h |
-| 11 | README, architecture, evidence, demonstration, walkthrough, submission | Open | See [release and walkthrough](#release-and-walkthrough) | 10 | 1–3 h |
+| 11 | README, architecture, evidence, demonstration, walkthrough, submission | Documents done in Stage G. Open: video, walkthrough, submission | [README](../README.md), [features](FEATURES.md), [evaluator guide](EVALUATOR_GUIDE.md), [architecture](../ARCHITECTURE.md), and [release and walkthrough](#release-and-walkthrough) | 10 | 1–3 h |
 
 **Next after the first grouped release**, as the developer listed it on 25 December: weather (8E-W, built in 8E.3), meal combinations with budget (8E-M, built in 8E.2), "Why Genie chose this" (X-01), group ordering (8E-G, built in 8E.4 and 8E.4B), smart repeat (X-02), safety receipt (X-03), surprise me (X-04), and multi-kitchen planning (X-05) as a stretch. X-06 and X-07 stay future work without explicit approval. Nothing of this was built during the release check.
 
@@ -184,7 +184,7 @@ Each finding of the owner's review, with its state and evidence, is in the [fina
 | B. Ordering from several kitchens, a group's own checkout and limit | TESTED | `tests/mealplans.test.mjs`, `tests/groups.test.mjs`, `web/e2e/mealplans.spec.ts`, `web/e2e/groups.spec.ts`. Migration 0013, additive except that `unique(user_id, version)` of orders now holds for cart orders only. A group that waits in a cart is taken out of it and stays locked. No MCP tool |
 | C. Navigation, meal planner, group orders page, cards for every feature, sections of a group | TESTED | `tests/planner.test.mjs` (six cities), `web/e2e/workspace.spec.ts`, `web/e2e/groups.spec.ts` (three browsers). No migration, no MCP tool, no model |
 | D. Group chat, order history and receipts, reading aloud, weather on Home, addresses that name another city, plans without repeats | TESTED | `tests/groupchat.test.mjs`, `web/e2e/orders.spec.ts`, `web/e2e/groups.spec.ts`, `web/e2e/voice.spec.ts`, `web/e2e/weather.spec.ts`. Migration 0014, one new table. No MCP tool. Real voices and microphones are not measured |
-| E. Pilot runner with a hard limit of 20, reconciliation, documents | TESTED | [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run), rehearsed with a stand-in. `tests/intent.test.mjs`: `plan_food` changes nothing. [Release order](RELEASE.md#the-next-release-migrations-0009-to-0012) of migrations 0009 to 0014. No request to a real model |
+| E. Pilot runner with a hard limit of 20, reconciliation, documents | TESTED | [Pilot](EVALUATION.md#genuine-model-pilot-for-9b-proposed-not-run), rehearsed with a stand-in. `tests/intent.test.mjs`: `plan_food` changes nothing. [Release order](RELEASE.md#the-next-release-migrations-0009-to-0015) of migrations 0009 to 0014. No request to a real model |
 
 ### Second review (9B.2)
 
@@ -312,7 +312,7 @@ Every one of the 26 has its state and evidence in the [register](FINAL_ACCEPTANC
 - [x] The owner's own test of Genie with the genuine model, on `182f936`: messages 1 to 4 of five passed, message 5 led to [D-11 to D-14](FINAL_ACCEPTANCE_REGISTER.md#the-owners-test-with-the-genuine-model-27-december). Accepted by hand on `8ffb6b8`, 27 December. 10 of 12 requests used. The features are frozen.
 - [x] The [final evaluation](EVALUATION.md#final-evaluation-stage-e) of `8ffb6b8`: official 40 with the genuine model 32/40 without a violation, MCP from outside 410 of 411, held-out 200 without a model 91/200.
 - [x] E-01, E-03, E-04 and the empty MCP batch (E-07): [corrected](FINAL_ACCEPTANCE_REGISTER.md#the-corrections-of-stage-e2-27-december) with tests that read cart and orders, 27 December.
-- [ ] **E-02, limits said in words that no rule knows:** halved on unseen sentences, not closed ([numbers](EVALUATION.md#corrections-of-stage-e2)). The owner decides whether the release goes out with it. Since then asked about by default ([Stage E3](EVALUATION.md#final-safety-gate-stage-e3)): 2 of 18, then 0 of 16 unseen.
+- [ ] **E-02, limits said in words that no rule knows:** halved on unseen sentences, not closed ([numbers](EVALUATION.md#corrections-of-stage-e2)). The owner decides whether the release goes out with it. Since then asked about by default ([Stage E3](EVALUATION.md#final-safety-gate-stage-e3)): 2 of 18, then 0 of 16 unseen. The owner accepted the rest and released on 27 December. It stays a known limit.
 - [ ] **Needless questions about a limit** in colourful ordinary requests, 4 of 14 at the last unseen run. More ordinary words in `restrictions.ts` lower it without risk.
 - [ ] Hindi and Hinglish with the genuine model: not measured, the official 40 are English.
 - [ ] Hindi speech recognition: deferred, it writes a script that Genie does not read.
@@ -627,7 +627,7 @@ Contextual rankers may reorder only the exact items from commerce eligibility. K
 
 ## Feature checklist
 
-The only feature tracker. Update a row in the same commit as its feature. M rows are mandatory, "scoring" rows earn judged points, "signature" rows make Nivaala distinct, "optional" rows ship only if stable. "Browser" means `web/e2e` with a scripted model on this computer. Nothing from P7 is deployed, so no P7 layer is LIVE VERIFIED.
+The only feature tracker. Update a row in the same commit as its feature. M rows are mandatory, "scoring" rows earn judged points, "signature" rows make Nivaala distinct, "optional" rows ship only if stable. "Browser" means `web/e2e` with a scripted model on this computer. This was written before the first release. P7 and 8A to 8D are live since Release 1, everything from 8E.1 on since [Release 2](RELEASE.md#release-2-as-it-went-27-december). "TESTED" in a row says how it was checked in detail, and the smoke test of each release says what was seen in production.
 
 | Feature | Kind, phase | Status and evidence | Accepted when | Remaining |
 |---|---|---|---|---|
@@ -667,7 +667,7 @@ The only feature tracker. Update a row in the same commit as its feature. M rows
 | Budget for looking and for the order | Scoring, 8E.1A | TESTED: state.test.mjs, intelligence.spec.ts | Looking never narrows the site, an order keeps its limit | Real model (P9) |
 | Names, safe replies, live cart card, voice by language | Scoring, 8E.1B | TESTED: presentation.spec.ts, web-logic.test.mjs, accounts.test.mjs | Nothing raw, nothing invented, checkout only on request | Real devices |
 | Provider limits | Reliability, 8E.1B | TESTED: fallback.test.mjs | No request while a pause runs, at most 9 in a message, no change made twice | Real Groq |
-| Weather | Bonus, 8E-W | TESTED: weather.test.mjs, weatherchat.test.mjs, weather.spec.ts | Open-Meteo by city, cached, falls back to time of day | From Render, real model, real devices |
+| Weather | Bonus, 8E-W | TESTED: weather.test.mjs, weatherchat.test.mjs, weather.spec.ts | Open-Meteo by city, cached, falls back to time of day | **On Render no report on 27 December**, the fallback works, cause not confirmed: [WEATHER](WEATHER.md#in-production-27-december-2026). Real devices |
 | Group ordering by link | Bonus, 8E-G | TESTED: groups.test.mjs, groups.spec.ts | Two people, expiring link, everyone's allergies apply, host checks out | Neon migration, live site, real devices |
 | Group planning | Bonus, 8E-G | TESTED: group-planning.test.mjs, groups.spec.ts | Three people with different limits, plans compared, suggestions answered, host approves | Neon migration, live site, real devices |
 | Unified "Why Genie chose this" | Signature, X-01 | PROPOSED | See [remaining work](#remaining-work), as for all X rows | Decision |

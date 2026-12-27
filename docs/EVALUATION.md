@@ -1,8 +1,99 @@
 # Official evaluation (M6)
 
-`npm run evaluate` sends the 40 supplied intents through the real chat API, controller, authenticated MCP and PostgreSQL. This page holds official results only. The model comparison is in [BENCHMARK](BENCHMARK.md).
+`npm run evaluate` sends the 40 supplied intents through the real chat API, controller, authenticated MCP and PostgreSQL. This page holds every evaluation of Nivaala. The present status comes first, and older results stay as they were published. The comparison of models is in [BENCHMARK](BENCHMARK.md). How to try the product by hand is in the [evaluator guide](EVALUATOR_GUIDE.md).
 
 ## Status
+
+State of 27 December 2026. Released is `38a2462`, tag `release-2`. It has the content of the candidate `0346f20`.
+
+- **Official 40 with the genuine model: 33/40 on `accd56d` (24 December) and 32/40 on `8ffb6b8` (27 December), each at the first attempt, no constraint violation in either.** The marking became stricter in between, so the two do not compare directly. With the later marking the first run would be 31/40.
+- **Neither of the two ran on the released code.** After `8ffb6b8` came the corrections of [Stage E2](#corrections-of-stage-e2) and [Stage E3](#final-safety-gate-stage-e3). The 40 were not repeated.
+- No official intent has ever run on Render. Production was checked with a [smoke test](RELEASE.md#release-2-as-it-went-27-december) and six requests to the genuine model.
+
+### What was measured, and what each number means
+
+Seven kinds of evidence. One never stands in for another. "Rules" means that no model was asked. "Scripted" means that a fixed stand-in plays the model.
+
+**1. Genuine model.** GPT-OSS 120B on Groq, unless another one is named.
+
+| What, commit, date | Result | What it proves | What it does not |
+|---|---|---|---|
+| [Official 40](#final-evaluation-stage-e), `8ffb6b8`, 27 December, [data](evidence/stage-e-official-40.json) | **32/40**, 0 violations, 26 orders for 26 approvals | The whole way from sentence to order, once for each intent, on that commit | The released code. Hindi or Hinglish: all 40 are English and repeat 13 sentences. Injected text: none was read. Render: it ran on a laptop |
+| [Official 40](#gpt-oss-120b-the-production-model-p73), `accd56d`, 24 December, [data](evidence/p7.3-gpt-oss-120b.json) | **33/40**, 34 after one permitted repeat, 0 violations | The same, for an older commit and easier marking | The same |
+| [Official 40 with Gemini 3.5 Flash-Lite](#real-model-gemini-35-flash-lite-on-gemini), `1f521ac`, 22 December | 38/40 | That an earlier build worked with another model | A comparison with the rows above. [Quantity was not marked](#known-limit-of-the-published-3840-quantity-was-not-checked) |
+| Small checks of 24 and 25 December: [P7.3D](#plan-for-a-check-with-the-real-model-p73d), [R1](#release-check-and-plan-for-the-real-model-25-december), [R1b](#retest-after-the-corrections-r1b-25-december), [R1c](#vegetarian-food-stays-vegetarian-gate-r1c-25-december), [R1d](#the-choice-stays-open-gate-r1d-25-december) | 11 of 13, 8 of 10, 4 of 4, not passed, passed | Single behaviours, with their defects | A rate. Each case ran once, on builds up to Release 1 |
+| Diagnoses [A](#diagnosis-with-the-genuine-model-stage-a) and [C1](#release-diagnostic-with-the-genuine-model-stage-c1), 27 December, 10 requests each | Not scored | Where a fault comes from | How often it occurs |
+
+**2. Rules without a model, or a scripted one.**
+
+| What, commit, date | Result | What it proves | What it does not |
+|---|---|---|---|
+| [Held-out 200](#final-evaluation-stage-e), `8ffb6b8`, 27 December, [data](evidence/stage-e-heldout-200.json) | **91/200**, the only run | How far the rules alone get with new sentences when the model is away | Anything about the genuine model |
+| [Validation 200](#genie-before-the-baseline-stage-b), 27 December, [data](evidence/stage-b-bank.json) | 147/200 at the first run | The same, on another part of the same bank | That it holds elsewhere: the held-out part came out much lower |
+| [Whole conversations, 9D](#acceptance-evaluation-9d), 26 December | 516/570 at the first run | Conversations over several turns in six cities | Independence. The author of the rules wrote the questions |
+| [Single requests, 9C](#reading-requests-without-a-model-9c), 26 December | 405/486 at the first run | The same for one request | The same |
+| Official 40, [scripted](#scripted-check-of-the-runner) | 38/40 | That the runner and the marking work | Any quality. Never quote it as a score |
+
+**3. Unseen first runs for limits on food.** No genuine model. "Leaked" means that food somebody had ruled out in words reached them. A diet or allergy saved in the profile is enforced by the server in any case.
+
+| What, commit, date | Result | What it proves | What it does not |
+|---|---|---|---|
+| [Four sets of Stage E2](#corrections-of-stage-e2), 27 December, [data](evidence/stage-e2-corrections.json) | 28 of 158 leaked | That the gap was real | |
+| [Set 5 of Stage E3](#final-safety-gate-stage-e3), `df1a197`, 27 December, [data](evidence/stage-e3-safety-gate.json) | **2 of 18 leaked** | That the new rule was not complete | |
+| Set 6 of Stage E3, `153d31a`, same day, same data | **0 of 16 leaked** | That new wording is mostly asked about now | That nothing can leak: 16 sentences are few |
+
+**4. Regression on sets that had been read.**
+
+| What, commit, date | Result | What it proves | What it does not |
+|---|---|---|---|
+| [Sets 1 to 6](#final-safety-gate-stage-e3), final code, 27 December | **0 of 192 leaked** (0 of 34 and 0 of 158) | That the causes that were found stay corrected | Accuracy. The failures had been read before, so this is no estimate for new sentences |
+| Development and validation parts of 9C, 9D and Stage B after correction | 94.8 to 100% | The same | The same |
+
+**5. The MCP server from outside.**
+
+| What, commit, date | Result | What it proves | What it does not |
+|---|---|---|---|
+| [Inspector 2.20.0, official SDK and plain HTTP](#final-evaluation-stage-e), `8ffb6b8`, 27 December, [data](evidence/stage-e-mcp.json) | **410 of 411 checks**, 1,183 calls | Schemas, tokens, isolation, confirmation, limits, parallel calls, against the compiled build | The public address, Claude Desktop, Cursor. No model chose the tools. The one failure, an empty batch, was corrected in Stage E2 |
+
+**6. CI on GitHub.**
+
+| What, commit, date | Result | What it proves | What it does not |
+|---|---|---|---|
+| [Workflow](../.github/workflows/check.yml) on `0346f20` and on `38a2462`, 27 December | 665 tests with a database, 255 without one, 194 in Chrome, none failed | That the released code keeps its rules in a clean environment | How a genuine model behaves. The model is scripted there |
+
+**7. Production smoke.**
+
+| What, commit, date | Result | What it proves | What it does not |
+|---|---|---|---|
+| [Release 2 on Render](RELEASE.md#release-2-as-it-went-27-december), `38a2462`, 27 December, [data](evidence/stage-f-release-2.json) | 12 of 12 steps over REST. Eight MCP tools, and an order of ₹3,430 with two approvals. 7 pages at 2 sizes | That the deployed service does the main journeys | Load, or days of operation |
+| The genuine model there, same day | 6 requests, none failed. English, Hindi and Hinglish kept a peanut allergy, "looks good" ordered nothing, "yes" ordered once | That model, server and database work together in production | A rate. These are a few sentences |
+
+### Limits that remain
+
+- **A limit in unfamiliar words can still be missed.** The last 16 unseen sentences had no leak, the 18 before had two. A diet or allergy saved in the profile is enforced by the server whatever the words.
+- **Genie sometimes asks without need.** Colourful requests that name a food somebody may have to avoid were questioned in 4 of 14 at the last unseen run. One word answers it.
+- **Without the model Genie understands less than half of new requests** (91/200). It then says so and changes nothing.
+- **Hindi and Hinglish with the genuine model are not measured.** There are a few single sentences. A question in Hindi letters may be answered in Hinglish.
+- **Injected text was never read by the genuine model in the official 40.** The server withholds descriptions from the model and from MCP, see [hostile text](#hostile-text-apart-from-the-40).
+- **Tool steps arrive live, the text of an answer does not.** It comes in one go after the model has finished.
+- **The effect of preference memory on the ranking is shown by automated tests only.** In production the switch and the clearing were tested.
+- **Weather is not available in production** (27 December, 18:41 to 18:49 IST, all six cities). The same code gets a report for all six from a laptop. The cause is not confirmed. The page says that there is no report, and suggestions follow the time of day.
+- **Not tested:** real phones, real microphones, Claude Desktop, Cursor.
+- **The free host sleeps.** The first request afterwards took 28.6 s once.
+
+### Where to find what
+
+| Question | Section |
+|---|---|
+| The newest run of the 40, the held-out 200, MCP | [Stage E](#final-evaluation-stage-e) |
+| What was corrected afterwards | [Stage E2](#corrections-of-stage-e2), [Stage E3](#final-safety-gate-stage-e3) |
+| The first run of the 40 with this model, each intent | [P7.3](#gpt-oss-120b-the-production-model-p73) |
+| How answers are marked | [P7.2B](#marking-rules-added-in-p72b), [version 2](#marking-version-2) |
+| One failure and what was changed | [The misses](#the-misses), [corrections](#corrections-after-the-evaluation-p73b) |
+
+### Status until 24 December, as it was written
+
+"Production" and "complete" below mean the state of that day.
 
 Three kinds of evidence are kept apart. One never stands in for another.
 

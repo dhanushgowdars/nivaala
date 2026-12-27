@@ -1,188 +1,110 @@
+![Nivaala: food ordering with Genie, an assistant that finds, compares and orders food through MCP, and asks before it places anything](docs/images/banner.webp)
+
 # Nivaala | Twiggy Genie
 
-Food ordering with Genie, an assistant that understands English and Hinglish and orders through MCP. Built for India AI Open. Orders, cooking, delivery and payments are simulated. The catalogue is the challenge's: 120 kitchens and 3,000 dishes in six cities.
+[![Checks](https://github.com/dhanushgowdars/nivaala/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/dhanushgowdars/nivaala/actions/workflows/check.yml)
+[![Release 2](https://img.shields.io/badge/release-2-06474a)](docs/RELEASE.md#release-2-as-it-went-27-december)
+[![MCP, 8 tools](https://img.shields.io/badge/MCP-8_tools-bd1657)](docs/MCP.md)
+[![Node 24, TypeScript](https://img.shields.io/badge/Node_24-TypeScript-3f8b88)](docs/SETUP.md)
+
+A food ordering website, an MCP server and an assistant that share one set of rules. Say what you want in English, Hindi or Hinglish, compare real choices from the menus, and approve the exact order.
+
+**[Open the app](https://nivaala-ojmd.onrender.com)** · **[Evaluator guide](docs/EVALUATOR_GUIDE.md)** · **[Features with pictures](docs/FEATURES.md)** · **[Connect over MCP](docs/MCP.md)**
+
+MCP endpoint: `https://nivaala-ojmd.onrender.com/mcp`, with a [free test token](docs/MCP.md#1-get-a-token). The host sleeps when idle, so the first page can take half a minute.
+
+![Genie compares three complete dinners under ₹600 in a table and explains the recommended one](docs/images/genie-meal.webp)
+
+## The problem and the answer
+
+Twiggy Genie, a challenge of India AI Open, asks for an assistant that can order food for somebody. The hard part is trust: a language model can misread an allergy, overspend or order something nobody agreed to.
+
+In Nivaala the model reads the request, and **code decides what is allowed**. The server checks diet, declared allergens and budget at every step, for the website, for Genie and for any other assistant on MCP. An order needs a preview and a clear yes to exactly that cart. When the model is away, rules read plain requests and ordering goes on.
+
+Kitchens and dishes come from the challenge's data: 120 kitchens and 3,000 dishes in six cities. Orders, delivery and payment are simulated.
+
+## What it does
 
 | | |
 |---|---|
-| Website | https://nivaala-ojmd.onrender.com |
-| MCP endpoint | https://nivaala-ojmd.onrender.com/mcp, Streamable HTTP, bearer token |
-| Test access | "Try as a guest" on the website, no email. For MCP and the API: `POST /api/eval/token`, [below](#try-it) |
-| Live now | Release 1, commit `5afe9b9`, since 25 December 2026 |
+| ![Order preview in the chat. The answer looks good is not taken as approval](docs/images/genie-approval.webp) | ![Group order with three people, their choices and what each one pays](docs/images/group-host.webp) |
+| **Asks before it orders.** "looks good" is no approval. Above ₹2,000 it asks a second time | **Orders for a group.** Each friend chooses within their own diet and limit, the host approves once |
 
-The free host sleeps when nobody uses it. The first request can take half a minute or answer 502 once. `/health` says when it is awake.
+- **Finds and compares:** whole meals within a budget, the same dish across kitchens, `cheaper` or `faster` as a follow-up, always with the reason.
+- **Shows its work:** the MCP calls behind each reply, live tracking in the chat, and a safety receipt with what was checked.
+- **Plans:** suggested meals or your own dishes, from several kitchens with one approval. All orders are placed or none.
+- **Adapts:** a memory you can read and clear, smart repeat, Surprise me, time of day and weather.
+- **Speaks:** voice in and out through the browser. A spoken word alone never places an order.
 
-## Try it
+[See every feature with pictures](docs/FEATURES.md)
 
-1. Open the website, choose **Try as a guest**, a city and what you avoid. Every guest is separate, with an own cart and orders.
-2. Tell Genie `Teekha veg dikhao, 300 se kam, moongfali nahi`, then `1`, then `order it`. A preview comes first, and only a clear yes places the order.
-3. Open **What Genie did** under a reply to see the MCP calls behind it.
+## How it is built
 
-The newer version in this repository also has a short tour at `/tour`, for the time after its deployment.
+```mermaid
+flowchart LR
+  P[Person in the browser] --> W[React website]
+  W --> A[Express API]
+  W --> G[Genie controller]
+  G <-->|reads the request| M[GPT-OSS 120B on Groq]
+  G -->|MCP client| T[MCP server, 8 tools]
+  X[Other assistants] -->|bearer token| T
+  A --> C[Commerce rules: diet, allergens, budget, approval]
+  T --> C
+  C --> D[(PostgreSQL on Neon)]
+```
 
-An isolated user for MCP, valid for 24 hours, without a key or an account:
-
-~~~cmd
-curl.exe -X POST https://nivaala-ojmd.onrender.com/api/eval/token -H "Content-Type: application/json" -d "{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"city\":\"Bengaluru\",\"budget\":500}"
-~~~
-
-Connect a client with that token: [settings for each client](#connect-your-own-client).
-
-## What works, and where
-
-**Live** is Release 1. **Built** is in this repository, tested on a local computer with a scripted model, not deployed and not yet run with the real model. Every feature and open check is in the [roadmap](docs/ROADMAP.md).
-
-| Feature | State |
-|---|---|
-| Accounts, guests, profile with diet, allergies, city and budget | Live |
-| Search, ranking, cart, order preview, simulated tracking and cancelling | Live |
-| MCP server with eight tools and access for each user | Live |
-| Genie in English and Hinglish, streamed, with its tool calls shown | Live |
-| Diet, allergens and budget enforced in code. Approval before every order, a second one above ₹2,000 | Live |
-| Preference memory, live order tracking in chat, voice, time of day, choices when limits collide | Live |
-| Names, kinds of food, clearer replies (8E.1) | Built |
-| Whole meals from one kitchen within a budget (8E.2) | Built |
-| Weather of the delivery city in suggestions, in chat (8E.3) and on Home (8E.3A) | Built |
-| Corrections from the [independent audit](docs/INDEPENDENT_AUDIT.md): list numbers, order words, allergy words, use without the model, fair use (8E.3A) | Built |
-| Group ordering: friends join by link and choose within their own limits, the host approves (8E.4) | Built |
-| Group planning: kitchens compared for everybody, a suggestion for each person, readiness (8E.4B) | Built |
-| Smart repeat, safety receipt, surprise me (8F) | Built |
-| One kitchen compared with several, as a plan (8G) | Built |
-
-**When the AI model does not answer,** ordering, cart, tracking and cancelling go on. Plain requests for food are then read by rules, and the reply says so.
-
-**Limits to know:** menus record seven allergens and nothing about traces. The words Genie knows for food and allergies are a written list and cannot be complete. An allergy that no menu records is said, never silently ignored.
-
-## Run it
-
-Node 24 and PostgreSQL. The commands are for Windows CMD.
-
-~~~cmd
-npm ci
-copy .env.example .env
-npm run db:migrate
-npm run db:seed
-npm run build
-npm start
-~~~
-
-- `.env.example` lists every setting. Needed are `DATABASE_URL`, `DATABASE_URL_UNPOOLED` for migrations, `AI_PROVIDER` with its key, and `GENIE_STATE_KEY`. Without a provider everything works except the model.
-- The [challenge data](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) belongs in `data/twiggy_genie_v1` before the seed. It is not in this repository.
-- `npm start` serves the site, API and MCP on http://localhost:3000. For development run `npm run dev` and `npm run dev:web`.
-
-### Tests
-
-They need a disposable database on 127.0.0.1 and script the model, so they use no quota. `npm test` uses the compiled server, so build first.
-
-~~~cmd
-npm run typecheck
-npm run build
-set "TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/nivaala_test"
-set "DIRECT_DATABASE_URL=%TEST_DATABASE_URL%"
-npm run db:migrate
-npm test
-set "E2E_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/nivaala_e2e"
-npm run test:e2e
-~~~
-
-Browser tests need Google Chrome and an empty database called `nivaala_e2e`.
+TypeScript throughout: Express 5, Drizzle and PostgreSQL, React 19 with Vite, the official MCP SDK over Streamable HTTP. One Render service, checked by GitHub Actions. The language model is GPT-OSS 120B on Groq, chosen in a [comparison of seven](docs/BENCHMARK.md). [Architecture](ARCHITECTURE.md) has the diagrams for a turn, an approval, several kitchens, groups and the database.
 
 ## Official evaluation
 
-All 40 supplied intents, end to end on 24 December 2026 at commit `accd56d` with the production model: chat API, controller, MCP and PostgreSQL, with a new user for each intent.
+| What | Result | Read it as |
+|---|---|---|
+| 40 official intents with the genuine model | **33/40** (24 December), **32/40** (27 December, stricter marking), **0 constraint violations** | First attempts on two earlier commits. Not repeated on the released code |
+| 200 new requests without any model | 91/200 | How far the rules alone get |
+| MCP server from outside | 410 of 411 checks | The one failure was corrected afterwards |
+| CI on the released commit | 665 database tests, 194 in Chrome, none failed | The model is scripted there |
+| Production smoke | All steps passed, with 6 requests to the genuine model | The deployed service works. No rate |
 
-**This is a result of that commit, not of the present code.** The 40 intents are 13 different sentences, run once with a simulated customer, and stricter marking added later gives the same transcripts 32/40. They have not run again since, and 8E has never run with the real model. A new run is planned for the final version and gets its own label.
+A task of the last official run took 1.2 seconds at the median, 8.2 MCP calls and one model request, about $0.00075 at list price, with nothing billed. That was on a laptop and not on the free host.
 
-| Measure | GPT-OSS 120B on Groq, real model |
-|---|---:|
-| Task success, first attempts | 33/40 |
-| After one permitted repeat of an intent lost to a connection failure | 34/40 |
-| Official expectations met, first attempts | 36/40 |
-| Constraint violations | 0 |
-| Average MCP tool calls | 7.0 per task |
-| Average model requests | 1.3 per task |
-| Task time, median / mean / p95 | 1.2 / 2.1 / 2.8 s |
-| Cost | Nothing billed, $0.0007 per task at list price |
+[Evaluation](docs/EVALUATION.md#what-was-measured-and-what-each-number-means) says what each number proves and what it does not, with the failures.
 
-This ran on a development computer, not on the deployed site. Three misses offered a fair substitute for egg fried rice without saying why the dish itself was left out. One refused without an alternative. Two cannot be reached with the dataset: a ₹400 budget for a ₹2,000 check, and a restaurant that is not in it. Each intent ran once, the 40 repeat 13 sentences, and no violation here does not prove that none can happen.
+## Run it
 
-An earlier run on Gemini 3.5 Flash-Lite passed 38/40 under easier marking, which did not check quantities. The two numbers do not compare.
+Node 24, PostgreSQL and the [challenge data](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) in `data/twiggy_genie_v1`.
 
-~~~cmd
-set "BENCH_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres"
-npm run evaluate -- groq openai/gpt-oss-120b --intents all --label full-120b
-npm run evaluate -- --scripted --intents all
-~~~
+```bash
+git clone https://github.com/dhanushgowdars/nivaala.git
+cd nivaala
+npm ci
+cp .env.example .env    # then fill in the database and, if you like, a model key
+npm run db:migrate
+npm run db:seed
+npm run build
+npm start               # http://localhost:3000
+```
 
-The profile budget is a hard limit by design. Only the user can change it, in the profile, so intent 5 stays a miss. The second command uses no model and only tests the runner. Its score is not a model result. See [production checks, results for each intent, marking rules and limits](docs/EVALUATION.md).
+[Setup](docs/SETUP.md) goes through it step by step, for Windows too, with every setting and the tests. Without a model key everything works except the model.
 
-### Without a model
+## Known limits
 
-Measured apart and no result of a model: the same 32 everyday requests that the independent audit used, in six cities, with no provider set. At `26a8748` 17 of 32 ended in "unavailable". In 8E.3A none does: of 192 answers 159 list fitting food and 33 say truthfully why nothing fits. Of 25 further phrases in six cities 106 list food and 44 explain. The rules were improved after reading these answers, so the numbers describe these phrases and predict nothing about others. `scripts/evaluation/unaided.mjs`
+- An allergy or a diet put in unusual words can be missed: 2 of 18 unseen sentences, then 0 of 16 after the correction. One saved in the profile always holds.
+- Menus list seven allergens and nothing about traces.
+- Genie sometimes asks once more than needed, and may answer Hindi in Hinglish. Its steps stream live, its text arrives in one piece.
+- On 27 December production had no weather report, for a [cause not confirmed](docs/WEATHER.md#in-production-27-december-2026). Suggestions then follow the time of day.
+- Not tested: real phones and microphones, Claude Desktop, Cursor.
 
-## Model comparison
+Everything open is in the [roadmap](docs/ROADMAP.md#outstanding-checks).
 
-Seven free models ran 17 multi-turn scenarios through the real controller, MCP and PostgreSQL on 22 December 2026. None broke a diet, allergen, budget or consent rule, because code enforces them. This is not the official M6 evaluation.
+## Built with AI
 
-| Model | Strict passes / runs | Median / p95 turn |
-|---|---:|---:|
-| GPT-OSS 120B on Groq, recommended | 17/19 | 1.6 / 2.7 s |
-| GPT-OSS 20B on Groq | 13/18 | 1.6 / 3.2 s |
-| Gemini 3.5 Flash-Lite | 15/17 | 6.9 / 18.7 s |
-| Gemini 3.1 Flash-Lite | 15/19 | 4.1 / 28.4 s |
-| Llama 3.3 70B on Cloudflare | 5/6 | 7.2 / 15.1 s |
-| GLM-4.7-Flash on Cloudflare | 4/8 | 13.1 / 44.7 s |
-| Qwen 3.8 27B on Groq | 2/8 | 1.4 / 4.1 s |
+Claude Code wrote most of the code, tests and documents, after a start with ChatGPT and Codex. The developer set scope and policy, reviewed each stage and approved each release. [AI usage](docs/AI_USAGE.md) has the log by date, with what was checked and how.
 
-Both misses by the recommended model were Groq token limits, and both passed when repeated. The last three ran core scenarios only. See [method, failures, cost and capacity](docs/BENCHMARK.md).
+## Documents
 
-## Streamable HTTP MCP
-
-Connect to [Nivaala's MCP endpoint](https://nivaala-ojmd.onrender.com/mcp). First send a JSON POST to `/api/eval/token` with `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}`. Set the returned token as the bearer for each MCP request.
-
-### Connect your own client
-
-Tokens last 24 hours. Replace TOKEN with a fresh one and never commit the file. The settings below follow each client's usual format. Only the official SDK and Inspector have been tested with this server.
-
-Claude Code:
-
-~~~cmd
-claude mcp add --transport http nivaala https://nivaala-ojmd.onrender.com/mcp --header "Authorization: Bearer TOKEN"
-~~~
-
-Cursor, in `.cursor/mcp.json`:
-
-~~~json
-{"mcpServers":{"nivaala":{"url":"https://nivaala-ojmd.onrender.com/mcp","headers":{"Authorization":"Bearer TOKEN"}}}}
-~~~
-
-Claude Desktop, in `claude_desktop_config.json`, through the community bridge `mcp-remote`:
-
-~~~json
-{"mcpServers":{"nivaala":{"command":"npx","args":["-y","mcp-remote","https://nivaala-ojmd.onrender.com/mcp","--header","Authorization:${NIVAALA_AUTH}"],"env":{"NIVAALA_AUTH":"Bearer TOKEN"}}}}
-~~~
-
-Clients that need OAuth cannot connect. Clients that run in a browser page are refused by their origin, unless `MCP_BROWSER_ORIGINS` names it (8E.3A, not deployed). From P7 a signed-in person creates a key on the "Use another AI assistant" page.
-
-To rehearse 15 tasks against a local seeded server, run `node scripts/rehearse-mcp.mjs http://127.0.0.1:3000`.
-
-The eight tools cover search, menus, cart edits and reads, preview, placement, tracking and cancellation. The SDK client test exercises compiled Express with PostgreSQL. Run `node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com <release-sha>` for a synthetic check. It places and cancels two simulated orders. See the [API and Inspector setup](docs/API.md#mandatory-mcp-interface) and [release evidence](docs/CHANGELOG.md).
-
-P5b flattened the cart tool schema, added argument descriptions and field-level errors, and made search tolerate plurals, word order and filler. After idling, the free host can return 502 or take up to about 30 seconds on the first request. Retry `/health` until it returns 200 before running checks.
-
-Official Inspector 2.20.0 negotiated protocol 2025-11-25 at the public URL and verified discovery, a budget refusal and a complete simulated checkout through cancellation. A separate live SDK check completed staged approval and duplicate recovery. [Sanitized verification record](docs/CHANGELOG.md).
-
-## AI usage log
-
-| Date | Work |
+| To | Read |
 |---|---|
-| 21 December | ChatGPT and Codex helped plan and build the adapter, probes and documentation. The developer verified 22 offline tests and ran both providers |
-| 22 December | Codex implemented accounts, catalogue, cart, checkout and MCP (P1 to P5). Claude Code reviewed them and implemented P5b to P6d: hardening, conversation API, model comparison and official evaluation |
-| 23 December | Claude Code audited the backend, then fixed the approved findings (P6e). It made two design prototypes, the developer chose Prototype A, and Claude Code built the browser app and shared limits (P7) |
-| 24 December | Claude Code improved search, streaming and safety (P7.1 to P7.4A), ran the 40 intents with the real model and built memory and live tracking (8A to 8C) |
-| 25 December | Claude Code prepared Release 1, which the developer released, and built 8E.1 to 8E.3. A separate Claude Code session audited the project, and Claude Code then corrected the accepted findings (8E.3A) |
-
-The developer chose the scope and policy decisions at each step. See the [detailed decisions and limits](docs/AI_USAGE.md).
-
-## Project guide
-
-[Start here and hand off](PROJECT.md) · [Architecture](ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Official evaluation](docs/EVALUATION.md) · [Model comparison](docs/BENCHMARK.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [Release](docs/RELEASE.md) · [Development and early checks](docs/DEVELOPMENT.md) · [AI usage](docs/AI_USAGE.md) · [Weather data by Open-Meteo.com](docs/WEATHER.md)
+| Try and judge it | [Evaluator guide](docs/EVALUATOR_GUIDE.md) · [Features](docs/FEATURES.md) · [Evaluation](docs/EVALUATION.md) · [Acceptance register](docs/FINAL_ACCEPTANCE_REGISTER.md) |
+| Understand it | [Architecture](ARCHITECTURE.md) · [API](docs/API.md) · [Design](docs/DESIGN.md) · [Model comparison](docs/BENCHMARK.md) · [Weather, data by Open-Meteo.com](docs/WEATHER.md) |
+| Run or connect it | [Setup](docs/SETUP.md) · [MCP](docs/MCP.md) · [Deployment](docs/DEPLOYMENT.md) · [Development](docs/DEVELOPMENT.md) |
+| Follow the work | [Project guide](PROJECT.md) · [Roadmap](docs/ROADMAP.md) · [Releases](docs/RELEASE.md) · [Changelog](docs/CHANGELOG.md) · [Independent audit](docs/INDEPENDENT_AUDIT.md) · [AI usage](docs/AI_USAGE.md) |

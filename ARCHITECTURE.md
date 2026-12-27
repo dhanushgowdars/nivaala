@@ -1,8 +1,358 @@
 # Architecture
 
-Everything described here is built, unless it says otherwise. Release 1 is live. 8E.1 to 8E.3A are built and tested on a local computer and not deployed. States and open checks are in the [roadmap](docs/ROADMAP.md).
+Release 2 is live since 27 December 2026: commit `38a2462`, tag `release-2`, migrations 0000 to 0015. What was checked in production is in [RELEASE](docs/RELEASE.md#release-2-as-it-went-27-december). Every open check is in the [roadmap](docs/ROADMAP.md).
 
-~~~mermaid
+Sections 1 to 9 describe the system as it runs. [Details and decisions](#details-and-decisions) holds the rules and reasons, phase by phase.
+
+1. [The system](#1-the-system)
+2. [One Genie turn](#2-one-genie-turn)
+3. [From preview to order](#3-from-preview-to-order)
+4. [Several kitchens, one approval](#4-several-kitchens-one-approval)
+5. [Ordering in a group](#5-ordering-in-a-group)
+6. [Tracking and deployment](#6-tracking-and-deployment)
+7. [The database](#7-the-database)
+8. [Accounts, memory and weather](#8-accounts-memory-and-weather)
+9. [Trade-offs](#9-trade-offs)
+
+**What is simulated.** Orders, kitchens and delivery. No payment is taken and no food is sent. The accounts, limits, approvals, database rows and model answers are real.
+
+## 1. The system
+
+```mermaid
+flowchart TB
+    Browser["Browser<br/>React app built by Vite"]
+    External["Another MCP client"]
+    subgraph Process["One Node process"]
+        Rest["Express REST routes<br/>/api"]
+        Chat["Express chat route<br/>/api/chat"]
+        Genie["Genie controller"]
+        Mcp["MCP endpoint<br/>/mcp, eight tools"]
+        Core["Shared services<br/>catalogue, cart, limits, orders, groups, plans"]
+        Sky["Weather adapter"]
+        Orm["Drizzle and pg pool"]
+    end
+    Db[("PostgreSQL<br/>on Neon")]
+    Groq["Groq<br/>GPT-OSS 120B"]
+    Meteo["Open-Meteo"]
+    Browser --> Rest
+    Browser -->|"message, answer as events"| Chat
+    Chat --> Genie
+    Genie -->|"MCP client, HTTP on 127.0.0.1"| Mcp
+    External -->|"Streamable HTTP, bearer"| Mcp
+    Genie -.->|"limits, history, memory, plans"| Core
+    Rest --> Core
+    Mcp --> Core
+    Core --> Orm
+    Orm --> Db
+    Genie -->|"when rules are not enough"| Groq
+    Genie --> Sky
+    Rest --> Sky
+    Sky --> Meteo
+```
+
+- [app.ts](server/app.ts) is the Express 5 app and mounts everything: REST, chat, `/mcp`, `/health`, `/ready` and the built site.
+- **One set of rules.** REST and MCP call the same functions. `assess` in [cart.ts](server/commerce/cart.ts) judges diet, allergens, budget, city, opening and quantity for every cart, group and plan. [service.ts](server/orders/service.ts) is the only code that creates an order.
+- **Genie is an MCP client.** [mcp.ts](server/genie/mcp.ts) opens the official SDK client against `http://127.0.0.1:<port>/mcp`. That is the same process, but a real HTTP request with a bearer that lives two minutes. Search, menus, cart changes, previews, orders, tracking and cancelling go this way.
+- **What Genie does without MCP.** It reads the profile, order history, memory and menu words, saves the limits a person states, and creates a meal plan, all through the shared services. None of this places an order.
+- **MCP** ([http.ts](server/mcp/http.ts), [tools.ts](server/mcp/tools.ts)) is stateless: each POST gets its own server and transport. The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`.
+- **The model** is set by `GROQ_MODEL`. A second provider is supported and is off in production.
+
+## 2. One Genie turn
+
+```mermaid
+flowchart TB
+    Msg["Message"] --> Begin["Take the conversation lease<br/>anything but a yes or an ok cancels an open preview"]
+    Begin --> Limits["Read stated diet, allergies and amounts"]
+    Limits --> Yes{"Clear yes to<br/>an open preview?"}
+    Yes -->|"yes"| Place["place_order with the sealed reference"]
+    Yes -->|"no"| Doubt{"Could a word be<br/>an unclear restriction?"}
+    Doubt -->|"yes"| Ask["Ask first, show no food"]
+    Doubt -->|"no"| Rules{"Can rules<br/>settle it?"}
+    Rules -->|"yes"| Tools["MCP tools, text written by code"]
+    Rules -->|"no"| Free{"Is a model available<br/>and within quota?"}
+    Free -->|"no"| Alone["Search by rules alone, say so"]
+    Free -->|"yes"| Model["Model answers"]
+    Model -->|"tool call"| Act["Code checks it, then calls MCP"]
+    Act -->|"result"| Model
+    Act -->|"already settled"| Save
+    Model -->|"text"| Check["Check prices, times, claims and subject"]
+    Model -->|"fails"| Alone
+    Check --> Save["Save the turn, send the rest"]
+    Place --> Save
+    Ask --> Save
+    Tools --> Save
+    Alone --> Save
+```
+
+The code is `turn` in [controller.ts](server/genie/controller.ts), started by [chat.ts](server/routes/chat.ts).
+
+- **Restrictions first.** "Careful with dairy" may be an allergy. `unclearLimit` in [restrictions.ts](server/genie/restrictions.ts) asks before any food is chosen, with a model and without one. It knows many wordings and not all: the rest that stays is in [EVALUATION](docs/EVALUATION.md#final-safety-gate-stage-e3).
+- **What the model may do.** It is offered six of the eight tools and `plan_food`, a planner of Genie's own that writes nothing. `place_order` and `cancel_order` are not offered. It never receives a confirmation reference or a token.
+- **Bounds.** At most 6 tool calls, 9 requests to a provider and 45 seconds in a turn. Quota is reserved in PostgreSQL before each request.
+- **Checks of the text.** [topic.ts](server/genie/topic.ts) drops what is not about food, [grounding.ts](server/genie/grounding.ts) and [figures.ts](server/genie/figures.ts) drop sentences whose facts do not match the tool results, and [claims.ts](server/genie/claims.ts) handles promises of safety. When too little is left, code writes the list from the results.
+- **Events.** With `Accept: text/event-stream` the reply is sent as `turn`, `tool`, `thinking`, `reply` and `done`, or `failed`. Tool steps arrive live. In production the text of an answer has so far arrived in one piece, after the model finished.
+- **Without a model.** Picks, quantities, whole meals, checkout, approval and tracking never need one. A plain wish is searched by [unaided.ts](server/genie/unaided.ts) and the reply names the reason.
+
+More: [without a model](#without-a-model-8e3a), [fair use](#fair-use-of-the-model-8e3a), [checked text and streaming](#added-in-p6c).
+
+## 3. From preview to order
+
+A preview returns a `confirmation_id`: 32 random bytes, stored only as a SHA-256 digest. It is bound to the exact preview (dishes, quantities, prices, delivery estimate), the cart version, the profile and the stated limits.
+
+```mermaid
+stateDiagram-v2
+    state "No open reference" as Idle
+    state "First reference, 5 minutes" as First
+    state "Second reference, 5 minutes" as Second
+    state "Order placed" as Placed
+    state "Refused, nothing placed" as Refused
+    [*] --> Idle
+    Idle --> First: preview
+    First --> First: new preview replaces the old reference
+    First --> Placed: approved, up to INR 2,000
+    First --> Second: approved, above INR 2,000
+    Second --> Placed: approved again
+    First --> Refused: expired or something changed
+    Second --> Refused: expired or something changed
+    Refused --> First: new preview
+    Placed --> Placed: same final reference, same order
+```
+
+- **Changed** means the cart, the profile, a limit or a price. The answer says which: `changed_cart`, `changed_profile`, `changed_snapshot`, `expired_confirmation` or `invalid_confirmation`.
+- **Above ₹2,000** the first approval places nothing. It returns a new reference that needs its own approval.
+- **Sent twice**, the final reference finds the order it placed and answers `replayed: true`. The digest is unique in `orders`.
+- **One transaction** checks everything again under row locks, writes the order, its lines and its receipt, and empties the cart if the food came from there.
+- Three sources use this path ([source.ts](server/orders/source.ts)): the cart, a locked group and one kitchen of a plan. MCP and Genie reach only the cart.
+- In Genie, code decides what counts as a yes ([consent.ts](server/genie/consent.ts)). Another MCP client has to ask its person itself: [who guarantees consent](#who-guarantees-consent-p71d).
+
+## 4. Several kitchens, one approval
+
+A cart holds one kitchen. Food from two to four kitchens is a meal plan ([plans.ts](server/orders/plans.ts)). Genie or the planner page makes one, and the person orders it on its own page. Each kitchen can be ordered alone, or all that are left together:
+
+```mermaid
+sequenceDiagram
+    actor Person
+    participant Plan as Plan page and route
+    participant Checkout as checkoutPlan
+    participant Db as PostgreSQL
+    Person->>Plan: Review all kitchens
+    Plan->>Checkout: preview_plan
+    Checkout->>Db: Lock profile, plan and dishes
+    Checkout->>Checkout: Judge each kitchen and the combined sum
+    Checkout->>Db: Store one approval for the plan
+    Checkout-->>Person: Kitchens, combined total, reference
+    Person->>Plan: Approve
+    Plan->>Checkout: place_plan with the reference
+    Checkout->>Db: Same locks, same checks again
+    alt One kitchen cannot be ordered
+        Checkout-->>Person: Nothing placed, that kitchen is named
+    else Above INR 2,000 and first approval
+        Checkout-->>Person: Second reference, nothing placed
+    else Everything still holds
+        Checkout->>Db: One order and receipt for each kitchen, one commit
+        Checkout-->>Person: All orders
+    end
+    Note over Person,Db: The same final reference again returns the same orders
+```
+
+The limit is the lower of the plan's amount and the saved budget. What was already ordered from the plan counts, so splitting a meal gets round neither the budget nor the second approval. Each order gets its own digest, made from the reference and the kitchen. `orders.plan_part_id` is unique, so no kitchen is ordered twice.
+
+## 5. Ordering in a group
+
+```mermaid
+flowchart TB
+    Create["Host picks kitchen and group limit<br/>and sends a link for 1 to 24 hours"] --> Join["Friends join and add<br/>their own diet, allergens and limit"]
+    Join --> Choose["Each chooses food<br/>host adds shared dishes"]
+    Choose --> Done["Each says done<br/>for what they see and pay"]
+    Done -->|"food, price or part changed"| Choose
+    Done --> Lock{"Host locks.<br/>Fits everybody?"}
+    Lock -->|"no"| Choose
+    Lock -->|"yes"| Preview["Preview of the group's food"]
+    Preview -->|"host unlocks"| Choose
+    Preview -->|"host approves,<br/>twice above INR 2,000"| Order["One order for one kitchen"]
+```
+
+- The host needs an account. A guest can join.
+- **Limits only add up.** A person's saved profile always applies, with what they add for this group on top. Each dish is checked for those who eat it, and each part of the bill for the one who pays it ([party.ts](server/groups/party.ts)).
+- **The group is ordered from itself.** Nobody's own cart is read or changed. The approval is bound to everybody's limits and choices.
+- **The bill** is split in whole paise. `divide` rounds each part down and gives the paise left over to the first who pay, so ₹100 for three is ₹33.34, ₹33.33 and ₹33.33. The host settles it individually, equally, alone or by portions. These are sums for the friends: Nivaala moves no money.
+- **Locking** can leave out people who are not done, but not somebody who would pay for shared food or a common bill they have not agreed to.
+- **Live.** The page asks every 3 to 15 seconds. The group chat is plain text that no model, tool or order reads.
+- Groups need the browser session. MCP tokens and personal keys open none.
+
+More: [group orders](#group-orders-8e4), [planning for a group](#group-planning-8e4b), [what others can infer](#group-planning-8e4b).
+
+## 6. Tracking and deployment
+
+**Tracking is simulated.** An order stores when it was placed, and its status is worked out from the time passed. There is no scheduler and no events table.
+
+| Seconds after placing | Status | Can be cancelled |
+|---|---|---|
+| 0 | `PLACED` | Yes |
+| 15 | `ACCEPTED` | Yes |
+| 35 | `PREPARING` | No |
+| 60 | `OUT_FOR_DELIVERY` | No |
+| 90 | `DELIVERED` | No |
+
+`GET /api/orders/:id/events` pushes each new status once as a server-sent event ([orders.ts](server/routes/orders.ts)). If the connection drops, the page reads the order every 4 seconds ([live.ts](web/src/live.ts)). The delivery estimate in minutes is separate: preparation time plus distance at 20 km/h.
+
+```mermaid
+flowchart TB
+    Push["Push or pull request"] --> Ci
+    subgraph Ci["GitHub Actions"]
+        Unit["Types, tests, build<br/>no database"]
+        Pg["Migrations and tests<br/>PostgreSQL 17"]
+        Chrome["Browser tests<br/>Chromium"]
+    end
+    Ci -->|"green, owner approves"| Main["Merge to main"]
+    Migrate["Migrations by hand<br/>before the merge"] --> Neon[("Neon")]
+    Main -->|"checks on main pass"| Render["Render builds<br/>and starts one service"]
+    Render -->|"pooled connection"| Neon
+    Render --> Health["/health<br/>process and commit"]
+    Render --> Ready["/ready<br/>database and schema"]
+```
+
+- [check.yml](.github/workflows/check.yml) runs the three jobs. No job calls a real model.
+- `/health` does not touch the database and names the commit in `X-Release-Commit`. `/ready` answers 503 until the columns of the newest migrations exist ([client.ts](server/db/client.ts)).
+- Render's settings are not in this repository. They are listed in [RELEASE](docs/RELEASE.md#settings-on-render).
+- The free host sleeps when idle, so a first request can take about 30 seconds.
+
+## 7. The database
+
+The schema is [schema.ts](server/db/schema.ts), changed only by [migrations](db/migrations). Money is in whole paise. Both diagrams show keys and main relations only.
+
+**People, catalogue, cart and orders**
+
+```mermaid
+erDiagram
+    USERS ||--|| PROFILES : has
+    USERS ||--o{ CONVERSATIONS : holds
+    CONVERSATIONS ||--o{ TURNS : contains
+    USERS ||--o| CARTS : owns
+    CARTS ||--o{ CART_ITEMS : contains
+    CARTS ||--o| APPROVALS : "is previewed by"
+    RESTAURANTS ||--o{ DISHES : offers
+    DISHES ||--o{ CART_ITEMS : "is chosen in"
+    USERS ||--o{ ORDERS : places
+    ORDERS ||--|{ ORDER_ITEMS : snapshots
+    USERS {
+        uuid id PK
+        text email UK
+    }
+    CARTS {
+        uuid user_id PK
+        int version
+    }
+    APPROVALS {
+        uuid user_id PK
+        text digest UK
+        int stage
+        timestamp expires
+    }
+    ORDERS {
+        uuid id PK
+        uuid user_id FK
+        text digest UK
+        text source
+        timestamp placed
+    }
+    DISHES {
+        text id PK
+        text restaurant_id FK
+        int price_paise
+    }
+```
+
+**Groups and plans of several kitchens**
+
+```mermaid
+erDiagram
+    USERS ||--o{ GROUP_ORDERS : hosts
+    RESTAURANTS ||--o{ GROUP_ORDERS : "cooks for"
+    GROUP_ORDERS ||--|{ GROUP_PEOPLE : gathers
+    USERS ||--o{ GROUP_PEOPLE : "joins as"
+    GROUP_PEOPLE ||--o{ GROUP_ITEMS : chooses
+    DISHES ||--o{ GROUP_ITEMS : "is chosen in"
+    GROUP_ORDERS ||--o{ GROUP_MESSAGES : holds
+    GROUP_PEOPLE |o--o{ GROUP_MESSAGES : writes
+    USERS ||--o{ MEAL_PLANS : owns
+    MEAL_PLANS ||--|{ MEAL_PLAN_PARTS : "has kitchens"
+    RESTAURANTS ||--o{ MEAL_PLAN_PARTS : "cooks for"
+    GROUP_ORDERS |o--o| SOURCE_APPROVALS : "is previewed by"
+    MEAL_PLAN_PARTS |o--o| SOURCE_APPROVALS : "is previewed by"
+    MEAL_PLANS |o--o| SOURCE_APPROVALS : "is previewed by"
+    GROUP_ORDERS |o--o| ORDERS : becomes
+    MEAL_PLAN_PARTS |o--o| ORDERS : becomes
+    GROUP_ORDERS {
+        uuid id PK
+        uuid host_id FK
+        text invite_digest UK
+        text status
+        text settle
+        int version
+    }
+    MEAL_PLAN_PARTS {
+        uuid id PK
+        uuid plan_id FK
+        int position
+        jsonb items
+    }
+    SOURCE_APPROVALS {
+        uuid id PK
+        uuid group_id FK
+        uuid part_id FK
+        uuid plan_id FK
+        text digest UK
+        int stage
+    }
+    ORDERS {
+        uuid id PK
+        uuid group_id FK
+        uuid plan_part_id FK
+        text source
+    }
+```
+
+- Not drawn, each belonging to one user: `sessions`, `evaluation_tokens` and `access_tokens` (many rows), `order_limits` and `preference_memory` (at most one row).
+- A `source_approvals` row belongs to exactly one group, one kitchen or one whole plan. A check in the database enforces it.
+- `orders.group_id` and `orders.plan_part_id` are unique. The database itself refuses a second order for either.
+- `order_items` copies name, price and details, so an old order does not change with the menu.
+- `carts.group_id` still exists and has not been used since 9B.
+
+## 8. Accounts, memory and weather
+
+| Topic | How it works | Code |
+|---|---|---|
+| Isolation | The owner comes from the credential, never from the request. Carts, orders, plans, groups and conversations are always read with it. Somebody else's order, plan or group answers like one that does not exist | [service.ts](server/auth/service.ts) |
+| Browser | HttpOnly cookie, `SameSite=Lax`, `Secure` in production, 24 hours. Changes need the header `X-Nivaala: 1`. A guest is a user without an email and keeps cart and orders on signing up | [accounts.ts](server/routes/accounts.ts) |
+| Evaluation token | `POST /api/eval/token` creates an isolated user and a bearer for 24 hours, with rate limits | [API](docs/API.md#mandatory-evaluation-access) |
+| Personal key | A signed-in person makes up to five for their own MCP client, 30 days each, and can revoke them. Shown once | [service.ts](server/auth/service.ts) |
+| Stored secrets | Tokens, keys and references as SHA-256 digests, passwords with scrypt. The reference Genie holds is encrypted with AES-256-GCM | [seal.ts](server/genie/seal.ts) |
+| Preference memory | Worked out from up to 20 delivered orders at each use and never stored. It moves dishes up and hides none. The person can switch it off or reset it. In production the switches were tested, its effect on the order of dishes only by automated tests | [memory.ts](server/genie/memory.ts) |
+| Weather | Open-Meteo by city, kept 15 minutes, 4 seconds at most. A small signal for the order of suggestions. **On 27 December production got no report for any of the six cities.** The cause is not confirmed. The page says that the weather is not available, and suggestions follow the time of day | [weather.ts](server/weather.ts), [WEATHER](docs/WEATHER.md) |
+
+## 9. Trade-offs
+
+| Choice | Why | Cost |
+|---|---|---|
+| Genie calls its own `/mcp` over HTTP | It has the same tools and refusals as any outside client, so the endpoint is used all the time | A local request for each tool, and a short-lived token for each turn |
+| Rules before the model | Answers are repeatable, quota is saved, and ordering works while the model is down | A lot of code. Rules know the wordings they were written for |
+| Code decides consent, never the model | No model output can buy anything | An unusual yes is asked again |
+| A reference is bound to the whole snapshot | A person gets what they saw or nothing | Any change needs a new preview |
+| Locks start at the person's profile row | Cart, limits and checkout of one person cannot cross | One person's requests wait for each other |
+| All kitchens of a plan in one transaction | No half-finished meal | One closed kitchen stops all. It can be left out, or the others ordered alone |
+| Status is worked out from the time | No scheduler, and a restart loses nothing | It is a simulation, and reading an active order also writes |
+| One process on a free host | Simple to run and to reason about | It sleeps when idle, and the limits kept in memory hold for one process only |
+| Word tables and filters, no vector search | 3,000 dishes are few, and each refusal can be explained | An unknown word stays unknown |
+| Groups poll | No open connection for each member | A change shows after some seconds |
+
+## Details and decisions
+
+These sections were written with each phase and corrected where the code moved on. Codes such as P7 or 8E.3 are phases in the [roadmap](docs/ROADMAP.md).
+
+### The boundaries in short
+
+```mermaid
 flowchart TD
     UI[Web app] --> Agent[Conversation controller]
     Agent --> Rules0[Rules that read plain messages]
@@ -16,13 +366,13 @@ flowchart TD
     Core --> Rules[Policy and confirmation]
     Core --> DB[(PostgreSQL)]
     UI --> REST
-~~~
+```
 
 One Node process can expose REST, MCP and the frontend. Keep the browser session separate from a server-side MCP bearer. Both REST and MCP resolve ownership before calling shared operations. Model output proposes a typed action. The controller alone runs MCP calls. The model never gets a bearer or confirmation ID. A third-party MCP client receives its own preview ID and is responsible for its consent UI.
 
 Users own profiles, tokens, sessions, conversation state, carts and orders. Restaurants own dishes. Cart items join a cart and dish. Approval rows bind an owner, cart revision, profile revision, total, expiry and approval stage. Orders snapshot items and destination city/source and derive status events. A transaction guards final consumption of each confirmation. Index user-owned queries by owner and ID. Use an idempotent seed and separate test database.
 
-Trade-offs include static restaurant availability, approximate travel time, one restaurant per cart, accelerated order simulation, bounded free inference and reduced conversational flexibility during outages.
+Trade-offs include static restaurant availability, approximate travel time, one restaurant per cart (several kitchens need a plan), accelerated order simulation, bounded free inference and reduced conversational flexibility during outages.
 
 ## Implemented provider boundary
 
@@ -273,17 +623,17 @@ For several people it counts one main each and a side for two, and says that men
 Friends choose, one host approves. The rules are in `server/groups/`, the routes in `server/routes/groups.ts`, the page in `web/src/pages/Group.tsx`.
 
 - **States.** `open`, then `locked`, then `ordered`, or `cancelled`. A group has one kitchen, one city, one host and up to 12 people. Only an account hosts, a guest can join. The city has to be the host's saved one.
-- **Nothing is ordered here.** Locking ends the choosing. Checkout copies the food into the host's cart in one transaction, and `carts.group_id` says so. From there the usual preview, approval and second approval above INR 2,000 follow. `orders.group_id` is unique, so a group cannot be ordered twice, whatever the code does.
-- **One judgement.** `assess` in `server/commerce/cart.ts` takes the people of a group. The group's page, the lock, the cart, the preview and the placement all use it. Each dish is checked for the person who chose it, and shared food for everybody. The approval is bound to every person's limits and choices, so any change of them asks for a new one.
-- **Limits only add up.** A person's limits are the saved profile, what they said to Genie, and what they add for this group. The total has to fit the group's budget, the host's saved budget and the host's limit for this order. Shared food is split evenly to the paisa, and each part has to fit that person's own budget.
+- **Ordered from itself.** Locking ends the choosing. Since 9B the locked group goes to the checkout directly (`server/orders/source.ts`), with the usual preview, approval and second approval above INR 2,000. The host's cart is neither read nor changed. Until 9B the food was copied into it, and `carts.group_id` is what is left of that. `orders.group_id` is unique, so a group cannot be ordered twice, whatever the code does.
+- **One judgement.** `assess` in `server/commerce/cart.ts` takes the people of a group. The group's page, the lock, the preview and the placement all use it. Each dish is checked for the person who chose it, and shared food for everybody who eats it. The approval is bound to every person's limits and choices, so any change of them asks for a new one.
+- **Limits only add up.** A person's limits are the saved profile, what they said to Genie, and what they add for this group. The total has to fit the group's budget. Above the host's saved budget that needs the host's own yes ([9D](#orders-from-a-cart-a-group-or-a-plan-9b)). An amount the host stated for an order of their own does not count here. Shared food is split evenly to the paisa unless the host divides it in another way, and each part has to fit that person's own budget.
 - **Someone joins whom shared food does not fit.** That is allowed, shown, and blocks the lock until it is put right. Taking food away is always possible.
 - **Locks.** Always the host's profile, then the group, then the dishes. Other profiles are only read. Two people who host each other's groups do not wait for each other.
-- **The cart.** While it holds a group, only emptying it is allowed, for the site, MCP and Genie alike. A cart with other food is given up only with its exact version, which the page sends after asking.
+- **The cart.** It never holds a group since 9B, so the host can keep a cart of their own beside it.
 - **Invitation.** 32 random bytes, stored as a digest, for 1 to 24 hours. It stands behind the `#` of the link, so it reaches no server log and no referrer. A new link ends the old one, and removing somebody makes one, which ends when the old one would have. A wrong, expired, withdrawn or closed invitation gets the same answer.
 - **What others see.** Names, choices, sums and who is done. Only the host sees what shared food has to leave out, as one list without names, and that somebody's food has to change. The join page says so before anybody joins. What can still be inferred: [below](#group-planning-8e4b).
 - **Live.** The page asks every 3 seconds, more rarely up to every 15 while nothing changes, and not at all while hidden or after the end. An unchanged group costs one small query and answers 204.
 - **Ideas.** The meal builder (8E.2) gets only food that fits one person, or everybody for the table. No model takes part.
-- **Genie and assistants.** Genie recognises the wish by code and links to the page. Asked how far a group is, it answers with counts and sums from the group, names nobody and asks no model. It neither shows food of a group nor approves one. There is no new MCP tool, and access keys cannot open a group. Through MCP the host's cart shows only that it holds a group and how many people. As with any cart, an assistant can preview and place it with the same approvals. Names are never sent to a model.
+- **Genie and assistants.** Genie recognises the wish by code and links to the page. Asked how far a group is, it answers with counts and sums from the group, names nobody and asks no model. It neither shows food of a group nor approves one. There is no new MCP tool, and access keys cannot open a group. MCP and Genie can preview and place only the personal cart, so no assistant orders for a group. Names are never sent to a model.
 - Orders of a group do not count in the preference memory, because others chose the food.
 
 ### Group planning (8E.4B)
@@ -296,7 +646,7 @@ The host asks for plans, compares them and sends one round. Each person answers 
 - **Shared food.** One optional side, dessert, rice or bread that everybody may eat, that is at most half of what the meals cost, and whose part each person can still pay. Menus state no portion sizes, so its number is a count.
 - **Checked twice.** Every plan passes `assess`, the checkout's own judgement, before it is shown. Sending works it out again under the lock and compares its digest. If anything changed, it is refused.
 - **Suggestions.** A plan writes suggestions and no choices. Food that was chosen is left alone. Taking a suggestion is an ordinary choice under the same rules, for the sum the person saw. The only exception: another kitchen gives up the food of the old one. The host has to confirm that, and each person reads what they lost.
-- **Ready.** A person says "I am done" for a digest of their food, the shared food, its prices, their part, the kitchen and their limits. When any of it changes, they are not ready any more, whoever changed it. The host can lock only when all are ready, or on purpose without waiting. The host's own word is the approval at checkout.
+- **Ready.** A person says "I am done" for a digest of their food, the shared food, its prices, their part, the kitchen and their limits. When any of it changes, they are not ready any more, whoever changed it. The host can lock only when all are ready, or on purpose without waiting. Somebody who would pay for shared food or a common bill has to have agreed first. The host's own word is the approval at checkout.
 - **A meal card starts a group.** Its dishes are read from the menu again and come along whole or not at all, as a suggestion.
 
 **What can still be inferred.** Limits that are kept private and still enforced leave traces. These are known and accepted:
@@ -360,7 +710,7 @@ One reading serves every handler since 9D (`interpret.ts`, `lexicon.ts`). A word
 
 `server/genie/plan.ts`, pure, no model. A request is split into needs: a main course or the named foods or cuisines, and a dessert. Each kitchen offers its best, cheapest and fastest way to meet each need, the main course through the meal builder's `combine`. All combinations under the one limit and within three kitchens are compared: more of the request first, then fewer kitchens, then the points of the food. Several kitchens are recommended only when they cover what one cannot.
 
-The delivery city's weather counts as for a meal of one kitchen, unless foods or cuisines were named, and past orders count as there. A plan is kept in the conversation for 60 minutes, is dropped when the person moves to another city, and changes nothing. Orders placed since that hold a dish of any compared plan count against the one limit, also when another plan is followed. "Add kitchen 1" looks every unordered part up again (price, availability, restrictions, the combined sum with what was ordered since) and then adds that one kitchen as an ordinary meal, with the same questions before a cart is replaced. Each order has its own checkout and approval. There is no combined checkout, and the combined budget is held by Genie, not by checkout.
+The delivery city's weather counts as for a meal of one kitchen, unless foods or cuisines were named, and past orders count as there. A plan is kept in the conversation for 60 minutes, is dropped when the person moves to another city, and changes nothing. Orders placed since that hold a dish of any compared plan count against the one limit, also when another plan is followed. "Add kitchen 1" looks every unordered part up again (price, availability, restrictions, the combined sum with what was ordered since) and then adds that one kitchen as an ordinary meal, with the same questions before a cart is replaced. Added this way, each order has its own checkout and approval, and Genie holds the combined budget. Since 9B a plan can also be kept and ordered on its own page, where the checkout holds the combined budget, and since 9D all its kitchens can be ordered with one approval ([below](#orders-from-a-cart-a-group-or-a-plan-9b)).
 
 ### Orders from a cart, a group or a plan (9B)
 
@@ -458,7 +808,7 @@ Node 24 and Express with TypeScript for new modules, retaining tested ESM .mjs u
 
 ## Implemented identity boundary
 
-server/routes/accounts.ts validates HTTP requests. server/auth/service.ts owns transactions, credential checks and owner-scoped profile operations. Signup and evaluation each atomically create a UUID user, profile and credential. Evaluation users have null email and password hash. The browser authenticates with its cookie. MCP uses accounts(db).bearer(authorization) to resolve an unexpired evaluation identity. Never pass credentials into model context.
+server/routes/accounts.ts validates HTTP requests. server/auth/service.ts owns transactions, credential checks and owner-scoped profile operations. Signup and evaluation each atomically create a UUID user, profile and credential. Evaluation users have null email and password hash. The browser authenticates with its cookie. MCP uses accounts(db).bearer(authorization) to resolve an unexpired evaluation token, a personal access key or Genie's own two-minute token. Never pass credentials into model context.
 
 Node crypto scrypt-v1 uses a random 32-byte salt and N=32768, r=8, p=3. Password checks use timingSafeEqual. Independent 32-byte random session and evaluation secrets are indexed by SHA-256 digest with user and expiry indexes. Logout deletes the session. Profile patches atomically increment revision. Same-origin JSON mutations require a custom header and no cross-origin permissions. The public evaluation route ignores cookies. Keep CORS closed.
 
@@ -474,32 +824,7 @@ Signup and login share five attempts per normalized email per fixed minute and f
 
 Use a maintained password hashing implementation, opaque expiring sessions in secure HttpOnly cookies, CSRF protection on browser mutations and hashed expiring bearer tokens. Resolve owner from credentials on every query. Keep addresses and secrets server-side. Use synthetic demo data. Redact headers, confirmation IDs and private fields in logs and UI traces. Store monetary values as integer paise and expose documented rupee fields.
 
-~~~mermaid
-erDiagram
-  USERS ||--|| PROFILES : owns
-  USERS ||--o{ SESSIONS : establishes
-  USERS ||--o{ EVALUATION_TOKENS : authorizes
-  USERS ||--o{ ACCESS_TOKENS : "gives to assistants"
-  USERS ||--o| ORDER_LIMITS : "sets for one order"
-  USERS ||--o{ CONVERSATIONS : holds
-  CONVERSATIONS ||--o{ TURNS : contains
-  USERS ||--o| PREFERENCE_MEMORY : decides
-  USERS ||--o| CARTS : owns
-  CARTS ||--o{ CART_ITEMS : contains
-  RESTAURANTS ||--o{ DISHES : offers
-  DISHES ||--o{ CART_ITEMS : identifies
-  CARTS ||--o| APPROVALS : previews
-  USERS ||--o{ ORDERS : owns
-  ORDERS ||--|{ ORDER_ITEMS : snapshots
-  USERS ||--o{ GROUP_ORDERS : hosts
-  RESTAURANTS ||--o{ GROUP_ORDERS : "cooks for"
-  GROUP_ORDERS ||--|{ GROUP_PEOPLE : gathers
-  USERS ||--o{ GROUP_PEOPLE : joins
-  GROUP_PEOPLE ||--o{ GROUP_ITEMS : chooses
-  DISHES ||--o{ GROUP_ITEMS : identifies
-  GROUP_ORDERS ||--o| CARTS : "is copied into"
-  GROUP_ORDERS ||--o| ORDERS : becomes
-~~~
+The diagrams of all tables are in [section 7](#7-the-database).
 
 Use one active cart per user, a unique cart/dish pair and a unique final confirmation per order. There is no events table: status is calculated from the placement time. Reconcile simulator milestones at elapsed 0, 15, 35, 60 and 90 seconds on reads and active streams, using persisted placement time. Show the accelerated demo separately from ETA. Permit cancellation only in PLACED or ACCEPTED after reconciling time under lock.
 
@@ -545,8 +870,8 @@ The HTTP adapter shares catalogue identity resolution. In PostgreSQL READ COMMIT
 
 ## P4 persistence and locking
 
-0003_orders stores one replaceable approval per cart owner. Only a SHA-256 digest of each random 32-byte reference persists. A second digest binds a fixed-order JSON array of stage, sorted preview, full locked profile and explicit cap. Revision checks detect edits even after restoration. Changing serialization may safely require a new preview. Retain only city and location source in order history to avoid storing street addresses.
+0003_orders stores one replaceable approval per cart owner. Groups and plans have theirs in `source_approvals` since 0013. Only a SHA-256 digest of each random 32-byte reference persists. A second digest binds a fixed-order JSON array of stage, sorted preview, full locked profile, explicit cap and stated limits. Revision checks detect edits even after restoration. Changing serialization may safely require a new preview. Retain only city and location source in order history to avoid storing street addresses.
 
-Checkout uses the P3 profile lock and ordered catalogue share locks, then the pending approval lock or a previously committed order lock. Profile updates take the same profile lock. A successful transaction deletes the approval, inserts the order and order_items snapshots, deletes lines and increments cart version with null cap. Unique final digest and unique owner/version prevent duplicate purchases. Retries recover the committed order by owner and digest without promising exactly-once network delivery. Failed writes roll back together.
+Checkout uses the P3 profile lock and ordered catalogue share locks, then the pending approval lock or a previously committed order lock. Profile updates take the same profile lock. A successful transaction deletes the approval, inserts the order and order_items snapshots, deletes lines and increments cart version with null cap. A unique final digest and, for orders from the cart, a unique owner/version prevent duplicate purchases. Retries recover the committed order by owner and digest without promising exactly-once network delivery. Failed writes roll back together.
 
 Tracking and cancellation lock only the owner-filtered order before reading PostgreSQL wall time. Persist the greatest observed time until terminal, freezing it at cancellation. Derive each milestone once from placed plus its fixed offset, including missed events after restart. This trades writes on active reads for monotonic progress without a scheduler. Historical totals and unit prices use integer paise. Line totals derive from immutable price and quantity.
