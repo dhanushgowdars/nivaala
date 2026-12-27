@@ -80,4 +80,6 @@ Looked at on the live Release 2 (`38a2462`) between 18:41 and 18:49 IST, by aski
 | To find the cause | Render's log names the kind of failure: `weather_unavailable` with a `reason`. `status_429` or `status_403` is a refusal, `timeout` or `network` is the connection. No such line at all speaks for `WEATHER=off` |
 | Ways out, none chosen | An own outgoing address, a paid plan of Open-Meteo, or another provider |
 
+**Looked at again**, up to 19:01 and at 20:35 IST, then on `09a4b56`, the same application code: `/api/weather` answers 200 in 147 to 412 ms with no report for all six cities. The site on a development computer gets reports. The cause is still not confirmed.
+
 Weather with a real report is therefore shown by the tests and on a development computer, not in production.

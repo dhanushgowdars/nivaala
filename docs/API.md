@@ -1,6 +1,6 @@
 # Twiggy Genie API contract
 
-This describes the released code: **Release 2**, `38a2462`, live since 27 December 2026. Marks such as (P7.4A) name the step in which something was built. To connect a client, begin with [MCP](MCP.md).
+This describes the released code: **Release 2**, `38a2462`, live since 27 December 2026. `/health` may name a later commit that changed documents only. Marks such as (P7.4A) name the step in which something was built. To connect a client, begin with [MCP](MCP.md).
 
 **Implemented in P1a.** `GET /health` returns HTTP 200 and `{"status":"ok"}` with JSON content type. It checks HTTP liveness and requires no credentials. Unknown paths return HTTP 404 and `{"error":"Not found"}`. Unexpected handler failures before headers are sent return HTTP 500 and `{"error":"Internal server error"}`. Every response has an `X-Request-Id`, which matches the server's error log line. A client may send its own UUID in that header.
 

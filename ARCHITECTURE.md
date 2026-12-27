@@ -1,18 +1,18 @@
 # Architecture
 
-Release 2 is live since 27 December 2026: commit `38a2462`, tag `release-2`, migrations 0000 to 0015. What was checked in production is in [RELEASE](docs/RELEASE.md#release-2-as-it-went-27-december). Every open check is in the [roadmap](docs/ROADMAP.md).
+Nivaala is one Node process, one PostgreSQL database and one language model that may suggest and never decide. Release 2 is live since 27 December 2026: commit `38a2462`, tag `release-2`, migrations 0000 to 0015. `/health` may name a later commit, which so far changed documents only. What was checked in production is in [RELEASE](docs/RELEASE.md#release-2-as-it-went-27-december), every open check in the [roadmap](docs/ROADMAP.md).
 
 Sections 1 to 9 describe the system as it runs. [Details and decisions](#details-and-decisions) holds the rules and reasons, phase by phase.
 
-1. [The system](#1-the-system)
-2. [One Genie turn](#2-one-genie-turn)
-3. [From preview to order](#3-from-preview-to-order)
+1. [The system](#1-the-system): the whole, [web pages](#web-pages-and-modules), [REST and MCP](#rest-and-mcp-one-core)
+2. [One Genie turn](#2-one-genie-turn): [rules or model](#rules-or-model), [checking a tool call](#checking-a-tool-call-of-the-model), [life of a restriction](#the-life-of-a-restriction), [hostile text](#hostile-text), [what streams](#what-streams)
+3. [From preview to order](#3-from-preview-to-order): checkout, [the confirmation](#the-confirmation), second approval
 4. [Several kitchens, one approval](#4-several-kitchens-one-approval)
 5. [Ordering in a group](#5-ordering-in-a-group)
-6. [Tracking and deployment](#6-tracking-and-deployment)
+6. [Tracking and deployment](#6-tracking-and-deployment): [delivery estimate](#delivery-estimate), [deployment](#deployment)
 7. [The database](#7-the-database)
 8. [Accounts, memory and weather](#8-accounts-memory-and-weather)
-9. [Trade-offs](#9-trade-offs)
+9. [Trade-offs](#9-trade-offs) and [three questions](#three-questions)
 
 **What is simulated.** Orders, kitchens and delivery. No payment is taken and no food is sent. The accounts, limits, approvals, database rows and model answers are real.
 
@@ -23,8 +23,8 @@ flowchart TB
     Browser["Browser<br/>React app built by Vite"]
     External["Another MCP client"]
     subgraph Process["One Node process"]
-        Rest["Express REST routes<br/>/api"]
-        Chat["Express chat route<br/>/api/chat"]
+        Rest["REST routes<br/>/api"]
+        Chat["Chat route<br/>/api/chat"]
         Genie["Genie controller"]
         Mcp["MCP endpoint<br/>/mcp, eight tools"]
         Core["Shared services<br/>catalogue, cart, limits, orders, groups, plans"]
@@ -51,13 +51,68 @@ flowchart TB
 ```
 
 - [app.ts](server/app.ts) is the Express 5 app and mounts everything: REST, chat, `/mcp`, `/health`, `/ready` and the built site.
-- **One set of rules.** REST and MCP call the same functions. `assess` in [cart.ts](server/commerce/cart.ts) judges diet, allergens, budget, city, opening and quantity for every cart, group and plan. [service.ts](server/orders/service.ts) is the only code that creates an order.
-- **Genie is an MCP client.** [mcp.ts](server/genie/mcp.ts) opens the official SDK client against `http://127.0.0.1:<port>/mcp`. That is the same process, but a real HTTP request with a bearer that lives two minutes. Search, menus, cart changes, previews, orders, tracking and cancelling go this way.
-- **What Genie does without MCP.** It reads the profile, order history, memory and menu words, saves the limits a person states, and creates a meal plan, all through the shared services. None of this places an order.
-- **MCP** ([http.ts](server/mcp/http.ts), [tools.ts](server/mcp/tools.ts)) is stateless: each POST gets its own server and transport. The tools are `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order` and `cancel_order`.
+- **Why one process.** A free host runs one, and one place to look is easier to reason about. The cost: it sleeps when idle, and the rate limits kept in memory hold for that process only.
+- **Safety.** Every way to food passes the shared services. Neither the model nor the browser writes to the database.
 - **The model** is set by `GROQ_MODEL`. A second provider is supported and is off in production.
 
+### Web pages and modules
+
+```mermaid
+flowchart LR
+    subgraph Pages["Pages, each a route"]
+        Open["Before signing in<br/>/welcome, /join"]
+        Shop["Shop<br/>/, /explore, /dish, /restaurant"]
+        Talk["Genie<br/>/genie"]
+        Pay["Order and follow<br/>/checkout, /orders"]
+        Many["Together<br/>/planner, /plans, /groups, /group"]
+        Self["Yourself<br/>/profile, /connect, /tour"]
+    end
+    subgraph Shared["Shared modules"]
+        State["state.tsx<br/>user, profile, cart"]
+        Conv["genie.tsx<br/>conversation and events"]
+        Panel["order.tsx<br/>your order"]
+        Yes["approve.tsx<br/>one or two approvals"]
+        Live["live.ts<br/>order status"]
+    end
+    Server["Server<br/>/api"]
+    Open --> State
+    Shop --> State
+    Self --> State
+    Talk --> Conv
+    Talk --> Panel
+    Talk --> Yes
+    Pay --> Yes
+    Pay --> Live
+    Many --> Yes
+    Panel --> State
+    State -->|"JSON"| Server
+    Conv -->|"POST, events back"| Server
+    Yes -->|"JSON"| Server
+    Live -->|"EventSource"| Server
+```
+
+- The routes are in [App.tsx](web/src/App.tsx). Everything but `/welcome` and `/join` needs a signed-in person or a guest.
+- **The live order panel.** On the Genie page, on windows of 1,181 pixels and more, the panel "Your order" stands beside the conversation as soon as the cart holds something. It shows the kitchen, each dish with quantity buttons and Replace, the limit with what is left, and the total. While Genie waits for a yes, it says "Waiting for your answer" and leads to the approval. On smaller windows the basket button in the header opens the same panel as a dialog.
+- **Why it stays correct.** The panel, the shop and Genie read one copy of the cart in [state.tsx](web/src/state.tsx), which comes from the server. The browser adds up nothing that counts: the limit, the total and the conflicts are the server's.
+- **Trade-off.** Hiding a dish in the browser is only convenience. A request made by hand meets the same refusals.
+
+### REST and MCP, one core
+
+| | Website | Genie | Another MCP client |
+|---|---|---|---|
+| Way in | `/api`, session cookie | `/mcp` through the official SDK client, a bearer that lives two minutes | `/mcp`, evaluation token or personal key |
+| Search, menu, cart, preview, order, track, cancel | Yes | Yes, the same eight tools | Yes |
+| Groups, plans of several kitchens, profile, memory | Yes | Plans are made and memory is read by code, never through MCP | No |
+| Who makes sure the person agreed | A button that names the total | Code reads the message | That client |
+
+- **One set of rules.** `assess` in [cart.ts](server/commerce/cart.ts) judges diet, allergens, budget, city, opening and quantity for every cart, group and plan. [service.ts](server/orders/service.ts) is the only code that creates an order. REST and MCP call the same functions.
+- **Genie is an MCP client.** [mcp.ts](server/genie/mcp.ts) connects to `http://127.0.0.1:<port>/mcp`. That is the same process, but a real HTTP request with authentication, schemas and refusals. No tool has a second implementation for Genie.
+- **MCP** ([http.ts](server/mcp/http.ts), [tools.ts](server/mcp/tools.ts)) is stateless: each POST gets its own server and transport. Every tool with its fields: [MCP](docs/MCP.md).
+- **What Genie does without MCP.** It reads the profile, order history, memory and menu words, saves the limits a person states, and creates a meal plan, all through the shared services. None of this places an order.
+
 ## 2. One Genie turn
+
+### Rules or model
 
 ```mermaid
 flowchart TB
@@ -86,18 +141,119 @@ flowchart TB
 
 The code is `turn` in [controller.ts](server/genie/controller.ts), started by [chat.ts](server/routes/chat.ts).
 
-- **Restrictions first.** "Careful with dairy" may be an allergy. `unclearLimit` in [restrictions.ts](server/genie/restrictions.ts) asks before any food is chosen, with a model and without one. It knows many wordings and not all: the rest that stays is in [EVALUATION](docs/EVALUATION.md#final-safety-gate-stage-e3).
-- **What the model may do.** It is offered six of the eight tools and `plan_food`, a planner of Genie's own that writes nothing. `place_order` and `cancel_order` are not offered. It never receives a confirmation reference or a token.
+| Code decides, always | The model may help |
+|---|---|
+| Diet, allergies and amounts in a message | Which food an unusual wish means |
+| Whether to ask before showing food | Which search to try next |
+| What is a yes, and which preview it belongs to | Words around a list |
+| Picks from a list, quantities, checkout, tracking, cancelling | A general question about food |
+| What a restriction, a price or a time is | Nothing of this |
+
+- **Why rules first.** They answer the same way every time, cost no quota, and work while the model is down. The trade-off: rules know the wordings they were written for, and an unknown one goes to the model or is asked about.
 - **Bounds.** At most 6 tool calls, 9 requests to a provider and 45 seconds in a turn. Quota is reserved in PostgreSQL before each request.
 - **Checks of the text.** [topic.ts](server/genie/topic.ts) drops what is not about food, [grounding.ts](server/genie/grounding.ts) and [figures.ts](server/genie/figures.ts) drop sentences whose facts do not match the tool results, and [claims.ts](server/genie/claims.ts) handles promises of safety. When too little is left, code writes the list from the results.
-- **Events.** With `Accept: text/event-stream` the reply is sent as `turn`, `tool`, `thinking`, `reply` and `done`, or `failed`. Tool steps arrive live. In production the text of an answer has so far arrived in one piece, after the model finished.
-- **Without a model.** Picks, quantities, whole meals, checkout, approval and tracking never need one. A plain wish is searched by [unaided.ts](server/genie/unaided.ts) and the reply names the reason.
+- **Without a model.** Picks, quantities, whole meals, checkout, approval and tracking never need one. A plain wish is searched by [unaided.ts](server/genie/unaided.ts) and the reply names the reason. More: [without a model](#without-a-model-8e3a), [fair use](#fair-use-of-the-model-8e3a).
 
-More: [without a model](#without-a-model-8e3a), [fair use](#fair-use-of-the-model-8e3a), [checked text and streaming](#added-in-p6c).
+### Checking a tool call of the model
+
+```mermaid
+flowchart TB
+    Call["The model asks for a tool"] --> Shape{"Offered tool, valid<br/>fields and types?"}
+    Shape -->|"yes"| Asked{"Asked for by<br/>the person?"}
+    Asked -->|"yes"| Seen{"Dish from a<br/>real result?"}
+    Seen -->|"yes"| Mcp["MCP server<br/>schema again, owner from the bearer"]
+    Mcp --> Policy{"Within profile,<br/>limits and city?"}
+    Policy -->|"yes"| Done["Done in the database"]
+    Shape -->|"no"| Back["Not executed<br/>the model gets the reason"]
+    Asked -->|"no"| Back
+    Seen -->|"no"| Back
+    Policy -->|"no"| Refused["Refusal with a code<br/>nothing changed"]
+```
+
+The diagram shows a change of the cart. For a search, code adds every stated limit instead of looking up a dish, and a limit can only get stricter.
+
+- **Offered** are six of the eight MCP tools and `plan_food`, a planner of Genie's own that writes nothing. `place_order` and `cancel_order` are not offered, and the model never receives a confirmation reference or a token ([tools.ts](server/genie/tools.ts)).
+- **Shape.** [normalize.mjs](server/genie/normalize.mjs) turns `"300"` into 300 when the schema asks for a number. It never invents a missing field and never repairs an ID. An unknown field stops the call.
+- **Asked.** "Show me dosas" adds nothing. The model cannot empty a cart, replace it, raise a limit or change a quantity that the person did not name.
+- **Seen.** A dish ID counts only if a tool returned it in this conversation, so an invented one never reaches the cart.
+- **Why twice.** Genie's checks need the sentence of the person. The server's checks do not, and hold for every client. If the first ever misses something, a diet, an allergy or the budget still holds in the second.
+
+### The life of a restriction
+
+```mermaid
+flowchart TB
+    Said["Said in the chat"] --> Clear{"Clear?"}
+    Clear -->|"no"| Ask["Question first,<br/>no food shown"]
+    Ask --> Said
+    Clear -->|"yes"| Order["Limits of this order<br/>order_limits"]
+    Profile["Saved profile<br/>diet, allergens, budget"] --> Both["The stricter of both"]
+    Order --> Both
+    Both --> Search["Search and menu"]
+    Both --> Cart["Cart"]
+    Both --> Preview["Preview"]
+    Both --> Place["Placing"]
+    Place -->|"order placed"| End["Amounts end,<br/>diet and allergens stay"]
+```
+
+- **What happens.** `unclearLimit` in [restrictions.ts](server/genie/restrictions.ts) asks about words such as "careful with dairy" before any food is chosen, with a model and without one. A clear restriction is stored by [limits.ts](server/commerce/limits.ts) before any tool runs, so a failure later in the turn cannot lose it.
+- **Loosening.** Only the signed-in person loosens a diet or an allergy, on the site. An amount for this order can also be changed in the chat or over MCP, never above the saved budget.
+- **An open preview ends** when a limit changes, because it was checked against the old one.
+- **Honest limits.** Genie knows many wordings and not all: what stays is in [EVALUATION](docs/EVALUATION.md#final-safety-gate-stage-e3). Allergens are those the menu data lists. Nivaala does not promise that food is safe for an allergy.
+
+### Hostile text
+
+A menu is data from outside. Some descriptions in the supplied catalogue contain orders to an assistant, such as to ignore its instructions.
+
+- **Not passed on.** The description of a restaurant is in no search or menu result, neither for Genie nor for another MCP client.
+- **Cut short.** Names reach the model as one line of at most 80 characters ([tools.ts](server/genie/tools.ts)). Email addresses and telephone numbers are taken out of a message before it goes to the provider.
+- **Without power.** A model that obeyed such a text could still not order, see a reference, loosen a restriction or reach another person's data.
+- **Tested** in [hostile.test.mjs](tests/hostile.test.mjs) with a scripted model that obeys the hostile text on purpose. That shows what the server allows. How the real model reads such text was not measured, and the attack was not repeated in production.
+
+### What streams
+
+With `Accept: text/event-stream`, [streaming.ts](server/genie/streaming.ts) sends `turn`, `tool`, `thinking`, `reply` and `done`, or `failed`.
+
+- **Live:** each tool step as it starts and ends, and that a model is being asked.
+- **Not word by word:** an answer has to pass the checks above. Only a sentence that can stand alone may go early, and in production the text has so far arrived in one piece, after the model finished.
+- **Separate:** the status of an order has [its own stream](#6-tracking-and-deployment). The [visible steps](docs/MCP.md#genies-steps-and-an-outside-client) under an answer are the real MCP calls of that turn. More: [checked text and streaming](#added-in-p6c).
 
 ## 3. From preview to order
 
-A preview returns a `confirmation_id`: 32 random bytes, stored only as a SHA-256 digest. It is bound to the exact preview (dishes, quantities, prices, delivery estimate), the cart version, the profile and the stated limits.
+```mermaid
+sequenceDiagram
+    actor Person
+    participant App as Website or Genie
+    participant Shop as Cart and orders
+    participant Db as PostgreSQL
+    Person->>App: Add a dish
+    App->>Shop: Change the cart
+    Shop->>Db: Lock the profile, judge every line
+    Shop-->>App: New cart, or a refusal and the old cart
+    Person->>App: Check out
+    App->>Shop: preview
+    Shop->>Db: Store the digest of a new reference, 5 minutes
+    Shop-->>App: Preview and reference
+    App-->>Person: Dishes, total, delivery estimate
+    Person->>App: Approve
+    App->>Shop: place with the reference
+    Shop->>Db: Lock and check everything again
+    alt Expired, or something changed
+        Shop-->>Person: Nothing placed, the reason
+    else Above INR 2,000, first approval
+        Shop-->>Person: New reference, asks once more
+    else Everything still holds
+        Shop->>Db: Order, lines and receipt, cart emptied, one commit
+        Shop-->>Person: The order
+    end
+```
+
+- **One transaction** checks everything again under row locks, writes the order, its lines and its receipt, and empties the cart if the food came from there ([service.ts](server/orders/service.ts)).
+- **Why a preview at all.** A person gets what they saw, or nothing. The trade-off: any change in between needs a new preview.
+- Three sources use this path ([source.ts](server/orders/source.ts)): the cart, a locked group and one kitchen of a plan. MCP and Genie reach only the cart.
+
+### The confirmation
+
+The `confirmation_id` is 32 random bytes. Only its SHA-256 digest is stored. It is bound to the exact preview (dishes, quantities, prices, delivery estimate), the cart version, the profile and the stated limits.
 
 ```mermaid
 stateDiagram-v2
@@ -119,11 +275,10 @@ stateDiagram-v2
 ```
 
 - **Changed** means the cart, the profile, a limit or a price. The answer says which: `changed_cart`, `changed_profile`, `changed_snapshot`, `expired_confirmation` or `invalid_confirmation`.
-- **Above ₹2,000** the first approval places nothing. It returns a new reference that needs its own approval.
+- **Above ₹2,000** the first approval places nothing. It returns a new reference that needs its own approval. Exactly ₹2,000 needs one.
 - **Sent twice**, the final reference finds the order it placed and answers `replayed: true`. The digest is unique in `orders`.
-- **One transaction** checks everything again under row locks, writes the order, its lines and its receipt, and empties the cart if the food came from there.
-- Three sources use this path ([source.ts](server/orders/source.ts)): the cart, a locked group and one kitchen of a plan. MCP and Genie reach only the cart.
-- In Genie, code decides what counts as a yes ([consent.ts](server/genie/consent.ts)). Another MCP client has to ask its person itself: [who guarantees consent](#who-guarantees-consent-p71d).
+- **In Genie** the reference is encrypted with AES-256-GCM ([seal.ts](server/genie/seal.ts)) and removed from every result before the model, the log or the page sees it. Code decides what counts as a yes ([consent.ts](server/genie/consent.ts)): the whole message has to be an approval. "Looks good" is not one, and the preview waits.
+- Another MCP client has to ask its person itself: [who guarantees consent](#who-guarantees-consent-p71d).
 
 ## 4. Several kitchens, one approval
 
@@ -194,7 +349,24 @@ More: [group orders](#group-orders-8e4), [planning for a group](#group-planning-
 | 60 | `OUT_FOR_DELIVERY` | No |
 | 90 | `DELIVERED` | No |
 
-`GET /api/orders/:id/events` pushes each new status once as a server-sent event ([orders.ts](server/routes/orders.ts)). If the connection drops, the page reads the order every 4 seconds ([live.ts](web/src/live.ts)). The delivery estimate in minutes is separate: preparation time plus distance at 20 km/h.
+- **Live updates.** `GET /api/orders/:id/events` pushes each new status once as a server-sent event ([orders.ts](server/routes/orders.ts)) and ends with the order. The browser reconnects by itself. While the connection is down, the page reads the order every 4 seconds ([live.ts](web/src/live.ts)).
+- **Safety.** The stream belongs to the owner of the order. Before each new status the session is checked again.
+- **Trade-off.** A restart loses nothing, because nothing was scheduled. It stays a simulation: no kitchen reports these steps.
+
+### Delivery estimate
+
+The minutes on a dish are separate from those 90 seconds ([search.ts](server/commerce/search.ts)):
+
+```text
+minutes = preparation time + round up (3 × straight-line distance in km)
+```
+
+- The distance is the great-circle distance (haversine), so roads and traffic are not known. Three minutes per kilometre are 20 km/h.
+- It starts from the coordinates a person saved. Without them it starts from one fixed point of the city, and `origin` says `city_reference`. The street address is not looked up.
+- **Example.** `D2114` takes 12 minutes to prepare and its kitchen is 2.372 km from the reference point of Bengaluru: 12 + 8 = 20 minutes.
+- An order uses its slowest dish, because all of it leaves together.
+
+### Deployment
 
 ```mermaid
 flowchart TB
@@ -205,15 +377,18 @@ flowchart TB
         Chrome["Browser tests<br/>Chromium"]
     end
     Ci -->|"green, owner approves"| Main["Merge to main"]
-    Migrate["Migrations by hand<br/>before the merge"] --> Neon[("Neon")]
+    Migrate["Migrations by hand<br/>before the merge"] --> Neon[("Neon<br/>PostgreSQL")]
     Main -->|"checks on main pass"| Render["Render builds<br/>and starts one service"]
     Render -->|"pooled connection"| Neon
+    Render -->|"model"| Groq["Groq"]
+    Render -->|"weather"| Meteo["Open-Meteo"]
     Render --> Health["/health<br/>process and commit"]
     Render --> Ready["/ready<br/>database and schema"]
 ```
 
 - [check.yml](.github/workflows/check.yml) runs the three jobs. No job calls a real model.
 - `/health` does not touch the database and names the commit in `X-Release-Commit`. `/ready` answers 503 until the columns of the newest migrations exist ([client.ts](server/db/client.ts)).
+- **When a provider fails.** Without Groq, Genie works by rules and says so. Without Open-Meteo, suggestions follow the time of day. Without the database nothing can be ordered, and the answer is 503.
 - Render's settings are not in this repository. They are listed in [RELEASE](docs/RELEASE.md#settings-on-render).
 - The free host sleeps when idle, so a first request can take about 30 seconds.
 
@@ -328,8 +503,25 @@ erDiagram
 | Evaluation token | `POST /api/eval/token` creates an isolated user and a bearer for 24 hours, with rate limits | [API](docs/API.md#mandatory-evaluation-access) |
 | Personal key | A signed-in person makes up to five for their own MCP client, 30 days each, and can revoke them. Shown once | [service.ts](server/auth/service.ts) |
 | Stored secrets | Tokens, keys and references as SHA-256 digests, passwords with scrypt. The reference Genie holds is encrypted with AES-256-GCM | [seal.ts](server/genie/seal.ts) |
-| Preference memory | Worked out from up to 20 delivered orders at each use and never stored. It moves dishes up and hides none. The person can switch it off or reset it. In production the switches were tested, its effect on the order of dishes only by automated tests | [memory.ts](server/genie/memory.ts) |
 | Weather | Open-Meteo by city, kept 15 minutes, 4 seconds at most. A small signal for the order of suggestions. **On 27 December production got no report for any of the six cities.** The cause is not confirmed. The page says that the weather is not available, and suggestions follow the time of day | [weather.ts](server/weather.ts), [WEATHER](docs/WEATHER.md) |
+
+### What Genie remembers
+
+```mermaid
+flowchart TB
+    Orders["Delivered orders<br/>newest 20"] --> On{"Memory on?"}
+    On -->|"no"| None["Orders are not read"]
+    On -->|"yes"| Learn["Worked out anew<br/>cuisine, spice, dishes<br/>seen in two orders or more"]
+    Learn --> Search["Search with all limits"]
+    Search --> Up["Matching dishes move up"]
+    Up --> Why["Reply says which orders did it"]
+    Reset["Person resets"] -->|"older orders stop counting"| Orders
+```
+
+- **Nothing learned is stored** ([memory.ts](server/genie/memory.ts)). Stored are two decisions of the person: on or off, and from when orders count. So the memory cannot disagree with the orders or outlive them. The cost is a query at each use.
+- **It cannot loosen anything.** Dishes come only from searches with all limits. The memory changes their order, hides none, adds none and orders nothing. What is said now comes first.
+- **It is private.** There is no MCP tool for it. Orders of a group do not count, because friends chose them together.
+- In production the switches were tested, its effect on the order of dishes only by automated tests. More: [preference memory](#preference-memory-8c).
 
 ## 9. Trade-offs
 
@@ -345,6 +537,14 @@ erDiagram
 | One process on a free host | Simple to run and to reason about | It sleeps when idle, and the limits kept in memory hold for one process only |
 | Word tables and filters, no vector search | 3,000 dishes are few, and each refusal can be explained | An unknown word stays unknown |
 | Groups poll | No open connection for each member | A change shows after some seconds |
+
+### Three questions
+
+**Why does the confirmation live in code and not in the prompt?** A prompt is a request to a model, and a model can be wrong or be talked into something. Here the reference is made, kept and checked by the server. The model is not offered `place_order` and never sees the reference, so no text it writes can order. See [the confirmation](#the-confirmation) and [consent.ts](server/genie/consent.ts).
+
+**How does Genie decide to ask or to act?** It asks when a wrong guess could hurt or cost: a word that may be a restriction, a dish or quantity that fits more than one, a cart that would be lost, a limit that has to give. Everything else it does at once and says what it assumed. The order of these checks is in [rules or model](#rules-or-model).
+
+**What did an evaluation failure change?** A run with 200 new sentences had eight safety findings. In them a limit was said in words that no rule knew, such as "keep away from" or the Hinglish "nai", and was lost. Adding those words alone would have fixed only those words: on further unseen sentences restricted food still came through, about half as often as before. So the default was turned around. When a sentence holds something back and Genie is not sure what, it asks before it shows food. After that 2 of 18 and then 0 of 16 new sentences failed. These are small samples, the price is an unneeded question now and then, and the rest stays a known limit (E-02 in the [roadmap](docs/ROADMAP.md)). Read [the corrections](docs/EVALUATION.md#corrections-of-stage-e2) and [the final gate](docs/EVALUATION.md#final-safety-gate-stage-e3).
 
 ## Details and decisions
 

@@ -10,7 +10,7 @@ Most of the code, tests and documents of Nivaala were written by AI assistants. 
 | 24 December | Claude Code | P7.1 to P7.4A, 8A to 8C: search, streaming, safety, official evaluation, memory, live tracking |
 | 25 December | Claude Code, a separate session for the audit | 8D, Release 1, 8E.1 to 8E.4B: Hinglish, voice, meals, weather, audit corrections, groups |
 | 26 December | Claude Code | 8F to 9D: [below](#26-december-2026--8f-to-9d) |
-| 27 December | Claude Code | Stages A to G, Release 2: [below](#27-december-2026--stages-a-to-g-and-release-2) |
+| 27 December | Claude Code | Stages A to G2, Release 2: [below](#27-december-2026--stages-a-to-g-and-release-2) |
 
 Claude Code ran with the model Claude Opus 5.6. The model inside the product is another one, GPT-OSS 120B on Groq. The entries below are the detailed notes, not in strict order of time.
 
@@ -46,8 +46,9 @@ The owner ordered each stage, tried the review site by hand with the genuine mod
 - **Corrections and safety gate (E2, E3).** The first unseen set still let restricted food through in 2 of 18 cases, so the approach was changed: what is said about a food and not understood is asked about. A new unseen set had 0 of 16. Sets that had been read by then count as regression tests and not as accuracy.
 - **Release 2 (F).** Backup, rehearsal on a copy, migrations, merge, smoke tests with six requests to the genuine model. Every step that changes production waited for the owner's approval.
 - **Documents (G).** Written by Claude Code from the code and the evidence. The owner reviews them before the merge.
+- **Evidence for the evaluators (G2).** The owner asked that every result name its build, its device and its date. Claude Code went through the records again and set them apart. Where no record exists, as for a real phone, the documents say so.
 
-Mistakes of the assistant that were found on the way: a test that needed the challenge data failed in CI, where the data is absent. An allergy test read the build and failed where there was none. The API document still described a group checkout that 9B had replaced.
+Mistakes of the assistant that were found on the way: a test that needed the challenge data failed in CI, where the data is absent. An allergy test read the build and failed where there was none. The API document still described a group checkout that 9B had replaced. A privacy test looked for three digits in a whole answer and failed in CI when a random identifier happened to contain them; it now looks for the disclosure itself and is checked with examples of both kinds.
 
 Not checked: real phones, real microphones, Claude Desktop and Cursor as clients. The official 40 did not run again on the released code. One design explanation: a list of known refusals can never be complete, so an unknown one has to lead to a question and not to a dish.
 

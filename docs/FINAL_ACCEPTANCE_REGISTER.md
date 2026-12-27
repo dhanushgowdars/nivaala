@@ -328,8 +328,10 @@ Live since 18:20 IST: `38a2462`, tag `release-2`, content of `0346f20`. The owne
 | Meal Planner, two kitchens with one approval, a group with a guest and a message | live |
 | Preference memory off, on and cleared. That it moves food was not looked at | live, switch only |
 | Tracking to delivered. Tool steps one by one, text in one go | live |
-| Seven pages on a desktop and a phone size in Chrome | live. Real phones: open |
-| **Change of the database password, second time** | **open. By the owner, before the final submission** |
+| Seven pages on a desktop and a phone size in Chrome | live. Real phones: open. There is no record of one, the owner may confirm |
+| Change of the database password, second time | done and verified on 27 December |
+| Weather | open. No report for any of six cities, last looked at 20:35 IST, [cause not confirmed](WEATHER.md#in-production-27-december-2026) |
+| Commit in `/health` | `09a4b56` since Stage G: the application code of `38a2462` with newer documents |
 | An always-on instance until 31 January | open. The owner's decision. The first request after a pause took 28.6 s |
 
 ### The final safety gate, Stage E3 (27 December)
@@ -379,7 +381,7 @@ Reconciled on 26 December. The evidence is in the linked rows and is not copied.
 |---|---|---|
 | A-01 to A-06, A-10, A-11, A-12, A-14, A-16, A-19 to A-23 | local | Not deployed. A-06 is read again after the deployment |
 | A-18 | partial | `MCP_BROWSER_ORIGINS` exists, not checked with the Inspector itself |
-| A-07 Rotation of the database credential | open | The developer, in Neon and Render. Before the submission |
+| A-07 Rotation of the database credential | done | Second change made and verified on 27 December |
 | A-08 Migrations and deployment | open | Now 0009 to 0014 |
 | A-09 The 40 intents on the present build | open | Approval and quota |
 | A-13 Keep-alive | open | The developer: an outside service that asks `/health` |

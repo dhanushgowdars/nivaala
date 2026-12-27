@@ -17,6 +17,35 @@ test('shared food is split to the paisa, and the parts add up', () => {
   assert.deepEqual([...parts.values()].reduce((n, p) => n + p.total, 0), 10_101);
 });
 
+// Every place where an answer gives away what somebody may spend: the amount as a number, the amount written out by itself,
+// a limit on that person's own entry, or a sentence that joins the name with a limit. An identifier that only contains the digits is none of these.
+function discloses(answer, { amount, person, name }) {
+  const found = [], alone = new RegExp(`(?<![\\p{L}\\p{N}])${amount}(?:\\.0+)?(?![\\p{L}\\p{N}])`, 'u'), limit = /limit|budget|allowance|spend|left|₹/i;
+  const named = text => new RegExp(`(?<![\\p{L}\\p{N}])${name}(?![\\p{L}\\p{N}])`, 'u').test(text) && limit.test(text);
+  // A UUID is one word, whatever its groups are made of.
+  const words = text => text.replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, 'identifier');
+  const walk = (value, path, theirs) => {
+    if (typeof value === 'number' ? value === amount : typeof value === 'string' && (alone.test(words(value)) || named(value))) found.push(path);
+    if (!value || typeof value !== 'object') return;
+    theirs ||= value.id === person;
+    for (const [key, inner] of Object.entries(value)) {
+      if (alone.test(words(key)) || theirs && /budget|limit|allowance|remaining|left/i.test(key)) found.push(`${path}.${key}`);
+      walk(inner, `${path}.${key}`, theirs);
+    }
+  };
+  walk(answer, 'answer', false);
+  return found;
+}
+
+test('the check for a private limit finds a real disclosure and passes a chance identifier', () => {
+  const ravis = { amount: 120, person: 'b7', name: 'Ravi' };
+  const answer = more => ({ code: 'member_limits', error: 'This does not fit the limits of somebody it is for.', group: { id: '30ed944f-15e3-4cb4-af01-6a81fe41171b', budget: 5000, total: 400, people: [{ id: 'a1', name: 'Host', total: 0 }, { id: 'b7', name: 'Ravi', total: 100 }], ...more } });
+  // The answer that failed the build on 27 December, and identifiers with the digits in every position.
+  for (const fine of [{}, { stamp: 'da2142033f446b34b120' }, { stamp: '120da2142033f446b34b' }, { id: '6a81fe41-1200-4120-8120-120e944f0120' }, { id: '12000000-0120-4120-a120-000000000120' }, { total: 1200 }, { note: '₹1,200 in all' }]) assert.deepEqual(discloses(answer(fine), ravis), [], JSON.stringify(fine));
+  const person = more => ({ people: [{ id: 'b7', name: 'Ravi', total: 100, ...more }] });
+  for (const leak of [{ limit: 120 }, { details: { deep: [{ most: 120 }] } }, { note: 'At most ₹120 fits.' }, { note: 'up to 120.00' }, { note: 'own limit:120' }, { most: '120' }, { 'cap 120': true }, person({ budget: 120 }), person({ budget: 95 }), person({ mine: { remaining: 20 } }), { note: 'Ravi is over the limit' }, { note: 'The budget of Ravi is too small' }]) assert.notDeepEqual(discloses(answer(leak), ravis), [], JSON.stringify(leak));
+});
+
 test('ordering together is told apart from one person ordering for several', () => {
   for (const said of ['group order', 'Start a group order', 'I want to order with friends', 'order lunch with my team', 'doston ke saath order karna hai', 'invite my friends', 'let us order together']) assert.equal(ordersTogether(said), true, said);
   for (const said of ['dinner for 4 friends', 'party food for six people', 'order it', 'where is my group order', 'order biryani for my family', 'friends ke liye biryani', 'order dosa with chutney', 'cancel the group order']) assert.equal(ordersTogether(said), false, said);
@@ -669,7 +698,10 @@ test('group orders', { skip: !url }, async t => {
     await ravi.ok(`groups/${id}/me`, { budget: 120 });
     const no = await settle('equal');
     assert.deepEqual([no.status, no.body.code, no.body.details], [409, 'member_limits', undefined]);
-    assert.doesNotMatch(JSON.stringify(no.body), /120|Ravi's|G1.*limit/);
+    assert.equal(no.body.error, 'This does not fit the limits of somebody it is for. Choose something else or less.');
+    const ravis = { amount: 120, person: r, name: no.body.group.people.find(p => p.id === r).name };
+    assert.deepEqual(discloses(no.body, ravis), [], 'the host is told neither whose limit it is nor how much');
+    assert.notDeepEqual(discloses((await ravi.ok('groups/' + id)).group, ravis), [], 'he sees it himself, so the check can find it in a real answer');
     assert.deepEqual([(await see(host)).settle, totals(await see(host))], [{ mode: 'individual' }, [0, 300, 100]], 'and nothing changed');
     // Nobody is charged for more than they chose without having seen it.
     await settle('custom', { [a]: 1 });
