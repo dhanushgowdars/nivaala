@@ -1,0 +1,130 @@
+// The Stage A diagnostic of 27 December: the owner's own phrases, and what became of the model's reading of them.
+// For each message it keeps four things apart: what the model asked for, what the code really ran, what changed in the
+// database, and what the person was told. It judges nothing. docs/evidence/stage-a-diagnostic.json holds the result.
+//   --mode count    a scripted model that answers nothing useful. Shows which messages reach a model at all, and how often
+//   --mode real     GPT-OSS 120B on Groq. At most 10 requests with every repeat, counted on disk before each one leaves
+//   --mode replay   the recorded answers of the real run through the present code. Costs nothing
+// Needs TEST_DATABASE_URL on 127.0.0.1. It makes a database of its own and drops it. Build first.
+import { once } from 'node:events';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import express from 'express';
+import pg from 'pg';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { official, seed } from '../../server/commerce/seed.ts';
+
+const { values } = parseArgs({ options: { mode: { type: 'string' }, folder: { type: 'string', default: '.local/stage-a' }, only: { type: 'string' }, out: { type: 'string' } } });
+const { mode, folder } = values, most = 10, keep = 65; // The official 40 used 53 to 60 requests, and a few are for production.
+if (!['count', 'real', 'replay'].includes(mode)) throw Error('--mode count, real or replay');
+const server = new URL(process.env.TEST_DATABASE_URL ?? '');
+if (server.hostname !== '127.0.0.1') throw Error('TEST_DATABASE_URL must be on 127.0.0.1');
+mkdirSync(folder, { recursive: true });
+
+/** Each case is a new person. calls: how many model requests its message may use. The first three requests were lost to a fault of this
+ * file (a turn limited to one call is sent with tool_choice none, which Groq refuses), so two pairs of phrases share a message. */
+export const cases = [
+  { id: 'D1', about: 'texture, negative preference', say: 'Skip desserts, something crunchy instead' },
+  { id: 'D2', about: 'value for money', say: 'value for money food' },
+  { id: 'D3', about: 'moderate spice', say: 'moderately spicy food please' },
+  { id: 'D4', about: 'chatpata', say: 'kuch chatpata khilao' },
+  { id: 'D5', about: 'hatke, mazedaar', say: 'aaj kuch hatke aur mazedaar khana hai' },
+  { id: 'D6', about: 'several steps, quantity', calls: 2, say: 'Find a veg biryani under 300 and put two of it in my cart' },
+  { id: 'D7', about: 'mixed cuisines', calls: 0, say: 'Dinner for two, one North Indian dish and one Chinese dish please' }
+].filter(c => !values.only || values.only.split(',').includes(c.id));
+
+// --- the only way out ---------------------------------------------------------------------------------------------
+const counter = folder + '/count.json', tape = folder + '/answers.json';
+const used = existsSync(counter) ? JSON.parse(readFileSync(counter, 'utf8')) : { sent: 0, input: 0, output: 0, quota: [] };
+const answers = existsSync(tape) ? JSON.parse(readFileSync(tape, 'utf8')) : {};
+let current, asked = [], stop = '';
+const heads = ['limit-requests', 'remaining-requests', 'reset-requests', 'limit-tokens', 'remaining-tokens', 'reset-tokens'];
+const say = message => Response.json({ choices: [{ message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 0, completion_tokens: 0 } });
+async function send(url, init) {
+  const body = JSON.parse(init.body), n = asked.length, step = { offered: body.tools?.map(t => t.function.name) };
+  asked.push(step);
+  const last = body.messages.at(-1);
+  if (last.role === 'tool') step.told = last.content.slice(0, 700); // What the code answered to the call before.
+  if (n >= (current.calls ?? 1)) { step.withheld = true; throw new TypeError('no request is left for this case'); }
+  if (mode === 'count') return say(body.messages.at(-1).role === 'tool' ? { content: 'Here are some.' } : { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'search_restaurants', arguments: '{}' } }] });
+  if (mode === 'replay') {
+    const kept = answers[current.id]?.[n];
+    if (!kept) { step.missing = true; return new Response(null, { status: 503 }); }
+    Object.assign(step, { text: kept.content, calls: kept.tool_calls?.map(c => ({ name: c.function.name, arguments: c.function.arguments })) });
+    return say(kept);
+  }
+  if (String(url) !== 'https://api.groq.com/openai/v1/chat/completions' || body.model !== 'openai/gpt-oss-120b') throw Error('Only GPT-OSS 120B on Groq');
+  if (n === 0 && body.tool_choice) throw Error('The first request of a turn must be free to use a tool');
+  if (stop || used.sent >= most) throw Error(stop || `${most} requests were sent`);
+  used.sent++; writeFileSync(counter, JSON.stringify(used)); // Written down first, so a crash cannot send one more.
+  const start = Date.now(), res = await fetch(url, { ...init, body: JSON.stringify({ ...body, stream: false }) });
+  const limits = Object.fromEntries(heads.map(h => [h, res.headers.get('x-ratelimit-' + h)])), text = await res.text();
+  used.quota.push({ at: new Date(start).toISOString(), status: res.status, ...limits });
+  const left = Number(limits['remaining-requests']);
+  if (limits['remaining-requests'] === null) stop = 'the provider does not say what is left';
+  else if (left - (most - used.sent) < keep) stop = `${left} requests are left`;
+  if (res.status === 429) stop = 'the provider refuses requests';
+  Object.assign(step, { status: res.status, ms: Date.now() - start });
+  if (res.ok) {
+    const json = JSON.parse(text), m = json.choices[0].message;
+    used.input += json.usage.prompt_tokens; used.output += json.usage.completion_tokens;
+    Object.assign(step, { input: json.usage.prompt_tokens, output: json.usage.completion_tokens, reasoning: m.reasoning, text: m.content, calls: m.tool_calls?.map(c => ({ name: c.function.name, arguments: c.function.arguments })) });
+    (answers[current.id] ??= []).push({ role: 'assistant', content: m.content ?? null, ...(m.tool_calls ? { tool_calls: m.tool_calls } : {}) });
+    writeFileSync(tape, JSON.stringify(answers, null, 1));
+  } else { step.error = text.slice(0, 600).replace(/org_\w+/g, 'org'); stop = `the provider answered ${res.status}`; }
+  writeFileSync(counter, JSON.stringify(used));
+  // About 8,000 tokens a minute are allowed, so the next one waits until enough of them are back.
+  if (Number(limits['remaining-tokens']) < 3500) await sleep(22_000);
+  return new Response(text, { status: res.status, headers: { 'content-type': 'application/json' } });
+}
+
+// Only this one setting is read, so the address of another database cannot get in here.
+const key = mode === 'real' ? /^GROQ_API_KEY=(.*)$/m.exec(readFileSync('.env', 'utf8'))[1].trim().replace(/^(['"])(.*)\1$/, '$2') : 'fixture';
+// --- the product, on a database of its own ------------------------------------------------------------------------
+process.env.WEATHER = 'off';
+const name = `diagnostic_${process.pid}_${randomBytes(3).toString('hex')}`, admin = new pg.Client({ connectionString: server.href });
+await admin.connect();
+await admin.query('create database ' + name);
+process.env.DATABASE_URL = Object.assign(new URL(server), { pathname: '/' + name }).href;
+for (const key of ['EVAL_TOKENS_PER_MINUTE', 'EVAL_TOKENS_PER_MINUTE_TOTAL']) process.env[key] = '1000';
+const { database } = await import('../../dist/db/client.js'), { app } = await import('../../dist/app.js'), { chatRoutes } = await import('../../dist/routes/chat.js');
+await migrate(database.db, { migrationsFolder: 'db/migrations' });
+await seed(database.db, official());
+const web = express(), state = randomBytes(32).toString('base64');
+web.use('/chat', chatRoutes(database.db, { send, clock: () => new Date('2026-12-27T19:30:00+05:30'),
+  env: { GENIE_STATE_KEY: state, AI_PROVIDER: 'groq', GROQ_API_KEY: key, GROQ_MODEL: 'openai/gpt-oss-120b', AI_DAILY_CALLS: '1000' } }));
+web.use(app);
+const http = web.listen(0, '127.0.0.1');
+await once(http, 'listening');
+const base = 'http://127.0.0.1:' + http.address().port, results = [];
+const about = { city: 'Mumbai', diet: 'nonveg', allergens: [], budget: 1000 };
+try {
+  for (current of cases) {
+    if (stop || mode === 'real' && used.sent + (current.calls ?? 1) > most) { results.push({ ...current, not_run: stop || 'no request left for it' }); continue; }
+    const json = { 'content-type': 'application/json' }, { token } = await (await fetch(base + '/api/eval/token', { method: 'POST', headers: json, body: JSON.stringify(about) })).json();
+    const headers = { ...json, authorization: 'Bearer ' + token }, get = async path => (await fetch(base + '/api/' + path, { headers })).json();
+    const stored = async () => ({ cart: (await get('cart')).cart.items.map(i => `${i.quantity} × ${i.dish_id} ${i.name} ₹${i.unit_price}`), limits: (await get('limits')).order, orders: (await get('orders')).orders.length });
+    const before = await stored();
+    asked = [];
+    const body = await (await fetch(base + '/chat', { method: 'POST', headers, body: JSON.stringify({ turn_id: randomUUID(), message: current.say }) })).json();
+    results.push({ ...current, model: asked, ran: (body.trace ?? []).map(({ tool, args, ok, count }) => ({ tool, args, ok, count })), before, after: await stored(),
+      answer: { kind: body.kind, reply: body.reply, options: (body.options ?? []).map(o => `${o.id} ${o.name} ₹${o.price}, spice ${o.spice ?? o.spice_level ?? '?'}, ${o.cuisine ?? ''}`), plans: body.plans?.options.map(p => `₹${p.total} ${p.parts.map(m => m.restaurant + ': ' + m.items.map(i => i.name).join(' + ')).join(' | ')}`), meals: body.meals?.map(m => m.items.map(i => i.name).join(' + ')), failures: body.usage?.failures } });
+  }
+} finally {
+  http.closeAllConnections(); http.close(); await database.close(); await admin.query(`drop database ${name} with (force)`); await admin.end();
+}
+const file = values.out ?? `${folder}/${mode}.json`;
+writeFileSync(file, JSON.stringify({ mode, model: mode === 'count' ? 'none' : 'openai/gpt-oss-120b', person: about, ...(mode === 'real' ? { used } : {}), results }, null, 1) + '\n');
+for (const r of results) {
+  console.log(`\n${r.id} ${r.about}: "${r.say}"${r.not_run ? '\n  NOT RUN: ' + r.not_run : ''}`);
+  if (r.not_run) continue;
+  for (const m of r.model) console.log('  model  ', m.withheld ? 'not sent, the case has no request left' : m.status ?? '', m.calls?.map(c => c.name + ' ' + c.arguments).join(' ; ') ?? '', m.text ? 'says: ' + m.text.slice(0, 220) : '', m.error ?? '');
+  if (!r.model.length) console.log('  model   never asked');
+  for (const t of r.ran) console.log('  ran    ', t.tool, JSON.stringify(t.args), t.ok ? '' : 'refused');
+  if (JSON.stringify(r.before) !== JSON.stringify(r.after)) console.log('  stored ', JSON.stringify(r.after));
+  console.log('  told   ', r.answer.kind, '|', String(r.answer.reply).replace(/\n+/g, ' / ').slice(0, 330));
+  for (const o of [...r.answer.options, ...r.answer.plans ?? [], ...r.answer.meals ?? []].slice(0, 6)) console.log('          ', o);
+}
+if (mode === 'real') console.log('\nrequests', used.sent, 'tokens', used.input, '+', used.output, '\n' + used.quota.map(q => JSON.stringify(q)).join('\n'));
+process.exit(0);

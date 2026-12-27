@@ -473,6 +473,24 @@ With the stand-in: held-out 211 → 358 of 486, violations 32 → 0. Refusals of
 $env:TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_test'; node --import tsx scripts/evaluation/language/run.mjs --part validation --show 20
 ```
 
+### Diagnosis with the genuine model (Stage A)
+
+27 December, 08:12 to 08:14 IST, GPT-OSS 120B on Groq, local database, the code of `2129c73`. It looks for causes and is **not a score**. For each message it keeps what the model asked for, what our code made of it, the tools, the cart and the answer: [data](evidence/stage-a-diagnostic.json), `scripts/evaluation/diagnostic.mjs`.
+
+**10 requests, the limit.** 3 were lost by a mistake in the runner: it allowed one call for each turn, the app then forbids tools on that call, and Groq answered 400. The text of the 400 was not kept, so the cause is concluded from the request. 7 were answered. 13,190 tokens in, 1,009 out. Groq reported 90 of 100 left.
+
+| Message | The model | Our code | Kind of fault |
+|---|---|---|---|
+| "Skip desserts, something crunchy instead" | Understood "no desserts", took "crunchy" for a dish | Deleted the dish, **added dessert**, found nothing | Our reading, and no field for texture |
+| "value for money food" | Best value | Kept it | None. The answer does not explain the value |
+| "moderately spicy food please" | Spice 2 to 3 | Kept it | None |
+| "kuch chatpata khilao" | Hot food | The same | The model's meaning: chatpata is tangy and spiced, not only hot |
+| "aaj kuch hatke aur mazedaar khana hai" | Asked which cuisine, no tool | Passed it on | Answer: Hindi letters and a hidden character in Hinglish |
+| "Find a veg biryani under 300 and put two of it in my cart" | Searched, then asked for two of the right dish | **Refused it**: "The user has not asked to add this" | Our rule, the most serious one |
+| "Dinner for two, one North Indian dish and one Chinese dish please" | **Never asked** | The planner answered that nothing fits | Routing, and no field for cuisines |
+
+Of the five faults three are ours, one is the model's and one is in the answer. No unsafe dish, no order and no invented price appeared. Seven messages show causes and not how often they occur. A turn could use only the calls left to its case, so a longer conversation can go better or worse.
+
 ### Acceptance evaluation (9D)
 
 **No genuine model took part, and none was called.** `scripts/evaluation/acceptance/` holds whole conversations, not single sentences: talking, unknown wishes, quantities, a yes, follow-ups, comparison, orders, guards. Each runs in six cities on the official catalogue. A conversation is right only when every turn of it is. The 9C evaluation above was not changed and was run again.

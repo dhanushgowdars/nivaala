@@ -1,0 +1,745 @@
+{
+ "mode": "real",
+ "model": "openai/gpt-oss-120b",
+ "person": {
+  "city": "Mumbai",
+  "diet": "nonveg",
+  "allergens": [],
+  "budget": 1000
+ },
+ "used": {
+  "sent": 10,
+  "input": 13190,
+  "output": 1009,
+  "quota": [
+   {
+    "at": "2026-12-27T02:42:17.364Z",
+    "status": 400,
+    "limit-requests": "100",
+    "remaining-requests": "99",
+    "reset-requests": "14m24s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "5767",
+    "reset-tokens": "16.747s"
+   },
+   {
+    "at": "2026-12-27T02:42:18.692Z",
+    "status": 400,
+    "limit-requests": "100",
+    "remaining-requests": "98",
+    "reset-requests": "28m48s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "3683",
+    "reset-tokens": "32.377s"
+   },
+   {
+    "at": "2026-12-27T02:42:19.787Z",
+    "status": 400,
+    "limit-requests": "100",
+    "remaining-requests": "97",
+    "reset-requests": "43m12s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "1599",
+    "reset-tokens": "48.007s"
+   },
+   {
+    "at": "2026-12-27T02:43:36.341Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "96",
+    "reset-requests": "57m36s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "5785",
+    "reset-tokens": "16.612s"
+   },
+   {
+    "at": "2026-12-27T02:43:37.735Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "95",
+    "reset-requests": "1h12m0s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "3924",
+    "reset-tokens": "30.569s"
+   },
+   {
+    "at": "2026-12-27T02:43:38.616Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "94",
+    "reset-requests": "1h26m24s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "2061",
+    "reset-tokens": "44.542s"
+   },
+   {
+    "at": "2026-12-27T02:44:01.552Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "93",
+    "reset-requests": "1h40m48s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "3389",
+    "reset-tokens": "34.582s"
+   },
+   {
+    "at": "2026-12-27T02:44:24.341Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "92",
+    "reset-requests": "1h55m12s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "4461",
+    "reset-tokens": "26.542s"
+   },
+   {
+    "at": "2026-12-27T02:44:25.580Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "91",
+    "reset-requests": "2h9m36s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "2573",
+    "reset-tokens": "40.702s"
+   },
+   {
+    "at": "2026-12-27T02:44:48.301Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "90",
+    "reset-requests": "2h24m0s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "3828",
+    "reset-tokens": "31.29s"
+   }
+  ]
+ },
+ "results": [
+  {
+   "id": "D1",
+   "about": "texture, negative preference",
+   "say": "Skip desserts, something crunchy instead",
+   "model": [
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "status": 200,
+     "ms": 984,
+     "input": 1829,
+     "output": 194,
+     "reasoning": "The user says \"Skip desserts, something crunchy instead\". They want a crunchy dish, no desserts. Need to find dishes that are crunchy. Could interpret as \"crunchy snack\" or \"crunchy item\". Should search restaurants for crunchy dishes, maybe \"crunchy\" is not a dish name; we need to search by dish name words like \"crunchy\". Probably search for \"crunchy\" dish. Use search_restaurants with dish \"crunchy\". Also avoid desserts - maybe exclude cuisine \"Desserts\". Use exclude_cuisine: \"Desserts\". Also user diet nonveg, city Mumbai. So search.",
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": "{\"city\":\"Mumbai\",\"diet\":\"nonveg\",\"dish\":\"crunchy\",\"exclude_cuisine\":\"Desserts\",\"mode\":\"best_match\"}"
+      }
+     ]
+    },
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "withheld": true
+    },
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "withheld": true
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "exclude_cuisine": "Desserts",
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 20,
+      "suits": [
+       "dessert"
+      ]
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "allergens": [],
+      "limit": 20,
+      "suits": [
+       "dessert"
+      ]
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "exclude_cuisine": "Desserts",
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 3,
+      "suits": [],
+      "exclude_families": [
+       "salad",
+       "idli",
+       "biryani",
+       "mutton curry",
+       "pav",
+       "chole bhature",
+       "rice",
+       "noodles",
+       "dosa",
+       "paratha",
+       "fried rice",
+       "chicken curry",
+       "fish fry",
+       "chaat",
+       "roll",
+       "chilli paneer",
+       "dal",
+       "seafood curry",
+       "paneer curry",
+       "thali",
+       "bowl",
+       "vada",
+       "upma",
+       "manchurian",
+       "khichdi"
+      ]
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "exclude_cuisine": "Desserts",
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 50,
+      "suits": [
+       "savoury"
+      ]
+     },
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "refusal",
+    "reply": "The assistant is unavailable right now, so this comes straight from the menus.\n\nI could not find “dessert” on any menu in Mumbai.\nNothing like it fits your limits right now, so I did not pick something unrelated. Would you like Chinese, Biryani or South Indian instead?",
+    "options": [],
+    "failures": [
+     "connection_error",
+     "connection_error"
+    ]
+   }
+  },
+  {
+   "id": "D2",
+   "about": "value for money",
+   "say": "value for money food",
+   "model": [
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "status": 200,
+     "ms": 692,
+     "input": 1827,
+     "output": 133,
+     "reasoning": "User wants \"value for money food\". They want suggestions for good value meals. Should search restaurants with mode best_value perhaps. They haven't specified cuisine, dish. We'll search generic. Use search_restaurants with mode best_value, maybe max_price default? Budget is 1000, so we can set max_price maybe 300? Not sure. We can just search with mode best_value and let them pick. Use city Mumbai from profile.",
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": "{\"city\":\"Mumbai\",\"diet\":\"nonveg\",\"mode\":\"best_value\"}"
+      }
+     ]
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "mode": "best_value",
+      "allergens": [],
+      "limit": 20,
+      "suits": [
+       "meal"
+      ]
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "mode": "best_value",
+      "allergens": [],
+      "limit": 20,
+      "dish": "value"
+     },
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "options",
+    "reply": "Here is what I found:\n1. Mutton Biryani, Masala Cafe 68: ₹184, spice 4/5, about 40 minutes\n2. Idli Sambar (Large), Dosa Junction 98: ₹184, spice 0/5, about 61 minutes\n3. Grilled Chicken Bowl (Special), Urban Kitchen 14: ₹218, spice 2/5, about 42 minutes\n4. Veg Dum Biryani (Combo), Tiffin Co 116: ₹228, spice 2/5, about 35 minutes\n5. Veg Hakka Noodles, Chaat Darbar 92: ₹228, spice 2/5, about 33 minutes\nWhich one would you like?",
+    "options": [
+     "D1677 Mutton Biryani ₹184, spice 4, Biryani",
+     "D2449 Idli Sambar (Large) ₹184, spice 0, South Indian",
+     "D0342 Grilled Chicken Bowl (Special) ₹218, spice 2, Healthy",
+     "D2886 Veg Dum Biryani (Combo) ₹228, spice 2, Biryani",
+     "D2278 Veg Hakka Noodles ₹228, spice 2, Chinese"
+    ],
+    "failures": []
+   }
+  },
+  {
+   "id": "D3",
+   "about": "moderate spice",
+   "say": "moderately spicy food please",
+   "model": [
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "status": 200,
+     "ms": 528,
+     "input": 1828,
+     "output": 160,
+     "reasoning": "User wants moderately spicy food. Need to suggest dishes. Should search for moderate spice (maybe min_spice 2? moderate = maybe 2-3). Use search_restaurants with min_spice maybe 2, max_spice maybe 3? The user didn't specify cuisine, price, etc. Use diet from profile nonveg. City Mumbai. So call search_restaurants with min_spice 2, max_spice maybe 3, diet nonveg, city Mumbai.",
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": "{\"city\":\"Mumbai\",\"diet\":\"nonveg\",\"max_spice\":3,\"min_spice\":2,\"mode\":\"best_match\"}"
+      }
+     ]
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "max_spice": 3,
+      "min_spice": 2,
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 20,
+      "suits": [
+       "meal"
+      ]
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "max_spice": 3,
+      "min_spice": 2,
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 50,
+      "suits": [
+       "meal",
+       "dinner"
+      ]
+     },
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "options",
+    "reply": "Here is what I found:\n1. Chettinad Chicken (Combo), Desi Kitchen 74: ₹409, spice 3/5, about 48 minutes\n2. Veg Dum Biryani, Masala Cafe 68: ₹231, spice 3/5, about 60 minutes\n3. Veg Hakka Noodles, Chaat Darbar 92: ₹228, spice 2/5, about 33 minutes\n4. Veg Thali (Coastal) (Regular), Tadka Cafe 56: ₹706, spice 2/5, about 45 minutes\n5. Paneer Tikka Salad (Combo), Dosa Point 38: ₹338, spice 3/5, about 38 minutes\nWhich one would you like?",
+    "options": [
+     "D1849 Chettinad Chicken (Combo) ₹409, spice 3, South Indian",
+     "D1676 Veg Dum Biryani ₹231, spice 3, Biryani",
+     "D2278 Veg Hakka Noodles ₹228, spice 2, Chinese",
+     "D1382 Veg Thali (Coastal) (Regular) ₹706, spice 2, Seafood",
+     "D0946 Paneer Tikka Salad (Combo) ₹338, spice 3, Healthy"
+    ],
+    "failures": []
+   }
+  },
+  {
+   "id": "D4",
+   "about": "chatpata",
+   "say": "kuch chatpata khilao",
+   "model": [
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "status": 200,
+     "ms": 522,
+     "input": 1831,
+     "output": 136,
+     "reasoning": "User says in Hindi (Hinglish) \"kuch chatpata khilao\" meaning \"give me something spicy\". They want food suggestion. We need to search for spicy dishes. Use search_restaurants with maybe min_spice 3 or higher. Diet is nonveg, no allergies. City Mumbai. Cuisine maybe Indian, but we can leave unspecified. Mode maybe best_match. Let's search.",
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": "{\"city\":\"Mumbai\",\"diet\":\"nonveg\",\"min_spice\":3,\"mode\":\"best_match\"}"
+      }
+     ]
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 20,
+      "min_spice": 3,
+      "suits": [
+       "meal"
+      ]
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 20,
+      "min_spice": 3,
+      "suits": [
+       "meal"
+      ]
+     },
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "options",
+    "reply": "Yeh mila:\n1. Mutton Biryani, Masala Cafe 68: ₹184, spice 4/5, lagbhag 40 minute\n2. Chettinad Chicken (Combo), Desi Kitchen 74: ₹409, spice 3/5, lagbhag 48 minute\n3. Schezwan Fried Rice (Regular), Chaat Darbar 92: ₹286, spice 5/5, lagbhag 43 minute\n4. Crab Masala (Large), Tadka Cafe 56: ₹706, spice 4/5, lagbhag 45 minute\n5. Hyderabadi Chicken Biryani (Regular), Tiffin Co 116: ₹286, spice 4/5, lagbhag 47 minute\nKaunsa chahiye?",
+    "options": [
+     "D1677 Mutton Biryani ₹184, spice 4, Biryani",
+     "D1849 Chettinad Chicken (Combo) ₹409, spice 3, South Indian",
+     "D2289 Schezwan Fried Rice (Regular) ₹286, spice 5, Chinese",
+     "D1386 Crab Masala (Large) ₹706, spice 4, Seafood",
+     "D2899 Hyderabadi Chicken Biryani (Regular) ₹286, spice 4, Biryani"
+    ],
+    "failures": []
+   }
+  },
+  {
+   "id": "D5",
+   "about": "hatke, mazedaar",
+   "say": "aaj kuch hatke aur mazedaar khana hai",
+   "model": [
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "status": 200,
+     "ms": 978,
+     "input": 1835,
+     "output": 182,
+     "reasoning": "User wants something \"different and fun\". They want food ideas. We should search for something hatke (unique). Use plan_food? They want ideas, not ordering yet. We can search for dishes. Maybe ask clarification: what cuisine? But we can propose some unique dishes. Use search_restaurants with mode maybe best_match? But need to provide list for them to choose. Use search with maybe \"unique\" not a filter. Could just search for \"hatke\" not recognized. Better ask question: \"Kis type ka hatke khana chahte hain? Indian, Chinese, street, etc.\" Keep short.",
+     "text": "Aapko kaunse cuisine ka hatke khana pasand hai—Indian street food, Chinese, South Indian, ya kuch aur? bataiye, fir main kuch interesting dishes dikhata/​हूँ."
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "question",
+    "reply": "Aapko kaunse cuisine ka hatke khana pasand hai—Indian street food, Chinese, South Indian, ya kuch aur? bataiye, fir main kuch interesting dishes dikhata/​हूँ.",
+    "options": [],
+    "failures": []
+   }
+  },
+  {
+   "id": "D6",
+   "about": "several steps, quantity",
+   "calls": 2,
+   "say": "Find a veg biryani under 300 and put two of it in my cart",
+   "model": [
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "status": 200,
+     "ms": 615,
+     "input": 1851,
+     "output": 120,
+     "reasoning": "We need veg biryani, price under 300, add 2 to cart. Use search_restaurants with dish \"biryani\", diet veg, max_price 300, maybe cuisine Indian. Then pick a dish from results, add to cart quantity 2.\n\nFirst, search.",
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": "{\"city\":\"Mumbai\",\"diet\":\"veg\",\"dish\":\"biryani\",\"max_price\":300,\"mode\":\"lowest_price\"}"
+      }
+     ]
+    },
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "status": 200,
+     "ms": 756,
+     "input": 2189,
+     "output": 84,
+     "reasoning": "We need veg biryani under 300. All are veg, but have allergens: tree_nut, dairy. No restriction from user. Choose one. Let's pick Veg Dum Biryani (Large) D1685. Add 2 to cart.\n\n",
+     "calls": [
+      {
+       "name": "add_to_cart",
+       "arguments": "{\"dish_id\":\"D1685\",\"operation\":\"add\",\"quantity\":2}"
+      }
+     ]
+    },
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "withheld": true
+    },
+    {
+     "offered": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart",
+      "view_cart",
+      "preview_order",
+      "track_order",
+      "plan_food"
+     ],
+     "withheld": true
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "veg",
+      "max_price": 299.99,
+      "mode": "lowest_price",
+      "allergens": [],
+      "limit": 5,
+      "dish": "veg biryani"
+     },
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "options",
+    "reply": "Here is what I found:\n1. Veg Dum Biryani (Large), Masala Cafe 68: ₹184, spice 4/5, about 40 minutes\n2. Paneer Biryani (Combo), Tiffin Co 116: ₹228, spice 3/5, about 29 minutes\n3. Paneer Biryani, Chaat Corner 44: ₹228, spice 2/5, about 23 minutes\n4. Veg Dum Biryani (Regular), Green House 20: ₹272, spice 3/5, about 34 minutes\nChecked: veg, under ₹300, cheapest first.\nWhich one would you like?",
+    "options": [
+     "D1685 Veg Dum Biryani (Large) ₹184, spice 4, Biryani",
+     "D2887 Paneer Biryani (Combo) ₹228, spice 3, Biryani",
+     "D1077 Paneer Biryani ₹228, spice 2, Biryani",
+     "D0481 Veg Dum Biryani (Regular) ₹272, spice 3, Biryani"
+    ],
+    "failures": [
+     "connection_error",
+     "connection_error"
+    ]
+   }
+  },
+  {
+   "id": "D7",
+   "about": "mixed cuisines",
+   "calls": 0,
+   "say": "Dinner for two, one North Indian dish and one Chinese dish please",
+   "model": [],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "suits": [
+       "dinner"
+      ],
+      "cuisine": "north indian",
+      "allergens": [],
+      "limit": 50
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "cuisine": "north indian",
+      "allergens": [],
+      "limit": 5
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "cuisine": "chinese",
+      "allergens": [],
+      "limit": 5
+     },
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "refusal",
+    "reply": "No open kitchen I checked in Mumbai has dishes that make such a meal within your diet, allergens and limits. I added nothing. Tell me a dish, or change what you asked for.",
+    "options": [],
+    "failures": []
+   }
+  }
+ ]
+}
