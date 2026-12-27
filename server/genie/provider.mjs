@@ -160,9 +160,26 @@ function readCall(call,tools){
   if(!selected)return {...base,error:'unknown_tool'};
   let args=fn.arguments;
   try{if(typeof args==='string')args=JSON.parse(args||'{}');}catch{return {...base,error:'bad_json'};}
-  const {given,blank}=withoutBlanks(args,selected.function.parameters);
+  const {given:filled,blank:empty}=withoutBlanks(args,selected.function.parameters);
+  const {given,dropped}=withoutHints(filled,selected.function);
+  const blank=[...empty,...dropped];
   const parsed=normalizeArgs(given,selected.function.parameters);
   return parsed?{...base,args:parsed.args,converted:[...blank,...parsed.converted]}:{...base,error:'bad_arguments'};
+}
+
+// Taste, heat and kind only say what comes first in a search. A word for them that the list lacks ("tangy" and "spicy") is left
+// out, and the rest of the call counts. No limit is lost, because diet, allergens and amounts are read from the person's words.
+function withoutHints(args,{name,parameters}){
+  if(name!=='search_restaurants'||!args||typeof args!=='object'||Array.isArray(args))return {given:args,dropped:[]};
+  const given={...args},dropped=[],{taste,spice,kind}=parameters.properties??{};
+  if(taste?.items?.enum&&Array.isArray(given.taste)){
+    const known=given.taste.filter(x=>taste.items.enum.includes(x));
+    if(known.length<given.taste.length)dropped.push('taste');
+    if(known.length)given.taste=known;else delete given.taste;
+  }
+  for(const [key,field] of [['spice',spice],['kind',kind]])
+    if(field?.enum&&typeof given[key]==='string'&&!field.enum.includes(given[key])){dropped.push(key);delete given[key];}
+  return {given,dropped};
 }
 
 // Llama sometimes writes its call as the whole reply. Only an exact call object counts, and it is

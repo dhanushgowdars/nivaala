@@ -125,7 +125,8 @@ export function mentions(reply: string, dishes: Dish[], strict = false): Mention
     if (label.base === undefined) return;
     const next = labels.slice(i + 1).find(l => l.base !== undefined)?.at ?? text.length;
     const line = text.slice(label.end, next).split('\n')[0]!;
-    const size = /^ ?(\([^)\n]*\))/.exec(line)?.[1];
+    // "(₹231, 42 min)" is a price and a time, and no size.
+    const size = /^ ?(\((?![^)\n]*(?:₹|\brs\b|\binr\b|\d ?min))[^)\n]*\))/.exec(line)?.[1];
     const own = dishes.filter(d => flat(baseName(d.name)) === label.base);
     let left = own;
     if (size && own.some(d => variant(d.name))) left = own.filter(d => variant(d.name) === size);

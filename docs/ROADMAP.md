@@ -268,6 +268,21 @@ Open:
 - [ ] What still fails is listed in [EVALUATION](EVALUATION.md#genie-before-the-baseline-stage-b).
 - [ ] The other [corrections of the owner](FINAL_ACCEPTANCE_REGISTER.md#part-1e-corrections-before-the-baseline-stage-a-27-december), C08, C09 and C14 among them. Stage B did not touch the pages.
 
+### Release diagnostic (Stage C1, 27 December)
+
+Ten requests to the genuine model on a local database, [what they showed](EVALUATION.md#release-diagnostic-with-the-genuine-model-stage-c1). Nothing on Neon, nothing merged or deployed, no migration.
+
+| Fault | State | Evidence |
+|---|---|---|
+| "Yes" after a proposed exchange previewed the cart as it was | TESTED, corrected | `tests/reliability.test.mjs`, replay of R2 |
+| One unknown word in a hint lost the model's whole answer | TESTED, corrected | Same, replay of R3 |
+| A friend's allergy was taken for a private question (since Stage B) | TESTED, corrected | `tests/reliability.test.mjs`, `tests/reliability-off.test.mjs` |
+| A limit that stopped an add was not named | TESTED, corrected | `tests/reliability.test.mjs` |
+
+- [ ] The baseline: [commands](RELEASE.md#the-baseline-release-exact-commands), each with approval.
+- [ ] The official 40 with the genuine model on the final commit, about 60 requests.
+- [ ] After a list of dishes, a bare "yes" with food in the cart still means the cart, as decided before. It only opens a preview.
+
 ## Integration and quality (9A)
 
 On `ae1561d`. TESTED on this computer with a scripted model: `tests/intent.test.mjs`. No request to a real model, nothing on Neon, nothing deployed. No migration, no MCP tool.

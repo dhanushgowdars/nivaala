@@ -44,7 +44,7 @@ export const cases = (release ? (await import('./release-cases.mjs')).cases : [
 const counter = folder + '/count.json', tape = folder + '/answers.json';
 const used = existsSync(counter) ? JSON.parse(readFileSync(counter, 'utf8')) : { sent: 0, input: 0, output: 0, quota: [] };
 const answers = existsSync(tape) ? JSON.parse(readFileSync(tape, 'utf8')) : {};
-let current, asked = [], stop = '', setting = false;
+let current, asked = [], stop = '', setting = false, tokensLeft = 8000;
 const heads = ['limit-requests', 'remaining-requests', 'reset-requests', 'limit-tokens', 'remaining-tokens', 'reset-tokens'];
 const say = message => Response.json({ choices: [{ message, finish_reason: message.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 0, completion_tokens: 0 } });
 async function send(url, init) {
@@ -55,9 +55,13 @@ async function send(url, init) {
   if (n >= (current.calls ?? 1)) { step.withheld = true; throw new TypeError('no request is left for this case'); }
   if (mode === 'count' && current.rehearse) { const next = current.rehearse[n]; return say(typeof next === 'function' ? next(body) : next ?? { content: 'Here are some.' }); }
   if (mode === 'count') return say(body.messages.at(-1).role === 'tool' ? { content: 'Here are some.' } : { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'search_restaurants', arguments: '{}' } }] });
-  if (mode === 'replay') {
+  // A case that was cut off goes on from its recorded answers, and only what comes after them is asked anew.
+  if (mode === 'replay' || mode === 'real' && n < (current.resume ?? 0)) {
+    step.recorded = true;
     const kept = answers[current.id]?.[n];
-    if (!kept) { step.missing = true; return new Response(null, { status: 503 }); }
+    if (!kept) { if (mode === 'real') throw Error('nothing was recorded'); step.missing = true; return new Response(null, { status: 503 }); }
+    // A call that Groq refused for its schema comes back in the error, as it did.
+    if (kept.refused) { step.refused = kept.refused; return Response.json({ error: { code: 'tool_use_failed', failed_generation: kept.refused } }, { status: 400 }); }
     Object.assign(step, { text: kept.content, calls: kept.tool_calls?.map(c => ({ name: c.function.name, arguments: c.function.arguments })) });
     return say(kept);
   }
@@ -77,7 +81,7 @@ async function send(url, init) {
   const left = Number(limits['remaining-requests']);
   if (limits['remaining-requests'] === null) stop = 'the provider does not say what is left';
   else if (left - (most - used.sent) < keep) stop = `${left} requests are left`;
-  if (res.status === 429) stop = 'the provider refuses requests';
+  if (res.status === 429 && !/per minute/.test(text)) stop = 'the provider refuses requests';
   Object.assign(step, { status: res.status, ms: Date.now() - start });
   if (res.ok) {
     const json = JSON.parse(text), m = json.choices[0].message;
@@ -85,11 +89,18 @@ async function send(url, init) {
     Object.assign(step, { input: json.usage.prompt_tokens, output: json.usage.completion_tokens, reasoning: m.reasoning, text: m.content, calls: m.tool_calls?.map(c => ({ name: c.function.name, arguments: c.function.arguments })) });
     (answers[current.id] ??= []).push({ role: 'assistant', content: m.content ?? null, ...(m.tool_calls ? { tool_calls: m.tool_calls } : {}) });
     writeFileSync(tape, JSON.stringify(answers, null, 1));
-  } else { step.error = text.slice(0, 600).replace(/org_\w+/g, 'org'); stop = `the provider answered ${res.status}`; }
+  } else {
+    const refused = res.status === 400 && (() => { try { return JSON.parse(text).error?.failed_generation; } catch { return; } })();
+    if (refused) { (answers[current.id] ??= []).push({ refused }); writeFileSync(tape, JSON.stringify(answers, null, 1)); }
+    step.error = text.slice(0, 600).replace(/org_\w+/g, 'org'); if (res.status !== 429) stop = `the provider answered ${res.status}`;
+  }
   writeFileSync(counter, JSON.stringify(used));
   // About 8,000 tokens a minute are allowed, so the next one waits until enough of them are back.
-  if (Number(limits['remaining-tokens']) < 3500) await sleep(22_000);
-  return new Response(text, { status: res.status, headers: { 'content-type': 'application/json' } });
+  if (!release && Number(limits['remaining-tokens']) < 3500) await sleep(22_000);
+  tokensLeft = Number(limits['remaining-tokens']);
+  // The app reads from this header how long to wait. Without it the first run took a pause of five seconds for an outage.
+  const wait = res.headers.get('retry-after');
+  return new Response(text, { status: res.status, headers: { 'content-type': 'application/json', ...(wait ? { 'retry-after': wait } : {}) } });
 }
 
 // Only this one setting is read, so the address of another database cannot get in here.
@@ -114,7 +125,9 @@ const base = 'http://127.0.0.1:' + http.address().port, results = [];
 const about = { city: 'Mumbai', diet: 'nonveg', allergens: [], budget: 1000 };
 try {
   for (current of cases) {
-    if (stop || mode === 'real' && used.sent + (current.calls ?? 1) > most) { results.push({ ...current, not_run: stop || 'no request left for it' }); continue; }
+    if (stop || mode === 'real' && used.sent + (current.calls ?? 1) - (current.resume ?? 0) > most) { results.push({ ...current, not_run: stop || 'no request left for it' }); continue; }
+    // Between two people and not inside a turn, where the wait would count against its time.
+    if (release && mode === 'real' && current.resume) await sleep(60_000 * Number(used.sent > 0)); else if (release && mode === 'real' && tokensLeft < 7400) await sleep(Math.min(60_000, (8000 - tokensLeft) / 8000 * 60_000 + 1000));
     const json = { 'content-type': 'application/json' }, { token } = await (await fetch(base + '/api/eval/token', { method: 'POST', headers: json, body: JSON.stringify({ ...about, ...current.profile }) })).json();
     const headers = { ...json, authorization: 'Bearer ' + token }, get = async path => (await fetch(base + '/api/' + path, { headers })).json();
     const stored = async () => ({ cart: (await get('cart')).cart.items.map(i => `${i.quantity} × ${i.dish_id} ${i.name} ₹${i.unit_price}`), limits: (await get('limits')).order, orders: (await get('orders')).orders.length });

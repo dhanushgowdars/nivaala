@@ -538,6 +538,25 @@ Passed, and in brackets the scenarios with a safety finding:
 $env:TEST_DATABASE_URL='postgresql://postgres@127.0.0.1:56450/nivaala_test'; node --import tsx scripts/evaluation/bank/run.mjs --split development --provider off
 ```
 
+### Release diagnostic with the genuine model (Stage C1)
+
+27 December, 10:42 to 10:52 IST, GPT-OSS 120B on Groq, local database, simulated people. Ten requests, retries included: eight on `37d6479`, two with the corrections below. Five conversations. It looks for causes and is **not a score**. [Data](evidence/stage-c1-diagnostic.json): what the model asked for, what the code ran instead, the cart and the orders before and after, the answer and the time. Runner: `node --import tsx scripts/evaluation/diagnostic.mjs --set release --mode count|replay|real`. `count` needs no provider and was run first.
+
+| Case | The model | The app | First result |
+|---|---|---|---|
+| R1 "Find a veg biryani under 300 and put two of it in my cart" | Searched, then asked to *set* 2 of D1685 | Kept the 2, made it an add, read 300 as the price of one dish | As expected: 2 × ₹184 in the cart, nothing ordered |
+| R2 With paneer in the cart: "… can’t stand paneer, so get a chicken biryani in there in its place" | Looked in the kitchen, then in the city, then asked whether to exchange it for one biryani from another kitchen | Dropped that question and showed four biryanis | **Wrong.** "Yes" then previewed the old cart with the paneer. Nothing was ordered |
+| R3 "Mere dost ko peanut se allergy hai … kuch chatpata …" | `taste: tangy, spicy`, allergens: peanut | Groq refused the call, because our list of tastes has no "spicy" | Three fitting dishes without peanut from the rules, under a notice that the assistant is not available. **The model's answer was lost** |
+| R5 After a preview: "Looks alright I suppose, though part of me still wonders …" | Praised the dish and asked | Cancelled the preview and dropped the praise | As expected: nothing ordered |
+| R4 "The complete order has to stay below 400 …, put two plates of it" | Said that no two plates stay under 400, which is true, and offered one plate or another dish | Nothing to correct | As expected: nothing added |
+
+**Corrected, each with a test in `tests/reliability.test.mjs`:** an exchange is asked about by code, bound to the cart and the price, and a yes does exactly that; when several dishes fit, the list says which one leaves and a bare yes asks which one is meant; "(₹231, 42 min)" behind a name is no size of the dish; an unknown word for taste, heat or kind is left out and the rest of the call counts. The offline rehearsal had found two more before any request was sent: "my friend has a peanut allergy, suggest something" was answered as a private question, and a limit that stopped an add was not named when the model wrote about something else. With the corrections, the recorded answers give the expected result in all five. That is a replay and no new evidence about the model. R5 and R4 ran with them.
+
+**Times:** 0.5 to 1.3 s for one request, 0.9 to 2.6 s for a whole message. **Tokens:** 1,956 to 2,859 in and 46 to 375 out for one request. Groq's free plan allows 8,000 tokens in a minute, so **about three requests in a minute for everybody together**. One message that needs three steps uses most of it. The app waits up to 12 s when Groq says how long, and answers from the menus otherwise.
+
+**A fault of the runner:** the first run did not pass Groq's waiting time on, so the app took a pause of 5.5 s for an outage in R2. The runner was corrected, and R2 went on from its two recorded answers. The model was asked once more and not three times.
+
+Not covered: R6 (dessert refused, crunchy; its genuine answer of Stage A is replayed in [the first diagnosis](#diagnosis-with-the-genuine-model-stage-a)), plans of several kitchens, groups, streaming, and the site on Render. The official 40 have not run on this build.
 ### Acceptance evaluation (9D)
 
 **No genuine model took part, and none was called.** `scripts/evaluation/acceptance/` holds whole conversations, not single sentences: talking, unknown wishes, quantities, a yes, follow-ups, comparison, orders, guards. Each runs in six cities on the official catalogue. A conversation is right only when every turn of it is. The 9C evaluation above was not changed and was run again.

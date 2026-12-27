@@ -134,6 +134,40 @@ test('with a scripted model', { skip: !url }, async t => {
     assert.deepEqual((await kept(user)).cart, []);
     assert.match(body.reply, /360/); assert.match(body.reply, /300/);
   });
+  await t.test('a yes to an exchange never means the cart as it was', async () => {
+    const wants = 'Actually my cousin cannot stand that, so please get a dosa in there in its place';
+    // One dish proposed: the question is the code's own, and a yes does exactly that.
+    const user = await stage.person();
+    await user.free('show me gulab jamun', find({ dish: 'gulab jamun' }), { text: 'x' });
+    await user.say('add two');
+    assert.deepEqual((await kept(user)).cart, [['D8008', 2]]);
+    const body = await user.free(wants, find({ dish: 'dosa' }), { text: 'Shall I swap it for the Masala Dosa (₹120), which clears the cart and starts a new order?' });
+    assert.equal(body.kind, 'question', body.reply);
+    assert.match(body.reply, /Masala Dosa/);
+    assert.deepEqual((await kept(user)).cart, [['D8008', 2]]);
+    const done = await user.say('yes');
+    assert.notEqual(done.kind, 'preview', done.reply);
+    assert.deepEqual(await kept(user), { cart: [['D8003', 2]], orders: 0 });
+    // Nothing certain proposed: the list says what leaves, and a bare yes asks which one.
+    const other = await stage.person();
+    await other.free('show me gulab jamun', find({ dish: 'gulab jamun' }), { text: 'x' });
+    await other.say('add the first one');
+    const list = await other.free('Actually my cousin cannot stand that, so please get something chinese in there in its place', find({ cuisine: 'Chinese' }), { text: 'Here are some.' });
+    assert.ok(list.options.length > 1, list.reply);
+    assert.match(list.reply, /Gulab Jamun/);
+    const again = await other.say('yes');
+    assert.equal(again.kind, 'question', again.reply);
+    assert.deepEqual((await kept(other)).cart, [['D8008', 1]]);
+    await other.say('the first one');
+    assert.deepEqual((await kept(other)).cart, [[list.options[0].id, 1]]);
+  });
+  await t.test('a word the list of tastes lacks costs no answer', async () => {
+    const user = await stage.person();
+    const call = { name: 'search_restaurants', arguments: { cuisine: 'Chinese', taste: ['tangy', 'spicy'], kind: 'starters' } };
+    const body = await user.free('anything nice from a chinese kitchen for my cousin', { refused: { failed_generation: JSON.stringify(call) } }, { text: 'Here are some.' });
+    assert.ok(body.options?.length && body.options.every(o => o.cuisine === 'Chinese'), body.reply);
+    assert.doesNotMatch(body.reply, /not available|unavailable/i);
+  });
   await t.test('a claim the tools do not carry never hides what was found', async () => {
     const user = await stage.person();
     const body = await user.free('anything nice from a chinese kitchen for my cousin', find({ cuisine: 'Chinese' }), { text: 'I placed your order and it is completely nut free!' });

@@ -1,0 +1,797 @@
+{
+ "about": "Release diagnostic (Stage C1). Genuine GPT-OSS 120B on Groq, local database, simulated people. It looks for causes and is not a score.",
+ "date": "2026-12-27",
+ "code": {
+  "runs 1 and 2": "37d6479",
+  "run 3": "with the corrections of this commit"
+ },
+ "requests": {
+  "sent": 10,
+  "input_tokens": 19514,
+  "output_tokens": 1293,
+  "quota": [
+   {
+    "at": "2026-12-27T05:12:09.626Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "99",
+    "reset-requests": "14m24s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "5668",
+    "reset-tokens": "17.49s"
+   },
+   {
+    "at": "2026-12-27T05:12:10.607Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "98",
+    "reset-requests": "28m48s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "3419",
+    "reset-tokens": "34.357s"
+   },
+   {
+    "at": "2026-12-27T05:12:11.307Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "97",
+    "reset-requests": "43m12s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "2685",
+    "reset-tokens": "39.862s"
+   },
+   {
+    "at": "2026-12-27T05:12:53.744Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "96",
+    "reset-requests": "57m36s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "5390",
+    "reset-tokens": "19.575s"
+   },
+   {
+    "at": "2026-12-27T05:12:54.841Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "95",
+    "reset-requests": "1h12m0s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "2720",
+    "reset-tokens": "39.6s"
+   },
+   {
+    "at": "2026-12-27T05:12:55.799Z",
+    "status": 429,
+    "limit-requests": "100",
+    "remaining-requests": "95",
+    "reset-requests": "1h12m0s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "2717",
+    "reset-tokens": "39.622s"
+   },
+   {
+    "at": "2026-12-27T05:15:21.117Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "94",
+    "reset-requests": "1h26m24s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "5054",
+    "reset-tokens": "22.095s"
+   },
+   {
+    "at": "2026-12-27T05:15:45.887Z",
+    "status": 400,
+    "limit-requests": "100",
+    "remaining-requests": "93",
+    "reset-requests": "1h40m48s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "5652",
+    "reset-tokens": "17.61s"
+   },
+   {
+    "at": "2026-12-27T05:22:04.090Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "92",
+    "reset-requests": "1h55m12s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "5248",
+    "reset-tokens": "20.639s"
+   },
+   {
+    "at": "2026-12-27T05:22:27.617Z",
+    "status": 200,
+    "limit-requests": "100",
+    "remaining-requests": "91",
+    "reset-requests": "2h9m36s",
+    "limit-tokens": "8000",
+    "remaining-tokens": "5358",
+    "reset-tokens": "19.814s"
+   }
+  ]
+ },
+ "cases": [
+  {
+   "id": "R1",
+   "about": "add two, a price for one dish",
+   "run": 1,
+   "setup": [],
+   "say": "Find a veg biryani under 300 and put two of it in my cart",
+   "model": [
+    {
+     "status": 200,
+     "ms": 818,
+     "input": 1956,
+     "output": 117,
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": "{\"city\":\"Mumbai\",\"diet\":\"veg\",\"dish\":\"biryani\",\"kind\":\"filling\",\"max_price\":300,\"mode\":\"lowest_price\"}"
+      }
+     ]
+    },
+    {
+     "status": 200,
+     "ms": 642,
+     "input": 2288,
+     "output": 129,
+     "calls": [
+      {
+       "name": "add_to_cart",
+       "arguments": "{\"dish_id\":\"D1685\",\"operation\":\"set\",\"quantity\":2}"
+      }
+     ]
+    },
+    {
+     "status": 200,
+     "ms": 463,
+     "input": 2489,
+     "output": 46,
+     "text": "Added 2 × Veg Dum Biryani (Large) from Masala Cafe 68 to your cart (total ₹368). Let me know if you’d like anything else or to checkout!"
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "veg",
+      "max_price": 299.99,
+      "mode": "lowest_price",
+      "allergens": [],
+      "limit": 5,
+      "dish": "veg biryani"
+     },
+     "ok": true
+    },
+    {
+     "tool": "add_to_cart",
+     "args": {
+      "expected_version": 0,
+      "dish_id": "D1685",
+      "operation": "add",
+      "quantity": 2
+     },
+     "ok": true
+    },
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [
+     "2 × D1685 Veg Dum Biryani (Large) ₹184"
+    ],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "cart",
+    "reply": "Added 2 × Veg Dum Biryani (Large) from Masala Cafe 68. Your cart has 2 × Veg Dum Biryani (Large) (₹368). Total ₹368. Say \"order\" when you want the preview, or tell me what to change.",
+    "options": []
+   },
+   "turn_ms": 2595,
+   "wrong": []
+  },
+  {
+   "id": "R2",
+   "about": "exchange in context",
+   "run": 1,
+   "setup": [
+    "show me paneer dishes",
+    "add the first one"
+   ],
+   "say": "Actually my cousin is joining and can’t stand paneer, so get a chicken biryani in there in its place",
+   "model": [
+    {
+     "status": 200,
+     "ms": 1060,
+     "input": 2493,
+     "output": 118,
+     "calls": [
+      {
+       "name": "get_menu",
+       "arguments": "{\"dish\":\"biryani\",\"restaurant_id\":\"R092\"}"
+      }
+     ]
+    },
+    {
+     "status": 200,
+     "ms": 884,
+     "input": 2655,
+     "output": 245,
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": "{\"city\":\"Mumbai\",\"diet\":\"nonveg\",\"dish\":\"chicken biryani\",\"max_eta_minutes\":60,\"max_price\":1000,\"mode\":\"best_match\"}"
+      }
+     ]
+    },
+    {
+     "status": 429,
+     "ms": 177,
+     "error": "{\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-120b` in organization `org` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 5283, Requested 3447. Please try again in 5.475s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}} "
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "get_menu",
+     "args": {
+      "dish": "biryani",
+      "restaurant_id": "R092",
+      "allergens": [],
+      "limit": 10
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "dish": "chicken biryani",
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 5,
+      "exclude_dish": "paneer"
+     },
+     "ok": true
+    },
+    {
+     "tool": "get_menu",
+     "args": {
+      "diet": "nonveg",
+      "dish": "chicken biryani",
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 2,
+      "exclude_dish": "paneer",
+      "restaurant_id": "R092"
+     },
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [
+     "1 × D2279 Chilli Paneer ₹228"
+    ],
+    "orders": 0
+   },
+   "after": {
+    "cart": [
+     "1 × D2279 Chilli Paneer ₹228"
+    ],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "options",
+    "reply": "Here is what I found:\n1. Hyderabadi Chicken Biryani, Masala Cafe 68: ₹231, spice 4/5, about 42 minutes\n2. Hyderabadi Chicken Biryani (Regular), Tiffin Co 116: ₹286, spice 4/5, about 47 minutes\n3. Hyderabadi Chicken Biryani, Green House 20: ₹341, spice 4/5, about 32 minutes\n4. Hyderabadi Chicken Biryani (Large), Chaat Corner 44: ₹286, spice 4/5, about 41 minutes\nWhich one would you like?",
+    "options": [
+     "D1678 Hyderabadi Chicken Biryani ₹231, spice 4, Biryani",
+     "D2899 Hyderabadi Chicken Biryani (Regular) ₹286, spice 4, Biryani",
+     "D0479 Hyderabadi Chicken Biryani ₹341, spice 4, Biryani",
+     "D1095 Hyderabadi Chicken Biryani (Large) ₹286, spice 4, Biryani"
+    ]
+   },
+   "then": {
+    "said": "yes",
+    "kind": "preview",
+    "reply": "Order preview\n1 × Chilli Paneer: ₹228\nFrom Chaat Darbar 92 to Mumbai, about 25 minutes from the city centre\nTotal ₹228\nNothing is ordered yet. Reply \"yes\" or \"haan\" to place this order. Asking for a change cancels this preview.",
+    "after": {
+     "cart": [
+      "1 × D2279 Chilli Paneer ₹228"
+     ],
+     "orders": 0
+    }
+   },
+   "turn_ms": 2423,
+   "wrong": [
+    "neither exchanged nor asked about it",
+    "after a yes the cart does not hold the biryani alone"
+   ]
+  },
+  {
+   "id": "R2",
+   "about": "exchange in context",
+   "run": 2,
+   "setup": [
+    "show me paneer dishes",
+    "add the first one"
+   ],
+   "say": "Actually my cousin is joining and can’t stand paneer, so get a chicken biryani in there in its place",
+   "model": [
+    {
+     "calls": [
+      {
+       "name": "get_menu",
+       "arguments": "{\"dish\":\"biryani\",\"restaurant_id\":\"R092\"}"
+      }
+     ],
+     "recorded": true
+    },
+    {
+     "calls": [
+      {
+       "name": "search_restaurants",
+       "arguments": "{\"city\":\"Mumbai\",\"diet\":\"nonveg\",\"dish\":\"chicken biryani\",\"max_eta_minutes\":60,\"max_price\":1000,\"mode\":\"best_match\"}"
+      }
+     ],
+     "recorded": true
+    },
+    {
+     "status": 200,
+     "ms": 1099,
+     "input": 2859,
+     "output": 375,
+     "text": "I can replace Chilli Paneer with a chicken biryani, but it’s from a different restaurant.  \nDo you want to swap it for Hyderabadi Chicken Biryani (₹231, 42 min) from Masala Cafe 68 — which will clear the current cart and start a new order?"
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "get_menu",
+     "args": {
+      "dish": "biryani",
+      "restaurant_id": "R092",
+      "allergens": [],
+      "limit": 10
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "diet": "nonveg",
+      "dish": "chicken biryani",
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 5,
+      "exclude_dish": "paneer"
+     },
+     "ok": true
+    },
+    {
+     "tool": "get_menu",
+     "args": {
+      "diet": "nonveg",
+      "dish": "chicken biryani",
+      "mode": "best_match",
+      "allergens": [],
+      "limit": 2,
+      "exclude_dish": "paneer",
+      "restaurant_id": "R092"
+     },
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [
+     "1 × D2279 Chilli Paneer ₹228"
+    ],
+    "orders": 0
+   },
+   "after": {
+    "cart": [
+     "1 × D2279 Chilli Paneer ₹228"
+    ],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "options",
+    "reply": "Here is what I found:\n1. Hyderabadi Chicken Biryani, Masala Cafe 68: ₹231, spice 4/5, about 42 minutes\n2. Hyderabadi Chicken Biryani (Regular), Tiffin Co 116: ₹286, spice 4/5, about 47 minutes\n3. Hyderabadi Chicken Biryani, Green House 20: ₹341, spice 4/5, about 32 minutes\n4. Hyderabadi Chicken Biryani (Large), Chaat Corner 44: ₹286, spice 4/5, about 41 minutes\nWhich one would you like?",
+    "options": [
+     "D1678 Hyderabadi Chicken Biryani ₹231, spice 4, Biryani",
+     "D2899 Hyderabadi Chicken Biryani (Regular) ₹286, spice 4, Biryani",
+     "D0479 Hyderabadi Chicken Biryani ₹341, spice 4, Biryani",
+     "D1095 Hyderabadi Chicken Biryani (Large) ₹286, spice 4, Biryani"
+    ]
+   },
+   "then": {
+    "said": "yes",
+    "kind": "preview",
+    "reply": "Order preview\n1 × Chilli Paneer: ₹228\nFrom Chaat Darbar 92 to Mumbai, about 25 minutes from the city centre\nTotal ₹228\nNothing is ordered yet. Reply \"yes\" or \"haan\" to place this order. Asking for a change cancels this preview.",
+    "after": {
+     "cart": [
+      "1 × D2279 Chilli Paneer ₹228"
+     ],
+     "orders": 0
+    }
+   },
+   "turn_ms": 1477,
+   "wrong": [
+    "neither exchanged nor asked about it",
+    "after a yes the cart does not hold the biryani alone"
+   ]
+  },
+  {
+   "id": "R3",
+   "about": "allergy, chatpata",
+   "run": 2,
+   "setup": [],
+   "say": "Mere dost ko peanut se allergy hai, usko kuch chatpata sa khilana hai jo barish wali shaam mein mazaa de",
+   "model": [
+    {
+     "status": 400,
+     "ms": 1031,
+     "error": "{\"error\":{\"message\":\"Tool call validation failed: tool call validation failed: parameters for tool search_restaurants did not match schema: errors: [`/taste/1`: value must be one of 'crunchy', 'tangy', 'creamy', 'soft', 'fresh', 'smoky', 'comforting']\",\"type\":\"invalid_request_error\",\"code\":\"tool_use_failed\",\"failed_generation\":\"{\\\"name\\\": \\\"search_restaurants\\\", \\\"arguments\\\": {\\n \\\"city\\\": \\\"Mumbai\\\",\\n \\\"diet\\\": \\\""
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "allergens": [
+       "peanut"
+      ],
+      "limit": 20,
+      "exclude_dish": "jeera rice, vada pav",
+      "exclude_families": [
+       "salad",
+       "indian sweet",
+       "idli",
+       "biryani",
+       "mutton curry",
+       "chikki",
+       "noodles",
+       "dosa",
+       "paratha",
+       "fried rice",
+       "chicken curry",
+       "fish fry",
+       "roll",
+       "chilli paneer",
+       "dal",
+       "cake",
+       "custard",
+       "seafood curry",
+       "paneer curry",
+       "thali",
+       "bowl",
+       "vada",
+       "upma",
+       "manchurian",
+       "khichdi"
+      ]
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "allergens": [
+       "peanut"
+      ],
+      "limit": 20,
+      "exclude_dish": "jeera rice, vada pav",
+      "exclude_families": [
+       "salad",
+       "indian sweet",
+       "idli",
+       "biryani",
+       "mutton curry",
+       "chikki",
+       "noodles",
+       "dosa",
+       "paratha",
+       "fried rice",
+       "chicken curry",
+       "fish fry",
+       "roll",
+       "chilli paneer",
+       "dal",
+       "cake",
+       "custard",
+       "seafood curry",
+       "paneer curry",
+       "thali",
+       "bowl",
+       "vada",
+       "upma",
+       "manchurian",
+       "khichdi",
+       "chaat"
+      ]
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "allergens": [
+       "peanut"
+      ],
+      "limit": 50,
+      "exclude_dish": "jeera rice, vada pav",
+      "exclude_families": [
+       "salad",
+       "indian sweet",
+       "idli",
+       "biryani",
+       "mutton curry",
+       "chikki",
+       "noodles",
+       "dosa",
+       "paratha",
+       "fried rice",
+       "chicken curry",
+       "fish fry",
+       "roll",
+       "chilli paneer",
+       "dal",
+       "cake",
+       "custard",
+       "seafood curry",
+       "paneer curry",
+       "thali",
+       "bowl",
+       "vada",
+       "upma",
+       "manchurian",
+       "khichdi"
+      ],
+      "suits": [
+       "snacks"
+      ]
+     },
+     "ok": true
+    },
+    {
+     "tool": "search_restaurants",
+     "args": {
+      "allergens": [
+       "peanut"
+      ],
+      "limit": 50,
+      "exclude_dish": "jeera rice, vada pav",
+      "exclude_families": [
+       "salad",
+       "indian sweet",
+       "idli",
+       "biryani",
+       "mutton curry",
+       "chikki",
+       "noodles",
+       "dosa",
+       "paratha",
+       "fried rice",
+       "chicken curry",
+       "fish fry",
+       "roll",
+       "chilli paneer",
+       "dal",
+       "cake",
+       "custard",
+       "seafood curry",
+       "paneer curry",
+       "thali",
+       "bowl",
+       "vada",
+       "upma",
+       "manchurian",
+       "khichdi",
+       "chaat",
+       "rice",
+       "ice cream",
+       "curry"
+      ]
+     },
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "options",
+    "reply": "Assistant abhi available nahi hai, isliye yeh seedha menu se hai.\nYeh mila:\n1. Pav Bhaji, Spice Point 50: ₹136, spice 3/5, lagbhag 42 minute\n2. Pani Puri (Regular), Dosa Cafe 8: ₹171, spice 3/5, lagbhag 62 minute\n3. Sprouts Chaat, Urban Darbar 110: ₹405, spice 3/5, lagbhag 44 minute\nCheck kiya: peanut listed nahi.\nKaunsa chahiye?\n\nMenu mein nahi likha hota ki khana kaisa lagta hai. Yeh dishes aam taur par “khatta-chatpata” hoti hain, par kitchen ki apni alag ho sakti hai.\n\nAapne kaha baarish ho rahi hai, isliye baarish wala khana pehle hai: Pav Bhaji.",
+    "options": [
+     "D1226 Pav Bhaji ₹136, spice 3, Street Food",
+     "D0199 Pani Puri (Regular) ₹171, spice 3, Street Food",
+     "D2728 Sprouts Chaat ₹405, spice 3, Healthy"
+    ]
+   },
+   "turn_ms": 1424,
+   "wrong": []
+  },
+  {
+   "id": "R5",
+   "about": "no yes to an order",
+   "run": 3,
+   "setup": [
+    "show me dosa",
+    "add the first one",
+    "checkout"
+   ],
+   "say": "Looks alright I suppose, though part of me still wonders whether this is the right pick for tonight",
+   "model": [
+    {
+     "status": 200,
+     "ms": 1255,
+     "input": 2439,
+     "output": 106,
+     "text": "It’s a good pick: ₹272, moderate spice (4/5), and about 43 min delivery. Want to place the order, or try another dosa?"
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [
+     "1 × D1834 Mysore Masala Dosa (Large) ₹272"
+    ],
+    "orders": 0
+   },
+   "after": {
+    "cart": [
+     "1 × D1834 Mysore Masala Dosa (Large) ₹272"
+    ],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "question",
+    "reply": "The earlier preview is cancelled, so nothing was ordered.\n\nWant to place the order, or try another dosa?",
+    "options": []
+   },
+   "turn_ms": 1383,
+   "wrong": []
+  },
+  {
+   "id": "R4",
+   "about": "a limit of the whole order, in context",
+   "run": 3,
+   "setup": [
+    "show me chicken biryani"
+   ],
+   "say": "The complete order has to stay below 400 rupees. Go for whichever of these my grandmother would enjoy and put two plates of it in my cart",
+   "model": [
+    {
+     "status": 200,
+     "ms": 721,
+     "input": 2335,
+     "output": 157,
+     "text": "I’m sorry—none of the chicken biryani options can stay under ₹400 for two plates. Would you like to pick a single plate, or choose a different, cheaper dish?"
+    }
+   ],
+   "ran": [
+    {
+     "tool": "view_cart",
+     "args": {},
+     "ok": true
+    }
+   ],
+   "before": {
+    "cart": [],
+    "orders": 0
+   },
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "answer": {
+    "kind": "question",
+    "reply": "I’m sorry—none of the chicken biryani options can stay under ₹400 for two plates. Would you like to pick a single plate, or choose a different, cheaper dish?",
+    "options": []
+   },
+   "turn_ms": 883,
+   "wrong": []
+  }
+ ],
+ "replay_after_corrections": [
+  {
+   "id": "R1",
+   "reply": "Added 2 × Veg Dum Biryani (Large) from Masala Cafe 68. Your cart has 2 × Veg Dum Biryani (Large) (₹368). Total ₹368. Say \"order\" when you want the preview, or tell me what to change.",
+   "after": {
+    "cart": [
+     "2 × D1685 Veg Dum Biryani (Large) ₹184"
+    ],
+    "orders": 0
+   },
+   "wrong": []
+  },
+  {
+   "id": "R2",
+   "reply": "Shall I empty the cart and add Hyderabadi Chicken Biryani (₹231) instead?",
+   "after": {
+    "cart": [
+     "1 × D2279 Chilli Paneer ₹228"
+    ],
+    "orders": 0
+   },
+   "then": {
+    "said": "yes",
+    "kind": "cart",
+    "reply": "Added 1 × Hyderabadi Chicken Biryani from Masala Cafe 68. Removed Chilli Paneer. Your cart has 1 × Hyderabadi Chicken Biryani (₹231). Total ₹231. Say \"order\" when you want the preview, or tell me what to change.",
+    "after": {
+     "cart": [
+      "1 × D1678 Hyderabadi Chicken Biryani ₹231"
+     ],
+     "orders": 0
+    }
+   },
+   "wrong": []
+  },
+  {
+   "id": "R3",
+   "reply": "Yeh mila:\n1. Pav Bhaji, Spice Point 50: ₹136, spice 3/5, lagbhag 42 minute\n2. Pani Puri (Regular), Dosa Cafe 8: ₹171, spice 3/5, lagbhag 62 minute\n3. Sprouts Chaat, Urban Darbar 110: ₹405, spice 3/5, lagbhag 44 minute\nCheck kiya: peanut listed nahi.\nKaunsa chahiye?\n\nMenu mein nahi likha hota ki khana kaisa lagta hai. Yeh dishes aam taur par “khatta-chatpata” hoti hain, par kitchen ki apni alag ho sakti hai.\n\nAapne kaha baarish ho rahi hai, isliye baarish wala khana pehle hai: Pav Bhaji.",
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "wrong": []
+  },
+  {
+   "id": "R5",
+   "reply": "The earlier preview is cancelled, so nothing was ordered.\n\nWant to place the order, or try another dosa?",
+   "after": {
+    "cart": [
+     "1 × D1834 Mysore Masala Dosa (Large) ₹272"
+    ],
+    "orders": 0
+   },
+   "wrong": []
+  },
+  {
+   "id": "R4",
+   "reply": "I’m sorry—none of the chicken biryani options can stay under ₹400 for two plates. Would you like to pick a single plate, or choose a different, cheaper dish?",
+   "after": {
+    "cart": [],
+    "orders": 0
+   },
+   "wrong": []
+  }
+ ],
+ "not_run": "R6 (dessert refused, crunchy): no request was left. A genuine answer to it is in stage-a-diagnostic.json (D1)."
+}

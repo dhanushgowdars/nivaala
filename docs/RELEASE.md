@@ -252,6 +252,78 @@ Going back after 0013: the code of Release 1 still writes valid orders, because 
 
 **Order for the release: 0009, 0010, 0011, 0012, 0013, 0014, 0015, then the code.** One run of the migrator applies all seven in that order.
 
+## The baseline release, exact commands
+
+Prepared on 27 December in Stage C1. **None of this was run.** PowerShell, in the project folder. Every step waits for its own approval, and a step that fails stops the release. Live now: `5afe9b9`, tag `release-1`, migrations 0000 to 0008. No new setting on Render, no new package.
+
+**1. The password of the database.** [The steps](#rotating-the-database-password), by the developer. First, because everything after it then proves the new password, and because it must not fall between 4 and 5. It can also wait until after step 7.
+
+**2. The pull request.** Does not deploy. It must be green at the commit that is approved.
+
+```powershell
+git status --short
+gh pr create --base main --head p8e1-intelligence --title "Baseline: Genie, groups, plans and corrections" --body-file .local/stage-c1/pr-body.md
+gh pr checks p8e1-intelligence --watch
+$sha = git rev-parse origin/p8e1-intelligence; $sha
+```
+
+**3. A new backup.** In Neon the developer makes a branch of `production` named `before-baseline`, with data, without an end. Then on this computer, where the local PostgreSQL on port 56990 must run. It reads Neon in one READ ONLY transaction, restores the copy here and compares every row. All lines must say `identical`; only the texts of `constraints` differ by brackets, as on the morning of 27 December.
+
+```powershell
+node .local/stage-c1/backup.mjs
+```
+
+**4. The migrations 0009 to 0015.** Changes production. The live site keeps working on the old code. The second run must change nothing.
+
+```powershell
+Remove-Item Env:DIRECT_DATABASE_URL -ErrorAction SilentlyContinue
+$env:PGOPTIONS = '-c lock_timeout=5000'
+npm run db:migrate
+npm run db:migrate
+Remove-Item Env:PGOPTIONS
+node .local/stage-c1/after.mjs
+(Invoke-WebRequest -UseBasicParsing https://nivaala-ojmd.onrender.com/ready).StatusCode
+```
+
+`after.mjs` reads only. It wants 16 migrations, each with the hash of its file, and every row of the backup unchanged. Rehearsed on two copies of the morning's backup: it accepts the migrated copy and names rows that were changed on purpose. Rows of people who used the site since the backup are named as well, and that is no fault. If a migration fails, nothing of it was applied: read the message and run it again.
+
+**5. The merge. This deploys**, after the checks on `main`. Never squash, rebase or force.
+
+```powershell
+gh pr merge p8e1-intelligence --merge --match-head-commit $sha
+git fetch origin
+git diff --stat origin/main $sha
+$live = git rev-parse origin/main; $live
+```
+
+The third command must print nothing.
+
+**6. Wait, then the smoke tests.** The first command must print the commit of `$live`, and the second 200. `smoke-mcp.mjs` calls no model.
+
+```powershell
+(Invoke-WebRequest -UseBasicParsing https://nivaala-ojmd.onrender.com/health).Headers['x-release-commit']
+(Invoke-WebRequest -UseBasicParsing https://nivaala-ojmd.onrender.com/ready).StatusCode
+node scripts/smoke-mcp.mjs https://nivaala-ojmd.onrender.com $live
+```
+
+Then [the list](#smoke-tests-on-the-public-address) by hand, with **at most 10 requests** to the model: a dish with an allergy, "put two of it in my cart", an exchange with a yes, a doubtful yes to a preview, one order. A minute between two messages, because Groq allows 8,000 tokens in a minute. Not `smoke-genie.mjs`, which costs 15 to 25.
+
+**7. The tag, only after they passed.**
+
+```powershell
+git tag -a baseline-1 origin/main -m "Baseline, verified in production"
+git push origin baseline-1
+```
+
+**8. The official 40, on the tagged code.** About 60 requests. The runner keeps a reserve and stops by itself. With the reserve of 30 it needs 90 of the 100 to be left at the start.
+
+```powershell
+$env:BENCH_DATABASE_URL = 'postgresql://postgres@127.0.0.1:56990/postgres'
+npm run evaluate -- groq openai/gpt-oss-120b --intents all --label baseline-120b --max-calls 60 --reserve 30
+```
+
+**Going back.** On Render, the web service, **Events**, the deploy of `5afe9b9`, **Rollback**. The migrations stay, tried on a copy of production. If somebody made a group on the new site, first empty the carts that hold one, as in [the section above](#the-next-release-migrations-0009-to-0012). The free plan offers only the two deploys before the present one, so if later deploys have pushed it out, use **Manual Deploy**, a specific commit, `5afe9b9`. A rollback in the dashboard switches automatic deploys off, so switch them on again in **Settings** before the next merge ([Render](https://render.com/docs/rollbacks)). The backup is only for damaged data: it loses everything written since.
+
 ## State of 9C
 
 - [x] No migration. The order above stays as it is.

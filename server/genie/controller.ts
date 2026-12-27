@@ -1452,6 +1452,14 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     const yes = unsure || asked && asked.kind !== 'craving' ? undefined : affirms(message);
     if (!yes) return;
     if (!listed || !lastList.length) return yes.add && !cart.items.length ? question({ kind: 'craving' }, say.ask.noList) : undefined;
+    // The list was about a dish that leaves the cart. A yes takes the only one, and of several one has to be chosen.
+    const leaves = state.swap ? line(state.swap) : undefined;
+    if (leaves && !yes.quantity && !lastList.some(d => line(d.id))) {
+      if (lastList.length === 1) return apply({ operation: 'swap', dish_id: leaves.dish_id, replacement_dish_id: lastList[0]!.id });
+      options = lastList;
+      state.listed = true;
+      return done('question', say.swapHint(leaves.name));
+    }
     if (lastList.length === 1) return addListed(lastList[0]!.id, yes.quantity);
     // Without a word for adding, a yes is about the cart when there is one.
     if (!yes.add && cart.items.length || lastList.some(d => line(d.id))) return;
@@ -2386,7 +2394,8 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     }
     if (reading && found.length && blocked()) await compare(failure);
     if (reading && !single(message)) return;
-    if (reading && found.length && plain && !ordering && !acts(message) && (!namesNumber(message) || ranking(message)?.count))
+    if (reading && found.length === 1 && leaving()) return inPlaceOf(leaving());
+    if (reading && found.length && plain && !leaving() && !ordering && !acts(message) && (!namesNumber(message) || ranking(message)?.count))
       return done('options', [strange && say.unclear(strange), why(), list(found, state.query!.args, true, instead()), asksSafety(message) && say.declared, praiseNote(), fromHome && say.home(fromHome), say.which(found.length)].filter(Boolean).join('\n'));
     // A kind of food that no kitchen here makes is not found by other words.
     if (reading && failure && !found.length && !failure.query.dish && (failure.query.suits?.length || failure.query.category) && failure.explanation.reason === 'not_listed') return unavailable(failure);
@@ -2486,6 +2495,13 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
       if (ordering || reviewing) return checkout(cart.items.length ? '' : say.noneOrdered);
       return done('cart', `${say.noneOrdered} ${say.cart(cart)}`);
     }
+    // One dish proposed in place of the only one in the cart is asked about by code, so a yes means exactly that exchange.
+    const leaves = leaving();
+    if (leaves) {
+      const proposed = mentioned(raw, found);
+      keep();
+      return proposed.length === 1 && raw.includes('?') && cart.items.length === 1 ? offerReplace(proposed[0], leaves.quantity) : inPlaceOf(leaves);
+    }
     // What was found is real, whatever was written about it.
     if (!honest(raw, facts()) && found.length && !edited && !known().length) { keep(); return fallback(''); }
     if (!honest(raw, facts())) { keep(); return done('cart', `${known().length ? say.noneChanged : say.noneOrdered} ${say.cart(cart)}`); }
@@ -2552,6 +2568,22 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
     if (!text) return note || apart ? done('answer', note) : done('cart', `${edited ? '' : say.noneChanged + ' '}${say.cart(cart)}`);
     return done(asks && !seen.length ? 'question' : seen.length ? 'options' : 'answer', [seen.length && (failure?.explanation.reason === 'limits' || !/\b(?:not|no|nahin?|couldn.t|isn.t|don.t|unavailable)\b/i.test(text)) && why(), text, note].filter(Boolean).join('\n'));
   }
+  /** The dish of the cart that the food just found is to take the place of, when the message says so and it is certain which one. */
+  function leaving(): any {
+    if (!found.length || edited || last || !cart.items.length || found.some(d => line(d.id))) return;
+    const text = ` ${clean(message)} `;
+    const points = / (?:in (?:its|their|that) place|(?:in place|instead) of (?:it|that|this|them)|(?:swap|replace|exchange) (?:it|that|this|them)|(?:us|is|un|in)ki jagah) /.test(text);
+    if (!points && !/ (?:in place of|instead of|swap|replace|exchange|k[aei] (?:jagah|badle)) /.test(text)) return;
+    const said = new Set(words(message)), hits = cart.items.filter((i: any) => words(baseName(i.name)).some(w => w.length > 3 && said.has(w) && !found.some(d => words(d.name).includes(w))));
+    return hits.length === 1 ? hits[0] : points && cart.items.length === 1 ? cart.items[0] : undefined;
+  }
+  /** What was found, as a choice of what replaces that dish. */
+  function inPlaceOf(leaves: any) {
+    if (found.length === 1 && cart.items.length === 1) return offerReplace(found[0], leaves.quantity);
+    const text = [why(), list(found, state.query!.args, true, instead()), contrast(), say.swapHint(leaves.name)].filter(Boolean).join('\n');
+    state.swap = leaves.dish_id;
+    return done('options', text);
+  }
   const fallback = async (text: string) => {
     // A change was tried and turned down. The person hears why, also when no model is left to say it.
     if (last && !last.ok && last.code && !edited && !mended_.has(last.code)) return refuse(last);
@@ -2562,6 +2594,8 @@ async function turn({ db, userId, turnId, message: original, unsure = false, run
       return done('unavailable', [text, say.cart(cart), !edited && say.unread(kinds), cart.items.length || lastList.length ? say.stillWorks : say.browse].filter(Boolean).join(' '));
     }
     if (blocked()) await compare(failure);
+    const leaves = leaving();
+    if (leaves) return inPlaceOf(leaves);
     return done('options', [...asksChoice(message) ? chosen() : [why(), list(found, state.query!.args, true, instead()), contrast()], say.which(found.length)].filter(Boolean).join('\n'));
   };
 
